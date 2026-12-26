@@ -40,6 +40,8 @@ pins examples of each side of the route:
 
 namespace CertiLean.Tactic.JoinContractModuleTests
 
+open CertiLean.CompCert.V318.Concrete.Runtime (Contract.registry Contract.NatArith.family)
+
 /-- Equality of two optional numbers. -/
 def optEq (a b : Option Nat) : Bool :=
   match a, b with
@@ -167,7 +169,7 @@ certilean cfgBump
 example := (cfgBump.certified.refines :
   EndToEnd.HeaderRouteModuleCallRefines
     { drops := true, closures := false, tags := true, scalars := true, arrays := false }
-    _ _ _ _ _ false true)
+    _ _ _ _ _ .none true (asked := Contract.registry ++ Contract.NatArith.family.entries))
 
 /-- Whether the two numbers are equal, and, when the first optional number is not `none`, whether
 the successor of it is the second: an object `cases` on a parameter with no join point, whose
@@ -189,6 +191,6 @@ certilean optOrBump
 example := (optOrBump.certified.refines :
   EndToEnd.HeaderRouteModuleCallRefines
     { drops := true, closures := false, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ false true)
+    _ _ _ _ _ .none true (asked := Contract.registry ++ Contract.NatArith.family.entries))
 
 end CertiLean.Tactic.JoinContractModuleTests

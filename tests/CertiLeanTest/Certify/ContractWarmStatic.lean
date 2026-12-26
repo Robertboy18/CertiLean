@@ -39,6 +39,8 @@ of the statics.
 
 namespace CertiLean.Tactic.ContractWarmStaticTests
 
+open CertiLean.CompCert.V318.Concrete.Runtime (Contract.registry)
+
 /-- The constant of a linear polynomial over `Nat`, as `Nat.Internal.Linear.Poly.isNum?`. -/
 def isNum? (p : Nat.Internal.Linear.Poly) : Option Nat :=
   match p with
@@ -81,6 +83,6 @@ certilean pairNoInc
 
 example :=
   (pairNoInc.certified.refines :
-    ∀ value, _ → EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
+    ∀ value, _ → EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _ (asked := Contract.registry))
 
 end CertiLean.Tactic.ContractWarmStaticTests

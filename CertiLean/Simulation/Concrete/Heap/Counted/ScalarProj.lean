@@ -14,7 +14,7 @@ the scalar areas of the constructor objects of the source heap related to the ta
 (`ScalarHeapReady`). The counted simulations (`CountedLocatedRecursiveWith`, `Heap/Counted.lean`)
 carry the entry premises `CountsReady headroom` and a fact of the source state; the counted steps
 with one further entry premise `extra` (`ScalarSetters.countedScalarSetRecursiveWith`,
-`Heap/CountedLetSteps.lean`) carry a third one. This module gives the `sproj` step in that form, at
+`Heap/Counted/LetSteps.lean`) carry a third one. This module gives the `sproj` step in that form, at
 every `extra` that gives `ScalarHeapReady`.
 
 * `LocatedEntryRelation.countedScalarProjectionLetRecursiveWith`: the `sproj` step at the entry

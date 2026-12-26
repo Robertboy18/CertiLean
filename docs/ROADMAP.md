@@ -120,8 +120,8 @@ Check both calls and the intermediate closure release. Require a proof with
 - **Mutual types.** Copy a whole mutual inductive block into the certification
   environment and prove a Lean source → C result for a function on the block.
 - **Large bodies.** [The size check](../CertiLean/Tactic/Certify/Size.lean) limits
-  a path to 300 lets. Reduce evaluation cost enough to record
-  [`sum300`](../tests/CertiLeanTest/Certify/Size.lean) within the existing resource limits.
+  a path to 700 lets. Reduce the cost of the checks enough to record
+  [`sum700`](../tests/CertiLeanTest/Certify/Size.lean) within the existing resource limits.
 - **Other packages.** Document a run of `certify --package` on another Lake package.
   Check that the package name in emitted C agrees with Lake’s own build.
 

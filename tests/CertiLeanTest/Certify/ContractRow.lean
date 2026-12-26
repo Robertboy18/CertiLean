@@ -9,7 +9,7 @@ import CertiLean.Contract.String.Get
 import CertiLean.Contract.Nat.Arith
 import CertiLean.Contract.IntArith
 import CertiLean.Contract.Nat.Call
-import CertiLean.Contract.Byte.ArrayPush
+import CertiLean.Contract.Byte.ArrayGrow
 
 /-!
 # Contract rows
@@ -18,16 +18,14 @@ import CertiLean.Contract.Byte.ArrayPush
   `contract_rows%` from the contract rows of `lean_mk_empty_array_with_capacity`,
   `lean_array_push`, `lean_array_get_size`, `lean_string_utf8_byte_size`, `lean_string_dec_eq`,
   `lean_string_utf8_get`, `lean_string_utf8_extract_fast`, `lean_string_utf8_extract`,
-  `lean_array_fget_borrowed`, `lean_array_fset`, `lean_array_size`,
-  `lean_array_uget_borrowed`, `lean_array_uset`, `lean_string_utf8_next`, `lean_string_utf8_prev`,
-  `lean_mk_array`, `lean_string_get_byte_fast`, `lean_string_utf8_get_fast`,
-  `lean_array_get_borrowed`, `lean_string_utf8_next_fast`, `lean_string_utf8_at_end`,
+  `lean_array_fget_borrowed`, `lean_array_fget`, `lean_array_fset`, `lean_array_size`,
+  `lean_array_uget_borrowed`, `lean_array_uget`, `lean_array_uset`, `lean_string_utf8_next`,
+  `lean_string_utf8_prev`, `lean_mk_array`, `lean_string_get_byte_fast`, `lean_string_utf8_get_fast`,
+  `lean_array_get_borrowed`, `lean_array_get`, `lean_string_utf8_next_fast`, `lean_string_utf8_at_end`,
   `lean_string_length`, `lean_array_pop`, `lean_array_fswap`, `lean_array_swap`,
   `lean_string_memcmp`, `lean_string_memcmp_lt`, `lean_string_memcmp_compare` and
   `lean_thunk_get_own`, and the rows of one function
-  give its entry alone; with the rows of
-  `lean_array_fget` and `lean_array_uget` (the owned reads, which `arrayEntries` does not read),
-  the row of `lean_string_eq_cold` (a row
+  give its entry alone; with the row of `lean_string_eq_cold` (a row
   of no Lean function), the rows of `lean_byte_array_size`, `lean_byte_array_get`, `lean_byte_array_fget`,
   `lean_string_validate_utf8`, `lean_sarray_dec_eq`, `lean_byte_array_dec_lt` and
   `lean_byte_array_push` (those of `ByteArray.size`, `ByteArray.get!`, `ByteArray.get`, `ByteArray.validateUTF8`,
@@ -60,6 +58,7 @@ open CertiLean.Tactic.Certify.ArrayCall
 
 example : arrayEntries =
     [Contract.arrayEmptyEntry, Contract.arrayFgetEntry, Contract.arrayGetBangBorrowedEntry,
+      Contract.arrayGetBangEntry,
       Contract.arrayGetBorrowedEntry, Contract.arrayPopEntry, Contract.arrayPushEntry,
       Contract.arrayReplicateEntry, Contract.arraySetEntry, Contract.arraySizeEntry,
       Contract.arraySwapEntry, Contract.arraySwapIfInBoundsEntry,
@@ -104,6 +103,8 @@ example : contract_rows% [Array.uset] = [Contract.arrayUsetEntry] := rfl
 example : contract_rows% [Array.getInternal] = [Contract.arrayFgetEntry] := rfl
 
 example : contract_rows% [Array.uget] = [Contract.arrayUgetEntry] := rfl
+
+example : contract_rows% [Array.get!Internal] = [Contract.arrayGetBangEntry] := rfl
 
 example : contract_rows% [String.Pos.Raw.next] = [Contract.stringUtf8NextEntry] := rfl
 
@@ -150,33 +151,32 @@ example : contract_rows% [ByteArray.get] = [Contract.byteArrayFgetEntry] := rfl
 
 example : contract_rows% [ByteArray.validateUTF8] = [Contract.byteArrayValidateEntry] := rfl
 
+example : contract_rows% [ByteArray.hash] = [Contract.byteArrayHashEntry] := rfl
+
 example : contract_rows% [ByteArray.decEq] = [Contract.byteArrayDecEqEntry] := rfl
 
 example : contract_rows% [ByteArray.decidableLT] = [Contract.byteArrayDecLtEntry] := rfl
 
 example : contract_rows% [ByteArray.push] = [Contract.byteArrayPushEntry] := rfl
 
-example : contract_rows% = Contract.IntArith.family.entries ++
-    (Contract.NatArith.family.entries ++ (Contract.NatCall.family.entries ++
-      (Contract.NatComparison.all.map Contract.NatComparison.entry ++
-        [Contract.arrayEmptyEntry, Contract.arrayFgetEntry, Contract.arrayGetBangBorrowedEntry,
-          Contract.arrayGetBorrowedEntry, Contract.arrayPopEntry, Contract.arrayPushEntry,
-          Contract.arrayReplicateEntry, Contract.arraySetEntry, Contract.arraySizeEntry,
-          Contract.arraySwapEntry, Contract.arraySwapIfInBoundsEntry,
-          Contract.arrayUgetBorrowedEntry, Contract.arrayUgetEntry, Contract.arrayUsetEntry,
-          Contract.arrayUsizeEntry, Contract.bigSizeToIntEntry, Contract.byteArrayDecEqEntry,
-          Contract.byteArrayDecLtEntry, Contract.byteArrayFgetEntry, Contract.byteArrayGetEntry,
-          Contract.byteArrayPushEntry, Contract.byteArraySizeEntry,
-          Contract.byteArrayValidateEntry, Contract.stringAtEndEntry,
-          Contract.stringDecEqEntry, Contract.stringDecodeCharEntry, Contract.stringEqColdEntry,
-          Contract.stringExtractFastEntry,
-          Contract.stringExtractRawEntry, Contract.stringGetByteEntry, Contract.stringLengthEntry,
-          Contract.stringMemcmpCompareEntry, Contract.stringMemcmpEqEntry,
-          Contract.stringMemcmpLtEntry, Contract.stringNextFastEntry,
-          Contract.stringUtf8ByteSizeEntry,
-          Contract.stringUtf8GetEntry, Contract.stringUtf8NextEntry, Contract.stringUtf8PrevEntry,
-          Contract.thunkGetEntry, Contract.unboxEntry]))) :=
+/-! The functions stand in no order here; the entries come in the order of their names, the families as
+their lists. -/
+
+example : contract_rows% [Array.size, Int.ofNat, Nat.pow, Array.push, Int.neg, Nat.decEq, Nat.add] =
+    Contract.IntArith.family.entries ++ (Contract.NatArith.family.entries ++
+      (Contract.NatCall.family.entries ++
+        (Contract.NatComparison.all.map Contract.NatComparison.entry ++
+          [Contract.arrayPushEntry, Contract.arraySizeEntry, Contract.bigSizeToIntEntry]))) :=
   rfl
+
+/-! Without functions the list has every row of the environment, also one that names no Lean function
+(`Contract.stringEqColdEntry`). The other rows depend on what the imports import. -/
+
+run_elab do
+  let list ← Lean.Elab.Term.elabTerm (← `(contract_rows%)) none
+  for entry in [``Contract.stringEqColdEntry, ``Contract.unboxEntry, ``Contract.arrayPushEntry,
+      ``Contract.IntArith.family, ``Contract.NatComparison.entry] do
+    unless (list.find? (·.isConstOf entry)).isSome do throwError "{entry} is not in the list"
 
 example : contract_rows% [Nat.add] = Contract.NatArith.family.entries := rfl
 
@@ -197,6 +197,26 @@ example : Contract.registry =
 
 example : Contract.layerRegistry = Contract.NatComparison.all.map Contract.NatComparison.entry ++
     [Contract.bigSizeToIntEntry, Contract.unboxEntry] := rfl
+
+/-- The modules whose rows the next test lists. -/
+def rowModules : List Lean.Name :=
+  [`CertiLean.Simulation.Contract, `CertiLean.Contract.Array.Empty, `CertiLean.Contract.Array.Get,
+    `CertiLean.Contract.Array.Pop, `CertiLean.Contract.Array.Push,
+    `CertiLean.Contract.Array.Replicate, `CertiLean.Contract.Array.Set,
+    `CertiLean.Contract.Array.Size, `CertiLean.Contract.Array.Swap,
+    `CertiLean.Contract.Array.SwapIfInBounds, `CertiLean.Contract.Byte.Array,
+    `CertiLean.Contract.Byte.ArrayGrow, `CertiLean.Contract.IntArith,
+    `CertiLean.Contract.Nat.Arith, `CertiLean.Contract.Nat.Call, `CertiLean.Contract.String.Byte,
+    `CertiLean.Contract.String.ByteSize, `CertiLean.Contract.String.DecEq,
+    `CertiLean.Contract.String.Eq, `CertiLean.Contract.String.Extract,
+    `CertiLean.Contract.String.Get, `CertiLean.Contract.String.Memcmp,
+    `CertiLean.Contract.String.Position, `CertiLean.Contract.ThunkGet]
+
+/-- The rows that `rowModules` register, module by module. -/
+def rowsOfModules : Lean.MetaM (List Contract.Row) := do
+  let env ← Lean.getEnv
+  return rowModules.flatMap fun name => (env.getModuleIdx? name).elim [] fun index =>
+    (Contract.rowExtension.getModuleEntries env index).toList
 
 /--
 info: lean_nat_big_eq
@@ -231,6 +251,9 @@ arrayGetOwned_model [Array.getInternal] []
 info: lean_array_uget
 arrayGetOwned_model [Array.uget] []
 ---
+info: lean_array_get
+arrayGetBang_model [Array.get!Internal] []
+---
 info: lean_array_pop
 arrayPop_model [Array.pop] []
 ---
@@ -258,11 +281,64 @@ arraySwap_model [Array.swap] []
 info: lean_array_swap
 arraySwapIfInBounds_model [Array.swapIfInBounds] []
 ---
-info: lean_string_utf8_extract_fast
-stringExtractFast_allocates [String.extract] []
+info: lean_byte_array_size
+byteArrayRead_model [ByteArray.size] []
 ---
-info: lean_string_utf8_extract
-stringExtractFast_allocates [String.Pos.Raw.extract, String.Internal.extract] []
+info: lean_byte_array_get
+byteArrayRead_model [ByteArray.get!] []
+---
+info: lean_byte_array_fget
+byteArrayRead_model [ByteArray.get] []
+---
+info: lean_string_validate_utf8
+byteArrayRead_model [ByteArray.validateUTF8] []
+---
+info: lean_byte_array_hash
+byteArrayRead_model [ByteArray.hash] []
+---
+info: lean_sarray_dec_eq
+byteArrayPairRead_model [ByteArray.decEq] []
+---
+info: lean_byte_array_dec_lt
+byteArrayPairRead_model [ByteArray.decidableLT] []
+---
+info: lean_byte_array_push
+model [ByteArray.push] []
+---
+info: lean_byte_array_copy_slice
+model [ByteArray.copySlice] []
+---
+info: lean_int_big_add
+lean_int_big_sub
+lean_int_big_mul
+lean_int_big_div
+lean_int_big_mod
+lean_int_big_ediv
+lean_int_big_emod
+lean_big_int64_to_int
+lean_int_big_neg
+domain_exists [] [Int.neg, Int.add, Int.sub, Int.mul, Int.tdiv, Int.tmod, Int.ediv, Int.emod]
+---
+info: lean_nat_big_add
+lean_nat_big_sub
+lean_nat_big_mul
+lean_nat_big_div
+lean_nat_big_mod
+lean_nat_big_land
+lean_nat_big_lor
+lean_nat_big_xor
+lean_nat_big_shiftr
+lean_big_usize_to_nat
+lean_nat_overflow_mul
+domain_exists [] [Nat.add, Nat.sub, Nat.mul, Nat.div, Nat.mod, Nat.land, Nat.lor, Nat.xor, Nat.shiftRight]
+---
+info: lean_nat_shiftl
+lean_nat_pow
+lean_nat_gcd
+lean_nat_log2
+lean_nat_powmod
+lean_nat_pred
+domain_exists [Nat.shiftLeft, Nat.pow, Nat.gcd, Nat.log2, Nat.powMod, Nat.pred] []
 ---
 info: lean_string_get_byte_fast
 stringRead_model [String.getUTF8Byte, String.Internal.getUTF8Byte] []
@@ -282,11 +358,17 @@ stringWord_model [String.utf8ByteSize] []
 info: lean_string_length
 stringWord_model [String.length, String.Internal.length] []
 ---
+info: lean_string_dec_eq
+stringDecEq_model [String.decEq] []
+---
 info: lean_string_eq_cold
 stringEqCold_model [] []
 ---
-info: lean_string_dec_eq
-stringDecEq_model [String.decEq] []
+info: lean_string_utf8_extract_fast
+stringExtractFast_allocates [String.extract] []
+---
+info: lean_string_utf8_extract
+stringExtractFast_allocates [String.Pos.Raw.extract, String.Internal.extract] []
 ---
 info: lean_string_utf8_get
 stringRead_model [String.Pos.Raw.get, String.Internal.get] []
@@ -308,62 +390,10 @@ stringRead_model [String.Pos.Raw.prev] []
 ---
 info: lean_thunk_get_own
 thunkGet_model [Thunk.get] []
----
-info: lean_nat_big_add
-lean_nat_big_sub
-lean_nat_big_mul
-lean_nat_big_div
-lean_nat_big_mod
-lean_nat_big_land
-lean_nat_big_lor
-lean_nat_big_xor
-lean_nat_big_shiftr
-lean_big_usize_to_nat
-lean_nat_overflow_mul
-domain_exists [] [Nat.add, Nat.sub, Nat.mul, Nat.div, Nat.mod, Nat.land, Nat.lor, Nat.xor, Nat.shiftRight]
----
-info: lean_int_big_add
-lean_int_big_sub
-lean_int_big_mul
-lean_int_big_div
-lean_int_big_mod
-lean_int_big_ediv
-lean_int_big_emod
-lean_big_int64_to_int
-lean_int_big_neg
-domain_exists [] [Int.neg, Int.add, Int.sub, Int.mul, Int.tdiv, Int.tmod, Int.ediv, Int.emod]
----
-info: lean_nat_shiftl
-lean_nat_pow
-lean_nat_gcd
-lean_nat_log2
-lean_nat_powmod
-domain_exists [Nat.shiftLeft, Nat.pow, Nat.gcd, Nat.log2, Nat.powMod] []
----
-info: lean_byte_array_size
-byteArrayRead_model [ByteArray.size] []
----
-info: lean_byte_array_get
-byteArrayRead_model [ByteArray.get!] []
----
-info: lean_byte_array_fget
-byteArrayRead_model [ByteArray.get] []
----
-info: lean_string_validate_utf8
-byteArrayRead_model [ByteArray.validateUTF8] []
----
-info: lean_sarray_dec_eq
-byteArrayPairRead_model [ByteArray.decEq] []
----
-info: lean_byte_array_dec_lt
-byteArrayPairRead_model [ByteArray.decidableLT] []
----
-info: lean_byte_array_push
-byteArrayPush_model [ByteArray.push] []
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
-  for row in Contract.rowExtension.getState (← Lean.getEnv) do
+  for row in ← rowsOfModules do
     Lean.logInfo s!"{"\n".intercalate row.symbols.toList}\n{row.model.getString!} \
       {row.functions.toList} {row.callers.toList}"
 

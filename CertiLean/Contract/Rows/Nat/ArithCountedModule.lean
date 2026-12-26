@@ -78,7 +78,7 @@ every tie with the laws of the Nat arithmetic.** For every runtime `runtime` wit
 `input.contractModuleFunctionsNat members links selection false intIds natSelected` under
 `WithCounts 0 (MpzTied ghost entry ∧ tie)`: `CalleeEntryReady.countedModulePrimitivesRefineAt_of`
 (the tie of the ghost by `MpzTied.of_preservesExistingBlocks`, its law by the frame law and the
-law `NatArithKeeps.keeps` of `tie`; `ContractLayer.extend_eq_of_includes`) joined with
+law `NatArithKeeps.keeps` of `tie`) joined with
 `NatArithRun.callsRefineAt_selected_withCountsAnd` (`CallsRefineAt.or`).
 -/
 theorem CalleeEntryReady.countedNatArithPrimitivesRefineAtAnd (ready : input.CalleeEntryReady)
@@ -101,8 +101,9 @@ theorem CalleeEntryReady.countedNatArithPrimitivesRefineAtAnd (ready : input.Cal
       input.program runtime projectionIds (members.map Input.declaration)
       (input.contractModuleFunctionsNat members links selection false intIds natSelected)
       Source.Model.prims.call := by
+  have registered := contracts.mono Contract.mem_layerRegistry_of_mem_registry
   have contractRuns := ready.countedModulePrimitivesRefineAt_of notExtern links linked isScalar
-    sliced (intIds := intIds) (ghost := ghost) (headroom := 0)
+    registered sliced (intIds := intIds) (headroom := 0)
     (good := fun allocation state memory =>
       MpzTied ghost entry allocation state memory ∧ tie allocation state memory)
     (fun _ _ _ _ _ relation tied preserved =>
@@ -111,10 +112,9 @@ theorem CalleeEntryReady.countedNatArithPrimitivesRefineAtAnd (ready : input.Cal
     (fun _ _ _ _ _ _ tied relation extension preserved =>
       ⟨(route.framed.keeps projectionIds entry).preserve tied.1 relation extension preserved,
         laws.keeps relation extension preserved tied.2⟩)
-  rw [ContractLayer.extend_eq_of_includes contracts] at contractRuns
   exact contractRuns.or
-    (NatArithRun.callsRefineAt_selected_withCountsAnd isScalar
-      (contracts.mono Contract.mem_layerRegistry_of_mem_registry) natContracts laws natSliced
+    (NatArithRun.callsRefineAt_selected_withCountsAnd isScalar registered natContracts laws
+      natSliced
       fun d declarationMem kind _ =>
         canonical_ne_of_members notExtern (f := (NatArithRun.kindOp kind).source)
           (by cases kind <;> decide +kernel) d declarationMem)
@@ -148,10 +148,7 @@ theorem CalleeEntryReady.countedNatArithPrimitivesRefineAt (ready : input.Callee
       Source.Model.prims.call := by
   have contracts : ContractLayer.IncludesOf Contract.NatArith.family.entries
       (ContractLayer.extend (NatArithRun.extend base ghost) ghost) ghost :=
-    ⟨fun call => by
-      cases call with
-      | entry member external_eq trace_eq rule =>
-          exact Or.inl (Or.inr (.entry member external_eq trace_eq rule))⟩
+    (ContractLayer.includesOf_union _ _ _).lift _
   simpa only [and_true] using
     ready.countedNatArithPrimitivesRefineAtAnd links linked ((isScalar.lift _).lift _) sliced
       natSliced notExtern (intIds := intIds) (route := route)

@@ -82,15 +82,16 @@ example : type_of% @List.all.certified.refines_reached_assumed := by
 
 /-- The claims of the certified function whose refinement theorem is `refines` that the report
 lists beside the one it reads, `claimTheorem`, with the premises of each (`listedRoles`,
-`listedPremises`): of the principal claim, the claim the report reads and the claim from argument
+`listClaims`): of the principal claim, the claim the report reads and the claim from argument
 trees (`claimTrees?`), as the report lists them. -/
-def listedText (refines : Name) : CoreM (Array (String × Name × Option (Array String))) := do
+def listedText (refines : Name) : MetaM (Array (String × Name × Option (Array String))) := do
   let env ← getEnv
   let selected := claimTheorem env refines
   let trees := refines.appendAfter "_trees"
   let roles := [("wrapper", refines), ("reached", selected)] ++
     ((claimTrees? refines #[trees]).toList.filter env.contains).map ("trees", ·)
-  return listedPremises env (listedRoles roles selected)
+  let rows ← listClaims ``List.all (← takenBy ``List.all) (listedRoles roles selected)
+  return rows.map fun row => (row.role, row.claim, row.reading.premises?)
 
 /--
 info: #[("wrapper", `List.all.certified.refines, some #["ClosureEntryPre on forwarded arguments"]),

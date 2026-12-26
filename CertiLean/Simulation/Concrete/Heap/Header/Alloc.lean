@@ -11,25 +11,23 @@ import CertiLean.Runtime.Concrete.String
 /-!
 # The header tag of fresh objects of every kind
 
-`EmbeddedHeaderHeapRelation` (Heap/HeaderHeap.lean) states the `m_tag` byte of the block of every
-heap object. This module gives its allocation case for an object of any kind, its instances at the
-fresh blocks of the string and the big number runtime models, and its case at a heap that holds
-big numbers besides constructors and closures:
+`EmbeddedHeaderHeapRelation` (Heap/Header/Heap.lean) states the `m_tag` byte of the block of every
+heap object. This module gives its allocation case for an object of any kind, the tags that this
+case needs at the fresh blocks of the string and the big number runtime models, and its case at a
+heap that holds big numbers besides constructors and closures:
 
 * `HeaderTagRelation.ofHeaderWord`: a valid block whose 32-bit word at byte 4 has the `m_tag`
   field `tag` holds `tag`;
 * `HeaderTagRelation.stringAllocation`: the fresh block of `stringAllocationMemory`, the model of
   `lean_mk_string_unchecked`, holds the string tag (249);
 * `HeaderTagRelation.ofMpzHeader`: a valid block with the header of a big number (`MpzHeader`)
-  holds the big number tag (250);
+  holds the big number tag (250). The fresh block of `Contract.Allocates` at a headed ghost
+  (`MpzGhost.headed`, the big numbers that the `Nat` and `Int` runtime functions of the contract
+  route return) has this header (`MpzGhost.headed_mpzHeader`);
 * `EmbeddedHeaderHeapRelation.allocate`: the source allocation of an object of any kind at the
   source frontier (`State.allocate`), represented by the fresh block of a memory that preserves
   every existing block and holds the object's tag at that block, keeps the relation in the
   extended world (`BlockAllocation.extend`);
-* `.allocateString`, `.allocateMpz`: its instances at the fresh block of `stringAllocationMemory`
-  and at the fresh block of `Contract.Allocates` at a headed ghost (`MpzGhost.headed`, the big
-  numbers that the `Nat` and `Int` runtime functions of the contract route return), for every
-  source object with the string or the big number tag;
 * `.ofTies`: the relation of a heap of constructors, closures with a tag below 256 and big
   numbers, from the constructor and the closure heap relations and a headed ghost that ties the
   heap (`MpzGhost.Ties`, the reading of the big numbers on the contract route).
@@ -126,41 +124,6 @@ theorem allocate
       (state.allocate_preserves_lookup object address newAddress).symm.trans lookup
     rw [allocation.extend_extends.toBlock_eq (heapBelow address found oldLookup)]
     exact (relation address found oldLookup).transport preservation
-
-/-- `allocate` at the fresh block of `stringAllocationMemory`, for every source object with the
-string tag (`HeapObject.initialString text` for every `text`). -/
-theorem allocateString {source : Block} {sourceOffset : Int} {byteCount length : Nat}
-    (relation : EmbeddedHeaderHeapRelation allocation.embedding state.heap memory)
-    (heapBelow :
-      ∀ address object, state.heap address = some object → address < allocation.sourceNext)
-    (sourceFrontier : allocation.sourceNext = state.next)
-    (targetFrontier : allocation.targetNext = memory.nextBlock)
-    (allocated :
-      stringAllocationMemory memory source sourceOffset byteCount length = some finalMemory)
-    (tag : object.header.tag = CertiLean.Runtime.SpecialTag.string.encode) :
-    EmbeddedHeaderHeapRelation allocation.extend.embedding (state.allocate object).1.heap
-      finalMemory :=
-  relation.allocate heapBelow sourceFrontier targetFrontier
-    (stringAllocationMemory_preservesExistingBlocks allocated)
-    (tag ▸ HeaderTagRelation.stringAllocation allocated)
-
-/-- `allocate` at the fresh block of `Contract.Allocates` at a headed ghost, for every source
-object with the big number tag (`HeapObject.initialMPZ n` for every `n`). -/
-theorem allocateMpz {ghost : MpzGhost} {i : Int} {result : Value}
-    (relation : EmbeddedHeaderHeapRelation allocation.embedding state.heap memory)
-    (heapBelow :
-      ∀ address object, state.heap address = some object → address < allocation.sourceNext)
-    (sourceFrontier : allocation.sourceNext = state.next)
-    (targetFrontier : allocation.targetNext = memory.nextBlock)
-    (allocates : Contract.Allocates ghost.headed memory i result finalMemory)
-    (tag : object.header.tag = CertiLean.Runtime.SpecialTag.encode .mpz) :
-    EmbeddedHeaderHeapRelation allocation.extend.embedding (state.allocate object).1.heap
-      finalMemory := by
-  obtain ⟨_, transition, read, _⟩ := allocates
-  exact relation.allocate heapBelow sourceFrontier targetFrontier
-    transition.preservesExistingBlocks
-    (tag ▸ HeaderTagRelation.ofMpzHeader (MpzGhost.headed_mpzHeader read)
-      transition.freshBlockValid)
 
 /-- The header relation of a heap whose objects are constructors, closures with a tag below 256
 and big numbers, from the constructor and the closure heap relations and a headed ghost that ties

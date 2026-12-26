@@ -83,6 +83,6 @@ certilean restName
 /-- `refines` of `restName` is the claim of the counted route, at every value of the string
 literals. -/
 example := (restName.certified.refines : ∀ value, _ →
-  HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
+  HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _ (asked := []))
 
 end CertiLeanTest.Certify.TaggedCall

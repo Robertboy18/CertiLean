@@ -13,10 +13,7 @@ When a wrapper branches on the result of its helper (`caseProof`), the helper is
 accumulator parameter the wrapper initializes with a scalar constructor. `proveAccumulator`
 discharges the source return condition of the case-wrapper theorem by
 `CaseWrapperRefines.accumulator`: it finds the loop parameter that receives the scalar
-(`accumulator`), takes as entry room the largest sum of the literal increments on a path of one
-iteration of the helper body (`pathIncrements`), adds the premises `ApplicationsKeepCounts` for the
-closure applications and `Closing.SelfTailCallsFrom` for self tail calls from heaps whose counts fit
-that room, and checks the helper body as a `ReturnLoop.Path` (`returnPath`): only a constructor
+(`accumulator`) and checks the helper body as a `ReturnLoop.Path` (`returnPath`): only a constructor
 binding changes the tracked result, a return must return it and a restart must pass it back at the
 accumulator position, with ownership tracked through releases, increments, projections, unboxing
 and closure applications. `accumulatorRoots?` gives the roots form of the resulting theorem

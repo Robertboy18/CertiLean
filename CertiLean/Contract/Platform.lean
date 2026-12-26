@@ -77,4 +77,30 @@ attribute [contract_family PlatformFlag.all model_call PlatformFlag.name] entry
 
 end Flag
 
+
+namespace BuildNumber
+
+open CertiLean.Tactic.Header.Inline (Constant)
+
+/-- The version words are boxed natural numbers. The release and stage flags
+use Lean's unboxed Boolean ABI. -/
+def result (q : Constant) : Value :=
+  if q.isBool then .int (UInt8.ofNat q.number).toUInt32 else .long (taggedWord q.number)
+
+/-- A build query reads unit and returns the selected macro without touching the heap. -/
+def entry (q : Constant) : Entry where
+  spec :=
+    let obj := RuntimeHeaderClight.objectPointerType LP64ClightContext.context
+    ⟨q.symbol, [obj], if q.isBool then ScalarClight.uint8Type else obj⟩
+  rule _ args m v out := args = [.long (taggedWord 0)] ∧ v = result q ∧ out = m
+
+/-- The result and unchanged memory satisfy the query's contract at every ghost. -/
+theorem model (q : Constant) (ghost : MpzGhost) (m : Memory.State) :
+    (entry q).rule ghost [.long (taggedWord 0)] m (result q) m :=
+  ⟨rfl, rfl, rfl⟩
+
+attribute [contract_family Constant.all model Constant.source] entry
+
+end BuildNumber
+
 end CertiLean.CompCert.V318.Concrete.Runtime.Contract

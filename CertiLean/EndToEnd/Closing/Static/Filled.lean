@@ -37,25 +37,29 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 open CertiLean.EmitC.ToClight
+open CertiLean.ListPositions (allAt allAt_sound)
 
 /-! ## The start at the statics of a plan -/
 
-/-- The plan has no closure. -/
+/-- No static of the plan is a closure, by one pass over the decoded items (`allAt`), for increasing
+positions. -/
 def StaticPlan.closureFree (plan : StaticPlan) : Bool :=
-  plan.positions.all fun position =>
-    match plan.shape? position with
+  allAt (fun _ shape =>
+    match shape with
     | some (.closure _ _ _) => false
-    | _ => true
+    | _ => true) 0 plan.table plan.positions
 
 /-- A plan without a closure asks nothing of the code map. -/
 theorem StaticPlan.codesAt_of_closureFree {plan : StaticPlan} (free : plan.closureFree = true)
     (environment : Global.Environment) (codes : Name → Value) :
     plan.CodesAt environment codes := by
   intro position member cName arity fixed target shape_eq _
-  have here := List.all_eq_true.mp free position member
-  rw [shape_eq] at here
+  obtain ⟨shape, found, here⟩ := (allAt_sound free).2 position member
+  rw [StaticPlan.shape?, found] at shape_eq
+  cases (shape_eq : shape = _)
   cases here
 
+attribute [local instance high] Utf8.Name.bytesDecEq Utf8.Name.bytesBEq in
 /-- The check that the once cells `cells` are apart from the closed terms `names`, each with its C
 name, and from the statics of the plan: no cell has the name of a closed term, and neither its slot
 nor its cell is the pointer global of a closed term or a static of the plan. -/
@@ -70,6 +74,7 @@ def StaticPlan.apartCheck (plan : StaticPlan) (items : List Surface.ExternalItem
       plan.positions.all fun position =>
         (globalDefinitionAt? items position).all fun definition => differs definition.name cell
 
+attribute [local instance high] Utf8.Name.bytesDecEq Utf8.Name.bytesBEq in
 /-- `apartCheck` is sound. -/
 theorem StaticPlan.of_apartCheck {plan : StaticPlan} {items : List Surface.ExternalItem}
     {names : List (Name × String)} {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
@@ -130,8 +135,9 @@ theorem StaticWorld.notCell {input : Closing.Input} {plan : StaticPlan}
   world.notCellAt sound apartChecked inside
 
 /-- Place the plan and reserve disjoint blocks for all once cells, at any code map
-that gives the static closures their actual code pointers. -/
-theorem Closing.Input.cellStart {input : Closing.Input} {codes : Name → Value}
+that gives the static closures their actual code pointers, in a world with the table of digits
+`digits`. -/
+theorem Closing.Input.cellStart (digits : DigitTable) {input : Closing.Input} {codes : Name → Value}
     {plan : StaticPlan} {names : List (Name × String)} {units : List CellUnit}
     (sound : plan.Sound input.programCertificate.surfaceUnit.items)
     (coded : plan.CodesAt (Global.ofProgram input.program.input) codes)
@@ -140,15 +146,18 @@ theorem Closing.Input.cellStart {input : Closing.Input} {codes : Name → Value}
       (units.map (·.cell)) = true) :
     let items := input.programCertificate.surfaceUnit.items
     let statics := plan.statics items names
-    ∃ memory allocation,
+    ∃ memory allocation, allocation.digits = digits ∧
       plan.Start input.program.input items codes
         (Closing.groundCellReserved input.program.input statics.pointers statics.address
           (units.map (·.cell))) allocation plan.state memory ∧
       statics.Placed input.program.input (statics.PointerBlock input.program.input) allocation memory ∧
       ∀ identifier block, (Global.ofProgram input.program.input).findSymbol identifier = some block →
         memory.validBlock block := by
-  obtain ⟨memory, initialized, allocation, world⟩ := input.staticWorld sound
-  have world := world codes coded
+  obtain ⟨memory, initialized, first, world⟩ := input.staticWorld sound
+  obtain ⟨allocation, same, world⟩ : ∃ allocation : BlockAllocation, allocation.digits = digits ∧
+      StaticWorld input.program.input input.programCertificate.surfaceUnit.items codes plan
+        allocation memory :=
+    ⟨first.withDigits digits, rfl, (world codes coded).withDigits digits⟩
   obtain ⟨placed, pointerBlocks⟩ := input.staticWorld_placed initialized world reads
   have globals : ∀ identifier block,
       (Global.ofProgram input.program.input).findSymbol identifier = some block →
@@ -167,11 +176,11 @@ theorem Closing.Input.cellStart {input : Closing.Input} {codes : Name → Value}
     · exact pointerBlocks block inside
     · exact ⟨symbol.elim (globals _ _) (globals _ _),
         world.notCellAt sound apartChecked ⟨entry, member, symbol⟩⟩
-  exact ⟨memory, allocation, ⟨initialized, world, outside, rfl⟩, placed, globals⟩
+  exact ⟨memory, allocation, same, ⟨initialized, world, outside, rfl⟩, placed, globals⟩
 
 /-- **What holds of a function after the initializers of its once cells, from the statics of a
-program.** The initial memory of `program` is a world of the statics of `plan` (`StaticPlan.Start`
-at `noCode`), with the blocks of the pointer globals of the closed terms `names` and of the cells of
+program.** At every table of digits the initial memory of `program` is a world of the statics of
+`plan` (`StaticPlan.Start` at `noCode`), with the blocks of the pointer globals of the closed terms `names` and of the cells of
 `units` reserved, and there `FilledRunsAt` holds at the source state of the statics: for all
 terminating source runs of the initializers, they run in C and fill the cells, and `after` holds at
 the world that they leave, with no premise on the memory. The module of the function has the inputs
@@ -185,7 +194,8 @@ def StaticFilledRuns (base : MpzGhost → Runtime.Interface) (program : CheckedP
     (own : List (Name × Expr × Clight.Ident × Clight.Ident)) (after : AfterCells) : Prop :=
   (ownMembers ⊆ members ∧ ownPointers ⊆ (plan.statics items names).pointers ∧
       own ⊆ units.map (·.cell)) ∧
-    ∃ (memory : Memory.State) (allocation : BlockAllocation),
+    ∀ digits : DigitTable, ∃ (memory : Memory.State) (allocation : BlockAllocation),
+      allocation.digits = digits ∧
       plan.Start program.input items noCode
           (Closing.groundCellReserved program.input (plan.statics items names).pointers
             (plan.statics items names).address (units.map (·.cell)))
@@ -226,8 +236,7 @@ theorem AfterCells.FromTie.staticFilledRuns {after : AfterCells} {need : RouteCo
     (ready : ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
       CellsReady (WithCounts 0 (RouteTie need noCode (RouteStrings input.program)
           (MpzGhost.withMalloc entry entryHeap).headed entry)) input.program
-        (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-          (MpzGhost.withMalloc entry entryHeap).headed)
+        (base (MpzGhost.withMalloc entry entryHeap).headed)
         projectionIds declarations inits members
         (plan.statics input.programCertificate.surfaceUnit.items names).pointers [] units)
     {ownMembers : List Closing.Input} {ownPointers : List (Name × Clight.Ident)}
@@ -238,11 +247,12 @@ theorem AfterCells.FromTie.staticFilledRuns {after : AfterCells} {need : RouteCo
     (runs : after.FromTie need input.program projectionIds own) :
     StaticFilledRuns base input.program input.programCertificate.surfaceUnit.items projectionIds
       plan names members units inits ownMembers ownPointers own after := by
-  obtain ⟨memory, allocation, ⟨initialized, world, outside, _⟩, placed, globals⟩ :=
-    input.cellStart sound (plan.codesAt_of_closureFree free _ noCode) reads apartChecked
+  refine ⟨within, fun digits => ?_⟩
+  obtain ⟨memory, allocation, same, ⟨initialized, world, outside, _⟩, placed, globals⟩ :=
+    input.cellStart digits sound (plan.codesAt_of_closureFree free _ noCode) reads apartChecked
   have caller := world.closureCallerReady (ids := projectionIds) fun source below inside =>
     (outside _ inside).2 source below rfl
-  refine ⟨within, memory, allocation, ⟨initialized, world, outside, rfl⟩,
+  refine ⟨memory, allocation, same, ⟨initialized, world, outside, rfl⟩,
     runs.filledRunsAt all distinct ?_ globals (fun _ below => world.persistent below)
       ⟨caller.1, caller.2.1, world.writerTie (input := input) initialized _ _ _⟩ (fun block inside => (outside block inside).1)
       (placed.mono fun _ => .inl) objects ?_ (ready _ _) within.2.2⟩

@@ -114,8 +114,7 @@ def joinCallsRefines (f ns declaration : Name) (inputE : Expr)
   let (natNodes, nodes) ← if unfit then pure ([], []) else if reads then
       (try JoinShaped.calleeNodes evaluation inputE namesNodupE untargeted
         catch error => do
-          trace[CertiLean.kernel] "certilean {f}: no call nodes after \
-            {error.toMessageData}"
+          stepFails (ns.str "contract calls of the join route") error
           pure ([], []))
     else
       inPhase "I (instantiation)" do JoinShaped.calleeNodes evaluation inputE namesNodupE untargeted

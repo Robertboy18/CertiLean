@@ -14,7 +14,7 @@ absolute checkout path and run the same script. The additional checks use a
 renamed copy of the patched JSON declarations so that CertiLean can import
 stock Lean in the same process. They compare behavior against stock Lean on
 131,092 inputs and try the eight goals with `certified_decide +fast`.
-Set `CHECK_CLIGHT=1` to attempt the separate compiler-backed proof.
+Set `CHECK_CLIGHT=1` to require the compiler-backed proof with `certified_decide (share := 0)`.
 
 ## Scope
 

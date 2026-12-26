@@ -1,6 +1,7 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
+import CertiLean.Contract.Exact.Scalar
 import CertiLean.Contract.MixHash
 import CertiLean.Contract.Platform
 import CertiLean.Simulation.Concrete.Call.Header
@@ -35,6 +36,62 @@ variable {program : CheckedProgram} {runtime : Runtime.Interface}
   {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
   {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
 
+/-- On every table of digits, the positive temporary in `lean_int_neg_succ_of_nat`
+advances the frontier exactly when `lean_nat_to_int (lean_nat_succ n)` needs an MPZ.
+When the successor is already an MPZ the conversion reuses it. -/
+theorem negativeFrontier_of_table (digits : DigitTable) (block : Block) (n : Nat) :
+    Contract.Number.negativeFrontier digits.ghost block (.negSucc n) =
+      if n + 1 < 2 ^ 31 then block else FrontendHelpers.positiveSucc block := by
+  unfold Contract.Number.negativeFrontier
+  by_cases small : n + 1 < 2 ^ 31
+  · rw [ite_eq_left small, ite_eq_right]
+    intro pair
+    exact pair.1 (by unfold IntSmall; omega)
+  · rw [ite_eq_right small, ite_eq_left]
+    exact ⟨by unfold IntSmall; omega, fun m _ =>
+      (Contract.digitsHeaded_satisfiable digits m).allocates⟩
+
+/-- Compose the build of the positive intermediate and the build of its negation.
+The result allocation is measured after projecting away the temporary's dead
+bytes. Releasing a temporary keeps the allocation frontier, and neither operation
+changes the older blocks. This covers both the scalar and heap branches. -/
+theorem negativeBuild_of_inline {digits : DigitTable} {m positive before out : Memory.State}
+    {n : Nat} {x result : Value}
+    (converted : Contract.IntArith.Builds digits.ghost m (↑(n + 1) : Int) x positive)
+    (kept : m.PreservesExistingBlocks before)
+    (released : before.nextBlock = positive.nextBlock)
+    (negated : Contract.IntArith.Builds digits.ghost before (- (↑(n + 1) : Int)) result out) :
+    Contract.Number.NegativeBuild digits.ghost m (.negSucc n) result out := by
+  refine ⟨before, kept, ?_, negated⟩
+  rw [released, negativeFrontier_of_table]
+  rcases converted with ⟨small, -, rfl⟩ | ⟨large, -, fresh, -⟩
+  · rw [ite_eq_left (by unfold IntSmall at small; omega)]
+  · rw [ite_eq_right (by unfold IntSmall at large; omega), fresh.nextBlock]
+
+/-- The result pointer of a large negative successor is the second new block.
+The first block held the positive intermediate and is dead on return. At the
+boundary the positive intermediate still needs a block but negation returns
+the tagged minimum integer, so the pointer conclusion starts at `2 ^ 31`. -/
+theorem negative_large {digits : DigitTable} {m out : Memory.State} {n : Nat}
+    {effect : Contract.Effect} {v : Value} (large : 2 ^ 31 ≤ n)
+    (made : Contract.Number.NegativeReturns digits.ghost m effect (.negSucc n) v out) :
+    v = .pointer (FrontendHelpers.positiveSucc m.nextBlock) Offset.zero := by
+  have result {start : Memory.State} (same : start.nextBlock = m.nextBlock)
+      (built : Contract.Number.NegativeBuild digits.ghost start (.negSucc n) v out) :
+      v = .pointer (FrontendHelpers.positiveSucc m.nextBlock) Offset.zero := by
+    obtain ⟨before, -, frontier, value⟩ := built
+    rw [negativeFrontier_of_table, same, ite_eq_right (by omega)] at frontier
+    rcases value with ⟨small, -⟩ | ⟨-, eqn, -⟩
+    · unfold IntSmall at small
+      omega
+    · rw [eqn, frontier]
+  cases effect with
+  | retained => exact False.elim made
+  | built => exact result (start := m) rfl made
+  | consumed =>
+    obtain ⟨_, released, built⟩ := made
+    exact result released.nextBlock_eq built
+
 /-- The negative successor consumes its argument. An immediate requires
 no release. A heap input runs the RC transition before the result allocation. -/
 theorem negSuccRun (invariant : NatExternal.CallInvariant projectionIds ghost entry good)
@@ -48,11 +105,11 @@ theorem negSuccRun (invariant : NatExternal.CallInvariant projectionIds ghost en
   let i := Int.negSucc n
   have inputs : negative.Domain () ghost memory targets i ∧
       (negativeEffect targets).Ready memory ∧
-      ∀ ⦃rv m⦄, Contract.IntArith.Returns ghost memory (negativeEffect targets) i rv m →
+      ∀ ⦃rv m⦄, Contract.Number.NegativeReturns ghost memory (negativeEffect targets) i rv m →
         ∃ dropped, AllocationStateRelation projectionIds reserved allocation kept dropped ∧
           good allocation kept dropped ∧
           memory.PreservesReservedBlocks reserved dropped ∧
-          Contract.IntArith.Builds ghost dropped i rv m := by
+          Contract.Number.NegativeBuild ghost dropped i rv m := by
     cases related with
     | cons head tail =>
       cases tail
@@ -75,8 +132,8 @@ theorem negSuccRun (invariant : NatExternal.CallInvariant projectionIds ghost en
   obtain ⟨domain, ready, effect⟩ := inputs
   obtain ⟨rv, m, external, returns⟩ := negative.call_returns includes admits
     (s := ()) (arguments := targets) domain ready
-  obtain ⟨dropped, rel, held, preserved, builds⟩ := effect returns
-  have preserve : dropped.PreservesExistingBlocks m := by
+  obtain ⟨dropped, rel, held, preserved, before, temporary, -, builds⟩ := effect returns
+  have preserve : before.PreservesExistingBlocks m := by
     rcases builds with ⟨-, -, rfl⟩ | ⟨-, -, allocated, -⟩
     · exact Memory.State.PreservesExistingBlocks.refl _
     · exact allocated.preservesExistingBlocks
@@ -87,7 +144,7 @@ theorem negSuccRun (invariant : NatExternal.CallInvariant projectionIds ghost en
     intro large
     rcases builds with ⟨small, -⟩ | ⟨-, rfl, allocated, -, -, count, writable⟩
     · exact absurd small large
-    · exact ⟨dropped.nextBlock, rfl, Nat.le_refl _, allocated.freshBlockValid, count, writable⟩
+    · exact ⟨before.nextBlock, rfl, temporary.frontierMonotone, allocated.freshBlockValid, count, writable⟩
   obtain ⟨finalAllocation, post⟩ := IntArithRun.intReturn
     (fun _ _ _ _ _ relation holds extension preserved =>
       invariant.keeps relation holds extension preserved)
@@ -96,7 +153,7 @@ theorem negSuccRun (invariant : NatExternal.CallInvariant projectionIds ghost en
       subst allocates
       exact invariant.grows relation holds extension laterNext preserved reading count writable)
     built typed rel held valid preserved
-    preserve builds.intOf fresh
+    (temporary.trans preserve) builds.intOf fresh
   exact ⟨_, rv, m, finalAllocation, external, post⟩
 
 /-- Both representations of a natural number and of an integer are read by the same ghost. The
@@ -140,17 +197,20 @@ theorem mixHashRun {w : HashWord}
   have words : Source.RowKind.words? [w.kind, w.kind] [w.scalar a, w.scalar b] =
       some (a, b, ()) := by cases w <;> rfl
   exact ⟨_, _, memory, allocation,
-    includes.call (.entry (List.mem_map_of_mem (HashWord.mem_all w)) rfl rfl
-      ⟨a, b, Header.argumentValues_of_words? words related, rfl, rfl⟩),
+    includes.exact (List.mem_map_of_mem (HashWord.mem_all w))
+      ⟨a, b, Header.argumentValues_of_words? words related, rfl, rfl⟩,
     .refl _, .refl _ _, relation, held, Header.scalarValue_related _ _ _, typed⟩
 
-/-- The LP64 word-size query preserves every world invariant. The representation
-of its unit argument forces the target to receive exactly the boxed zero. -/
-theorem platformBitsRun
-    (includes : ContractLayer.IncludesOf [Contract.platformBitsEntry] runtime ghost)
-    (step : NumberOp.platformBits.Step arguments state finalState result)
+/-- The ABI boundary of a heap-preserving query at unit. The representation of
+the result is the only part that differs between boxed constants and flags. -/
+private theorem unitRun {rows : List Contract.Entry} {row : Contract.Entry} [row.Exact]
+    (includes : ContractLayer.IncludesOf rows runtime ghost) (member : row ∈ rows)
+    {answer : CertiLean.Runtime.Value} {word : Value}
+    (call : ∀ m, row.rule ghost [.long (taggedWord 0)] m word m)
+    (rep : ∀ w : BlockAllocation, w.ValueRelation answer word)
+    (step : arguments = [.tagged 0] ∧ finalState = state ∧ result = answer)
     (typed : resultTyped result) :
-    ExternalCallRunAt good program runtime projectionIds Contract.platformBitsEntry.external
+    ExternalCallRunAt good program runtime projectionIds row.external
       parameterTypes resultTyped arguments state finalState result := by
   obtain ⟨rfl, rfl, rfl⟩ := step
   intro reserved allocation memory targets relation held _ related _
@@ -160,8 +220,20 @@ theorem platformBitsRun
     change EmbeddedValueRelation allocation.embedding (.tagged 0) _ at head
     cases head.1
     exact ⟨_, _, memory, allocation,
-      includes.call (.entry List.mem_cons_self rfl rfl (Contract.platformBits_model memory)),
-      .refl _, .refl _ _, relation, held, ⟨.tagged _ (by decide), trivial⟩, typed⟩
+      includes.exact member (call memory), .refl _, .refl _ _,
+      relation, held, rep allocation, typed⟩
+
+/-- The LP64 word-size query preserves every world invariant. The representation
+of its unit argument forces the target to receive exactly the boxed zero. -/
+theorem platformBitsRun
+    (includes : ContractLayer.IncludesOf [Contract.platformBitsEntry] runtime ghost)
+    (step : NumberOp.platformBits.Step arguments state finalState result)
+    (typed : resultTyped result) :
+    ExternalCallRunAt good program runtime projectionIds Contract.platformBitsEntry.external
+      parameterTypes resultTyped arguments state finalState result :=
+  unitRun includes List.mem_cons_self (answer := .tagged (RuntimeLimits.lean64.wordBytes * 8))
+    (word := .long (taggedWord (RuntimeLimits.lean64.wordBytes * 8)))
+    Contract.platformBits_model (fun _ => ⟨.tagged _ (by decide), trivial⟩) step typed
 
 /-- A platform query refines its byte result in every world. The tagged unit
 argument forces the same boxed zero at the C boundary. -/
@@ -171,18 +243,30 @@ theorem platformFlagRun {q : Source.Model.PlatformFlag}
     (step : (NumberOp.platformFlag q).Step arguments state finalState result)
     (typed : resultTyped result) :
     ExternalCallRunAt good program runtime projectionIds (Contract.Flag.entry q).external
-      parameterTypes resultTyped arguments state finalState result := by
-  obtain ⟨rfl, rfl, rfl⟩ := step
-  intro reserved allocation memory targets relation held _ related _
-  cases related with
-  | cons head tail =>
-    cases tail
-    change EmbeddedValueRelation allocation.embedding (.tagged 0) _ at head
-    cases head.1
-    have call := Contract.Flag.model_call q memory
-    exact ⟨_, _, memory, allocation,
-      includes.call (.entry (List.mem_map_of_mem q.mem_all) rfl rfl call),
-      .refl _, .refl _ _, relation, held, call.2.1.symm ▸
-        Header.scalarValue_related allocation .uint8 q.value.toUInt8, typed⟩
+      parameterTypes resultTyped arguments state finalState result :=
+  unitRun includes (List.mem_map_of_mem q.mem_all)
+    (answer := .scalar (.uint8 q.value.toUInt8)) (word := .int q.value.toUInt8.toUInt32)
+    (fun m => by
+      have h := Contract.Flag.model_call q m
+      exact ⟨h.1, rfl, h.2.2⟩)
+    (fun w => Header.scalarValue_related w .uint8 q.value.toUInt8) step typed
+
+/-- The constant wrappers proved in `Inline.Constant.refines` have exactly these
+result representations when called as externs from initializers. -/
+theorem constantRun {q : Inline.Constant}
+    (includes : ContractLayer.IncludesOf (Inline.Constant.all.map Contract.BuildNumber.entry)
+      runtime ghost)
+    (step : (NumberOp.constant q).Step arguments state finalState result)
+    (typed : resultTyped result) :
+    ExternalCallRunAt good program runtime projectionIds (Contract.BuildNumber.entry q).external
+      parameterTypes resultTyped arguments state finalState result :=
+  unitRun includes (List.mem_map_of_mem q.mem_all) (answer := q.result)
+    (word := Contract.BuildNumber.result q) (Contract.BuildNumber.model q ghost)
+    (by
+      intro w
+      cases q
+      all_goals first
+        | exact ⟨.tagged _ (by decide), trivial⟩
+        | exact ⟨.uint8 _, trivial⟩) step typed
 
 end CertiLean.Tactic.Header.NumberExternal

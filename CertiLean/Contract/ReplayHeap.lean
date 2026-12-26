@@ -177,8 +177,8 @@ private def intOf : Option Value → UInt32
   | some (.int word) => word
   | _ => 0
 
-/-- `SizedBlock` is decided by reading its words: the capacity, the size word and, of a scalar
-array, the size of an element. -/
+/-- `SizedBlock` is decided by reading its words: the capacity, the size word, of a scalar array the
+size of an element, and of an external object its class. -/
 instance (kind : SpecialTag) (m : Memory.State) (b : Block) : Decidable (SizedBlock kind m b) :=
   let capacity := longOf (m.load .int64 b 16)
   let other := intOf (Memory.dereferenceLocation ProjectionHeaderClight.signedIntType m b
@@ -202,13 +202,18 @@ instance (kind : SpecialTag) (m : Memory.State) (b : Block) : Decidable (SizedBl
       ⟨fun words => ⟨_, _, words⟩, fun ⟨_, _, field, words⟩ => by
         unfold Memory.dereference at field
         simp only [other, capacity, field, words.1, intOf, longOf, words.2, and_self]⟩
-  | .closure | .structArray | .mpz | .thunk | .task | .ref | .promise | .external | .reserved =>
-      isTrue trivial
+  | .external =>
+    let cls := ((m.load .int64 b 8).map classOf).getD 0
+    decidable_of_iff
+      (CertiLean.Runtime.PlainClass cls ∧ m.load .int64 b 8 = some (classWord cls))
+      ⟨fun words => ⟨_, words⟩, fun ⟨_, plain, word⟩ => by
+        simp only [cls, word, Option.map_some, Option.getD_some, classOf_classWord, plain, and_self]⟩
+  | .closure | .structArray | .mpz | .thunk | .task | .ref | .promise | .reserved => isTrue trivial
 
 /-- Follow the runtime deletion worklist, including children of different kinds. Each
 successful branch constructs the corresponding dispatcher proof on the actual memory. A string, an
 array and a scalar array are freed only when the size that the C computes from the capacity is the
-size of the block (`SizedBlock`). -/
+size of the block, and an external object only when its class is plain (`SizedBlock`). -/
 def cascade : Nat → (m : Memory.State) → (todo : List Block) →
     Option { m' // Cascade m todo m' }
   | _, m, [] => some ⟨m, .done⟩
@@ -253,8 +258,13 @@ def cascade : Nat → (m : Memory.State) → (todo : List Block) →
         else none
       else if h : tag = SpecialTag.encode .scalarArray then
         if sized : SizedBlock .scalarArray m b then
-          return ⟨last, .scalar (.intro (.inr rfl) (headerField?_sound (h ▸ read)) sized freed)
-            rest⟩
+          return ⟨last, .scalar (.intro (.inr (.inl rfl)) (headerField?_sound (h ▸ read)) sized
+            freed) rest⟩
+        else none
+      else if h : tag = SpecialTag.encode .external then
+        if sized : SizedBlock .external m b then
+          return ⟨last, .scalar (.intro (.inr (.inr rfl)) (headerField?_sound (h ▸ read)) sized
+            freed) rest⟩
         else none
       else none
 

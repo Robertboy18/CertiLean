@@ -34,6 +34,8 @@ for a set of internal functions closed under calls (`ClightSemantics.CallsClosed
   `clightSystem_projection`;
 * `externalCallsClosed_of_definitions`: `ExternalCallsClosed` at `clightModel program runtime`
   from the function table of the program;
+* `callsInto_of_resolved`, `callsInto_of_names`: the general forms, for any set of called functions in
+  the place of the external ones (`ClightSemantics.CallsInto`);
 * `externalCallsClosed_of_names`: the same for the internal functions named by a list `names`
   (`NamedFunctions`) with the callee predicate `namedCallee`, from the Boolean check
   `namesClosedCheck`, which the kernel evaluates, with the Boolean type equality `typeBeq`
@@ -264,13 +266,16 @@ theorem totalCorrect_of_externalCallsClosed {A B : Type} {program : CheckedProgr
   totalCorrect_of_externalCallsClosed_values closed functional hfunction stop
     (fun _ _ _ h => h) h
 
-/-- A direct callee can resolve only through a global of the same name when it is
-absent from every frame. Thus a call on an unreachable branch need not have a
-declaration. This proves closure of actual calls only. Termination still requires
-an independent execution witness. -/
-theorem externalCallsClosed_of_resolved {program : CheckedProgram}
+/-- **Closure under calls from the names of the callees.** The functions of `S` call only each other
+and the functions of `T` (`ClightSemantics.CallsInto`) in `clightModel program runtime` with the Clight1
+entry, when each expression that satisfies `callee` is a variable that no frame of `S` binds and that
+the program, if it defines it, defines as such a function. A direct callee can resolve only through a
+global of the same name when it is absent from every frame. Thus a call on an unreachable branch need
+not have a declaration. This proves closure of actual calls only. Termination still requires an
+independent execution witness. -/
+theorem callsInto_of_resolved {program : CheckedProgram}
     {runtime : Concrete.Runtime.Interface} {S : Clight.Function → Prop}
-    {E : Clight.ExternalFunction → Prop} {callee : Clight.Expr → Bool}
+    {T : Clight.Fundef → Prop} {callee : Clight.Expr → Bool}
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (body : ∀ {function : Clight.Function}, S function →
       function.body.callsWithin callee = true)
@@ -281,11 +286,9 @@ theorem externalCallsClosed_of_resolved {program : CheckedProgram}
         (identifier ∈ program.input.definitions.map Prod.fst → ∃ fundef,
           type = ClightSemantics.fundefType fundef ∧
           (identifier, .function fundef) ∈ program.input.definitions ∧
-          ((∃ function', fundef = .internal function' ∧ S function') ∨
-            ∃ external argumentTypes resultType convention,
-              fundef = .external external argumentTypes resultType convention ∧ E external))) :
-    ClightSemantics.ExternalCallsClosed (clightModel program runtime)
-      (Clight1FunctionEntry program runtime) S E callee where
+          ((∃ function', fundef = .internal function' ∧ S function') ∨ T fundef))) :
+    ClightSemantics.CallsInto (clightModel program runtime)
+      (Clight1FunctionEntry program runtime) S T callee where
   body := body
   resolves := by
     intro function locals temps memory expression value found hS hlocals hcallee heval hfind
@@ -309,6 +312,27 @@ theorem externalCallsClosed_of_resolved {program : CheckedProgram}
         cases Option.some.inj (hfind.symm.trans
           ((laws.findFunctionAtZero _).trans resolution.functionPointer))
         exact kind
+
+/-- `callsInto_of_resolved` for the external functions of `E`. -/
+theorem externalCallsClosed_of_resolved {program : CheckedProgram}
+    {runtime : Concrete.Runtime.Interface} {S : Clight.Function → Prop}
+    {E : Clight.ExternalFunction → Prop} {callee : Clight.Expr → Bool}
+    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
+    (body : ∀ {function : Clight.Function}, S function →
+      function.body.callsWithin callee = true)
+    (direct : ∀ {expression : Clight.Expr}, callee expression = true →
+      ∃ identifier type, expression = .variable identifier type ∧
+        (∀ {function : Clight.Function}, S function →
+          identifier ∉ (function.parameters ++ function.variables).map Prod.fst) ∧
+        (identifier ∈ program.input.definitions.map Prod.fst → ∃ fundef,
+          type = ClightSemantics.fundefType fundef ∧
+          (identifier, .function fundef) ∈ program.input.definitions ∧
+          ((∃ function', fundef = .internal function' ∧ S function') ∨
+            ∃ external argumentTypes resultType convention,
+              fundef = .external external argumentTypes resultType convention ∧ E external))) :
+    ClightSemantics.ExternalCallsClosed (clightModel program runtime)
+      (Clight1FunctionEntry program runtime) S E callee :=
+  (callsInto_of_resolved namesNodup body direct).externalCallsClosed
 
 /-- **Closure under internal and external calls from the function table.** In
 `clightModel program runtime` with the Clight1 entry, `S` is closed under calls into itself and
@@ -382,22 +406,19 @@ def namesClosedCheck (program : CheckedProgram) (externals names : List String) 
             (LP64ClightContext.sourceIdentifier callee)
     | _ => false
 
-/-- **`ExternalCallsClosed` from named definitions.** If `namesClosedCheck program externals names`
-holds and every name of `externals` defines an external function of `E`, the internal functions
-named by `names` are closed under calls into themselves and into `E` with the callee predicate
-`namedCallee program (externals ++ names)` (`externalCallsClosed_of_definitions`): the
-`ExternalCallsClosed` premise of total correctness. -/
-theorem externalCallsClosed_of_names {program : CheckedProgram}
-    {runtime : Concrete.Runtime.Interface} {E : Clight.ExternalFunction → Prop}
+/-- **`CallsInto` from named definitions.** If `namesClosedCheck program externals names` holds and
+every name of `externals` that the program defines is a function of `T`, the internal functions named
+by `names` call only each other and the functions of `T`, with the callee predicate
+`namedCallee program (externals ++ names)` (`callsInto_of_resolved`). -/
+theorem callsInto_of_names {program : CheckedProgram}
+    {runtime : Concrete.Runtime.Interface} {T : Clight.Fundef → Prop}
     {externals names : List String}
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (check : namesClosedCheck program externals names = true)
     (external : ∀ name ∈ externals, ∀ {fundef : Clight.Fundef},
-      namedFundef program name = some fundef →
-        ∃ function argumentTypes resultType convention,
-          fundef = .external function argumentTypes resultType convention ∧ E function) :
-    ClightSemantics.ExternalCallsClosed (clightModel program runtime)
-      (Clight1FunctionEntry program runtime) (NamedFunctions program names) E
+      namedFundef program name = some fundef → T fundef) :
+    ClightSemantics.CallsInto (clightModel program runtime)
+      (Clight1FunctionEntry program runtime) (NamedFunctions program names) T
       (namedCallee program (externals ++ names)) := by
   have check := List.all_eq_true.mp check
   have internal : ∀ {function}, NamedFunctions program names function →
@@ -415,7 +436,7 @@ theorem externalCallsClosed_of_names {program : CheckedProgram}
     have := h.2 callee hcallee
     rw [hc] at this
     cases this
-  refine externalCallsClosed_of_definitions namesNodup (fun h => (internal h).1) ?_
+  refine callsInto_of_resolved namesNodup (fun h => (internal h).1) ?_
   intro expression h
   cases expression with
   | «variable» identifier type =>
@@ -425,8 +446,8 @@ theorem externalCallsClosed_of_names {program : CheckedProgram}
     split at htype
     · rename_i fundef hfundef
       cases eq_of_typeBeq htype
-      refine ⟨_, fundef, rfl, EndToEnd.mem_of_lookup (lookup_of_namedFundef hfundef), ?_,
-        fun hS => (internal hS).2 name member⟩
+      refine ⟨_, _, rfl, fun hS => (internal hS).2 name member, fun _ =>
+        ⟨fundef, rfl, EndToEnd.mem_of_lookup (lookup_of_namedFundef hfundef), ?_⟩⟩
       rcases List.mem_append.mp member with member | member
       · exact .inr (external name member hfundef)
       · have h := check name member
@@ -438,5 +459,24 @@ theorem externalCallsClosed_of_names {program : CheckedProgram}
         · cases h
     · cases htype
   | _ => cases h
+
+/-- **`ExternalCallsClosed` from named definitions.** If `namesClosedCheck program externals names`
+holds and every name of `externals` defines an external function of `E`, the internal functions
+named by `names` are closed under calls into themselves and into `E` with the callee predicate
+`namedCallee program (externals ++ names)` (`callsInto_of_names`): the `ExternalCallsClosed` premise
+of total correctness. -/
+theorem externalCallsClosed_of_names {program : CheckedProgram}
+    {runtime : Concrete.Runtime.Interface} {E : Clight.ExternalFunction → Prop}
+    {externals names : List String}
+    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
+    (check : namesClosedCheck program externals names = true)
+    (external : ∀ name ∈ externals, ∀ {fundef : Clight.Fundef},
+      namedFundef program name = some fundef →
+        ∃ function argumentTypes resultType convention,
+          fundef = .external function argumentTypes resultType convention ∧ E function) :
+    ClightSemantics.ExternalCallsClosed (clightModel program runtime)
+      (Clight1FunctionEntry program runtime) (NamedFunctions program names) E
+      (namedCallee program (externals ++ names)) :=
+  (callsInto_of_names namesNodup check external).externalCallsClosed
 
 end CertiLean.Source.Claim

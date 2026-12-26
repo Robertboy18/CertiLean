@@ -24,9 +24,9 @@ it, and what their calls return:
 * `New`: the result of a call, a pointer to an object in a block that the caller does not have.
 
 The allocators are functions of the runtime library without a body in the header. The theorems are
-over their contracts, `Contract.allocObjectEntry` and `Contract.allocSmallObjectEntry`, for every
-value `left` of the bytes that an allocator does not write: the header of the new object does not
-depend on them (`headerWord_allocated`). `allocSmall_returned` is about the sizes up to 1024, so not
+over their contracts, `Contract.allocObjectEntry` and `Contract.allocSmallObjectEntry`, which leave
+open the bytes that an allocator does not write: the header of the new object does not depend on
+them (`headerWord_allocated`). `allocSmall_returned` is about the sizes up to 1024, so not
 about the branch that calls `mi_malloc`. CompCert does not define `__GNUC__`, so the checked
 operations are those of the `#else` branches.
 -/
@@ -713,20 +713,18 @@ theorem _root_.CertiLean.Runtime.Header.Inline.Updates.returns {function : Cligh
   have ⟨final, kept, _, run⟩ := reads.run memory (.refl _)
   ⟨final, kept, run⟩
 
-/-- The functions that compute the size of an object and allocate it. The declaration of the
-allocator does not depend on what an allocation finds in the memory. -/
+/-- The functions that compute the size of an object and allocate it. -/
 def allocating : List (Clight.Ident × Clight.GlobDef) :=
   [defined "lean_usize_mul_checked" mulChecked, defined "lean_usize_add_checked" addChecked,
-    coldFunction (Contract.allocObjectEntry fun _ _ => 0)]
+    coldFunction Contract.allocObjectEntry]
 
 /-- **The calls of an allocation** (`Made.allocation`) with `width * capacity` bytes after the 24 of
 the structure, when the size is below `2 ^ 64`: they leave a new block with room for the object in
 the temporary `_t'3`, whose field `m_cs_sz` is 0. -/
 theorem ObjectBody.Made.allocation_runs {made : Made} {ghost : MpzGhost}
-    {left : Memory.State → Nat → UInt32}
     (nodup : (program.input.definitions.map Prod.fst).Nodup)
     (defines : allocating ⊆ program.input.definitions)
-    (contracts : ContractLayer.IncludesOf [Contract.allocObjectEntry left] runtime ghost)
+    (contracts : ContractLayer.IncludesOf [Contract.allocObjectEntry] runtime ghost)
     (structure_size : Concrete.sizeOf program.composites made.type = 24)
     {function : Clight.Function} {locals : LocalEnvironment (clightModel program runtime)}
     {owned : Block → Prop} {Q : Memory.State → Value → Prop} {var : Reader}
@@ -765,7 +763,7 @@ theorem ObjectBody.Made.allocation_runs {made : Made} {ghost : MpzGhost}
     (runtime := runtime) (memory := first) (a := 24) (b := UInt64.ofNat n * UInt64.ofNat capacity)
     (by rw [product]; exact fits)).returns
   rw [total] at adds
-  obtain ⟨after, taken, kept, room, word⟩ := Contract.allocObject_exists left ghost second
+  obtain ⟨after, called, kept, room, _, word⟩ := Contract.allocObject_returns contracts second
     (size := 24 + n * capacity) (by omega) fits
   have frontier := (firstKept.trans secondKept).frontierMonotone
   have sized {temps : TempEnvironment (clightModel program runtime)} :
@@ -783,8 +781,7 @@ theorem ObjectBody.Made.allocation_runs {made : Made} {ghost : MpzGhost}
     .external ⟨nodup, defines (.tail _ (.tail _ (.head _))),
         absent _ (.tail _ (.tail _ (.head _)))⟩
       ((HasValues.cons (.temporary temporary_self) (fun _ => rfl) .nil) second
-        (empty_preserved _)) (kept.outside _)
-      (contracts.call (.entry (List.mem_singleton_self _) rfl rfl taken)) <|
+        (empty_preserved _)) (kept.outside _) called <|
     rest (fun valid => by unfold Memory.State.validBlock at valid; omega) room word
       temporary_self
 
@@ -811,8 +808,7 @@ theorem ObjectBody.Made.ready_of_in {made : Made} {code : Code} (within : code.I
 /-- **`lean_alloc_array`** returns a new array object with one owner, the size and the capacity. -/
 theorem allocArray_returned (ready : Made.array.Ready program)
     (defines : allocating ⊆ program.input.definitions) {ghost : MpzGhost}
-    {left : Memory.State → Nat → UInt32}
-    (contracts : ContractLayer.IncludesOf [Contract.allocObjectEntry left] runtime ghost)
+    (contracts : ContractLayer.IncludesOf [Contract.allocObjectEntry] runtime ghost)
     (structure_size : Concrete.sizeOf program.composites Made.array.type = 24) {n capacity : Nat}
     (fits : 24 + 8 * capacity < 2 ^ 64) :
     Returned program runtime allocArray [.long (UInt64.ofNat n), .long (UInt64.ofNat capacity)]
@@ -837,8 +833,7 @@ theorem allocArray_returned (ready : Made.array.Ready program)
 elements, below `2 ^ 7`, the size and the capacity. -/
 theorem allocScalars_returned (ready : Made.scalars.Ready program)
     (defines : allocating ⊆ program.input.definitions) {ghost : MpzGhost}
-    {left : Memory.State → Nat → UInt32}
-    (contracts : ContractLayer.IncludesOf [Contract.allocObjectEntry left] runtime ghost)
+    (contracts : ContractLayer.IncludesOf [Contract.allocObjectEntry] runtime ghost)
     (structure_size : Concrete.sizeOf program.composites Made.scalars.type = 24)
     {width n capacity : Nat} (narrow : width < 128) (few : capacity < 2 ^ 64)
     (fits : 24 + width * capacity < 2 ^ 64) :
@@ -987,10 +982,9 @@ rounded up to a multiple of 8, which is the field `m_cs_sz` of the header. The o
 word are those of some word that was there. -/
 theorem allocSmall_returned (nodup : (program.input.definitions.map Prod.fst).Nodup)
     (aligns : defined "lean_align" align ∈ program.input.definitions)
-    {left : Memory.State → Nat → UInt32}
-    (allocates : coldFunction (Contract.allocSmallObjectEntry left) ∈ program.input.definitions)
+    (allocates : coldFunction Contract.allocSmallObjectEntry ∈ program.input.definitions)
     {ghost : MpzGhost}
-    (contracts : ContractLayer.IncludesOf [Contract.allocSmallObjectEntry left] runtime ghost)
+    (contracts : ContractLayer.IncludesOf [Contract.allocSmallObjectEntry] runtime ghost)
     {n : Nat} (positive : 0 < n) (few : n ≤ 1024) :
     Returned program runtime allocSmall [.int (UInt32.ofNat n)] memory fun final v =>
       ∃ block : Block, v = .pointer block Offset.zero ∧ ¬ memory.validBlock block ∧
@@ -1038,8 +1032,8 @@ theorem allocSmall_returned (nodup : (program.input.definitions.map Prod.fst).No
       (kept.outside _) rounds <| .next <|
     .assign (.head _) (.int _ _ _) temporary_self (narrowed _)
       fun _ assigned lookup assignment => ?_
-  obtain ⟨after, taken, keptNew, room, word⟩ :=
-    Contract.allocSmallObject_exists left ghost assigned large bounded multiple
+  obtain ⟨after, called, keptNew, room, _, word⟩ :=
+    Contract.allocSmallObject_returns contracts assigned large bounded multiple
   have frontier : bodyMemory.nextBlock.toNat ≤ assigned.nextBlock.toNat := by
     rw [Memory.nextBlock_assignLocation assignment]
     exact kept.frontierMonotone
@@ -1055,9 +1049,8 @@ theorem allocSmall_returned (nodup : (program.input.definitions.map Prod.fst).No
     .sequence <| .sequence <| .next <|
     .external ⟨nodup, allocates, by decide +kernel⟩
       ((HasValues.cons (.assigned (by decide +kernel)) (fun _ => rfl) .nil) assigned
-        (empty_preserved _)) (keptNew.outside _)
-      (contracts.call (.entry (List.mem_singleton_self _) rfl rfl taken)) <| .next <|
-    .return temporary_self rfl fun final leaves =>
+        (empty_preserved _)) (keptNew.outside _) called <|
+    .next <| .return temporary_self rfl fun final leaves =>
       have agrees := leaves.agrees _ (.inr new)
       ⟨_, rfl, fun valid => new (entered.validBlock valid), room.agrees agrees (by
         unfold Memory.State.validBlock
@@ -1067,11 +1060,10 @@ theorem allocSmall_returned (nodup : (program.input.definitions.map Prod.fst).No
 /-- **`lean_thunk_pure`** returns a new thunk object with one owner that has the value. -/
 theorem thunkPure_returned (ready : Made.thunk.Ready program)
     (aligns : defined "lean_align" align ∈ program.input.definitions)
-    {left : Memory.State → Nat → UInt32}
-    (allocates : coldFunction (Contract.allocSmallObjectEntry left) ∈ program.input.definitions)
+    (allocates : coldFunction Contract.allocSmallObjectEntry ∈ program.input.definitions)
     (smalls : defined "lean_alloc_small_object" allocSmall ∈ program.input.definitions)
     {ghost : MpzGhost}
-    (contracts : ContractLayer.IncludesOf [Contract.allocSmallObjectEntry left] runtime ghost)
+    (contracts : ContractLayer.IncludesOf [Contract.allocSmallObjectEntry] runtime ghost)
     (structure_size : Concrete.sizeOf program.composites Made.thunk.type = 24) {v : Value}
     (canonical : Scalar.CanonicalFor object v) :
     Returned program runtime thunkPure [v] memory

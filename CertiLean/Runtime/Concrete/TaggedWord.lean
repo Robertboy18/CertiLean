@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Value
+module
+public import CertiLean.CompCert.V318.Concrete.Value
+
+@[expose] public section
 
 /-!
 # The LP64 tagged word of `lean_box`
@@ -12,7 +15,8 @@ import CertiLean.CompCert.V318.Concrete.Value
 Lean 4.37's `lean.h` defines `lean_box(n)` as `(lean_object*)(((size_t)(n) << 1) | 1)`. This
 module defines the 64-bit words of that computation:
 
-* `taggedWord payload`: the word `2 * payload + 1` modulo `2 ^ 64`;
+* `taggedWord payload`: the word `2 * payload + 1` modulo `2 ^ 64`, which is odd
+  (`taggedWord_mod_two`);
 * `boxShiftedWord` and `boxTaggedWord`: the shift left by one and the bitwise or with one in the
   word operations of the CompCert model (`FixedWidth.shiftLeft`, `FixedWord.bitOr`);
 * `Clight1Literal.widenedUInt32`: the unsigned extension of a 32-bit word to 64 bits, the
@@ -28,6 +32,11 @@ namespace CertiLean.CompCert.V318.Concrete.Runtime
 /-- LP64 word produced by `lean_box payload`. -/
 def taggedWord (payload : Nat) : UInt64 :=
   UInt64.ofNat (2 * payload + 1)
+
+/-- A tagged word is odd. -/
+theorem taggedWord_mod_two (payload : Nat) : taggedWord payload % 2 = 1 := by
+  apply UInt64.toNat_inj.mp
+  simp [taggedWord, UInt64.toNat_mod, UInt64.toNat_ofNat]
 
 /-- 64-bit word produced by the shift in `lean_box`. -/
 def boxShiftedWord (argument : UInt64) : UInt64 :=

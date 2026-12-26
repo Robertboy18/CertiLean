@@ -50,20 +50,24 @@ def addMemberReady (hooks : Hooks) (module : Context) (inline papLine : Bool) (j
   let (route, heartbeats) ← try
       pure (``Closing.Input.LineCalleeReady,
         ← addLineReady hooks module name readyName inputE)
-    catch _ => try
+    catch error => try
+        stepFails readyName error
         pure (``Closing.Input.CalleeReady, ← checked ``Closing.Input.CalleeReady
           ``Closing.Input.of_calleeCheck_of_evaluation_eq
           s!"The body of `{name}`, a member of the module of `{module.f}`, is ready for the \
             validator route (`Closing.Input.CalleeReady`), from the kernel's reduction of \
             `Closing.Input.calleeCheck` to `true`.")
-      catch _ => try
+      catch error => try
+          stepFails readyName error
           unless papLine do throwError "no line route after partial applications"
           pure (``Closing.Input.PapLineCalleeReady, ← checked ``Closing.Input.PapLineCalleeReady
             ``Closing.Input.of_papLineCalleeCheck_of_evaluation_eq
             s!"The body of `{name}`, a member of the module of `{module.f}`, is ready for the \
               line route after partial applications (`Closing.Input.PapLineCalleeReady`), from \
               the kernel's reduction of `Closing.Input.papLineCalleeCheck` to `true`.")
-        catch _ => throwError "the member {name} is of neither the line nor the validator route"
+        catch error =>
+          stepFails readyName error
+          throwError "the member {name} is of neither the line nor the validator route"
   let member : Member :=
     { name, input := inputE, ready := mkConst readyName, bodyReady := calleeNs ++ `body_ready }
   return (member, route, heartbeats)

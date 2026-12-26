@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.CompCert.V318.Concrete.Model
+import CertiLean.Runtime.Concrete.Digits
 import CertiLean.Runtime.Concrete.TaggedWord
 import CertiLean.Runtime.Header.Value
 import CertiLean.Runtime.Literal
@@ -462,6 +463,18 @@ theorem ValueRelation.target_unique
     left = right := by
   cases leftRelation <;> cases rightRelation <;> rfl
 
+/-- The word of an object value is not null: it is a pointer or an odd number. -/
+theorem ValueRelation.ne_null {blocks : SourceAddress → Block} {value : SourceValue} {word : Value}
+    (related : ValueRelation blocks value word) (object : value.IsObject) : word ≠ .long 0 := by
+  cases related with
+  | tagged payload =>
+      intro null
+      have odd := taggedWord_mod_two payload
+      rw [Value.long.inj null] at odd
+      exact absurd odd (by decide)
+  | heap => exact nofun
+  | _ => exact object.elim
+
 /--
 The generic scalar-case relation specializes to the concrete LP64
 world relation. The 32-bit `usize` branch is impossible for this backend.
@@ -723,7 +736,8 @@ end CertiLean.CompCert.V318.Concrete.Runtime
 ## World indices for the direct generated-C refinement
 
 A world records the current abstract heap frontier, the current CompCert block
-frontier, and the finite embedding of every allocated abstract address.
+frontier, the finite embedding of every allocated abstract address, and a table
+that says which big number has its digits at a block.
 World extension preserves all old address images while permitting target-only
 or paired source/target allocation.
 -/
@@ -732,15 +746,21 @@ namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 open CertiLean.CompCert.V318
 
-/-- Finite allocation world carried by the generated-C simulation. -/
+/-- Finite allocation world carried by the generated-C simulation.
+
+`digits` is the table of digits of the execution (`DigitTable`): the runtime keeps the digits of a big number outside
+the memory of the model. The contracts of a run read the table of its entry world (`MpzGhost.withMalloc`), so a claim
+for every entry world holds for every table. No relation between a heap and a memory reads it
+(`BlockAllocation.withDigits`). -/
 structure BlockAllocation where
   sourceNext : SourceAddress
   targetNext : Block
   embedding : BlockEmbedding sourceNext targetNext
+  digits : DigitTable
 
 namespace BlockAllocation
 
-/-- Later worlds preserve every address allocated in an earlier world. -/
+/-- Later worlds preserve every address allocated in an earlier world. Nothing is said about the tables of digits. -/
 def Extends
     (earlier later : BlockAllocation) :
     Prop :=
@@ -760,6 +780,11 @@ theorem Extends.trans
     first.Extends final :=
   BlockEmbedding.Extends.trans firstToMiddle middleToFinal
 
+/-- The same world with the table of digits `digits`. So one execution with one table can be followed through several
+calls: take its table for the world at each call. -/
+def withDigits (allocation : BlockAllocation) (digits : DigitTable) : BlockAllocation :=
+  { allocation with digits }
+
 /-- Advance only the concrete block frontier. -/
 def growTarget
     (allocation : BlockAllocation) :
@@ -767,6 +792,7 @@ def growTarget
   sourceNext := allocation.sourceNext
   targetNext := FrontendHelpers.positiveSucc allocation.targetNext
   embedding := allocation.embedding.growTarget
+  digits := allocation.digits
 
 /-- Increase the concrete frontier to an explicitly supplied later block. -/
 def weakenTarget
@@ -778,6 +804,7 @@ def weakenTarget
   sourceNext := allocation.sourceNext
   targetNext := largerTargetNext
   embedding := allocation.embedding.weakenTarget bound
+  digits := allocation.digits
 
 /-- Advance both frontiers and map the new source address to the fresh block. -/
 def extend
@@ -786,6 +813,7 @@ def extend
   sourceNext := allocation.sourceNext + 1
   targetNext := FrontendHelpers.positiveSucc allocation.targetNext
   embedding := allocation.embedding.extend
+  digits := allocation.digits
 
 /-- `growTarget` gives a world that extends the original one. -/
 theorem growTarget_extends

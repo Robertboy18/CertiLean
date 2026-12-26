@@ -3,6 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+import CertiLean.Contract.Exact.String
 import CertiLean.Contract.String.Byte
 import CertiLean.Contract.String.ByteSize
 import CertiLean.Contract.String.DecEq
@@ -427,8 +428,8 @@ theorem measureExternal_callRunAt [ObjectReading] {program : CheckedProgram}
   have objectValid := relation.sourceWellFormed.validObjects a o found
   rw [CertiLean.Runtime.HeapObject.Valid, payload] at objectValid
   obtain ⟨small, rfl⟩ := reads text encoded objectValid.2.2.2.2.2
-  exact ⟨_, _, memory, allocation, includes.call (.entry (List.mem_singleton_self _) rfl rfl
-    ⟨_, text, rfl, ObjectReading.object holds, small, rfl, rfl⟩),
+  exact ⟨_, _, memory, allocation, includes.exact (List.mem_singleton_self _)
+    ⟨_, text, rfl, ObjectReading.object holds, small, rfl, rfl⟩,
       BlockAllocation.Extends.refl allocation,
     Memory.State.PreservesReservedBlocks.refl _ _, relation, tie,
     ⟨.tagged _ (by rw [CertiLean.Runtime.smallNatBound_lean64]; exact small), trivial⟩, typed⟩
@@ -479,8 +480,8 @@ theorem decEqExternal_callRunAt [ObjectReading] {program : CheckedProgram}
       rfl
     · rw [ite_eq_right equal, ite_eq_right (mt same.mp equal)]
       rfl
-  refine ⟨_, _, memory, allocation, includes.call (.entry (List.mem_singleton_self _) rfl rfl
-    ⟨_, _, text, text', rfl, ObjectReading.object holds, ObjectReading.object holds', rfl, rfl⟩),
+  refine ⟨_, _, memory, allocation, includes.exact (List.mem_singleton_self _)
+    ⟨_, _, text, text', rfl, ObjectReading.object holds, ObjectReading.object holds', rfl, rfl⟩,
       BlockAllocation.Extends.refl allocation,
     Memory.State.PreservesReservedBlocks.refl _ _, relation, tie, ⟨?_, trivial⟩, typed⟩
   rw [value]
@@ -565,10 +566,10 @@ theorem memcmpExternal_callRunAt [ObjectReading] {program : CheckedProgram}
     strings tie b o' size' capacity' length' bytes' found' payload'
   obtain rfl : text' = text₂ :=
     CertiLean.Runtime.stringRuntimeBytes_inj.mp (encoded'.trans encoded₂.symm)
-  refine ⟨_, _, memory, allocation, includes.call (.entry (List.mem_singleton_self _) rfl rfl
+  refine ⟨_, _, memory, allocation, includes.exact (List.mem_singleton_self _)
     ⟨_, _, text, text', i, j, n, rfl, ObjectReading.object holds, ObjectReading.object holds',
       smallLeft, smallRight, smallLength, left,
-      right, rfl, rfl⟩), BlockAllocation.Extends.refl allocation,
+      right, rfl, rfl⟩, BlockAllocation.Extends.refl allocation,
     Memory.State.PreservesReservedBlocks.refl _ _, relation, tie, ⟨?_, trivial⟩, typed⟩
   rw [← codes, String.Slice.Pattern.Internal.memcmpStrCompare_eq_compare]
   exact .uint8 _
@@ -656,8 +657,8 @@ theorem stringReadExternal_callRunAt [ObjectReading] {program : CheckedProgram}
       (Contract.stringReadEntry symbol resultType read).external parameterTypes resultTyped
       [.heap a, .tagged n] state state result :=
   positionExternal_callRunAt strings found payload encoded (fun _ x holds =>
-    ⟨_, _, includes.call (.entry (List.mem_singleton_self _) rfl rfl
-      ⟨x, text, n, rfl, ObjectReading.object holds, small, reads, rfl⟩), related⟩) typed
+    ⟨_, _, includes.exact (List.mem_singleton_self _)
+      ⟨x, text, n, rfl, ObjectReading.object holds, small, reads, rfl⟩, related⟩) typed
 
 /-- **The external call step of a position operation on strings.** At every runtime that includes
 the contract `Contract.stringPositionEntry symbol op` of the C function `symbol` of a position

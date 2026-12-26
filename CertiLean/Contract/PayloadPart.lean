@@ -272,4 +272,24 @@ theorem ArraysWritable.routeKeeps (projectionIds : ProjectionHeaderClight.Identi
     (code : Name → Value) : RouteKeeps projectionIds code ArraysWritable :=
   PayloadPart.routeKeeps arrayWrites_reads projectionIds code
 
+/-! ## The references that can be written -/
+
+/-- The word `m_value` of a reference is writable at its block. Nothing is asked of an object of
+another kind. -/
+def RefWrites (payload : CertiLean.Runtime.Payload) (memory : Memory.State) (block : Block) : Prop :=
+  ∀ value, payload = .ref value → memory.validAccess .int64 block 8 .writable = true
+
+/-- The write permission of a reference has the conditions of a part, as that of an array. -/
+theorem refWrites_reads : PayloadReads RefWrites where
+  agrees := fun _ _ _ _ writes agreement value payload => by
+    rw [← agreement.validAccess]; exact writes value payload
+  count := fun _ _ _ _ _ writes stored value payload => by
+    rw [Memory.State.validAccess_store stored]; exact writes value payload
+  constructors := fun _ _ _ _ _ => nofun
+  closures := fun _ _ _ _ _ => nofun
+
+/-- **Every reference that has a count can be written.** -/
+abbrev RefsWritable : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop :=
+  PayloadPart RefWrites true
+
 end CertiLean.CompCert.V318.Concrete.Runtime

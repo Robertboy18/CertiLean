@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.RefCount.ReleaseReady
+module
+public import CertiLean.Runtime.RefCount.ReleaseReady
+
+@[expose] public section
 
 /-!
 # Keeping the fields of a constructor alive

@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Contract.Exact.String
 import CertiLean.Contract.String.Cold
 import CertiLean.Contract.Rows.Inline.ColdTests
 import CertiLean.Contract.Rows.Inline.Strings
@@ -250,9 +251,9 @@ theorem stringGetFast_reads (nodup : (program.input.definitions.map Prod.fst).No
           .cons (.temporary (ite_eq_left rfl)) (fun _ => rfl) <|
           .cons (held.byte _)
             (fun _ => congrArg (fun w => some (Value.int w)) (Contract.cast_uint8 _)) .nil)
-        (fun later kept => ⟨_, contracts.call (.entry (List.mem_singleton_self _) rfl rfl
+        (fun later kept => ⟨_, contracts.exact (List.mem_singleton_self _)
           ⟨block, text, n, c, before, rfl, @StringSize.stringRep_holds_preserved
-            ObjectReading.constant _ _ kept _ valid _ holds, many, decoded, rfl, rfl⟩)⟩) <|
+            ObjectReading.constant _ _ kept _ valid _ holds, many, decoded, rfl, rfl⟩⟩) <|
       .next <| .return (.temporary (ite_eq_left rfl)) fun _ => rfl
 
 /-- `idx + 1` of a size. -/
@@ -302,8 +303,8 @@ theorem stringNextFast_reads (nodup : (program.input.definitions.map Prod.fst).N
       .external ⟨nodup, cold, by decide +kernel⟩
         (.cons (held.position _) (fun _ => rfl) <| .cons (held.byte _)
           (fun _ => congrArg (fun w => some (Value.int w)) (Contract.cast_uint8 _)) .nil)
-        (fun _ _ => ⟨_, contracts.call (.entry (List.mem_singleton_self _) rfl rfl
-          (Contract.stringNextCold_rule fits))⟩) <|
+        (fun _ _ => ⟨_, contracts.exact (List.mem_singleton_self _)
+          (Contract.stringNextCold_rule fits)⟩) <|
       .next <| .return (.temporary (ite_eq_left rfl)) fun _ => rfl
 
 end ObjectBody

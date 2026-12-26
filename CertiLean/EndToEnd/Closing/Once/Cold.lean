@@ -44,8 +44,7 @@ warm:
   `LocatedRecursiveWith.onceColdReadLet` to a root frame without its slot and cell
   (`ScalarColdRead.located`, `ScalarColdRead.keptBlocks`).
   The once route of certify states it at the scalar once reads at the head of a body, with the
-  header links of the body (`f.certified.refines_cold`);
-  `Closing.Input.CalleeEntryReady.onceColdCallRefines` is its one-read instance with no link.
+  header links of the body (`f.certified.refines_cold`).
   Its call run is `Closing.Input.CalleeEntryReady.onceReadsCallRun`, at any runtime, any table of
   the caller worlds and any simulation of the reads.
 
@@ -468,7 +467,8 @@ theorem located
       let initTarget :=
         (Laws.globalEnvironment input.program (dispatcher input.program)
           rootMemory).resolveFunctionMemberWithoutLocals namesNodup
-          (input.lowered_function_mem read.initDefined)
+          (input.lowered_function_mem read.initDefined
+            (Program.isModuleInitializer_of_parameters_eq_nil (initRefines read head).1))
       have distinct := Global.ofProgram_symbolsDistinct input.program.input
       have restRelated :
           (OnceStatics.mk (reads.map entry) statics.value).ColdOrWarm input.program.input cells
@@ -494,7 +494,7 @@ theorem located
         facts.valueShape (valueTyped read head) read.surfaceEmission read.slotLowering
         facts.readName facts.notCurrent required callMode referenceMode parameters rfl rfl
         slotResolution cellResolution initResolution (loweredFunction ▸ facts.notLocal)
-        namesNodup (input.lowered_function_mem read.onceDefined)
+        namesNodup (input.lowered_function_mem read.onceDefined rfl)
         (lp64OnceIds_separated read.kind.onceName read.kind.onceColdName)
         (lp64OnceIds_stateOffset read.kind.onceName read.kind.onceColdName input.inlineClosure)
         ((valueTyped read head).mem_scalarColdPaths read.surfaceEmission) named coldMember
@@ -745,68 +745,13 @@ theorem CalleeEntryReady.onceColdReadsCallRefines (ready : input.CalleeEntryRead
         nextRecursive
 
 /--
-**The body of a declaration that reads a scalar once cell refines under its closed calls from a
-cold or warm cell (compiler IR → C refinement under the premises `OnceStatics.ColdOrWarm` of the caller world
-and `OnceInitRefines` of the initializer).** The one-read instance of
-`CalleeEntryReady.onceColdReadsCallRefines`.
-
-For an input whose `CalleeEntryReady` holds, the facts `body` of its body (`CalleeBody`), a body
-`input.code = let x := c; next` whose `let` passes the kernel's check `onceReadCheck` of the read
-of `c` through the scalar once read of `kind` (`lean_uint8_once` to `lean_usize_once`,
-`lean_float32_once`, `lean_float_once`) with the identifiers `slot`, `cell` and `init`, an IR type
-of `c` that emits as the slot type `kind.surfaceType` and lowers at the LP64 context to
-`valueType`, a lowered file that defines the once read as its Clight1 body at `valueType`
-(`onceDefined`, found by `List.lookup`), and a continuation `next` certified over the generated
-callee `ready.callee body` of the declaration (`CalleeBodyReady`) at the runtime with the cold
-paths `onceColdDispatcher input.program`, then for every source value `value` of the IR type of
-`c` (`GeneratedValueType`) and every internal function `initFunction` that the lowered file
-defines at `init` (`initDefined`) whose calls return a word related to `value`
-(`OnceInitRefines`, a premise), the Clight function `input.function` refines the body
-over the one-entry table of `c` whose stored value is `value` from every cold or warm caller world
-(`OnceColdCallRefines`), with no link.
--/
-theorem CalleeEntryReady.onceColdCallRefines (ready : input.CalleeEntryReady)
-    (body : input.CalleeBody) {declaration : LetDecl .impure} {next : Code .impure}
-    {name : Name} {kind : OnceHeaderClight.ScalarOnceKind} {valueType : Clight.CType}
-    {slot cell init : Clight.Ident}
-    (shape : input.code = .let declaration next)
-    (checked :
-      input.onceReadCheck declaration name kind.onceName kind.onceColdName slot cell init = true)
-    (surfaceEmission : Direct.ofImpureType declaration.type = .ok kind.surfaceType)
-    (slotLowering : ToClight.ofType LP64ClightContext.context kind.surfaceType = .ok valueType)
-    (onceDefined :
-      input.evaluation.lowered.definitions.lookup
-          (lp64OnceIds kind.onceName kind.onceColdName).once =
-        some (.function (.internal
-          (OnceHeaderClight.clight1TypedFunction (lp64OnceIds kind.onceName kind.onceColdName)
-            valueType))))
-    (bodyReady :
-      CalleeBodyReady input.programCertificate input.program (onceColdDispatcher input.program)
-        dispatcherIds [input.declaration]
-        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
-        (fun _ => none) (ready.callee body input.program (onceColdDispatcher input.program)) next)
-    (value : SourceValue) (valueTyped : GeneratedValueType value declaration.type)
-    (initFunction : Clight.Function)
-    (initDefined :
-      input.evaluation.lowered.definitions.lookup init = some (.function (.internal initFunction)))
-    (initRefines : OnceInitRefines input.program initFunction value) :
-    OnceColdCallRefines input.program (OnceStatics.mk [(name, slot, cell)] fun _ => value)
-      input.function input.declaration input.code :=
-  ready.onceColdReadsCallRefines body [] (Header.externLinks_of_headerLinks Header.headerLinks_nil)
-    (reads := [⟨declaration, name, kind, valueType, slot, cell, init, initFunction, checked,
-      surfaceEmission, slotLowering, onceDefined, initDefined⟩])
-    shape (.cons (fun _ member => nomatch member) .nil) rfl bodyReady (fun _ => value)
-    (fun _ member => by obtain rfl := List.mem_singleton.mp member; exact valueTyped)
-    (fun _ member => by obtain rfl := List.mem_singleton.mp member; exact initRefines)
-
-/--
 The once target of the body validator (`OnceTarget`) of `input` for the closed term `name` of the
 IR type `.const typeName []`: its once read `once` with the cold path `onceCold` (identifiers
 `lp64OnceIds once onceCold`), the Surface C type `surface` and the slot type `valueType` of the IR
 type, and the identifiers `slot`, `cell` and `init` of its global, once cell and initializer. The
 facts of the program come from the lowered file: it defines `once` as its Clight1 body at
 `valueType` (`onceDefined`) and defines `init` (`initFound`), both found by `List.lookup`
-(`Closing.Input.mem_program`); the parameters are pairwise distinct and the state of the cell
+(`Closing.Input.lowered_function_mem`); the parameters are pairwise distinct and the state of the cell
 is at offset zero (`lp64OnceIds_separated`, `lp64OnceIds_stateOffset`).
 -/
 def onceTarget (input : Input) (name typeName : Name) (once onceCold : String)
@@ -834,13 +779,13 @@ def onceTarget (input : Input) (name typeName : Name) (once onceCold : String)
   readName := readName
   onceResolution := rfl
   cellIdentifiers := rfl
-  onceMember := input.lowered_function_mem onceDefined
+  onceMember := input.lowered_function_mem onceDefined rfl
   separated := lp64OnceIds_separated once onceCold
   stateOffset := lp64OnceIds_stateOffset once onceCold input.inlineClosure
   initDefined := by
     obtain ⟨_, found⟩ := Option.isSome_iff_exists.mp initFound
-    exact List.mem_map_of_mem (f := Prod.fst)
-      (input.mem_program (mem_of_lookup found))
+    exact input.contains.name_mem (List.mem_map_of_mem (f := Prod.fst)
+      (Program.mem_assembled_of_mem_lowered (mem_of_lookup found)))
 
 /-- The kernel's check of a table `cells` of once cells of `input`: no name of an entry is the
 declaration of `input`, and the emitter context of `input` calls none of them as a standard

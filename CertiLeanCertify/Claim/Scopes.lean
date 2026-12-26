@@ -16,6 +16,7 @@ The text of each scope that the report of `lake exe certify` states, the memorie
 open Lean Elab Meta
 open CertiLean.EndToEnd
 open CertiLean.Tactic.Certify
+open CertiLean.Tactic.Header.Inline (scalarPremise?)
 
 namespace CertiLeanCertify
 
@@ -151,7 +152,7 @@ def evaluatedCellsScope (scalars : Bool := false) : String :=
     states that a call of lean_obj_once reaches that memory)"
 
 /-- What the report states of a claim from the memories reached from an initial memory
-(`ClaimForm.reached?`): `predicate`, the predicate of the reached memories, and `others`, every
+(`ClaimMemories.reached`): `predicate`, the predicate of the reached memories, and `others`, every
 premise of the claim at any other memory. `claimForm?` builds it with the runtime scope of the
 claim, whose text ends with the same premises, and the plain report prints it as the lines
 `  reached: ...` and `  other memories: ...` (`reachedLines`), the JSON report as the fields
@@ -161,57 +162,113 @@ structure ReachedMemories where
   predicate : String
   /-- The premises of the claim at any other memory, as the report names them. -/
   others : Array String
+  /-- Whether they hold the objects of a caller of every kind, its strings, arrays, thunks and
+  references too, and not only its constructor objects and closures. -/
+  everyKind : Bool := false
   deriving BEq, Repr, Inhabited
 
 /-- Counted placements admit fresh blocks with opaque payloads as well as
 constructor and closure placements. -/
-def ReachedMemories.placed : ReachedMemories :=
-  ⟨"CountedPlacement", #["CountsReady entry"]⟩
+def ReachedMemories.placed : ReachedMemories where
+  predicate := "CountedPlacement"
+  others := #["CountsReady entry"]
+  everyKind := true
 
 /-- A placement for a closure module must use the module's own code map. -/
-def ReachedMemories.closurePlaced : ReachedMemories :=
-  ⟨"CountedPlacement", #["CountsReady entry", "EmbeddedClosureHeapRelation caller"]⟩
+def ReachedMemories.closurePlaced : ReachedMemories where
+  predicate := "CountedPlacement"
+  others := #["CountsReady entry", "EmbeddedClosureHeapRelation caller"]
+  everyKind := true
+
+/-- The memories of the claims over finite graphs of caller objects, under the name `predicate`: a graph
+has arrays, strings, thunks and references beside constructor objects and closures. The premises at any
+other memory are those of the whole tie. -/
+def ReachedMemories.graph (predicate : String) (others : Array String) : ReachedMemories :=
+  { predicate, others, everyKind := true }
+
+/-- The memories of the claim of a ground reader after allocations of a caller
+(`EndToEnd.GroundCallerRefines`): every block of the initial memory is as it was there, and the fresh
+blocks can hold every object of a caller, big numbers too (`extendedMemories`). The claim does not cover a
+memory in which a global of the program has another content, so its two conditions are the premises at
+any other memory. -/
+def ReachedMemories.kept : ReachedMemories where
+  predicate := "PreservesExistingBlocks"
+  others := #["start.Extends allocation", "initial.PreservesExistingBlocks entry"]
+  everyKind := true
 
 /-- The memories of the counted claims from the memories reached from the initial memory
 (`countedReachedScopeUnder`): `ClosureEntryReached`, with `CountsReady entry` and the premises
 `more` at any other memory (`readPremise` for the claims of the modules with reads of the `Array`
 table, `EndToEnd.CountedReachedRuns.of_array`, which derives the read tie at the reached memories
 only). -/
-def ReachedMemories.counted (more : Array String := #[]) : ReachedMemories :=
-  ⟨"ClosureEntryReached", #["CountsReady entry"] ++ more⟩
+def ReachedMemories.counted (more : Array String := #[]) : ReachedMemories where
+  predicate := "ClosureEntryReached"
+  others := #["CountsReady entry"] ++ more
 
 /-- The memories of the counted warm claims from the memories reached from an initial world with
 statics (`staticReachedScopeUnder`): `ClosureStaticReached`, with `CountsReady entry` and the
 premises `more` at any other memory (`routeTiePremise` for the claims of the counted route). -/
-def ReachedMemories.static (more : Array String := #[]) : ReachedMemories :=
-  ⟨"ClosureStaticReached", #["CountsReady entry"] ++ more⟩
+def ReachedMemories.static (more : Array String := #[]) : ReachedMemories where
+  predicate := "ClosureStaticReached"
+  others := #["CountsReady entry"] ++ more
 
 /-- The memories of the claims of the counted route for a body that reads scalar fields
 (`completeReachedScopeUnder`): `CompleteFrom`, with `CountsReady entry` and the premises `more` at
 any other memory. -/
-def ReachedMemories.complete (more : Array String := #[]) : ReachedMemories :=
-  ⟨"CompleteFrom", #["CountsReady entry"] ++ more⟩
+def ReachedMemories.complete (more : Array String := #[]) : ReachedMemories where
+  predicate := "CompleteFrom"
+  others := #["CountsReady entry"] ++ more
 
 /-- The memories of the closure claims whose kept arguments are laid out by emitted constructor
 and closure allocations from the initial memory (`closureRootsScope`,
 `closureContractsLayoutScope`): `InitialLayout`, with `ArgumentsReady entry`, `CountsFit entry`,
 `CountsReady entry`, `EmbeddedClosureHeapRelation caller` and the premises `more` at any other
 memory (`MpzTied caller` for the claim with contract calls). -/
-def ReachedMemories.layout (more : Array String := #[]) : ReachedMemories :=
-  ⟨"InitialLayout", #["ArgumentsReady entry", "CountsFit entry", "CountsReady entry",
-    "EmbeddedClosureHeapRelation caller"] ++ more⟩
+def ReachedMemories.layout (more : Array String := #[]) : ReachedMemories where
+  predicate := "InitialLayout"
+  others := #["ArgumentsReady entry", "CountsFit entry", "CountsReady entry",
+    "EmbeddedClosureHeapRelation caller"] ++ more
 
 /-- Kept roots are built by the source history, and the target count words
 and closure blocks are built by the placement. -/
-def ReachedMemories.ownedPlaced : ReachedMemories :=
-  ⟨"CountedPlacement with OwnedLayout", ReachedMemories.layout.others⟩
+def ReachedMemories.ownedPlaced : ReachedMemories where
+  predicate := "CountedPlacement with OwnedLayout"
+  others := ReachedMemories.layout.others
+  everyKind := true
 
 /-- The memories of the closure claims whose second part runs from every reached memory
 (`closureReachedScope`, `closureReachedFitScope`, `closureUnkeptScope`,
 `closureContractsReachedScope`): `ClosureEntryReached`, with `CountsReady entry`,
 `EmbeddedClosureHeapRelation caller` and the premises `more` at any other memory. -/
-def ReachedMemories.closure (more : Array String := #[]) : ReachedMemories :=
-  ⟨"ClosureEntryReached", more ++ #["CountsReady entry", "EmbeddedClosureHeapRelation caller"]⟩
+def ReachedMemories.closure (more : Array String := #[]) : ReachedMemories where
+  predicate := "ClosureEntryReached"
+  others := more ++ #["CountsReady entry", "EmbeddedClosureHeapRelation caller"]
+
+/-- The memories that the run of a claim starts from, as far as they decide which objects of a caller they
+can hold. Every form states its own (`claimForm?`), so that nothing reads them off the text of the
+scope. -/
+inductive ClaimMemories where
+  /-- Every memory that meets the premises of the claim, so also one with any object of a caller. -/
+  | any
+  /-- The start of the program: its initial memory, or what its initializers and the stores of the
+  returned values make of it. No object of a caller is in it. -/
+  | start
+  /-- The memories that a caller reaches from the start of the program by placing constructor objects
+  and closures. They hold none of its strings, arrays, thunks, tasks, mutable references and big
+  numbers. -/
+  | placed
+  /-- Every memory, with the arguments placed in it as a graph of constructor objects (`ImageArguments`).
+  An argument is such an object, a boxed scalar or a number that fits into a tagged word. No argument
+  holds a closure, a string, an array, a thunk, a task, a mutable reference or a big number. -/
+  | image
+  /-- The reached memories, and any other one under the premises that they name. -/
+  | reached (memories : ReachedMemories)
+  deriving BEq, Repr, Inhabited
+
+/-- The reached memories that a claim names, none for one without such a part. -/
+def ClaimMemories.reached? : ClaimMemories → Option ReachedMemories
+  | .reached memories => some memories
+  | .any | .start | .placed | .image => none
 
 /-- `scope` without the end of the runtime scope of the claims from the reached memories
 (`countedReachedScope`, `staticReachedScope`) and what follows it: the runtime scope of the claim
@@ -354,7 +411,7 @@ covered read route the first premise is `∀ entry ∈ cells
 _, GeneratedValueType (value entry.1) entry.2.1`: the value map `value` of the statics, the
 variable of the claim, gives each once cell of the call table a value of its IR type. -/
 def coveredPremises? (env : Environment) (type : Expr) :
-    Option (Array String × String × Option ReachedMemories) :=
+    Option (Array String × String × ClaimMemories) :=
     Id.run do
   let mut premises : Array String := #[]
   let mut names : List Name := []
@@ -363,7 +420,7 @@ def coveredPremises? (env : Environment) (type : Expr) :
     match type with
     | .forallE name domain body _ =>
         if !body.hasLooseBVar 0 then
-          let text := premiseTermText env names 1 false domain
+          let text := premiseTermText env id names 1 false domain
           premises := premises.push
             (if name.isAnonymous || name.hasMacroScopes then text else s!"{name}: {text}")
         names := name :: names
@@ -371,7 +428,7 @@ def coveredPremises? (env : Environment) (type : Expr) :
     | _ => break
   if type.getAppFn.isConstOf
       `CertiLean.CompCert.V318.Concrete.Runtime.CoveredCasesEntryRefines then
-    return some (premises ++ #["ImageUnshared entry", "TaggedBelow32 entry"], coveredScope, none)
+    return some (premises ++ #["ImageUnshared entry", "TaggedBelow32 entry"], coveredScope, .any)
   let scalarJoins := type.getAppFn.isConstOf
       `CertiLean.CompCert.V318.Concrete.Runtime.CoveredScalarJoinsEntryRefines ||
     type.getAppFn.isConstOf
@@ -383,7 +440,7 @@ def coveredPremises? (env : Environment) (type : Expr) :
     let fields := if claimsFieldLayouts type then #["ObjectShape.Holds fieldLayoutsOf entry"]
       else #[]
     return some (premises ++ #["ImageUnshared entry", "TaggedBelow32 entry",
-      "ObjectShape.Holds layoutsOf entry"] ++ fields, coveredScope, none)
+      "ObjectShape.Holds layoutsOf entry"] ++ fields, coveredScope, .any)
   if !type.isAppOfArity ``Exists 2 then return none
   let .lam _ _ body _ := type.appArg!.consumeMData | return none
   let last := (lastConjunct body).consumeMData
@@ -393,16 +450,16 @@ def coveredPremises? (env : Environment) (type : Expr) :
   let warm := `CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarm
   let read := `CertiLean.CompCert.V318.Concrete.Runtime.ReadCallRefines
   if last.getAppFn.isConstOf `CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefines then
-    return some (premises.push "ImageUnshared entry", coveredScope, none)
+    return some (premises.push "ImageUnshared entry", coveredScope, .any)
   let warmFrom := `CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarmFrom
   if last.getAppFn.isConstOf warmFrom then
     let some above := (shown warmFrom)[0]? | return none
     return some (premises.push "ImageUnshared entry" ++ warmPremises env 4 above,
-      coveredFromScope, none)
+      coveredFromScope, .any)
   if last.getAppFn.isConstOf warm then
     let some above := (shown warm)[0]? | return none
     return some (premises.push "ImageUnshared entry" ++ warmPremises env 4 above, coveredScope,
-        none)
+        .any)
   let readReached := `CertiLean.CompCert.V318.Concrete.Runtime.ReadCallReached
   let reached := last.getAppFn.isConstOf readReached
   if !(last.getAppFn.isConstOf read || reached) then return none
@@ -416,7 +473,7 @@ def coveredPremises? (env : Environment) (type : Expr) :
   return some (premises ++ statics ++ #["Invariant.Entry entry", "ChildrenPresent entry",
       "CascadeHeap entry", "ArgumentsAllocated entry", "ParametersTyped entry"] ++ counts ++
       warmPremises env 4 above, if reached then readScope ++ staticReachedScope else readScope,
-    if reached then some .static else none)
+    if reached then .reached .static else .any)
 
 /-- The cold claim of the certified function whose refinement theorem is `refines`, with the last
 component of the name of its head and the premises of its statement (`coldClaimPremises`): the
@@ -425,14 +482,15 @@ theorem `refines_cold` next to it when its statement is `CertiLean.EndToEnd.Once
 when no once read follows it, `Tactic.Certify.Once.refinesColdClaim`) or
 `CertiLean.EndToEnd.OnceCellsCallRefines` (at an object once read at the head of the body when
 no once read follows it, `Tactic.Certify.Once.refinesObjectColdClaim`), and none otherwise. -/
-def claimCold? (env : Environment) (refines : Name) : Option (Name × String × Array String) :=
+def claimCold? (env : Environment) (refines : Name) (rename : Name → Name := id) :
+    Option (Name × String × Array String) :=
   let cold := refines.getPrefix ++ `refines_cold
   match env.find? cold with
   | some info =>
       match info.type.consumeMData.getForallBody.consumeMData.getAppFn.constName? with
       | some head@`CertiLean.EndToEnd.OnceColdCallRefines
       | some head@`CertiLean.EndToEnd.OnceCellsCallRefines =>
-          some (cold, head.getString!, coldClaimPremises env info.type)
+          some (cold, head.getString!, coldClaimPremises env info.type (rename := rename))
       | _ => none
   | none => none
 
@@ -441,13 +499,14 @@ theorem is `refines`, with the premises of its statement (`coldClaimPremises` wi
 premise): the theorem `refines_initial` next to it when its statement is
 `CertiLean.EndToEnd.OnceInitialRefines` (the once route, after the cold claim `refines_cold`,
 `Tactic.Certify.Once.addInitialClaim`), and none otherwise. -/
-def claimOnceInitial? (env : Environment) (refines : Name) : Option (Name × Array String) :=
+def claimOnceInitial? (env : Environment) (refines : Name) (rename : Name → Name := id) :
+    Option (Name × Array String) :=
   let initial := refines.getPrefix ++ `refines_initial
   match env.find? initial with
   | some info =>
       if info.type.consumeMData.getForallBody.consumeMData.getAppFn.constName? ==
           some `CertiLean.EndToEnd.OnceInitialRefines then
-        some (initial, coldClaimPremises env info.type (caller := false))
+        some (initial, coldClaimPremises env info.type (caller := false) (rename := rename))
       else none
   | none => none
 
@@ -524,8 +583,8 @@ def natCallScope : String :=
 /-- The runtime scope of `EndToEnd.ByteArrayCallRefines` (`claimScope`). -/
 def byteArrayCallScope : String :=
   "EndToEnd.byteArrayCallRuntime with the assumed big-number contracts and the contracts of \
-    lean_byte_array_size, lean_byte_array_fget, lean_byte_array_uget, lean_string_validate_utf8, \
-    lean_sarray_dec_eq and lean_byte_array_dec_lt, under the MPZ tie at \
+    lean_byte_array_size, lean_sarray_size, lean_byte_array_fget, lean_byte_array_uget, \
+    lean_string_validate_utf8, lean_sarray_dec_eq and lean_byte_array_dec_lt, under the MPZ tie at \
     every ghost of the route and the byte array tie"
 
 /-- The runtime scope of `EndToEnd.Closing.Input.CountedDropsNatCallModuleCallRefines`
@@ -589,15 +648,14 @@ def routeReadPremise : String :=
   "ArrayCall.ReadTie caller (with the string and thunk ties if RouteStrings program)"
 
 /-- The premise of `EndToEnd.ReleasedModuleCallRefines` on the caller world beside its counts
-(`claimPremises`): every object of the source heap is uncounted, stuck, or a constructor object,
-closure, big number, string, scalar array, object array, thunk or reference with a count of one
-thread, with the headers of the strings and scalar arrays, the closures, and the children of the
-arrays, thunks and references at their blocks, and with every string, scalar array and object array
-in a block of the size computed from its capacity. No multi-threaded count and no counted task,
-promise or external object meets it. -/
+(`claimPremises`): the headers of the strings, scalar arrays, files and locks that are not persistent,
+the closures, and the headers and children of the arrays, thunks and references whose count is a number
+are at their blocks, with these strings, scalar arrays and object arrays in blocks of the size computed
+from their capacities, and with the word of a plain class at byte 8 of these files and locks. Every kind
+and every count may occur.
+The text names the runs of which the claim says nothing. -/
 def releasedPremise : String :=
-  s!"ReleasedTie caller ({DropsInitialClaim.releasedTieText}: no multi-threaded count and no \
-    counted task, promise or external object)"
+  s!"ReleasedTie caller ({DropsInitialClaim.releasedTieText})"
 
 /-- What the reached claims with releases of owned objects say of their heaps (`claimScope`): a
 memory of `ClosureEntryReached` holds constructor objects and closures only
@@ -606,8 +664,8 @@ def releasedReachedScope : String :=
   ", at heaps of single-threaded constructor objects and closures only: no array, string or big \
     number object and no multi-threaded count"
 
-/-- The premise `PayloadHeaders` at the strings and scalar arrays on the caller world of the claims
-whose bodies may release one (`claimPremises`). -/
+/-- The premise `PayloadHeaders` at the strings, scalar arrays, files and locks (`Payload.ScalarOf`) on
+the caller world of the claims whose bodies may release one (`claimPremises`). -/
 def headersPremise : String :=
   s!"PayloadHeaders caller ({DropsInitialClaim.scalarHeadersText})"
 
@@ -636,7 +694,7 @@ def routePremises (need : Expr) : Array String :=
   let wrapped := config.isAppOfArity `CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig.mk 2
   let writing := wrapped && !(config.getArg! 1).consumeMData.isConstOf ``Bool.false
   let need := if wrapped then (config.getArg! 0).consumeMData else config
-  if !need.isAppOfArity `CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds.mk 9 then
+  if !need.isAppOfArity `CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds.mk 12 then
     #[routeTiePremise]
   else
     let on (index : Nat) := !(need.getArg! index).consumeMData.isConstOf ``Bool.false
@@ -650,41 +708,107 @@ def routePremises (need : Expr) : Array String :=
         its block)"] ++
       part (on 3) #[scalarsPremise] ++
       part (on 4) #[routeReadPremise] ++
-      part (on 5) #["PayloadTie ByteArrayHeld caller (every byte array is at its block)"] ++
+      part (on 5) #[bytesPremise] ++
       part writing #["ByteSpace caller (every width-one array has an unmarked header and exact capacity that fits)",
-        "ByteOwner caller (counted byte arrays have a malloc size word and writable, freeable storage)"] ++
-      part (on 6) #["ArraysWritable caller (every array that has a count is writable at its block)"] ++
+        "ByteOwner caller (every byte array that is not persistent has a malloc size word and writable, \
+          freeable storage)"] ++
+      part (on 6) #["ArraysWritable caller (every array that is not persistent is writable at its block)"] ++
       part (on 0 && on 7) #["StringCaps caller (each capacity word equals the source capacity modulo 2^64)",
-        "StringAreas caller (counted strings have writable storage and ordinary headers)"] ++
-      part (on 8) #["PayloadTie (ScalarArrayCall.Held .float) caller (each FloatArray is at its block)"]
+        "StringAreas caller (every string that is not persistent has writable storage and an ordinary header)"] ++
+      part (on 8) (scalarPremise? `CertiLean.Source.Model.ScalarKind.float).toArray ++
+      part (on 9) #["PayloadTie ExternalHeld caller (each file, lock or event-loop handle has its class \
+        and a pointer to some C++ object at its block)"] ++
+      part (on 10) #["RefsWritable caller (every reference that is not persistent is writable at its block)"] ++
+      part (on 11) #["TasksHeld caller (every task and every promise that is not persistent has its header \
+        and its words at its block, a task without a value and a thunk can be written there, and every array, \
+        thunk, reference and external object that is not persistent lies in a block of malloc)"]
 
-/-- The runtime scope of the claims of the counted route (`claimScope`): the contracts of
-`contractArrayScope` and those of the `Int` arithmetic over the data runtime at the identifiers of
-the generated main (`EndToEnd.routeBase`). At `externs = false` its source model has no calls of the
-tables of standard externs; at `externs = true` it has them, and the runtime also has the contracts
-of `Concrete.Runtime.externBase`. -/
-def routeScope (externs : Bool := false) : String :=
-  "generated-main data runtime with the assumed big-number, Nat arithmetic, Int arithmetic, Array, \
-    String and Thunk contracts" ++
-    if externs then " and those of the exported Nat runtime functions, of the exact quotients of \
+/-- The contracts of the tables of standard externs, in words (`EndToEnd.routeTableEntries`, `EndToEnd.tableRunEntries`).
+The text says what an answer of a foreign call is and what the claim asks of the runtime for each answer
+(`Contract.includesOf_foreign_iff`). -/
+def tableContracts : String :=
+  "the exported Nat runtime functions, of the exact quotients of \
       Nat and Int, of the slow path of Int.natAbs, of the writes of arrays with any number of \
       references, of the reads of byte arrays including lean_byte_array_get, of \
-      lean_mk_empty_byte_array, lean_byte_array_push and lean_byte_array_copy_slice, of lean_float_array_size, \
-      lean_float_array_fget and lean_float_array_uget, of the number table (conversions between numbers and \
-      words, trailing-zero counts, hashes), of the exported functions on floats, of the comparison \
+      lean_mk_empty_byte_array, lean_byte_array_push and lean_byte_array_copy_slice, of lean_sarray_size, \
+      lean_float_array_size, lean_float_array_fget and lean_float_array_uget, of the number table (conversions \
+      between numbers and words, trailing-zero counts, hashes), of the exported functions on floats, of the comparison \
       of names, of the hash of strings, of IPv4 and IPv6 parsing and rendering, of panicCore, \
       of mark propagation on unmarked arrays, \
       of string construction, writes, UTF-8 conversion, comparisons and position tests, \
-      of thunk, reference and finished task allocation, of single-threaded \
-      reference reads, of the external helpers for unboxing UInt64, USize, Float and Float32, \
-      of environment lookups, of Linux x86-64 metadata and real paths, and of the clock. \
-      Under these contracts and the memory premises, each terminating source run has a matching \
-      modeled Clight run with the same permitted system answers. Their accuracy is unverified." else ""
+      of thunk, reference and finished task allocation, of the reads and writes of references, of \
+      IO.Promise.resolve and IO.Promise.result?, of the calls that wait for a task (Task.get, IO.wait, \
+      IO.waitAny, IO.Option.getOrBlock!), of the external helpers for unboxing \
+      UInt64, USize, Float and Float32, and of the foreign calls of files, processes, sockets, locks, \
+      the event loop, the environment and the clock, and those that start, cancel or inspect a task or \
+      make a promise, on Linux x86-64 \
+      (Source.Model.foreignCalls, with the POSIX rules for keys and paths and the error numbers of \
+      Linux; an answer is a value of the declared result type: a scalar, an immediate object, a new \
+      task without a value, a new promise or a tree of new objects with one reference each, where a \
+      string can be an argument of the call and a handle has its class and an unnamed C++ object; for \
+      each answer in the relation of the claim the runtime needs some call that returns it, in any \
+      order of the allocations, from every memory where the model has a call with these inputs and \
+      this answer (Contract.includesOf_foreign_iff), and where other threads act some call for each \
+      interleaving of the claim (Contract.includesOf_beside_iff); which answers the system gives is not modeled; \
+      the last release of a task, a promise or an event-loop handle has no step in the source model, \
+      except that of a finished task in Task.get and IO.wait, so the claim says nothing about a run with one)"
+
+/-- **The runtimes of a claim of the counted route**: every runtime that has what the claim asks for
+(`EndToEnd.RouteRuntime`). -/
+structure CountedRuntime where
+  /-- Whether the claim is about them with the rules of `lean_apply_n` (`EndToEnd.nestedRouteBase`). -/
+  nested : Bool := false
+  /-- Whether the claim asks for the contracts of the tables of standard externs. -/
+  externs : Bool
+  /-- The other contracts that the claim asks for, in words (`Answers.contractNames?`). -/
+  asked : List String
+
+/-- The runtime scope of a claim over the runtimes `runtime` without the application of closures: every runtime with the
+layers of the inline-closure header that meets the contracts which this claim asks for. Of each call that a contract
+admits the runtime has to have some outcome, and the runs of the claim are those of the runtime itself (with
+`lean_apply_n` added in `closuresScope`). The answers of a
+foreign call are those of a relation (`Source.Model.ForeignAnswers`). Which runs the claim covers depends on whether it is
+about every relation, so the text on that is one of its own (`answersScope`), with what other threads can do in these
+runs. -/
+def CountedRuntime.plainScope (runtime : CountedRuntime) : String :=
+  let contracts := runtime.asked ++ if runtime.externs then [tableContracts] else []
+  "every runtime with the data layers of the generated main (EndToEnd.RouteRuntime)" ++
+    if contracts.isEmpty then ", without any assumed contract" else
+      s!" that has some outcome of each call in the assumed contracts of {", of ".intercalate contracts}"
+
+/-- What a claim says of a run with a foreign call that it does not cover, and how the two runs agree. -/
+private def answersAgree : String :=
+  "and changes nothing else that Lean code reads, with the same answers in the Clight run, and it says \
+    nothing about the other runs"
+
+/-- The calls at which other threads act (`CallFamily.concurrent`), and what they can do there. -/
+private def threadsAct : String :=
+  "at a read or write of a reference, at a call on a promise, at one that waits for a task or reads its \
+    state, and at one that starts a task, returns a promise or ends work of the event loop, other threads \
+    can change shared counts, references, tasks and thunks, free shared objects and add new ones \
+    (Source.Model.Change)"
+
+/-- Which runs a claim with foreign calls covers, when it holds for every relation between these calls and
+their answers. -/
+def everyAnswersScope : String :=
+  s!"; the claim holds for every relation between a foreign call and its answers: it covers the runs in \
+    which each foreign call returns a value of its declared result type {answersAgree}; it holds for every \
+    interleaving with other threads: {threadsAct}, with the same changes in the Clight run; a function that \
+    reaches no such call has no step of another thread, and what a started task computes is no part of the \
+    claim"
+
+/-- Which runs a claim with foreign calls covers, when it is about one relation between these calls and their
+answers (`Answers.fixed`). -/
+def oneAnswersScope : String :=
+  s!"; the claim is about one relation between the foreign calls and their answers: it covers the runs in \
+    which each foreign call returns an answer of this relation {answersAgree}; it is about one set of \
+    interleavings with other threads: {threadsAct} only as this set says"
 
 /-- Whether the switch `switch` of a claim of the counted route, `externs` or `smallTags`, is on:
-every term but `false`. -/
+every term but `Externs.none` and `false`. -/
 def switchOn (switch : Expr) : Bool :=
-  !switch.consumeMData.isConstOf ``Bool.false
+  let switch := switch.consumeMData
+  !switch.isConstOf ``CertiLean.Source.Model.Externs.none && !switch.isConstOf ``Bool.false
 
 /-- The domain of a claim at `smallTags = true` (`defaultArmDomains`), which the report prints under
 the function. Its first words, `cases default arm`, are the fixed name by which a script counts
@@ -693,13 +817,16 @@ def defaultArmDomain : String :=
   "cases default arm: tag < 2 ^ 32 (Primitives.smallTags): a `cases` with a default arm is taken \
     only on tags below 2^32; no inductive type has more constructors"
 
-/-- Whether a claim of the type `type` reads only tags below `2 ^ 32` in a `cases`: it names a
-constant with the switch `smallTags` (`binderIndex?`), the claims of the counted route, and has it
-on. -/
-def boundsTags (env : Environment) (type : Expr) : Bool :=
-  (type.find? fun e =>
-    (e.getAppFn.constName?.bind (binderIndex? env · `smallTags)).any fun index =>
+/-- Whether the term `e` names a constant with the switch `switch` (`binderIndex?`) and has it on. -/
+def hasSwitch (env : Environment) (switch : Name) (e : Expr) : Bool :=
+  (e.find? fun e =>
+    (e.getAppFn.constName?.bind (binderIndex? env · switch)).any fun index =>
       e.getAppArgs[index]?.any switchOn).isSome
+
+/-- Whether a claim of the type `type` reads only tags below `2 ^ 32` in a `cases`: it names a
+constant with the switch `smallTags`, the claims of the counted route, and has it on. -/
+def boundsTags (env : Environment) (type : Expr) : Bool :=
+  hasSwitch env `smallTags type
 
 /-- The restriction on the default arms of the claims `claims` of a certified function:
 `defaultArmDomain` when one of them bounds the tags (`boundsTags`), none otherwise. The source model
@@ -710,12 +837,39 @@ def defaultArmDomains (env : Environment) (claims : List Name) : Array String :=
     #[defaultArmDomain]
   else #[]
 
-/-- Whether the runtime `runtime` of a claim of the counted route has the contracts of the tables of
-standard externs: it names `Concrete.Runtime.externBase` at a switch that is on. -/
-def hasExternBase (runtime : Expr) : Bool :=
-  (runtime.find? fun e =>
-    e.getAppFn.isConstOf ``CertiLean.CompCert.V318.Concrete.Runtime.externBase &&
-      e.getAppArgs[0]?.any switchOn).isSome
+/-- What the arguments `asked` and `externs` of a claim of the counted route say of its runtimes. None when a contract of
+`asked` has no words. -/
+def CountedRuntime.of? (asked externs : Expr) : Option CountedRuntime := do
+  return { externs := switchOn externs, asked := (← Answers.contractNames? asked).map (·.replace "`" "") }
+
+/-- **The runtimes of a claim of the counted route**, read from the runtime term `runtime` of its statement below the
+quantifier over them (`Answers.opened`), a function of the ghost or of the entry world and heap:
+`EndToEnd.headerRouteBaseAt asked externs program`, or this under `EndToEnd.nestedRouteBase`. None for every other
+runtime. -/
+partial def routeRuntime? (env : Environment) (runtime : Expr) : Option CountedRuntime := do
+  let runtime := runtime.consumeMData
+  if let .lam _ _ body _ := runtime then return ← routeRuntime? env body
+  let head ← runtime.getAppFn.constName?
+  let argument (name : Name) : Option Expr := do runtime.getAppArgs[← binderIndex? env head name]?
+  match head with
+  | ``CertiLean.EndToEnd.nestedRouteBase =>
+    return { ← routeRuntime? env (← argument `base) with nested := true }
+  | ``CertiLean.EndToEnd.headerRouteBaseAt => CountedRuntime.of? (← argument `asked) (← argument `externs)
+  | _ => none
+
+/-- Whether the runtime of a claim has the contracts of the foreign calls, so that its source runs can make
+these calls: the statement `type` names the tables of standard externs (`Source.Model.Externs.tables`), a constant
+with the switch `externs` that has it on, or a constant with a relation of answers. -/
+def hasForeignCalls (env : Environment) (type : Expr) : Bool :=
+  (type.find? (·.isConstOf ``CertiLean.Source.Model.Externs.tables)).isSome || hasSwitch env `externs type ||
+    (type.find? fun e => (e.getAppFn.constName?.bind (binderIndex? env · `gives)).any fun index =>
+      index < e.getAppNumArgs).isSome
+
+/-- What the scope of a claim with foreign calls adds: which runs it covers. A claim about every relation of
+answers covers the runs with any answers, and a claim about one relation (`fixed`, from `Answers.fixed`) only those
+with its answers. Empty for a claim without these calls. -/
+def answersScope (env : Environment) (type : Expr) (fixed : Bool) : String :=
+  if !hasForeignCalls env type then "" else if fixed then oneAnswersScope else everyAnswersScope
 
 /-- The premise of a claim for a module that applies closures, on the calls of the closures of other
 functions than those that the module certifies and partially applies itself
@@ -745,16 +899,20 @@ def builtClosuresPremise : String :=
     itself and does not certify is a run of that function, returns an object and keeps the locals \
     of the caller and the premises on its memory; the run is {closureRunLimit})"
 
-/-- The runtime scope of the claims of the counted route for a module that applies closures
-(`EndToEnd.HeaderRouteClosuresModuleCallRefines`): `routeScope` with the rules of `lean_apply_n`. An
+/-- The runtime scope of a claim over the runtimes `runtime` for a module that applies closures
+(`EndToEnd.HeaderRouteClosuresModuleCallRefines`): `plainScope` with the rules of `lean_apply_n`. An
 application of the source model passes exactly the arguments that the closure misses, to a closure of
 total arity at most 16, and requires `SharedClosureKept` of a shared one (`MatchedApplyClosure`), so
 the claim is silent on every other run. -/
-def routeClosuresScope (externs : Bool := false) : String :=
-  s!"{routeScope externs} and with lean_apply_n, at every nesting depth of closure calls; silent \
+def CountedRuntime.closuresScope (runtime : CountedRuntime) : String :=
+  s!"{runtime.plainScope} and with lean_apply_n, at every nesting depth of closure calls; silent \
     on a run that applies a closure to fewer or to more arguments than it still needs, one of more \
     than 16 arguments in all, one shared between threads with a single reference left, or one whose \
     function is in another C file"
+
+/-- The runtime scope of a claim over the runtimes `runtime`. -/
+def CountedRuntime.scope (runtime : CountedRuntime) : String :=
+  if runtime.nested then runtime.closuresScope else runtime.plainScope
 
 /-- The runtime scope of `EndToEnd.ArrayCallRefines` (`claimScope`): the runtime with the
 contracts of the `Array`, `String` and `Thunk` calls, then `arrayTieScope`. -/
@@ -1063,6 +1221,13 @@ def contractBaseScope? (base : Expr) : Option String :=
       | _ => none
   | _ => none
 
+/-- The runtime of the runtime map `runtime` of a claim: the term under its binders, as those of the entry world and
+heap. -/
+partial def mappedRuntime (runtime : Expr) : Expr :=
+  match runtime with
+  | .lam _ _ inner _ | .mdata _ inner => mappedRuntime inner
+  | other => other
+
 /-- The runtime scope of the counted contract claim from the reached memories
 (`EndToEnd.CountedReachedRuns` at a runtime map `runtime`, `claimForm?`), read off `runtime`
 (under its binders of the entry world and heap): the scope of the counted contract claim at that
@@ -1074,13 +1239,9 @@ generated-main data runtime) the scope of their claims (`natIntArithScope`, `nat
 runtime functions over the `Int` arithmetic over `EndToEnd.dispatcher` `natCallIntArithScope`,
 `none` for a runtime map of no counted contract route. -/
 def contractReachedScope? (runtime : Expr) : Option String :=
-  let rec body : Expr → Expr
-    | .lam _ _ inner _ => body inner
-    | .mdata _ inner => body inner
-    | other => other
   let headOf (expr : Expr) : Name := expr.headBeta.consumeMData.getAppFn.constName?.getD .anonymous
   let contract := "EndToEnd.dispatcher with the assumed big-number contracts"
-  let inner := body runtime
+  let inner := mappedRuntime runtime
   match headOf inner with
   | `CertiLean.EndToEnd.contractRuntime => some contract
   | `CertiLean.EndToEnd.natArithRuntime => some natArithScope
@@ -1101,11 +1262,7 @@ def contractReachedScope? (runtime : Expr) : Option String :=
 Runtime.Interface`, `NestedCells.nameMap`): under its binder of the name, `if c = n₁ then e₁ else …`
 gives each `eᵢ` and those of the rest, any other body itself. -/
 private partial def cellRuntimes (map : Expr) : List Expr :=
-  let rec body : Expr → Expr
-    | .lam _ _ inner _ => body inner
-    | .mdata _ inner => body inner
-    | other => other
-  let inner := body map
+  let inner := mappedRuntime map
   if inner.isAppOfArity ``ite 5 then inner.getArg! 3 :: cellRuntimes (inner.getArg! 4)
   else [inner]
 
@@ -1118,14 +1275,11 @@ def initializersScope? (initRuntime : Expr) : Option String := do
   let scopes ← (cellRuntimes initRuntime).mapM contractReachedScope?
   return ", the initializers at " ++ " and at ".intercalate scopes.eraseDups
 
-/-- Read one table of initializer names in execution order, including an empty table.
+/-- Read one table of initializer names in execution order, including an empty table. The claim can
+name the table (`unfoldNamed`), also as a definition for every relation of answers.
 An unreadable table prevents classification. -/
 def initializerTable? (env : Environment) (table : Expr) : Option (Array Name) := do
-  let table := table.consumeMData
-  let table := match table.constName?.bind env.find? with
-    | some (.defnInfo info) => info.value.consumeMData
-    | _ => table
-  let (_, units) ← table.listLit?
+  let (_, units) ← (unfoldNamed env table).listLit?
   let cells ← units.toArray.mapM fun unit => do
     let unit := unit.consumeMData
     guard (unit.isAppOf ``CertiLean.CompCert.V318.Concrete.Runtime.CellUnit.mk)
@@ -1152,3 +1306,7 @@ def groundRefinesScope : String :=
     the recording"
 
 end CertiLeanCertify
+
+/-- The same entry digit table ties the caller to the runtime contracts. -/
+def CertiLeanCertify.digitsScope : String :=
+  ", for every runtime satisfying the data, layer and arithmetic contracts with the entry digit table"

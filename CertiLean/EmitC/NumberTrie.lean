@@ -3,7 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EmitC.KeyTrie
+module
+public import Lean.Elab.Deriving.ToExpr
+public import CertiLean.EmitC.KeyTrie
+public import Lean.ToExpr
+
+@[expose] public section
 
 /-!
 # Sets of numbers in a `KeyTrie`
@@ -16,11 +21,17 @@ empirical heuristic, not a bound: numbers with one remainder share a leaf, which
 
 * `KeyTrie.ofNumbers` builds it in one pass and `KeyTrie.hasNumber` looks a number up in one
   leaf; `KeyTrie.hasNumber_ofNumbers`: the lookup is `List.contains`, for every list and number.
+* `KeyTrie.decideMember`: the decision of `n ∈ numbers` through this index.
 * `KeyTrie.nodupCheck` decides `List.Nodup` in one pass from the last member, each member looked
   up in the tree of the members after it; `KeyTrie.nodupStep_distinct`: such a pass from an empty
   tree of any depth is `decide numbers.Nodup`, for every list of numbers, so
   `KeyTrie.nodupCheck_eq_decide`. `KeyTrie.hasNumber_ofList`: the lookup at any depth.
+
+The index of a closed list can be a literal, which the interpreter computes once (`Lean.ToExpr`). The kernel then does
+not build it.
 -/
+
+deriving instance Lean.ToExpr for CertiLean.EmitC.KeyTrie
 
 namespace CertiLean.EmitC.KeyTrie
 
@@ -54,6 +65,13 @@ theorem hasNumber_ofList (depth : Nat) (numbers : List Nat) (n : Nat) :
 theorem hasNumber_ofNumbers (numbers : List Nat) (n : Nat) :
     (ofNumbers numbers).hasNumber n = numbers.contains n :=
   hasNumber_ofList _ numbers n
+
+/-- Membership in a list of numbers, decided through `ofNumbers`: as a local instance it lets a check look many numbers
+up in one list without a scan of the list for each. -/
+@[instance_reducible]
+def decideMember (numbers : List Nat) : DecidablePred (· ∈ numbers) := fun n =>
+  decidable_of_iff ((ofNumbers numbers).hasNumber n = true)
+    (by rw [hasNumber_ofNumbers]; exact List.contains_iff_mem)
 
 /-- One step of `nodupCheck` from the last number: insert `n` into the tree of the numbers after
 it and record whether it was not among them. -/

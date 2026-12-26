@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean
+module
+public import Lean
+public meta import Lean
+
+@[expose] public meta section
 
 /-!
 # The unsigned header rows, generated from the widths and the operations

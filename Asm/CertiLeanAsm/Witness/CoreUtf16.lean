@@ -10,17 +10,17 @@ import CertiLeanAsm.Entry
 /-!
 # The assembly of a call of `Lean.Char.utf16Size` computes the Lean definition
 
-`Lean.Char.utf16Size : Char → UInt32` (of `Lean.Data.Lsp.Utf16`, the number of UTF-16 code units
-of a character) is a function of `Lean` on a `Char`, the `uint32_t` scalar `c.val`.
-`certilean` certifies it from the recording that `recordImported`
-checks against its module, on the line route, and adds the declarations of that route (the
-kernel checks each of its theorems), for this one function at every argument, among them
-`Lean.Char.utf16Size.certified.refines`, `.returns` and `.total`; `returns` states the result as the
-Lean definition applied. `computes_witness`
-(`CertiLean.Entry`) adds at it every premise of `computes_uint32` (the row `.uint32`), each checked
-by the kernel, and `computes`: at every external-call model, the only behaviour of the x86-64
-assembly `tp` that CompCert4Lean compiles from the entry `certilean_entry` calling the function
-on the argument is to terminate with the empty trace and `Translate.int32` of the `UInt32` result.
+`Lean.Char.utf16Size : Char → UInt32` (of `Lean.Data.Lsp.Utf16`, the number of UTF-16 code units of
+a character) is a function of `Lean` on a `Char`, the `uint32_t` scalar `c.val`. `certilean`
+certifies it from the recording that `recordImported` checks against its module, on the line route,
+and adds the declarations of that route (the kernel checks each of its theorems), for this one
+function at every argument, among them `Lean.Char.utf16Size.certified.refines`, `.returns` and
+`.total`; `returns` states the result as the Lean definition applied. `computes_witness`
+(`CertiLeanAsm.Entry`) adds at it every premise of `computes_uint32` (the row `.uint32`), each
+checked by the kernel, and `computes`: at every external-call model, the only behaviour of the
+x86-64 assembly `tp` that CompCert4Lean compiles from the entry `certilean_entry` calling the
+function on the argument is to terminate with the empty trace and `Translate.int32` of the `UInt32`
+result.
 - `Core.utf16Size.computes`: `Lean.Char.utf16Size 'a'` (one example).
 
 In each namespace `computes_witness` also adds `every`: at every argument, every assembly that

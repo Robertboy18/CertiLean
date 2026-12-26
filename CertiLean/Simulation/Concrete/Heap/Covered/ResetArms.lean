@@ -661,7 +661,7 @@ continuation with the call continuation of `executionContinuation`, before every
 is empty when that code emits no join point. The block is
 `countedCoveredResetEntryCellsErasedRecursive` with no open cell, its two join declarations are
 `CountedLocatedRecursiveWith.joinPoint`, its arms are
-`LocatedEntryRelation.countedResetArmsRecursive`, and its jumps are `countedJumpRecursive` into
+`LocatedEntryRelation.countedResetArmsRecursiveWith`, and its jumps are `countedJumpRecursive` into
 the constructor `let`s, steps and reuse block (`countedResetHeldCountedRecursive`,
 `countedHeldReuseJoinCountedRecursive`, `ScalarSetChain.coveredCountedRecursive` before
 `bodyRecursive`) and into the body of `delete` (`deleteRecursive`). -/

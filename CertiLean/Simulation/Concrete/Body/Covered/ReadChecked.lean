@@ -13,7 +13,7 @@ import CertiLean.Simulation.Concrete.Heap.PersistentReadModule
 /-!
 # Modules whose bodies pass a read check
 
-The analogue of `CoveredModule.of_checked` (`Body/CoveredCall.lean`) for bodies that begin with
+The analogue of `CoveredModule.of_checked` (`Body/Covered/Call.lean`) for bodies that begin with
 reads of the tables of their call table, borrowed (`checkCoveredReads`) or owned
 (`checkPersistentReads`), named by the kind `persistent` of `checkReads`:
 

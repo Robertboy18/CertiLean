@@ -210,7 +210,8 @@ replaced by its meaning there (the closed terms that `c` reads, whose constants 
 compiler's environment only), and its calls of auxiliaries of reduced arity replaced
 (`Once.reducedApplications?` over `evaluation`), when `c` has no parameter and no universe
 parameter and the term has no free variable and checks (`Meta.check`); or why there is none, such
-as for a code that branches or binds a local function. -/
+as for a code that branches or binds a local function, or that reads a closed term which is not in
+`known`. -/
 def Once.closedMeaning? (evaluation : Evaluation) (c : Name) (known : List (Name × Expr) := []) :
     MetaM (Except String Expr) := do
   let some decl ← getMonoDecl? c | return .error s!"{c} has no mono declaration"
@@ -225,6 +226,9 @@ def Once.closedMeaning? (evaluation : Evaluation) (c : Name) (known : List (Name
     | .error reason => return .error reason
   if meaning.hasLooseBVars || meaning.hasFVar || meaning.hasMVar then
     return .error s!"the code of {c} binds a variable"
+  let env ← getEnv
+  if let some name := meaning.getUsedConstants.find? (!env.contains ·) then
+    return .error s!"the code of {c} reads {name}, which only the compiler has"
   try
     check meaning
     return .ok meaning
@@ -413,14 +417,9 @@ def Once.addInitialClosedClaim (spent : IO.Ref (Nat × Array StepCost)) (configN
     (reads : List Name) : Elab.Term.TermElabM KernelCost := do
   let env ← getEnv
   let some initial := env.find? (ns ++ `refines_initial) | return {}
-  let context ← readThe Core.Context
-  let now ← IO.getNumHeartbeats
-  let used := now - context.initHeartbeats
-  if context.maxHeartbeats != 0 && 2 * used > context.maxHeartbeats then return {}
-  -- The attempt may spend at most half of the heartbeats left, so that a failed attempt leaves
-  -- the rest of the certification its budget.
-  let bounded := boundedHeartbeats now (· / 2)
+  let (bounded, enough) ← halfOfRest
   let attempt : Elab.Term.TermElabM KernelCost := do
+    enough
     let programE := mkConst (ns ++ `program)
     let mut entries : Array (Name × Expr × Expr × Expr) := #[]
     for c in reads do
@@ -451,22 +450,17 @@ def Once.addInitialClosedClaim (spent : IO.Ref (Nat × Array StepCost)) (configN
     addTheorem (ns ++ `refines_initial_closed) (← Core.betaReduce statement)
       (mkAppN (mkConst (ns ++ `refines_initial)) arguments) (Once.refinesClosedDoc ns f reads)
   attemptOr (withTheReader Core.Context bounded attempt) fun e => do
-    trace[CertiLean.kernel] "no {ns ++ `refines_initial_closed}: {e.toMessageData}"
+    claimFails (ns ++ `refines_initial_closed) e
     return {}
-
-/-- Whether the input `inputE` is evaluated with the inline-closure header
-(`Closing.Input.inlineClosure`, which Lean's reduction decides). -/
-def Once.inputInline (inputE : Expr) : MetaM Bool := do
-  return (← whnfD (mkApp (mkConst ``Closing.Input.inlineClosure) inputE)).isConstOf ``Bool.true
 
 /-- The profile `profileE` of a body of the once route, stated at the header of
 `Config.lp64Facts` (or at that of a filtered input, `Module.profileAtInput`), at the header of the
 program certificate of the input `inputE`: at an input evaluated with the inline-closure header
-(`Once.inputInline`), the facts of `profileE` that state nothing of a header with the header
+(`Module.inputInline`), the facts of `profileE` that state nothing of a header with the header
 certificates of the inline-closure header (`BodyProfile.inlineHeader`) at
 `Closing.Input.header inputE`; `profileE` itself otherwise. -/
 def Once.profileInline (inputE profileE : Expr) : MetaM Expr := do
-  unless ← Once.inputInline inputE do return profileE
+  unless ← Module.inputInline inputE do return profileE
   let inline ← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true))
     (← mkEq (mkApp (mkConst ``Closing.Input.inlineClosure) inputE) (mkConst ``Bool.true))
   mkAppM ``CompCert.V318.Concrete.Runtime.BodyProfile.inlineHeader #[profileE, inputE, inline]

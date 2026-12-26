@@ -46,7 +46,7 @@ theorem HeapBoundary.imageHeld {ids : ProjectionHeaderClight.Identifiers} {input
   avoidsReserved := boundary.relation.avoidsReserved
   reservedValid := by rintro _ ⟨_, _, h⟩; contradiction
   objects := fun a o found => by
-    obtain ⟨rc, fields, words, bytes, payload, _⟩ :=
+    obtain ⟨_, fields, words, bytes, payload, _⟩ :=
       (HeapImage.source_invariant inputs.wellFormed).2 a o found
     have layout := (boundary.relation.constructors a o _ _ _ found payload).layout
     exact
@@ -54,11 +54,12 @@ theorem HeapBoundary.imageHeld {ids : ProjectionHeaderClight.Identifiers} {input
         counts := boundary.counts.mono (Nat.zero_le _) a o found
         constructor := fun ids _ _ _ eq => (boundary.relation.constructors a o _ _ _ found eq).anyIds ids
         bigNumber := fun _ eq => by rw [payload] at eq; cases eq
-        released := fun _ => ⟨.inr (.inr ⟨1, rc, .inl ⟨_, _, _, payload⟩⟩),
+        released := fun _ => ⟨.of_cascades (.inl ⟨_, _, _, payload⟩),
           HeldContainer.of_elements_none (by rw [payload]; rfl)⟩
         headers := fun _ _ selected => by
           rw [payload] at selected
-          rcases selected with ⟨_, _, _, _, _, eq⟩ | ⟨_, _, _, _, _, eq⟩ <;> cases eq
+          rcases selected with ⟨_, _, _, _, _, eq⟩ | ⟨_, _, _, _, _, eq⟩ | ⟨_, _, _, eq, _⟩ <;>
+            cases eq
         closure := fun _ _ _ _ eq => by rw [payload] at eq; cases eq
         tag := fun _ => ⟨layout.validBlock, layout.tagFits, layout.tagRead⟩
         scalars := fun _ _ _ _ eq => scalar a o _ _ _ found eq
@@ -71,7 +72,10 @@ theorem HeapBoundary.imageHeld {ids : ProjectionHeaderClight.Identifiers} {input
         floatArrays := fun _ => by rw [payload]; exact fun _ _ _ eq => by cases eq
         stringCaps := fun _ _ _ _ _ _ eq => by rw [payload] at eq; cases eq
         stringAreas := fun _ _ _ _ _ _ _ eq => by rw [payload] at eq; cases eq
-        writes := fun _ _ _ _ _ eq => by rw [payload] at eq; cases eq }
+        writes := fun _ _ _ _ _ eq => by rw [payload] at eq; cases eq
+        externals := fun _ _ _ eq => by rw [payload] at eq; cases eq
+        cells := fun _ _ _ eq => by rw [payload] at eq; cases eq
+        tasks := fun _ _ => by rw [payload]; trivial }
 
 open CertiLean.CompCert.V318.Concrete.Laws
 
@@ -104,7 +108,7 @@ theorem ImageTags.fits {inputs : ImageArguments} {ps : List (Param .impure)}
     exact (boundary.relation.constructors addr obj _ _ _ lookup payload).layout.tagFits
 
 /-- One image, with the concrete call stack, ownership relation and result
-of the ordinary counted image claim. -/
+of the ordinary counted image claim, at every table of digits. -/
 def ImageCall (program : CheckedProgram)
     (runtime : BlockAllocation → CertiLean.Runtime.Heap → Concrete.Runtime.Interface)
     (P : List (Decl .impure)) (function : Clight.Function) (declaration : Decl .impure)
@@ -116,7 +120,7 @@ def ImageCall (program : CheckedProgram)
       (DataRuntime dispatcherBase program Program.GeneratedMainInlineHeader.identifiers.projection)
       (inputs.image.target initial).1 (function.parameters.map Prod.snd)
       (nonvoidEntries declaration.params.toList (inputs.targets initial)) →
-    ∃ allocation,
+    ∀ digits : DigitTable, ∃ allocation, allocation.digits = digits ∧
       HeapBoundary Program.GeneratedMainInlineHeader.identifiers.projection
         (LocalBlock HeapImage.noLocals) (fun _ => none) budget allocation inputs.image.source
         (inputs.image.target initial).1 ∧
@@ -155,11 +159,15 @@ theorem BuiltRuns.imageCall {small : Bool} {need : RouteNeeds} {codes : Name →
     (body : d.value = .code code) (inputs : ImageArguments)
     (ok : small = true → TagSwitch.checked true code = true)
     (tags : small = true → ImageTags inputs) : ImageCall program runtime P function d inputs := by
-  intro initial budget room typed casted
-  obtain ⟨allocation, boundary, related, scalar⟩ :=
+  intro initial budget room typed casted digits
+  obtain ⟨first, boundary, related, scalar⟩ :=
     HeapBoundary.of_imageArguments Program.GeneratedMainInlineHeader.identifiers.projection
       inputs initial room
-  refine ⟨allocation, boundary, scalar, ?_⟩
+  have boundary := boundary.withDigits digits
+  let allocation := first.withDigits digits
+  have related : allocation.ArgumentsRelation inputs.sources (inputs.targets initial) :=
+    BlockAllocation.ArgumentsRelation.transport (later := allocation) (BlockAllocation.Extends.refl first) related
+  refine ⟨allocation, rfl, boundary, scalar, ?_⟩
   dsimp only
   intro final result called continuation isCall
   rcases Source.closedCall_cases (rt := Runtime.model (Source.Model.prims.withPartialApply
@@ -182,7 +190,7 @@ theorem BuiltRuns.imageCall {small : Bool} {need : RouteNeeds} {codes : Name →
         TagSwitch.exec (P := P) ran (ok rfl) (fun _ _ h => nomatch h)
           (fun _ => (tags rfl).fits (primitives := Source.Model.prims.closeCalls P)
             (ps := e.params.toList) boundary bind)⟩
-  obtain ⟨v, m, a, _, steps, ext, _, _, val, _⟩ :=
+  obtain ⟨v, m, a, _, steps, ext, _, _, _, val, _⟩ :=
     runs inputs.sources _ entry result last typed bound' ran' _ allocation _ _
       ⟨HeapBoundary.imageHeld (inputs := inputs) (initial := initial) boundary scalar need codes _, trivial⟩
       (related.presentEntries (fun param => param.type.isVoid) _)
@@ -211,7 +219,9 @@ theorem BuiltRuns.images {need : RouteNeeds} {codes : Name → Value}
 theorem HeaderRouteModuleCallRefines.imageCall {small : Bool} (need : RouteNeeds) (program : CheckedProgram)
     (d : Decl .impure) (helpers : List (Decl .impure)) (function : Clight.Function)
     (code : Code .impure)
-    (claim : HeaderRouteModuleCallRefines need program (d :: helpers) function d code false small)
+    {asked : List Contract.Entry} {base : MpzGhost → Concrete.Runtime.Interface}
+    (claim : HeaderRouteModuleCallRefines need program (d :: helpers) function d code .none small asked)
+    (runtime : RouteRuntime program base .none asked)
     (notPrim : d.name ∉ Source.primNames)
     (fresh : d.name ∉ helpers.map (·.name))
     (body : d.value = .code code)
@@ -221,28 +231,29 @@ theorem HeaderRouteModuleCallRefines.imageCall {small : Bool} (need : RouteNeeds
     (safe : small = true → TagSwitch.checked true code = true) (inputs : ImageArguments)
     (tags : small = true → ImageTags inputs) :
     ImageCall program (fun entry heap =>
-      contractArrayRuntimeOver (routeBase program (MpzGhost.withMalloc entry heap).headed)
-        (MpzGhost.withMalloc entry heap).headed) P function d inputs := by
+      base (MpzGhost.withMalloc entry heap).headed) P function d inputs := by
   have unique : ∀ e ∈ d :: helpers, e.name = d.name → e = d := by
     intro e mem same
     rcases List.mem_cons.mp mem with eq | inside
     · exact eq
     · exact (fresh (List.mem_map.mpr ⟨e, inside, same⟩)).elim
-  intro initial budget room typed casted
-  obtain ⟨a, boundary, scalar, post⟩ := BuiltRuns.imageCall (small := small)
-    (RouteModuleCallRefinesOver.builtRuns claim (fun _ => .undefined))
-    notPrim unique body inputs safe tags initial room typed casted
-  refine ⟨a, boundary, scalar, ?_⟩
+  intro initial budget room typed casted digits
+  obtain ⟨a, same, boundary, scalar, post⟩ := BuiltRuns.imageCall (small := small)
+    (RouteModuleCallRefinesOver.builtRuns (claim base runtime) (fun _ => .undefined))
+    notPrim unique body inputs safe tags initial room typed casted digits
+  refine ⟨a, same, boundary, scalar, ?_⟩
   dsimp only
   intro final result ran
-  exact post (Submodule.call (Submodule.subset found) ok false _ _ _ _ _ ran)
+  exact post (Submodule.call (Submodule.subset found) ok .none _ _ _ _ _ ran)
 
 /-- Apply the counted proof at an entry distinct from all its helpers and
 primitive names. The code is checked against the declaration in the source module. -/
 theorem HeaderRouteModuleCallRefines.images (need : RouteNeeds) (program : CheckedProgram)
     (d : Decl .impure) (helpers : List (Decl .impure)) (function : Clight.Function)
     (code : Code .impure)
-    (claim : HeaderRouteModuleCallRefines need program (d :: helpers) function d code false false)
+    {asked : List Contract.Entry} {base : MpzGhost → Concrete.Runtime.Interface}
+    (claim : HeaderRouteModuleCallRefines need program (d :: helpers) function d code .none false asked)
+    (runtime : RouteRuntime program base .none asked)
     (notPrim : d.name ∉ Source.primNames)
     (fresh : d.name ∉ helpers.map (·.name))
     (body : d.value = .code code)
@@ -250,17 +261,18 @@ theorem HeaderRouteModuleCallRefines.images (need : RouteNeeds) (program : Check
     (found : Submodule.lookup P (d :: helpers) = P)
     (ok : Submodule.arities P (d :: helpers) = true) :
     ImageRuns program (fun entry heap =>
-      contractArrayRuntimeOver (routeBase program (MpzGhost.withMalloc entry heap).headed)
-        (MpzGhost.withMalloc entry heap).headed) P function d :=
+      base (MpzGhost.withMalloc entry heap).headed) P function d :=
   fun inputs => HeaderRouteModuleCallRefines.imageCall (small := false)
-    need program d helpers function code claim notPrim fresh body P found ok
+    need program d helpers function code claim runtime notPrim fresh body P found ok
     (fun h => nomatch h) inputs (fun h => nomatch h)
 
 /-- Retain only the covered tag bounds in the presence of a default arm. -/
 theorem HeaderRouteModuleCallRefines.taggedImages (need : RouteNeeds) (program : CheckedProgram)
     (d : Decl .impure) (helpers : List (Decl .impure)) (function : Clight.Function)
     (code : Code .impure)
-    (claim : HeaderRouteModuleCallRefines need program (d :: helpers) function d code false true)
+    {asked : List Contract.Entry} {base : MpzGhost → Concrete.Runtime.Interface}
+    (claim : HeaderRouteModuleCallRefines need program (d :: helpers) function d code .none true asked)
+    (runtime : RouteRuntime program base .none asked)
     (notPrim : d.name ∉ Source.primNames)
     (fresh : d.name ∉ helpers.map (·.name))
     (body : d.value = .code code)
@@ -269,10 +281,9 @@ theorem HeaderRouteModuleCallRefines.taggedImages (need : RouteNeeds) (program :
     (ok : Submodule.arities P (d :: helpers) = true)
     (safe : TagSwitch.checked true code = true) :
     TaggedImageRuns program (fun entry heap =>
-      contractArrayRuntimeOver (routeBase program (MpzGhost.withMalloc entry heap).headed)
-        (MpzGhost.withMalloc entry heap).headed) P function d :=
+      base (MpzGhost.withMalloc entry heap).headed) P function d :=
   fun inputs tags => HeaderRouteModuleCallRefines.imageCall (small := true)
-    need program d helpers function code claim notPrim fresh body P found ok
+    need program d helpers function code claim runtime notPrim fresh body P found ok
     (fun _ => safe) inputs (fun _ => tags)
 
 end CertiLean.EndToEnd

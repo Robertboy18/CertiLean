@@ -1,0 +1,19 @@
+name = "certiLeanFloatAsm"
+version = "0.1.0"
+packagesDir = "../.lake/packages"
+defaultTargets = ["CertiLeanFloatAsm"]
+
+[[require]]
+name = "certiLeanFloat"
+path = ".."
+
+[[require]]
+name = "certiLeanHardware"
+path = "../Hardware"
+
+[[require]]
+name = "certiLeanAsm"
+path = "../../Asm"
+
+[[lean_lib]]
+name = "CertiLeanFloatAsm"

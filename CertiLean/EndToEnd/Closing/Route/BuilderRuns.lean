@@ -1,4 +1,5 @@
 import CertiLean.EndToEnd.Closing.Route.BuilderStages
+import CertiLean.EndToEnd.Closing.Route.CellState
 import CertiLean.EndToEnd.Closing.Static.Filled
 import CertiLean.EndToEnd.Closing.FilledClosures
 
@@ -21,11 +22,11 @@ def ReaderAtCodes.Ready (after : ReaderAtCodes) (need : RouteConfig) (program : 
     (context : Direct.Context) (ids : ProjectionHeaderClight.Identifiers)
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) : Prop :=
   ∀ (codes : Name → Value), CodePointers program context codes →
-    ∀ ⦃value : Name → SourceValue⦄ ⦃reserved : Block → Prop⦄ ⦃ghost : MpzGhost⦄
+    ∀ ⦃value : Name → SourceValue⦄ ⦃reserved : Block → Prop⦄
       ⦃entry world : BlockAllocation⦄ ⦃state : CertiLean.Runtime.State⦄ ⦃memory : Memory.State⦄,
       (∀ c ∈ cells, GeneratedValueType (value c.1) c.2.1) →
-      ClosureCallerReady ids codes world state memory reserved → ghost.Framed →
-      TieHeld ids reserved 0 (RouteTie need codes (RouteStrings program) ghost.headed entry)
+      ClosureCallerReady ids codes world state memory reserved →
+      TieHeld ids reserved 0 (RouteTie need codes (RouteStrings program) world.digits.ghost entry)
         world state memory →
       (∀ block, reserved block → memory.validBlock block) →
       after codes value reserved world state memory
@@ -38,7 +39,7 @@ variable {need : RouteConfig} {base : MpzGhost → Runtime.Interface} {program :
   {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
   {globals : GlobalInfo} {built : List Name} {P : List (Decl .impure)}
   {fn : Clight.Function} {decl : Decl .impure} {code : Code .impure}
-  {externs smallTags scalars : Bool}
+  {externs : Source.Model.Externs} {smallTags scalars : Bool}
 
 /-- A closure builder can keep using the established map after startup. -/
 theorem RouteBuiltModuleCallRefines.onCodes (layout : need.scalars = scalars)
@@ -48,8 +49,8 @@ theorem RouteBuiltModuleCallRefines.onCodes (layout : need.scalars = scalars)
         P fn decl code externs smallTags) :
     (ReaderAtCodes.plain base program ids own pointers cells globals P fn decl code externs
       smallTags scalars).Ready need program context ids cells :=
-  fun codes atCodes _ _ _ _ _ _ _ typed caller framed held valid =>
-    (reader _ typed codes atCodes).runsAfterCodes layout caller framed held valid
+  fun codes atCodes _ _ _ _ _ _ typed caller held valid =>
+    (reader _ typed codes atCodes).runsAfterCodes layout caller held valid
 
 /-- A reader independent of the code map works with the map established at startup. -/
 theorem RouteTablesModuleCallRefinesOver.onCodes (layout : need.scalars = scalars)
@@ -71,15 +72,47 @@ theorem RouteClosuresModuleCallRefines.onCodes (layout : need.scalars = scalars)
         built P fn decl code externs smallTags) :
     (ReaderAtCodes.applications need base program ids own pointers cells globals built P fn decl code
       externs smallTags scalars).Ready need program context ids cells :=
-  fun codes atCodes _ _ _ _ _ _ _ typed caller framed held valid
+  fun codes atCodes _ _ _ _ _ _ typed caller held valid
       warm transport mono placed calls depth foreign =>
     (reader _ typed codes atCodes warm transport mono placed calls depth foreign).runsAfterCodes
-      layout caller framed held valid
+      layout caller held valid
 
 end Reader
 
-/-- A source and Clight initializer sequence with a fixed map of function pointers.
-Keep the final heap relation and value types for callers that allocate their own objects. -/
+/-- What a sequence of initializers that can build closures leaves for a reader: their replay in the source, the
+C calls `called`, and the final memory with the heap relation and the value types that callers need who allocate
+their own objects. `reserved` holds the blocks of the static objects and of the slots, `available` the pointers of the
+tables and `filledCells` the cells that are filled. The map `codes` of the function pointers is fixed. The statement
+holds at every table of digits, which is the same for the initializers and for the reader. -/
+def BuilderEnd (base : MpzGhost → Runtime.Interface) (program : CheckedProgram)
+    (items : List Surface.ExternalItem) (ids : ProjectionHeaderClight.Identifiers)
+    (plan : StaticPlan) (names : List (Name × String)) (members : List Closing.Input)
+    (units : List CellUnit) (codes : Name → Value) (arities : CellUnit → GlobalInfo)
+    (reserved : Block → Prop) (available : List (Name × Clight.Ident))
+    (filledCells : List (Name × Expr × Clight.Ident × Clight.Ident))
+    (called : Runtime.Interface → (Name → SourceValue) → Memory.State → Memory.State → Prop)
+    (cells : List (Name × Expr × Clight.Ident × Clight.Ident))
+    (scalars : Bool) (need : RouteConfig) (after : AfterCells) : Prop :=
+  let statics := plan.statics items names
+  ∀ digits : DigitTable, ∃ memory start value last world filled fuel,
+    let ghost := (MpzGhost.withMalloc start plan.state.heap).headed
+    let state := CellReplay.Stored.view (σ := CellReplay.Cached) last
+    start.digits = digits ∧ world.digits = digits ∧
+    plan.Start program.input items codes reserved start plan.state memory ∧
+    (∀ p ∈ statics.pointers, value p.1 = .heap (statics.address p.1)) ∧
+    CellReplay.Replayed (CellBuilder.replay start.sourceNext fuel arities) value units
+      (CellReplay.Cached.ofState plan.state) last ∧
+    called (base ghost) value memory filled ∧
+    ClosureCallerReady ids codes world state filled reserved ∧
+    Closing.TablesWarm members program.input available filledCells value reserved world filled ∧
+    (scalars = true → ScalarHeapReady world state filled) ∧
+    (∀ c ∈ cells, GeneratedValueType (value c.1) c.2.1) ∧
+    TieHeld ids reserved 0 (RouteTie need codes (RouteStrings program) ghost start)
+      world state filled ∧
+    (∀ block, reserved block → filled.validBlock block) ∧
+    after value reserved world state filled
+
+/-- A source and Clight sequence of once initializers with a fixed map of function pointers (`BuilderEnd`). -/
 def BuilderRun (base : MpzGhost → Runtime.Interface) (program : CheckedProgram)
     (items : List Surface.ExternalItem) (ids : ProjectionHeaderClight.Identifiers)
     (plan : StaticPlan) (names : List (Name × String)) (members : List Closing.Input)
@@ -89,25 +122,13 @@ def BuilderRun (base : MpzGhost → Runtime.Interface) (program : CheckedProgram
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident))
     (scalars : Bool) (need : RouteConfig) (after : AfterCells) : Prop :=
   let statics := plan.statics items names
-  let reserved := Closing.groundCellReserved program.input statics.pointers statics.address
-    (units.map (·.cell))
-  (own ⊆ members ∧ pointers ⊆ statics.pointers ∧ cells ⊆ units.map (·.cell)) ∧
-  ∃ memory start value state world filled,
-    let ghost := (MpzGhost.withMalloc start plan.state.heap).headed
-    plan.Start program.input items codes reserved start plan.state memory ∧
-    (∀ p ∈ statics.pointers, value p.1 = .heap (statics.address p.1)) ∧
-    CellReplay.Replayed (CellBuilder.evaluate start.sourceNext arities) value units plan.state state ∧
-    InitializersCalled program (contractArrayRuntimeOver (base ghost) ghost) inits value
-      (units.map (·.cell)) memory filled ∧
-    ClosureCallerReady ids codes world state filled reserved ∧
-    Closing.TablesWarm members program.input statics.pointers (units.map (·.cell)) value
-      reserved world filled ∧
-    (scalars = true → ScalarHeapReady world state filled) ∧
-    (∀ c ∈ cells, GeneratedValueType (value c.1) c.2.1) ∧
-    TieHeld ids reserved 0 (RouteTie need codes (RouteStrings program) ghost start)
-      world state filled ∧
-    (∀ block, reserved block → filled.validBlock block) ∧
-    after value reserved world state filled
+  let filledCells := units.map (·.cell)
+  (own ⊆ members ∧ pointers ⊆ statics.pointers ∧ cells ⊆ filledCells) ∧
+  BuilderEnd base program items ids plan names members units codes arities
+    (Closing.groundCellReserved program.input statics.pointers statics.address filledCells)
+    statics.pointers filledCells
+    (fun runtime value => InitializersCalled program runtime inits value filledCells)
+    cells scalars need after
 
 /-- Initialization and the reader use the same program pointers. Pointers for names
 outside the program are arbitrary, so callers may supply their own closures. -/
@@ -124,11 +145,13 @@ def BuilderRuns (base : MpzGhost → Runtime.Interface) (program : CheckedProgra
     BuilderRun base program items ids plan names members units inits codes arities own
       pointers cells scalars need (after codes)
 
-/-- The static plan determines both the initial heap and the values read by the first builder. -/
-def CellBuilder.check (plan : StaticPlan) (items : List Surface.ExternalItem)
-    (names : List (Name × String)) (units : List CellUnit) (arities : CellUnit → GlobalInfo) : Bool :=
-  (CellReplay.runWith (evaluate plan.positions.length arities) 256 (names.map Prod.fst)
-    (plan.value items names) plan.state units).isSome
+/-- Run all initializers in their order from the static plan, which determines both the initial heap and
+the values read by the first one. The heap of the replay is a search tree. -/
+noncomputable def CellBuilder.check (plan : StaticPlan) (items : List Surface.ExternalItem)
+    (names : List (Name × String)) (fuel : Nat) (units : List CellUnit)
+    (arities : CellUnit → GlobalInfo) : Bool :=
+  (CellReplay.runWith (replay plan.positions.length fuel arities) fuel (names.map Prod.fst)
+    (plan.value items names) (CellReplay.Cached.ofState plan.replayState) units).isSome
 
 /-- Instantiate the code map with the program symbols. Replay supplies the source executions
 and the bounds for marking. The checked module certificates then give all the C calls. -/
@@ -153,15 +176,16 @@ theorem BuilderRuns.checked {need : RouteConfig} {base : MpzGhost → Runtime.In
     (ready : ∀ other, CellBuilder.Sequence need (codePointerMap input.program context other)
       arities base input.program ids decls inits members
       (plan.statics input.programCertificate.surfaceUnit.items names).pointers [] units)
-    (replay : CellBuilder.check plan input.programCertificate.surfaceUnit.items names units arities = true)
-    {own : List Closing.Input} {pointers : List (Name × Clight.Ident)}
+    {fuel : Nat} {own : List Closing.Input} {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
     (within : own ⊆ members ∧
       pointers ⊆ (plan.statics input.programCertificate.surfaceUnit.items names).pointers ∧
       cells ⊆ units.map (·.cell))
     {scalars : Bool} (layout : need.scalars = scalars)
     {after : ReaderAtCodes}
-    (reader : after.Ready need input.program context ids cells) :
+    (reader : after.Ready need input.program context ids cells)
+    (replay : CellBuilder.check plan input.programCertificate.surfaceUnit.items names fuel units
+      arities = true) :
     BuilderRuns base input.program input.programCertificate.surfaceUnit.items ids plan names
       members units inits context arities own pointers cells scalars need after := by
   intro other
@@ -169,10 +193,13 @@ theorem BuilderRuns.checked {need : RouteConfig} {base : MpzGhost → Runtime.In
   let statics := plan.statics input.programCertificate.surfaceUnit.items names
   let reserved := Closing.groundCellReserved input.program.input statics.pointers statics.address
     (units.map (·.cell))
-  obtain ⟨memory, start, first, placed, globals⟩ := input.cellStart sound
+  refine ⟨within, fun digits => ?_⟩
+  obtain ⟨memory, start, table, first, placed, globals⟩ := input.cellStart digits sound
     (named.codesAt (codePointers_codePointerMap input.program context other)) reads apart
+  subst table
   obtain ⟨initialized, world, outside, _⟩ := first
-  obtain ⟨⟨value, state⟩, ran⟩ := Option.isSome_iff_exists.mp replay
+  rw [CellBuilder.check, StaticPlan.replayState_eq] at replay
+  obtain ⟨⟨value, last⟩, ran⟩ := Option.isSome_iff_exists.mp replay
   obtain ⟨kept, runs⟩ := CellReplay.runWith_sound ran
   rw [← world.sourceNext_eq] at runs
   have same : ∀ p ∈ statics.pointers, value p.1 = .heap (statics.address p.1) := by
@@ -205,13 +232,16 @@ theorem BuilderRuns.checked {need : RouteConfig} {base : MpzGhost → Runtime.In
       (fun _ below => world.persistent below) held (fun b h => (outside b h).1)
       (fun m h => initial.placedAt (Closing.Input.of_tableObjectsCheck objects m h)) (.nil rfl)
       (Closing.Input.coldUnit initialized checked distinctNames start _ _ value)
-  have last : ClosureCallerReady ids codes later state filled reserved :=
-    ⟨final.relation, final.counts, final.tied.closureHeap all.2.2⟩
-  exact ⟨within, memory, start, value, state, later, filled, ⟨initialized, world, outside, rfl⟩,
-    same, runs, called, last, ⟨stillPlaced, warm.warm⟩,
+  have final := final.withDigits start.digits
+  have ready : ClosureCallerReady ids codes (later.withDigits start.digits) (CellReplay.Stored.view last)
+      filled reserved :=
+    ⟨final.relation, final.counts, final.tied.closureHeap all.2.2.1⟩
+  exact ⟨memory, start, value, last, later.withDigits start.digits, filled, fuel, rfl, rfl,
+    ⟨initialized, world, outside, rfl⟩,
+    same, runs, called, ready, ⟨stillPlaced, warm.warm⟩,
     (fun on => final.tied.scalarHeap (layout.trans on)),
     (fun c h => typed c (within.2.2 h)), final, valid,
     reader codes (codePointers_codePointerMap _ _ _) (fun c h => typed c (within.2.2 h))
-      last framed final valid⟩
+      ready final valid⟩
 
 end CertiLean.EndToEnd

@@ -35,6 +35,22 @@ theorem frozen_increments {s : State} {xs : List Value} (h : xs.all (frozen s) =
       | some o =>
         cases refs : o.header.references <;> simp [found, refs, retain] at ok ⊢
 
+/-- Copy a persistent array of persistent elements under either capacity rule.
+The source increments and the release of the original keep the heap. -/
+theorem copyFrozen {s : State} {a : Address} {o : HeapObject} {old : Nat} {xs : List Value}
+    {rule : CopyRule} (found : s.heap a = some o) (refs : o.header.references = .uncounted)
+    (payload : o.payload = .array xs.length old xs)
+    (fits : CapacityFits (rule.capacity xs.length old)) (shared : xs.all (frozen s) = true) :
+    CopiesArray rule a s (s.allocate (arrayObject (rule.capacity xs.length old) xs)).1 s.next := by
+  have drop : DecrementNonfinal (.heap a) true false none s s := by
+    have same : o.header.references.decrementNonfinal = some o.header.references := by
+      rw [refs]; rfl
+    have run : DecrementNonfinal (.heap a) true false none s _ := .heap found same
+    rwa [State.replaceObject_withReferences_self found] at run
+  have many : o.header.references ≠ .singleThreaded 1 := by rw [refs]; nofun
+  exact ⟨o, old, xs, s, found, payload, fun eq => absurd eq many, fits,
+    .shared found many (frozen_increments shared) drop, rfl⟩
+
 /-- Copy an uncounted array, then write the new slot in the exclusive copy. -/
 def copyPush (s : State) (a : Address) (v : Value) : Option (State × Value) := do
   let o ← s.heap a
@@ -50,9 +66,10 @@ def copyPush (s : State) (a : Address) (v : Value) : Option (State × Value) := 
   else none
 
 /-- The old array and its elements survive the counted copy and the subsequent append. -/
-theorem copyPush_sound {p : Primitives} {s t : State} {a : Address} {v r : Value}
+theorem copyPush_sound {gives : ForeignAnswers} {p : Primitives} {s t : State} {a : Address}
+    {v r : Value}
     (ty : Value) (h : copyPush s a v = some (t, r)) :
-    p.withTables.call ``Array.push [ty, .heap a, v] s t r := by
+    (p.withTables gives).call ``Array.push [ty, .heap a, v] s t r := by
   obtain ⟨o, found, step⟩ := Option.bind_eq_some_iff.mp h
   split at step <;> try contradiction
   rename_i refs
@@ -63,15 +80,7 @@ theorem copyPush_sound {p : Primitives} {s t : State} {a : Address} {v r : Value
   rename_i ok
   obtain ⟨rfl, fits, room, shared, valid⟩ := ok
   cases step
-  have drop : DecrementNonfinal (.heap a) true false none s s := by
-    have same : o.header.references.decrementNonfinal = some o.header.references := by
-      rw [refs]; rfl
-    have run : DecrementNonfinal (.heap a) true false none s _ := .heap found same
-    rwa [State.replaceObject_withReferences_self found] at run
-  have many : o.header.references ≠ .singleThreaded 1 := by rw [refs]; nofun
-  have copied : CopiesArray .push a s _ _ :=
-    ⟨o, old, xs, s, found, payload, fun eq => absurd eq many, fits,
-      .shared found many (frozen_increments shared) drop, rfl⟩
+  have copied := copyFrozen (rule := .push) found refs payload fits shared
   refine .inl (.inl (.inl (.inr ⟨ArrayOp.push, rfl, .inr (.inr
     ⟨ty, a, [v], _, _, rfl, copied, ty, _, _, v, xs.length, _, xs, rfl,
       State.allocate_lookup _ _, rfl, rfl, room, ?_, rfl, rfl⟩)⟩)))
@@ -91,9 +100,10 @@ def copyByte (s : State) (a : Address) (b : UInt8) : Option (State × Value) := 
   else none
 
 /-- Copying a persistent buffer consumes its reference without changing the old block. -/
-theorem copyByte_sound {p : Primitives} {s t : State} {a : Address} {b : UInt8} {v : Value}
+theorem copyByte_sound {gives : ForeignAnswers} {p : Primitives} {s t : State} {a : Address}
+    {b : UInt8} {v : Value}
     (h : copyByte s a b = some (t, v)) :
-    p.withTables.call ``ByteArray.push [.heap a, .scalar (.uint8 b)] s t v := by
+    (p.withTables gives).call ``ByteArray.push [.heap a, .scalar (.uint8 b)] s t v := by
   obtain ⟨o, found, step⟩ := Option.bind_eq_some_iff.mp h
   split at step <;> try contradiction
   rename_i refs

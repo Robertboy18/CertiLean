@@ -12,13 +12,13 @@ import CertiLean.Simulation.Concrete.Body.Scalar.ShapedValidate
 /-!
 # The scalar heap relation after a step
 
-`ScalarHeapReady` (every source constructor object has its `size_t` and scalar areas related in
-the block its address maps to) survives the write of a source local with the assignment of a local
-block (`ScalarHeapReady.write_of_assignLocation`, Body/ScalarShaped.lean), the release of blocks that the world avoids
-(`ScalarHeapReady.freeList`) and the allocation of a constructor object with no `size_t` and no
-scalar area (`ScalarHeapReady.allocateConstructor`). It does not survive the allocation of a
-constructor object with such an area: the new source object has zero bytes there while its block
-is not written yet.
+`ScalarHeapReady` (every source constructor object has its `size_t` and scalar areas related in the
+block its address maps to) survives the write of a source local with the assignment of a local block
+(`ScalarHeapReady.write_of_assignLocation`, Body/Scalar/Shaped.lean), the release of blocks that the
+world avoids (`ScalarHeapReady.freeList`) and the allocation of a constructor object with no
+`size_t` and no scalar area (`ScalarHeapReady.allocateConstructor`). It does not survive the
+allocation of a constructor object with such an area: the new source object has zero bytes there
+while its block is not written yet.
 
 `ScalarHeapSince base` is the form with every law of `TieKeeps` (`ScalarHeapSince.keeps`): the
 addresses of the heap `base` stay allocated, and `ScalarHeapReady` holds as soon as every object
@@ -26,7 +26,7 @@ at an address outside `base` has no `size_t` and no scalar area (`FreshScalarFre
 at every state with `ScalarHeapReady` for `base` its heap (`ScalarHeapReady.since`), and gives
 `ScalarHeapReady` back at every state whose new objects have no such area (`ScalarHeapSince.ready`;
 `FreshScalarFree.refl`: a heap has none over itself; `ScalarFree` and `FreshScalarFree` are in
-Body/ScalarFreeRun.lean).
+Body/Scalar/FreeRun.lean).
 
 `BodyModule.sinceRecursive` is the framed simulation of a body with scalar field reads that passes
 `BodyModule.validateScalarShaped` and whose `shaped` parts pass `ContractLine.check`
@@ -37,14 +37,14 @@ the extern links of the header (`ScalarHeapSince.callsRefineAt_externLinks`).
 `BodyModule.sinceCallRun` is the call of such a function: a `ClightCallRunAt (ScalarHeapSince
 state.heap)` from the caller's state `state` to the state after the return.
 `BodyModule.heapReadyCallRun` is that call from and to `ScalarHeapReady` when the body allocates no
-object with a scalar area (`Exec.scalarFreeKept`, Body/ScalarFreeRun.lean): a `FundefCallRunWith
+object with a scalar area (`Exec.scalarFreeKept`, Body/Scalar/FreeRun.lean): a `FundefCallRunWith
 ScalarHeapReady ScalarHeapReady`. At the empty shape and claim contexts every closed call of a
 module over the modeled externs keeps the field invariant (`fieldInvariant_closeCallsAt_empty`),
 the premise `kept` of `ScalarShapedReadyWith.memberLetCall`.
 
 `BodyModule.memberCallRefines` is the claim of a member whose body passes the checks of
 `heapReadyCallRun`, from and to `ScalarHeapReady` (`MemberCallRefines ScalarHeapReady`): the
-claim `refines` of `BodyModule.checkMemberLet_sound` (Body/ScalarMember.lean). All results hold
+claim `refines` of `BodyModule.checkMemberLet_sound` (Body/Scalar/Member.lean). All results hold
 for every program.
 -/
 

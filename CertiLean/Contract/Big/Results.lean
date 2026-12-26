@@ -223,17 +223,6 @@ theorem ContractLine.checkCountedWith_delFree {drops : Bool} {excluded : List Na
       CertiLean.DelFree code :=
   fun line => (ContractLine.checkCountedWith_free line).1
 
-/-- The arm of every alternative of a list that passes
-`ContractLine.checkCountedWithAlternativeList` has no `del`
-(`ContractLine.checkCountedWithAlternativeList_free`). -/
-theorem ContractLine.checkCountedWithAlternativeList_delFree {drops : Bool}
-    {excluded : List Name} {checked : List (Decl .impure)} :
-    ∀ {alternatives : List (Alt .impure)},
-      ContractLine.checkCountedWithAlternativeList drops excluded checked alternatives = true →
-        ∀ alternative ∈ alternatives, CertiLean.DelFree alternative.getCode :=
-  fun line alternative member =>
-    (ContractLine.checkCountedWithAlternativeList_free line alternative member).1
-
 /-- The arm that a `cases` block of a body that passes `ContractLine.checkCountedWith` selects
 passes it too, and its `let`s and returned locals are among those of the block. -/
 theorem ContractLine.checkCountedWith_selectAlt {drops : Bool} {excluded : List Name}

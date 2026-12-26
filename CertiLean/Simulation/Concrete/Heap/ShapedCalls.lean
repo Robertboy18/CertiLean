@@ -26,8 +26,7 @@ the callee. This module states it as a run under a smaller call relation:
 * `BodiesRefineShapedWith.of_moduleJoins`: in a module whose bodies pass `joinShapeOk`
   (`ModuleJoinsShaped`), the body refinement on shaped arguments follows from body refinements on
   shaped entries that assume only the calls on shaped arguments; `BodiesRefineShapedWith.of_module`
-  is its case at bodies without join points (`ModuleShaped`), `BodiesRefineShapedWith.of_bodies`
-  its case at body refinements that assume nothing of their entries (`BodiesRefineWith`);
+  is its case at bodies without join points (`ModuleShaped`);
 * `moduleCallRunWith_of_shapedClosedCall`, `callsRefineShapedWith_closeCalls`: the call knot on
   shaped arguments: if the primitive calls on shaped arguments refine and the bodies refine on
   shaped arguments, every closed call on shaped arguments refines.
@@ -278,29 +277,6 @@ theorem BodiesRefineShapedWith.of_module
               (Source.Model.leave state bodyState) result) :
     BodiesRefineShapedWith run P signature primitives functions :=
   BodiesRefineShapedWith.of_moduleJoins literal boxing primitiveCalls module.joins bodies
-
-/-- **Bodies that refine refine on shaped arguments.** In a module whose bodies pass
-`codeShapeOk` (`module`), with the concrete literal and boxing relations and shaped primitive
-calls, body refinements that assume nothing of their entries (`BodiesRefineWith`, as the ready
-callees of a module give them) refine on shaped arguments: `BodiesRefineShapedWith.of_module`
-with the shape premises dropped. -/
-theorem BodiesRefineShapedWith.of_bodies
-    {run :
-      Name → Clight.Function → (Runtime.Value → Prop) → List Runtime.Value → Runtime.State →
-        Runtime.State → Runtime.Value → Prop}
-    {P : List (Decl .impure)} {signature : ShapeSignature} {primitives : Runtime.Primitives}
-    {functions : Name → Option Clight.Function}
-    (literal : Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
-    (boxing : Runtime.BoxingRefinement primitives)
-    (primitiveCalls : CallsShaped P signature primitives.call)
-    (module : ModuleShaped P signature)
-    (bodies : BodiesRefineWith run P primitives functions) :
-    BodiesRefineShapedWith run P signature primitives functions :=
-  BodiesRefineShapedWith.of_module literal boxing primitiveCalls module
-    fun R closed refined d member body value function mapped arguments state entryState result
-      bodyState typed _ _ bound execution =>
-    bodies R closed refined d member body value function mapped arguments state entryState result
-      bodyState typed bound execution
 
 section ModuleCallRunWithOfShapedClosedCall
 

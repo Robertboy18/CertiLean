@@ -147,7 +147,7 @@ certilean firstOwn
 example := (firstOwn.certified.refines :
   EndToEnd.HeaderRouteModuleCallRefines
     { drops := true, closures := false, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _)
+    _ _ _ _ _ (asked := []))
 
 /-- The lists, or one list. -/
 inductive Two where
@@ -237,7 +237,8 @@ certilean keepOrPair
 
 example :=
   (keepOrPair.certified.refines :
-    ∀ value, _ → EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
+    ∀ value, _ → EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _
+      (asked := []))
 
 /-- `Except.ok p`, or `Except.error 100000000000000000000`: the `false` arm releases `p` with
 `dec p 1 false false` and then reads an extracted closed term whose value holds a big integer, so

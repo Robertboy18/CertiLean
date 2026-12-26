@@ -82,7 +82,7 @@ theorem UnboxCall.callsReturn {function : Clight.Function} {identifier : Clight.
   | external target contracts =>
       exact .external target hargs
         (fun memory => ⟨_, memory, .refl memory,
-          contracts.external Contract.unboxEntry_mem_registry ⟨w, rfl, rfl, rfl⟩⟩) hrest
+          contracts.exact Contract.unboxEntry_mem_registry ⟨w, rfl, rfl, rfl⟩⟩) hrest
 
 /-- **The call of `lean_unbox` from every caller frame.** When `identifier` is `lean_unbox`
 (`UnboxCall`) and no local of `locals` is named `identifier`, in every memory `memory` the global
@@ -126,7 +126,7 @@ theorem UnboxCall.steps {function : Clight.Function} {identifier : Clight.Ident}
         target.namesNodup target.member locals absent
       exact ⟨resolved.value, _, resolved.evaluation, resolved.findFunction, rfl, memory,
         .refl memory, fun _ _ _ _ _ => ⟨_, .cons (.externalFunction
-          (contracts.external Contract.unboxEntry_mem_registry ⟨w, rfl, rfl, rfl⟩))
+          (contracts.exact Contract.unboxEntry_mem_registry ⟨w, rfl, rfl, rfl⟩))
           (.cons .returnState (.refl _))⟩⟩
 
 end CertiLean.Tactic.Header.Unbox

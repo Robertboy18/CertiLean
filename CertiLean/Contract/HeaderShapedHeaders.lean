@@ -126,9 +126,11 @@ theorem CalleeEntryReady.headerContractShapedHeadersCallRefines_linked
       ready.parametersNodup, ready.notExtern⟩
   have primitives :=
     ready.countedPrimitivesRefineAt_of links linked
-      (DataRuntimeIncludes.dataRuntime dispatcherBase input.program
-        Program.GeneratedMainInlineHeader.identifiers.projection).isScalar
-      sliced (projectionIds := Program.GeneratedMainInlineHeader.identifiers.projection)
+      (runtime := headerContractRuntime input.program entry entryHeap)
+      ((DataRuntimeIncludes.dataRuntime dispatcherBase input.program
+        Program.GeneratedMainInlineHeader.identifiers.projection).isScalar.lift _)
+      (ContractLayer.includes_extend _ (MpzGhost.withWord entry entryHeap)) sliced
+      (projectionIds := Program.GeneratedMainInlineHeader.identifiers.projection)
       (intIds := intIds) (headroom := 0)
       (good := fun allocation state memory =>
         MpzTied (MpzGhost.withWord entry entryHeap) entry allocation state memory ∧

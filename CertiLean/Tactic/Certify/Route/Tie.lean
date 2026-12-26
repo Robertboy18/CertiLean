@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Contract.Byte.Area
+import CertiLean.Contract.ExternalPart
 import CertiLean.Contract.String.Area
 import CertiLean.Contract.Route.Parts
+import CertiLean.Contract.TaskPart
 import CertiLean.Tactic.Certify.Byte.ArrayCall
 import CertiLean.EndToEnd.Certify.ContractArrayModule
 
@@ -27,6 +29,9 @@ each further part only when the switch of its nodes is set in `need : RouteConfi
 | `bytes` | the reads of byte arrays | `PayloadTie ByteArrayHeld` |
 | `byteWrites` | byte pushes and slice copies | `ByteSpace`, `ByteOwner` |
 | `writes` | the writes of arrays, the operations that make one | `ArraysWritable` |
+| `handles` | the foreign calls that take a handle | `ExternalHeld` |
+| `cells` | the calls at which other threads act, and so every read and write of a reference | `RefsWritable` |
+| `tasks` | the same calls, and the calls that return the value of a task | `TasksHeld` |
 | `stringWrites` with `drops` | append, push and replacement | `StringCaps`, `StringAreas` |
 
 * `ReadTie.routeKeeps`, `PayloadTie.routeKeeps`: the ties of the tables have the laws of the route.
@@ -194,7 +199,22 @@ structure RouteNeeds where
   stringWrites : Bool := false
   /-- Reads of binary64 arrays. -/
   floats : Bool := false
+  /-- Foreign calls that take a handle. -/
+  handles : Bool := false
+  /-- Calls that read or write a reference. -/
+  cells : Bool := false
+  /-- Calls that start a task, or that make or resolve a promise. -/
+  tasks : Bool := false
   deriving DecidableEq, Repr
+
+/-- **The tie survives the changes of other threads** (`RouteTie.survives`): it has the parts of the releases, of
+the tasks and of the references. Every call at which other threads act needs all three. -/
+def RouteNeeds.survives (need : RouteNeeds) : Bool :=
+  need.drops && need.tasks && need.cells
+
+theorem RouteNeeds.survives_iff {need : RouteNeeds} :
+    need.survives = true ↔ need.drops = true ∧ need.tasks = true ∧ need.cells = true := by
+  simp only [survives, Bool.and_eq_true, and_assoc]
 
 /-- The original switches describe callers that supply only the live byte prefix.
 Opting into writes additionally requires the capacity and storage of byte arrays. -/
@@ -207,10 +227,11 @@ instance : Coe RouteNeeds RouteConfig := ⟨fun need => ⟨need, false⟩⟩
 /-- **The tie of a counted body.** The big numbers of the heap are those of the ghost `ghost`
 (`mpz`), and each further part holds when its switch is set in `need`:
 
-* `released`, `scalarHeaders` (`drops`): every object is uncounted, stuck, or a single-threaded
-  constructor, closure, big number, string, scalar array, array, thunk or reference, every counted
-  array, thunk and reference has its header and the words of its children at its block, and every
-  counted string and scalar array has the header of its kind;
+* `released`, `scalarHeaders` (`drops`): the C loop frees every object that a release of the source
+  model can free (`HeapObject.Released`), every array, thunk and reference whose count is a number has
+  its header and the words of its children at its block, and every string, scalar array, file and lock
+  that is not persistent has the header of its kind, a file or a lock with the word of some plain class
+  at byte 8;
 * `closureHeap` (`drops` or `closures`): the closures are related to their blocks at `code`;
 * `others` (`tags`): the block of every object other than a constructor holds its tag;
 * `scalarHeap` (`scalars`): the scalar area of every constructor object is related to its block;
@@ -220,10 +241,16 @@ instance : Coe RouteNeeds RouteConfig := ⟨fun need => ⟨need, false⟩⟩
 * `floatArrays` (`floats`): binary64 elements agree with the double loads;
 * `byteArrays` (`bytes`) gives the length and contents of every byte array in memory,
 * `byteSpace` and `byteOwner` (`byteWrites`) give its header and capacity, and storage
-  permissions when counted,
+  permissions when it is not persistent,
 * `stringCaps`, `stringAreas` (`stringWrites` and `drops`): each string has its recorded capacity,
-  and counted strings have ordinary headers and writable space through the end of the data area,
-* `arrayWrites` (`writes`): every array that has a count can be written at its block. -/
+  and those that are not persistent have ordinary headers and writable space through the end of the
+  data area,
+* `arrayWrites` (`writes`): every array that is not persistent can be written at its block;
+* `externals` (`handles`): every external object has the word of its class and points to some C++ object;
+* `cellWrites` (`cells`): every reference that is not persistent can be written at its block;
+* `tasks` (`tasks`): every task and every promise that is not persistent has its header and its words at its
+  block, a task without a value can get one there, and `free` takes the block of every array, thunk, reference and
+  external object that is not persistent. -/
 structure RouteTie (need : RouteConfig) (code : Name → Value) (strings : Prop) (ghost : MpzGhost)
     (entry allocation : BlockAllocation) (state : CertiLean.Runtime.State)
     (memory : Memory.State) : Prop where
@@ -241,15 +268,43 @@ structure RouteTie (need : RouteConfig) (code : Name → Value) (strings : Prop)
   byteArrays : need.bytes = true → PayloadTie ByteArrayHeld allocation state memory
   /-- A copy for an ASCII update uses the capacity of the old string, even for a static. -/
   stringCaps : need.drops = true → need.stringWrites = true → PayloadPart StringCaps false allocation state memory
-  /-- The capacity of a counted string determines whether a write grows its block. -/
+  /-- The capacity of a string that is not persistent determines whether a write grows its block. -/
   stringAreas : need.drops = true → need.stringWrites = true → PayloadPart StringAreas true allocation state memory
   floatArrays : need.floats = true → PayloadTie (Tactic.Certify.ScalarArrayCall.Held .float) allocation state memory
   arrayWrites : need.writes = true → ArraysWritable allocation state memory
+  externals : need.handles = true → PayloadPart ExternalHeld false allocation state memory
+  cellWrites : need.cells = true → RefsWritable allocation state memory
+  tasks : need.tasks = true → TasksHeld allocation state memory
 
 namespace RouteTie
 
 variable {need : RouteConfig} {code : Name → Value} {strings : Prop} {ghost : MpzGhost}
   {entry : BlockAllocation} {projectionIds : ProjectionHeaderClight.Identifiers}
+
+/-- **The tie does not read the table of digits of the current world.** The big numbers of the heap
+are those of `ghost`, which has the table of its entry world. -/
+theorem withDigits {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+    {memory : Memory.State}
+    (tied : RouteTie need code strings ghost entry allocation state memory)
+    (digits : DigitTable) :
+    RouteTie need code strings ghost entry (allocation.withDigits digits) state memory where
+  mpz := tied.mpz
+  released := tied.released
+  scalarHeaders := tied.scalarHeaders
+  closureHeap := tied.closureHeap
+  others := tied.others
+  scalarHeap := tied.scalarHeap
+  reads := tied.reads
+  byteSpace := tied.byteSpace
+  byteOwner := tied.byteOwner
+  byteArrays := tied.byteArrays
+  stringCaps := tied.stringCaps
+  stringAreas := tied.stringAreas
+  floatArrays := tied.floatArrays
+  arrayWrites := tied.arrayWrites
+  externals := tied.externals
+  cellWrites := tied.cellWrites
+  tasks := tied.tasks
 
 /-- **The tie survives every step of the route, at every `need`**: each part has the laws of the
 route, and `ScalarHeapReady`, which is asked only at `scalars`, is kept by the step there. The law
@@ -288,7 +343,12 @@ theorem step (framed : ghost.Framed) :
         keep _ (PayloadPart.routeKeeps stringAreas_reads projectionIds code)
           (tied.stringAreas drops writing)
       arrayWrites := fun on =>
-        keep _ (ArraysWritable.routeKeeps projectionIds code) (tied.arrayWrites on) }
+        keep _ (ArraysWritable.routeKeeps projectionIds code) (tied.arrayWrites on)
+      externals := fun on =>
+        keep _ (PayloadPart.routeKeeps externalHeld_reads projectionIds code) (tied.externals on)
+      cellWrites := fun on =>
+        keep _ (PayloadPart.routeKeeps refWrites_reads projectionIds code) (tied.cellWrites on)
+      tasks := fun on => keep _ (TasksHeld.routeKeeps projectionIds code) (tied.tasks on) }
 
 /-- **Without `scalars` the tie has the laws of the route.** -/
 theorem keeps (framed : ghost.Framed) (off : need.scalars = false) :
@@ -307,7 +367,7 @@ structure Fresh (need : RouteConfig) (code : Name → Value) (strings : Prop) (g
   mpz : ∀ value, object.payload = .mpz value → ghost.mpzOf memory block = some value := by nofun
   scalarHeaders : need.drops = true → ∀ kind, object.payload.ScalarOf kind →
     object.header.references ≠ .uncounted → SpecialHeader kind memory block := by
-      rintro _ _ (⟨_, _, _, _, _, same⟩ | ⟨_, _, _, _, _, same⟩) <;> cases same
+      rintro _ _ (⟨_, _, _, _, _, same⟩ | ⟨_, _, _, _, _, same⟩ | ⟨_, _, _, same, _⟩) <;> cases same
   closureHeap : (need.drops || need.closures) = true → ∀ function arity fixedArgs,
     object.payload = .closure function arity fixedArgs →
       ClosureBlockRelation allocation.embedding code object.header function arity fixedArgs memory
@@ -340,6 +400,11 @@ structure Fresh (need : RouteConfig) (code : Name → Value) (strings : Prop) (g
       exact fun _ _ _ _ eq => by cases eq
   arrayWrites : need.writes = true → object.header.references ≠ .uncounted →
     ArrayWrites object.payload memory block := by exact fun _ _ => nofun
+  externals : need.handles = true → ExternalHeld object.payload memory block := by
+    exact fun _ => nofun
+  cellWrites : need.cells = true → object.header.references ≠ .uncounted →
+    RefWrites object.payload memory block := by exact fun _ _ => nofun
+  tasks : need.tasks = true → HeldTask allocation object memory block := by exact fun _ _ => trivial
 
 /-- **The tie survives a new object that meets its conditions**, at every address of the heap, every
 `need` and both values of the switch `containers` of the conditions. -/
@@ -383,7 +448,13 @@ theorem keepsInsert (containers : Bool) :
           (tied.stringAreas drops writing)
       arrayWrites := fun on =>
         PayloadPart.keepsInsert heap_eq (fun isCounted => isFresh.arrayWrites on (isCounted rfl))
-          (tied.arrayWrites on) }
+          (tied.arrayWrites on)
+      externals := fun on =>
+        PayloadPart.keepsInsert heap_eq (fun _ => isFresh.externals on) (tied.externals on)
+      cellWrites := fun on =>
+        PayloadPart.keepsInsert heap_eq (fun isCounted => isFresh.cellWrites on (isCounted rfl))
+          (tied.cellWrites on)
+      tasks := fun on => AtBlocks.keepsInsert heap_eq (isFresh.tasks on) (tied.tasks on) }
 
 /-- The tie survives a jump. -/
 theorem keepsJump (framed : ghost.Framed) :

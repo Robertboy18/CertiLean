@@ -322,7 +322,8 @@ def addReached? (hooks : Module.Hooks) (refines : Name) (type : Expr) :
         premise of `{refines}` on the memory. From any other memory the claim is `{refines}`, \
         under `CountsReady` at the entry headroom."
     return some (name, heartbeats))
-    fun _ => do
+    fun error => do
+      claimFails name error
       return none
 
 /-- The covered route after reads for `context.f` (`takes`), with borrowed reads when
@@ -404,7 +405,8 @@ def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Na
                   theorems := #[(inlineName, inlineHeartbeats)] ++ memberCosts ++
                     #[(refinesName, heartbeats)] ++ reached.toArray,
                   premise := premise persistent })
-    fun _ => do
+    fun error => do
+      stepFails ((certileanNamespace (← getEnv) context.f).str "covered route after reads") error
       return none
 
 end CertiLean.Tactic.Certify.CoveredReadRoute

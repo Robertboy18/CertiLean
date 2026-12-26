@@ -85,9 +85,14 @@ theorem fieldDrop?_complete {memory later : Memory.State} {todo laterTodo : List
   | last count => simp [fieldDrop?, countAt?_complete count]
   | neverFreed count notAbove notOne frozen =>
     simp only [fieldDrop?, ↓reduceIte, countAt?_complete count, notAbove, notOne, frozen]
-  | threaded count notAbove notOne live store =>
+  | threaded count notAbove notOne live notLast store =>
     simp only [fieldDrop?, ↓reduceIte, countAt?_complete count, notAbove, notOne,
-      UInt32.not_le.mpr live, store, Option.map_some]
+      UInt32.not_le.mpr live, notLast, store, Option.map_some]
+  | threadedLast count =>
+    simp only [fieldDrop?, ↓reduceIte, countAt?_complete count,
+      (by decide : ¬ (1 : Int32) < -1), (by decide : (-1 : Int32) ≠ 1),
+      (by decide : ¬ (-1 : Int32).toUInt32 ≤
+        CertiLean.Runtime.RcModel.LEAN_RC_STICKY_DROP.toUInt32)]
 
 /-- Walk the fields in order, carrying the exact memory and worklist left
 by each drop into the next read. -/
@@ -164,7 +169,7 @@ theorem cascade_complete {m m' : Memory.State} {todo : List Block} (h : Cascade 
       refine ⟨bound + 1, ?_⟩
       rintro (_ | n) ge
       · omega
-      rcases kind with rfl | rfl <;>
+      rcases kind with rfl | rfl | rfl <;>
         rw [cascade, Option.attach_eq_some _ ⟨_, headerField?_complete read (by decide)⟩] <;>
         simp only [bind, Option.bind, Option.attach_eq_some _ ⟨_, freed⟩, ok n (by omega),
           dite_eq_left sized] <;>

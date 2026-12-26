@@ -445,6 +445,19 @@ private theorem bodyCheck_of_lowered
     change Direct.emitCode input.directContext input.code = .ok body at emitted
     simp only [bodyCheck, emitted, lowered, Bool.true_or]
 
+/-- Use one resolver for the local names and types of the parameters of
+every member of a recording. The C function, lowered parameters and code
+checks are still those of the particular member. -/
+def calleeEntryAt (reference : Input) : Bool :=
+  (match (input.definition.parameters.mapM (ToClight.addParameter LP64ClightContext.context)).run
+      { stringTable := input.stringTable } with
+  | .ok (_, parameterState) =>
+      calleeParametersReady reference.directContext parameterState.locals input.cParameters
+          input.function.parameters &&
+        identifiersAgree parameterState &&
+        (input.isCode && input.functionCheck || input.bodyCheck parameterState)
+  | .error _ => false) && input.parameterNamesCheck && input.voidTypesCheck
+
 /--
 Whether the parameters lower, each parameter of the C definition (`cParameters`) is ready for the C
 parameter of its position as a scalar or an object (`calleeParametersReady`), the lowering
@@ -454,15 +467,7 @@ in the emitter context (`voidTypesCheck`). For an active code declaration the ch
 translation of the whole function already certifies its body (`bodyCheck_of_lowered`).
 Otherwise the entry test still checks the body directly.
 -/
-def calleeEntryCheck : Bool :=
-  (match (input.definition.parameters.mapM (ToClight.addParameter LP64ClightContext.context)).run
-      { stringTable := input.stringTable } with
-  | .ok (_, parameterState) =>
-      calleeParametersReady input.directContext parameterState.locals input.cParameters
-          input.function.parameters &&
-        identifiersAgree parameterState &&
-        (input.isCode && input.functionCheck || input.bodyCheck parameterState)
-  | .error _ => false) && input.parameterNamesCheck && input.voidTypesCheck
+def calleeEntryCheck : Bool := input.calleeEntryAt input
 
 section ByteComparisons
 
@@ -561,7 +566,7 @@ theorem of_calleeEntryChecks (isCode : input.isCode = true)
     (function : input.functionCheck = true) (entry : input.calleeEntryCheck = true)
     (names : input.namesCheck = true) (localNames : input.localNamesCheck = true)
     (externName : input.externNameCheck = true) : input.CalleeEntryReady := by
-  unfold calleeEntryCheck at entry
+  unfold calleeEntryCheck calleeEntryAt at entry
   rw [Bool.and_eq_true, Bool.and_eq_true] at entry
   obtain ⟨⟨entry, parameterNames⟩, voidTypes⟩ := entry
   refine {
@@ -599,7 +604,7 @@ theorem of_calleeCheck (checked : input.calleeCheck = true) : input.CalleeReady 
 
 /--
 `of_calleeCheck` with the test run on the input with an evaluation equal to its own
-(`withEvaluation`), whose source identifiers the certifier computes from character lists.
+(`withEvaluation`), whose source identifiers the certifier gives by their digits.
 -/
 theorem of_calleeCheck_of_evaluation_eq {evaluation : Evaluation}
     (evaluation_eq : input.evaluation = evaluation)

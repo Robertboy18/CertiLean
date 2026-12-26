@@ -164,7 +164,7 @@ def parameterReads
       ClightSemantics.LocalEnvironment (clightModel checked runtime)}
     {entryTemps :
       ClightSemantics.TempEnvironment (clightModel checked runtime)}
-    {entryMemory : Memory.State}
+    {entryMemory : Memory.State} {digits : DigitTable}
     (block : Block)
     (lookup :
       entryLocals parameterBinding.identifier =
@@ -174,7 +174,7 @@ def parameterReads
         (.int v.toUInt32)) :
     ScopedCapturedReadBoundary checked runtime directContext
       (Scope.empty.addParams [internalParameter]) startState entryLocals
-      entryTemps (BlockAllocation.entry entryMemory.nextBlock) entryMemory
+      entryTemps (BlockAllocation.entry entryMemory.nextBlock digits) entryMemory
       (entryState v) :=
   ScopedCapturedReadBoundary.ofOrigin parameterOrigin entryState_read lookup
     { representation := .uint8 v, allocated := trivial } (fun surface => by cases surface)
@@ -207,7 +207,7 @@ theorem rootEnvironment
     (continuation :
       ClightSemantics.Continuation (clightModel checked runtime))
     {v : UInt8}
-    {initialMemory entryMemory : Memory.State}
+    {initialMemory entryMemory : Memory.State} {digits : DigitTable}
     {entryLocals :
       ClightSemantics.LocalEnvironment (clightModel checked runtime)}
     {entryTemps :
@@ -218,7 +218,7 @@ theorem rootEnvironment
         initialMemory entryLocals entryTemps entryMemory) :
     RootEnvironment checked runtime projectionIds
       directContext lowered continuation entryLocals entryTemps
-      (BlockAllocation.entry entryMemory.nextBlock) JoinEnv.empty (entryState v)
+      (BlockAllocation.entry entryMemory.nextBlock digits) JoinEnv.empty (entryState v)
       code (placement runtime continuation)
       (fun memory => memory = entryMemory) where
   entryInvariant _ atEntry := by
@@ -234,7 +234,7 @@ theorem locatedRoot
     (continuation :
       ClightSemantics.Continuation (clightModel checked runtime))
     {v : UInt8}
-    {initialMemory entryMemory : Memory.State}
+    {initialMemory entryMemory : Memory.State} {digits : DigitTable}
     {entryLocals :
       ClightSemantics.LocalEnvironment (clightModel checked runtime)}
     {entryTemps :
@@ -246,7 +246,7 @@ theorem locatedRoot
     Nonempty
       (LocatedRoot checked runtime projectionIds directContext
         lowered continuation entryLocals entryTemps
-        (BlockAllocation.entry entryMemory.nextBlock) entryMemory JoinEnv.empty
+        (BlockAllocation.entry entryMemory.nextBlock digits) entryMemory JoinEnv.empty
         (entryState v) code (placement runtime continuation)) :=
   (rootEnvironment projectionIds continuation entry).toLocatedSection
     (outerMemory := entryMemory) rfl functionSectionCertificate declaration_mem
@@ -279,7 +279,7 @@ theorem bodyCertificate
     (continuation :
       ClightSemantics.Continuation (clightModel checked runtime))
     {v : UInt8}
-    {initialMemory entryMemory : Memory.State}
+    {initialMemory entryMemory : Memory.State} {digits : DigitTable}
     {entryLocals :
       ClightSemantics.LocalEnvironment (clightModel checked runtime)}
     {entryTemps :
@@ -296,7 +296,7 @@ theorem bodyCertificate
     Nonempty
       (BodyCertificate
         (ResultRelation checked runtime primitives projectionIds
-          continuation.callContinuation entryLocals (BlockAllocation.entry entryMemory.nextBlock))
+          continuation.callContinuation entryLocals (BlockAllocation.entry entryMemory.nextBlock digits))
         directContext LP64ClightContext.context
         (Clight1FunctionEntry checked runtime)
         lowered continuation entryLocals entryTemps entryMemory JoinEnv.empty
@@ -334,7 +334,8 @@ theorem execution (primitives : CertiLean.Runtime.Primitives) (v : UInt8) :
       rw [lowered_parameters, lowered_variables]
       simp)
     (fun entry =>
-      ⟨_, bodyCertificate primitives projectionIds continuation entry sourceExecution⟩)
+      ⟨_, bodyCertificate (digits := .witness) primitives projectionIds continuation entry
+        sourceExecution⟩)
     rfl
 
 /--

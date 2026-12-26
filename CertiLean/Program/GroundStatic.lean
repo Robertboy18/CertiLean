@@ -134,6 +134,17 @@ theorem initialMemory_load_addressOf
       preservation.validBlock valid,
       (agreement.load .int64 0).symm.trans cell⟩
 
+/-- The global of a static object is a definition, not a declaration: its header has two
+initializers. -/
+theorem isFinal_of_groundObject {own : Clight.Function → Bool}
+    {definition : Clight.GlobVar Clight.CType}
+    {object : EmitC.ToClight.GroundObject} {identifier : String → Clight.Ident}
+    (initializers_eq : definition.initializers = object.initializers identifier) :
+    (Clight.GlobDef.variable definition).isFinal own = true := by
+  unfold Clight.GlobDef.isFinal
+  rw [initializers_eq]
+  cases object <;> rfl
+
 end CertiLean.CompCert.V318.Concrete.Global
 
 namespace CertiLean.EmitC.Program
@@ -212,9 +223,9 @@ theorem Certificate.groundStringObject_bytesReadback
     lp64ClightContext_lowerGlobalDefinition_byteGlobal type_eq initializer_eq read lowering
   obtain ⟨block, symbol, valid, readback⟩ :=
     initialMemory_bytesReadback byteGlobal
-      (Program.assemble_definitionNamesNodup _ _ _ _ _ _ certificate.assemble_eq)
-      (Program.assemble_loweredDefinition_mem _ _ _ _ _ _ loweredMember
-        certificate.assemble_eq)
+      certificate.definitionNamesNodup
+      (certificate.loweredDefinition_mem loweredMember
+        (byteGlobal.isFinal (by simp [ToClight.StringObject.bytes])))
       initialized
   exact ⟨lowered.1, block, identifier_eq, symbol, valid, readback⟩
 
@@ -316,12 +327,12 @@ theorem Certificate.addressGlobal_load
     ToClight.lowerTranslationUnit_addressesResolved certificate.clight.lower_eq variableMember
       (by rw [initializers_eq]; exact List.mem_singleton_self _)
   obtain ⟨target, symbolTarget⟩ :=
-    assemble_findSymbol_of_mem_lowered certificate.assemble_eq resolvedName
+    certificate.findSymbol_of_mem_lowered resolvedName
   obtain ⟨block, symbol, valid, load⟩ :=
     initialMemory_load_addressOf initializers_eq volatile_eq
-      (Program.assemble_definitionNamesNodup _ _ _ _ _ _ certificate.assemble_eq)
-      (Program.assemble_loweredDefinition_mem _ _ _ _ _ _ variableMember
-        certificate.assemble_eq)
+      certificate.definitionNamesNodup
+      (certificate.loweredDefinition_mem variableMember
+        (by unfold Clight.GlobDef.isFinal; rw [initializers_eq]; rfl))
       symbolTarget initialized
   exact ⟨lowered.1, block, target, identifier_eq, symbol, valid, symbolTarget, load⟩
 

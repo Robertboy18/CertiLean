@@ -389,7 +389,7 @@ certilean units
 /-- The claim for `units` is that of the counted route: its self call outside tail position is a
 call of its module, and its list cell takes the cell of the argument. -/
 example := (units.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ (asked := []))
 
 /-- Outside the route: a self tail call that passes a variable, not the erased value, at a void
 parameter. The C function has no parameter there, so the restart could not bind that parameter of

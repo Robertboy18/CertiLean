@@ -18,9 +18,11 @@ returns the heartbeats of `x`, for the caller to report apart, and adds them to
 error.
 
 The attempts of the step and the kernel's checks share its limit (`certified.sharedHeartbeats`), which
-is never above the limit that the step starts under (`ownLimit`). As every limit of heartbeats, it is
-checked where the elaboration checks it and after each check of certify's, so a step can pass it, by no
-fixed bound (`Base/Heartbeats.lean`).
+is never above the limit that the step starts under (`ownLimit`). One kernel check of the step has no
+more steps than one of the work around it (the option `maxHeartbeats`), because the memory of the
+kernel follows its largest check. As every limit of heartbeats, the limit of the step is checked where
+the elaboration checks it and after each check of certify's, so a step can pass it, by no fixed bound
+(`Base/Heartbeats.lean`).
 -/
 
 namespace CertiLean.Tactic.Certify
@@ -43,10 +45,12 @@ private def coreOwnAccount {α : Type} (limit : Nat) (x : CoreM α) : CoreM (α 
   let own ← ownHeartbeatsSoFar
   let tid ← IO.getTID
   let limit := ownLimit limit (← read).maxHeartbeats
-  -- The limit is also the one of the steps of a kernel check that Lean makes itself.
+  -- The limit is also the one of the steps of a kernel check that Lean makes itself, where the
+  -- option that is set does not give it fewer.
   let options (options : Options) : Options :=
     let options := certified.sharedHeartbeats.set options true
-    if limit == 0 then options else maxHeartbeats.set options (max 1 (limit / 1000))
+    if limit == 0 then options else
+      maxHeartbeats.set options (ownLimit (max 1 (limit / 1000)) (maxHeartbeats.get options))
   let used ← IO.mkRef 0
   let a ← try
       withOptions options <|
@@ -61,8 +65,9 @@ private def coreOwnAccount {α : Type} (limit : Nat) (x : CoreM α) : CoreM (α 
 
 /-- `x` and its heartbeats, on an account of its own: `x` runs under the smaller of `limit`, in
 heartbeats (0 is no limit), and the limit of the context (`ownLimit`), counted from the start of `x`,
-which its attempts and the kernel's checks share (`certified.sharedHeartbeats`). After `x`, failed or
-not, the count of the thread (`IO.getNumHeartbeats`) and that of its checks with a count of their own
+which its attempts and the kernel's checks share (`certified.sharedHeartbeats`). The option
+`maxHeartbeats`, the most steps of one kernel check, only gets smaller. After `x`, failed or not, the
+count of the thread (`IO.getNumHeartbeats`) and that of its checks with a count of their own
 (`EndToEnd.ownHeartbeats`) are those before it, so no limit and no cost of the work around `x` counts
 it. The heartbeats returned are those of `allHeartbeats`, with the checks and the attempts of `x` that
 fail; `ownAccountHeartbeats` counts them, also when `x` throws. -/

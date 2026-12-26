@@ -96,15 +96,13 @@ The complete-program certificate of the generated C file `output`: its program i
 -/
 noncomputable def programCertificate :
     Program.Certificate moduleName declarationNames output resolved
-      runtime clightContext DropExport.header main where
-  clight := clight
-  strings := strings
-  program := Program.assembled lp64Helpers DropExport.header clight.lowered strings main
-  assemble_eq :=
-    Program.assemble_eq_ok lp64Helpers_eq
+      runtime clightContext DropExport.header main :=
+  .ofUnit clight strings
+    (Program.assembled lp64Helpers DropExport.header clight.lowered strings main)
+    (Program.assemble_eq_ok lp64Helpers_eq
       (Program.nodup_of_prelude DropExport.prelude_nodup (by identifiers_nodup)
         (by decide +kernel))
-      (by decide +kernel)
+      (by decide +kernel))
 
 /-- The assembled program with the checked composite environment of the header. -/
 noncomputable def checked : Concrete.CheckedProgram :=

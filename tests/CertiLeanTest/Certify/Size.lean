@@ -11,9 +11,9 @@ import CertiLean.Tactic.Certify.Decision
 
 `Tactic.Certify.Size` measures the longest chain of `let`s of the impure LCNF bodies of a
 recording (`letChain`, `longestChain?`), and `recordDeclaration` rejects a function whose
-recording has a chain longer than `maxChain` (300) in the phase `R (record)` as too large. The
+recording has a chain longer than `maxChain` (700) in the phase `R (record)` as too large. The
 tests check the chains of two small functions, a straight one and one with a branch, and the limit
-itself: `sum299`, a chain of 300 `let`s, is recorded, and `sum300`, a chain of 301, is rejected.
+itself: `sum699`, a chain of 700 `let`s, is recorded, and `sum700`, a chain of 701, is rejected.
 `CertiLeanTest.NodeLimit` keeps the earlier node limit, which `maxChain` and `longestChain?`
 replace, word for word (`maxNodes`, `largest?`).
 -/
@@ -45,39 +45,19 @@ def chainTwo (x : UInt32) : UInt32 := x * 3 + 5
 /-- A test of `x`, then one arm or the other. -/
 def branch (x : UInt32) : UInt32 := if x = 0 then x + 1 else x * 2 + 7
 
-set_option maxRecDepth 100000 in
-/-- `x + 1 + ⋯ + 1`, 299 additions of `1` at `UInt32`: a chain of 300 `let`s. -/
-def sum299 (x : UInt32) : UInt32 :=
-  x + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1
-  + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 +
-  1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1
-  + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 +
-  1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1
-  + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 +
-  1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1
-  + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 +
-  1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1
-  + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 +
-  1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1
-  + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 +
-  1 + 1 + 1 + 1 + 1 + 1
+/-- `x + 1 + ⋯ + 1` with `n` additions of `1`. -/
+local macro "sum% " x:ident n:num : term => do
+  let mut sum : Lean.TSyntax `term := x
+  for _ in [0 : n.getNat] do sum ← `($sum + 1)
+  return sum
 
 set_option maxRecDepth 100000 in
-/-- `x + 1 + ⋯ + 1`, 300 additions of `1` at `UInt32`: a chain of 301 `let`s. -/
-def sum300 (x : UInt32) : UInt32 :=
-  x + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1
-  + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 +
-  1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1
-  + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 +
-  1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1
-  + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 +
-  1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1
-  + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 +
-  1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1
-  + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 +
-  1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1
-  + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 +
-  1 + 1 + 1 + 1 + 1 + 1 + 1
+/-- 699 additions of `1` at `UInt32`: a chain of 700 `let`s. -/
+def sum699 (x : UInt32) : UInt32 := sum% x 699
+
+set_option maxRecDepth 100000 in
+/-- 700 additions of `1` at `UInt32`: a chain of 701 `let`s. -/
+def sum700 (x : UInt32) : UInt32 := sum% x 700
 
 open Lean Elab Term Lean.Compiler.LCNF CertiLean.Tactic.Certify
 
@@ -103,16 +83,16 @@ def recordText (f : Name) : TermElabM Unit := do
   | .ok _ => logInfo m!"recorded {f}"
   | .error rejection => logInfo m!"{rejection.phase}: {rejection.reason}"
 
-/-- info: recorded CertiLeanTest.Certify.SizeTests.sum299 -/
+/-- info: recorded CertiLeanTest.Certify.SizeTests.sum699 -/
 #guard_msgs in
-#eval recordText ``sum299
+#eval recordText ``sum699
 
 /--
-info: R (record): too large: the impure LCNF body of CertiLeanTest.Certify.SizeTests.sum300
-has a chain of 301 `let`s, more than certify's limit of 300 (`Tactic.Certify.Size.maxChain`), so
+info: R (record): too large: the impure LCNF body of CertiLeanTest.Certify.SizeTests.sum700
+has a chain of 701 `let`s, more than certify's limit of 700 (`Tactic.Certify.Size.maxChain`), so
 certify starts no kernel check on it
 -/
 #guard_msgs (whitespace := lax) in
-#eval recordText ``sum300
+#eval recordText ``sum700
 
 end CertiLeanTest.Certify.SizeTests

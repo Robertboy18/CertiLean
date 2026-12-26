@@ -42,7 +42,7 @@ def emitFullApplication (context : Context) (decl : LetDecl .impure)
             Utf8.Expr.bytesIsVoid parameter.type || Utf8.Expr.bytesIsErased parameter.type)
           parameters surfaceArguments
         let resultType ← info.resultType
-        pure <| runtimeCall cName resultType filtered
+        pure <| externCall cName resultType filtered
     | .inlineExtern pattern =>
         let some certificate :=
             context.inlineExpansion functionName pattern surfaceArguments

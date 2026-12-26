@@ -38,7 +38,8 @@ closures themselves. The claim is therefore about every nesting depth of the app
   no premise on closures and needs no rule of `lean_apply_n`
   (`Closing.Input.routeBuiltModuleCallRefines`).
 * `HeaderRouteClosuresModuleCallRefines`, `HeaderRouteBuiltModuleCallRefines`,
-  `RouteProfile.closures`: the claims and the profile of the check of the bodies at the
+  `RouteProfile.closuresAt`: the claims at every base runtime with the contracts of the module
+  (`RouteRuntime`) and the profile of the check of the bodies at the
   inline-closure header; `.reachedRuns`: the claims at the reached memories, for a module that
   applies closures under the premise at each depth (`.reachedRuns_uniform` under the one at one
   relation for all depths).
@@ -63,14 +64,15 @@ open CertiLean.Tactic.Header
 open CertiLean.Runtime (KeepInPlace)
 
 /-- The base runtime of the claims at the nesting depth `depth` of the applications: `base` at
-depth 0, and at `depth + 1` the rules of `lean_apply_n` over the runtime of the claims at `depth`,
-which has the contracts of the counted route (`contractArrayRuntimeOver`) at the same ghost. -/
+depth 0, and at `depth + 1` the rules of `lean_apply_n` over the runtime at `depth`. The runtimes of
+all depths have what `base` has at a ghost, such as the contracts of a module
+(`nestedRouteBase_of_lift`). -/
 def nestedRouteBase (program : CheckedProgram) (base : MpzGhost → Runtime.Interface) :
     Nat → MpzGhost → Runtime.Interface
   | 0 => base
   | depth + 1 => fun ghost =>
       ClosureApplicationRuntimeLayer.extend program
-        (contractArrayRuntimeOver (nestedRouteBase program base depth ghost) ghost)
+        (nestedRouteBase program base depth ghost)
 
 section NestedRouteBase
 
@@ -89,7 +91,7 @@ theorem nestedRouteBase_of_lift {holds : MpzGhost → Runtime.Interface → Prop
     ∀ depth ghost, holds ghost (nestedRouteBase program base depth ghost)
   | 0, ghost => atBase ghost
   | depth + 1, ghost =>
-      lift _ (lift _ (nestedRouteBase_of_lift (holds := holds) lift atBase depth ghost))
+      lift _ (nestedRouteBase_of_lift (holds := holds) lift atBase depth ghost)
 
 /-- The base runtimes of all depths have one trace when `base` does: a layer adds external calls
 only. -/
@@ -99,6 +101,13 @@ theorem nestedRouteBase_silent
       trace = (nestedRouteBase program base depth ghost).emptyTrace
   | 0, ghost => silent ghost
   | depth + 1, ghost => nestedRouteBase_silent silent depth ghost
+
+/-- The base runtimes of all depths have the contracts that `base` has. -/
+theorem nestedRouteBase_contracts {entries : List Contract.Entry}
+    (includes : ∀ ghost, ContractLayer.IncludesOf entries (base ghost) ghost) (depth : Nat) (ghost : MpzGhost) :
+    ContractLayer.IncludesOf entries (nestedRouteBase program base depth ghost) ghost :=
+  nestedRouteBase_of_lift (holds := fun ghost runtime => ContractLayer.IncludesOf entries runtime ghost)
+    (fun added includes => includes.lift added) includes depth ghost
 
 end NestedRouteBase
 
@@ -123,9 +132,7 @@ structure RouteForeignClosures (need : RouteConfig) (base : MpzGhost → Runtime
   runs :
     ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap) (depth : Nat),
       Closing.ArgumentClosuresRun program
-        (contractArrayRuntimeOver
-          (nestedRouteBase program base depth (MpzGhost.withMalloc entry entryHeap).headed)
-          (MpzGhost.withMalloc entry entryHeap).headed)
+        (nestedRouteBase program base depth (MpzGhost.withMalloc entry entryHeap).headed)
         projectionIds codes call
         [RouteTie need codes (RouteStrings program) (MpzGhost.withMalloc entry entryHeap).headed
           entry]
@@ -164,9 +171,7 @@ structure RouteForeignClosuresAt (need : RouteConfig) (base : MpzGhost → Runti
   runs :
     ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
       Closing.CalleesRunWithin program
-        (contractArrayRuntimeOver
-          (nestedRouteBase program base depth (MpzGhost.withMalloc entry entryHeap).headed)
-          (MpzGhost.withMalloc entry entryHeap).headed)
+        (nestedRouteBase program base depth (MpzGhost.withMalloc entry entryHeap).headed)
         projectionIds codes
         (fun name arguments state finalState result =>
           name ∉ built ∧ call name arguments state finalState result)
@@ -218,7 +223,7 @@ calls of the functions of the other closures as one relation `calls below` for e
 and a depth such that these calls meet `RouteForeignClosuresAt` at every depth `below ≤ depth`. Then
 from the callers where `warm` holds every terminating run of the body of `declaration` over the
 applications of these closures at `depth` (`gradedCalls`) is a run of its C function under the
-counts and the tie (`RouteWarmModuleCallRefinesAt`). At `externs = true` the source primitives also
+counts and the tie (`RouteWarmModuleCallRefinesAt`). At `externs = .tables gives` the source primitives also
 have the calls of the tables of standard externs, and at `smallTags = true` a `cases` reads only
 tags below `2 ^ 32`. -/
 def RouteClosuresModuleCallRefines (need : RouteConfig) (base : MpzGhost → Runtime.Interface)
@@ -228,7 +233,7 @@ def RouteClosuresModuleCallRefines (need : RouteConfig) (base : MpzGhost → Run
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) (value : Name → SourceValue)
     (globals : GlobalInfo) (built : List Name) (P : List (Decl .impure))
     (function : Clight.Function) (declaration : Decl .impure) (code : Code .impure)
-    (externs smallTags : Bool := false) : Prop :=
+    (externs : Source.Model.Externs := .none) (smallTags : Bool := false) : Prop :=
   ∀ codes : Name → Value, CodePointers program context codes →
     ∀ warm : (Block → Prop) → BlockAllocation → Memory.State → Prop,
       WarmTransport warm → WarmMono warm →
@@ -260,7 +265,7 @@ theorem RouteClosuresModuleCallRefines.uniform {need : RouteConfig}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {value : Name → SourceValue}
     {globals : GlobalInfo} {built : List Name} {P : List (Decl .impure)}
     {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}
-    {externs smallTags : Bool}
+    {externs : Source.Model.Externs} {smallTags : Bool}
     (refines :
       RouteClosuresModuleCallRefines need base program context projectionIds members pointers cells
         value globals built P function declaration code externs smallTags) :
@@ -290,7 +295,7 @@ code map with the pointers of the program (`CodePointers`), where `context` is t
 the module and `globals` gives the arity of every function that it partially applies: the claim with
 closed terms at that map (`RouteWarmModuleCallRefinesAt`). In its source model no application of a
 closure has a run (`Source.Model.prims`), so it says nothing about a body with an application. At
-`externs = true` the source primitives also have the calls of the tables of standard externs, and at
+`externs = .tables gives` the source primitives also have the calls of the tables of standard externs, and at
 `smallTags = true` a `cases` reads only tags below `2 ^ 32`. -/
 def RouteBuiltModuleCallRefines (need : RouteConfig) (base : MpzGhost → Runtime.Interface)
     (program : CheckedProgram) (context : Direct.Context)
@@ -298,7 +303,7 @@ def RouteBuiltModuleCallRefines (need : RouteConfig) (base : MpzGhost → Runtim
     (pointers : List (Name × Clight.Ident))
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) (value : Name → SourceValue)
     (globals : GlobalInfo) (P : List (Decl .impure)) (function : Clight.Function)
-    (declaration : Decl .impure) (code : Code .impure) (externs smallTags : Bool := false) : Prop :=
+    (declaration : Decl .impure) (code : Code .impure) (externs : Source.Model.Externs := .none) (smallTags : Bool := false) : Prop :=
   ∀ codes : Name → Value, CodePointers program context codes →
     RouteWarmModuleCallRefinesAt codes globals need base
       ((Source.Model.routePrims externs smallTags).withWarmCells
@@ -306,34 +311,34 @@ def RouteBuiltModuleCallRefines (need : RouteConfig) (base : MpzGhost → Runtim
       (Closing.TablesWarm members program.input pointers cells value) program projectionIds P
       function declaration code
 
-/-- A verified function map works at every closure application depth. At a successor
-depth the previous runtime already has its contracts at the entry ghost. The application
-rules extend it, then the contracts extend it again. Both unions preserve each witnessed
-Clight run, with the same counts, tie, program and function lookup. -/
-theorem RouteFunctions.nested {need : RouteConfig} {externs : Bool} {program : CheckedProgram}
+/-- A verified function map works at every closure application depth. At a successor depth the rules
+of the applications extend the runtime of the depth below, which preserves each witnessed Clight run,
+with the same counts, tie, program and function lookup. -/
+theorem RouteFunctions.nested {need : RouteConfig} {externs : Source.Model.Externs} {program : CheckedProgram}
     {base : MpzGhost → Runtime.Interface} {projectionIds : ProjectionHeaderClight.Identifiers}
     {P : List (Decl .impure)} {functions : Name → Option Clight.Function}
-    (map : RouteFunctions need externs program base projectionIds P functions) (depth : Nat) :
-    RouteFunctions need externs program (nestedRouteBase program base depth) projectionIds P
+    (map : RouteFunctions need externs.on program base projectionIds P functions) (depth : Nat) :
+    RouteFunctions need externs.on program (nestedRouteBase program base depth) projectionIds P
       functions := by
   induction depth with
   | zero => exact map
   | succ depth ih =>
-    exact ⟨map.outside, fun codes entry heap =>
-      ((ih.refines codes entry heap).externalUnion _).externalUnion _⟩
+    exact ⟨map.outside, fun codes entry heap => (ih.refines codes entry heap).externalUnion _⟩
 
 namespace Closing.Input
 
 variable {input : Input}
 
 /-- The member's body certificate at one runtime, including its lookup in the verified
-function map and the checks that keep closed terms separate from extern calls. -/
+function map and the checks that keep closed terms separate from extern calls. The body may build and
+apply closures when `closures` holds. -/
 def ClosureCalleeReady (input : Input) (members : List Input) (runtime : Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers) (need : RouteConfig) (smallTags : Bool)
     (globals : GlobalInfo) (functions : Name → Option Clight.Function)
     (pointers : List (Name × Clight.Ident))
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident))
-    (excluded : List Name) (checked : List (Decl .impure)) (d : Decl .impure) : Prop :=
+    (excluded : List Name) (checked : List (Decl .impure)) (d : Decl .impure)
+    (closures : Bool := true) : Prop :=
   ∃ callee : JoinedCallee input.program runtime,
     callee.declaration = d ∧ callee.baseContext = input.resolved.context input.runtime ∧
     functions d.name = some callee.lowered.function ∧
@@ -348,7 +353,7 @@ def ClosureCalleeReady (input : Input) (members : List Input) (runtime : Runtime
       projectionIds (members.map Input.declaration)
       ((Source.Model.primsAt smallTags).withPartialApply globals)
       functions callee pointers cells true (joinsOf d) need.drops need.tags need.scalars
-      true excluded checked JoinEnv.empty callee.code
+      closures excluded checked JoinEnv.empty callee.code
 
 /--
 **The members of a module on the counted route that build closures and apply none refine.** The
@@ -362,9 +367,9 @@ theorem routeBuiltModuleCallRefines
     {members : List Input} {base : MpzGhost → Runtime.Interface}
     (isScalar : ∀ ghost, IsScalarRuntimeLayer.Includes (base ghost))
     {projectionIds : ProjectionHeaderClight.Identifiers}
-    {need : RouteConfig} (tied : (need.drops || need.closures) = true) {externs smallTags : Bool}
+    {need : RouteConfig} (tied : (need.drops || need.closures) = true) {externs : Source.Model.Externs} {smallTags : Bool}
     {excluded : List Name}
-    (tables : externs = true → ExternsReady need input.program base (input :: members) excluded)
+    (tables : externs.on = true → ExternsUnit externs.gives need base input members excluded)
     (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
     (nodups : (members.map fun member => member.declaration.name).Nodup)
     (recorded :
@@ -374,7 +379,7 @@ theorem routeBuiltModuleCallRefines
         (members.map Input.declaration) = true)
     (inPlace : CertiLean.Runtime.declsInPlace (members.map Input.declaration) = true)
     {functions : Name → Option Clight.Function}
-    (map : RouteFunctions need externs input.program base projectionIds (members.map Input.declaration)
+    (map : RouteFunctions need externs.on input.program base projectionIds (members.map Input.declaration)
       functions)
     {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
@@ -387,8 +392,7 @@ theorem routeBuiltModuleCallRefines
       ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
         ∀ d ∈ members.map Input.declaration,
           ClosureCalleeReady input members
-            (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-              (MpzGhost.withMalloc entry entryHeap).headed)
+            (base (MpzGhost.withMalloc entry entryHeap).headed)
             projectionIds need smallTags globals functions pointers cells excluded checked d)
     (value : Name → SourceValue)
     (valueTyped : ∀ entry ∈ cells, GeneratedValueType (value entry.1) entry.2.1)
@@ -429,9 +433,9 @@ theorem routeClosuresModuleCallRefines
     (isScalar : ∀ ghost, IsScalarRuntimeLayer.Includes (base ghost))
     (silent : ∀ ghost, ∀ trace : (base ghost).Trace, trace = (base ghost).emptyTrace)
     {projectionIds : ProjectionHeaderClight.Identifiers}
-    {need : RouteConfig} (tied : (need.drops || need.closures) = true) {externs smallTags : Bool}
+    {need : RouteConfig} (tied : (need.drops || need.closures) = true) {externs : Source.Model.Externs} {smallTags : Bool}
     {excluded : List Name}
-    (tables : externs = true → ExternsReady need input.program base (input :: members) excluded)
+    (tables : externs.on = true → ExternsUnit externs.gives need base input members excluded)
     (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
     (nodups : (members.map fun member => member.declaration.name).Nodup)
     (recorded :
@@ -441,7 +445,7 @@ theorem routeClosuresModuleCallRefines
         (members.map Input.declaration) = true)
     (inPlace : CertiLean.Runtime.declsInPlace (members.map Input.declaration) = true)
     {functions : Name → Option Clight.Function}
-    (map : RouteFunctions need externs input.program base projectionIds (members.map Input.declaration)
+    (map : RouteFunctions need externs.on input.program base projectionIds (members.map Input.declaration)
       functions)
     {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
@@ -459,9 +463,7 @@ theorem routeClosuresModuleCallRefines
       ∀ (depth : Nat) (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
         ∀ d ∈ members.map Input.declaration,
           ClosureCalleeReady input members
-            (contractArrayRuntimeOver
-              (nestedRouteBase input.program base (depth + 1)
-                (MpzGhost.withMalloc entry entryHeap).headed)
+            (nestedRouteBase input.program base (depth + 1)
               (MpzGhost.withMalloc entry entryHeap).headed)
             projectionIds need smallTags globals functions pointers cells excluded checked d)
     (value : Name → SourceValue)
@@ -484,11 +486,15 @@ theorem routeClosuresModuleCallRefines
     nestedRouteBase_of_lift (program := input.program)
       (holds := fun _ => IsScalarRuntimeLayer.Includes) (fun added includes => includes.lift added)
       isScalar (below + 1)
-  have externsReady := fun below (on : externs = true) =>
-    ExternsReady.mk (need := need)
+  have externsReady := fun below (on : externs.on = true) =>
+    ExternsUnit.mk (need := need)
       (nestedRouteBase_of_lift (program := input.program)
-        (holds := fun ghost runtime => ContractLayer.IncludesOf routeTableEntries runtime ghost)
+        (holds := fun ghost runtime =>
+          ContractLayer.IncludesOf (routeTableEntries externs.gives) runtime ghost)
         (fun added includes => includes.lift added) (tables on).contracts (below + 1))
+      (nestedRouteBase_of_lift (program := input.program)
+        (holds := fun ghost runtime => ContractLayer.IncludesOf tableRunEntries runtime ghost)
+        (fun added includes => includes.lift added) (tables on).arrays (below + 1))
       (tables on).defined (tables on).outside
   have unmapped : ∀ name, (tablesStored pointers cells value name).isSome = true →
       functions name = none := fun _ found =>
@@ -499,9 +505,7 @@ theorem routeClosuresModuleCallRefines
       (runs :
         ∀ i : BlockAllocation × CertiLean.Runtime.Heap,
           CalleesRunWithin input.program
-            (contractArrayRuntimeOver
-              (nestedRouteBase input.program base below (MpzGhost.withMalloc i.1 i.2).headed)
-              (MpzGhost.withMalloc i.1 i.2).headed)
+            (nestedRouteBase input.program base below (MpzGhost.withMalloc i.1 i.2).headed)
             projectionIds codes
             (gradedCalls
               ((Source.Model.routePrims externs smallTags).withWarmCells
@@ -548,13 +552,13 @@ theorem routeClosuresModuleCallRefines
         { closureHeap := fun _ _ _ held => held.closureHeap tied
           codePointers := .directContext callee (baseContext_eq ▸ codePointers)
           applications :=
-            CalleesRunWith.applicationsWithin
+            CalleesRunWith.applicationsInFrame
               (fun _ _ _ _ _ called =>
                 runs (entry, entryHeap) called _ reserved rootMemory callee.declaration.type
                   targetLocals rootAllocation)
               (fun _ _ _ _ _ called fvarId => by
                 simp only [CertiLean.Runtime.State.read, (keeps below le called).1.1])
-              step.increment step.decrement step.release _
+              step.increment step.decrement step.release
           resultsObjects := fun applied =>
             have ⟨_, _, _, _, called⟩ := applied.called
             gradedCalls_results
@@ -566,9 +570,7 @@ theorem routeClosuresModuleCallRefines
         RouteTie need codes (RouteStrings input.program) (MpzGhost.withMalloc i.1 i.2).headed i.1)
       (fun _ _ _ _ held => held.closureHeap tied)
       (runtimes := fun i below =>
-        contractArrayRuntimeOver
-          (nestedRouteBase input.program base below (MpzGhost.withMalloc i.1 i.2).headed)
-          (MpzGhost.withMalloc i.1 i.2).headed)
+        nestedRouteBase input.program base below (MpzGhost.withMalloc i.1 i.2).headed)
       (fun _ below => nestedRouteBase_silent silent below _) (builtCode codes codePointers)
       (fun below le i => (foreign below le).runs i.1 i.2)
       fun below lt runs i _ declared _ _ isCode _ mapped arguments state finalState result
@@ -586,8 +588,6 @@ variable
     (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2)
     {base : MpzGhost → Runtime.Interface}
     (isScalar : ∀ ghost, IsScalarRuntimeLayer.Includes (base ghost))
-    (intContracts :
-      ∀ ghost, ContractLayer.IncludesOf Contract.IntArith.family.entries (base ghost) ghost)
     (silent : ∀ ghost, ∀ trace : (base ghost).Trace, trace = (base ghost).emptyTrace)
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {selection : ContractSelection} (sliced : selection.Slices input.program)
@@ -597,9 +597,13 @@ variable
     (natSliced : ∀ kind ∈ natSelected, NatArithRun.Slice input.program kind)
     {arithSelected : List IntArithClight.Kind}
     (arithSliced : ∀ kind ∈ arithSelected, IntArithRun.SliceCore input.program kind)
-    {need : RouteConfig} (tied : (need.drops || need.closures) = true) {externs smallTags : Bool}
+    (contracts :
+      ∀ ghost,
+        ContractLayer.IncludesOf (selectedContracts selection intSelected natSelected arithSelected)
+          (base ghost) ghost)
+    {need : RouteConfig} (tied : (need.drops || need.closures) = true) {externs : Source.Model.Externs} {smallTags : Bool}
     {excluded : List Name}
-    (tables : externs = true → ExternsReady need input.program base (input :: members) excluded)
+    (tables : externs.on = true → ExternsUnit externs.gives need base input members excluded)
     (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
     (nodups : (members.map fun member => member.declaration.name).Nodup)
     (recorded :
@@ -628,45 +632,8 @@ local notation "linkedBody " rt:arg callee:arg decl:arg excluded:arg checked:arg
     linkedMap callee pointers cells true (joinsOf decl) need.drops need.tags need.scalars
     true excluded checked JoinEnv.empty (JoinedCallee.code callee)
 
-include ready linked isScalar intContracts sliced intSliced natSliced arithSliced tied tables
+include ready linked isScalar sliced intSliced natSliced arithSliced contracts tied tables
   notExtern nodups recorded entries inPlace undeclared
-
-/-- `routeBuiltModuleCallRefines` for the linked arithmetic map. -/
-theorem CalleeEntryReady.routeBuiltModuleCallRefines_linked
-    {checked : List (Decl .impure)}
-    (callees :
-      ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
-        ∀ d ∈ members.map Input.declaration,
-          ∃ callee : JoinedCallee input.program
-              (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-                (MpzGhost.withMalloc entry entryHeap).headed),
-            callee.declaration = d ∧ callee.baseContext = input.resolved.context input.runtime ∧
-            linkedMap d.name = some callee.lowered.function ∧
-            (∃ holder ∈ members, callee.directContext = holder.directContext) ∧
-            (∀ pointer ∈ pointers, ∀ info cName,
-              Direct.requireFunction callee.directContext pointer.1 = .ok info →
-                info.callMode ≠ .standardExtern cName) ∧
-            (∀ cellEntry ∈ cells, ∀ info cName,
-              Direct.requireFunction callee.directContext cellEntry.1 = .ok info →
-                info.callMode ≠ .standardExtern cName) ∧
-            linkedBody
-              (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-                (MpzGhost.withMalloc entry entryHeap).headed)
-              callee d excluded checked)
-    (value : Name → SourceValue)
-    (valueTyped : ∀ entry ∈ cells, GeneratedValueType (value entry.1) entry.2.1)
-    {declaration : Decl .impure} (member : declaration ∈ members.map Input.declaration)
-    {code : Code .impure} (isCode : declaration.value = .code code) {function : Clight.Function}
-    (mapped : linkedMap declaration.name = some function) :
-    RouteBuiltModuleCallRefines need base input.program (input.resolved.context input.runtime)
-      projectionIds members pointers cells value globals (members.map Input.declaration) function
-      declaration code externs smallTags :=
-  routeBuiltModuleCallRefines isScalar (projectionIds := projectionIds)
-    (smallTags := smallTags) tied tables notExtern nodups recorded entries inPlace
-    (ready.routeFunctions links linked isScalar intContracts sliced intSliced natSliced arithSliced
-      tables notExtern pointers cells)
-    (contractModuleTableFunctionsNatInt_unmapped _ _ _ _ _ _ _ _ _) undeclared
-    (globals := globals) callees value valueTyped member isCode mapped
 
 include silent in
 /-- `routeClosuresModuleCallRefines` for the linked arithmetic map. -/
@@ -683,9 +650,7 @@ theorem CalleeEntryReady.routeClosuresModuleCallRefines_linked
       ∀ (depth : Nat) (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
         ∀ d ∈ members.map Input.declaration,
           ∃ callee : JoinedCallee input.program
-              (contractArrayRuntimeOver
-                (nestedRouteBase input.program base (depth + 1)
-                  (MpzGhost.withMalloc entry entryHeap).headed)
+              (nestedRouteBase input.program base (depth + 1)
                 (MpzGhost.withMalloc entry entryHeap).headed),
             callee.declaration = d ∧ callee.baseContext = input.resolved.context input.runtime ∧
             linkedMap d.name = some callee.lowered.function ∧
@@ -697,9 +662,7 @@ theorem CalleeEntryReady.routeClosuresModuleCallRefines_linked
               Direct.requireFunction callee.directContext cellEntry.1 = .ok info →
                 info.callMode ≠ .standardExtern cName) ∧
             linkedBody
-              (contractArrayRuntimeOver
-                (nestedRouteBase input.program base (depth + 1)
-                  (MpzGhost.withMalloc entry entryHeap).headed)
+              (nestedRouteBase input.program base (depth + 1)
                 (MpzGhost.withMalloc entry entryHeap).headed)
               callee d excluded checked)
     (value : Name → SourceValue)
@@ -712,7 +675,7 @@ theorem CalleeEntryReady.routeClosuresModuleCallRefines_linked
       function declaration code externs smallTags :=
   routeClosuresModuleCallRefines isScalar silent (projectionIds := projectionIds)
     (smallTags := smallTags) tied tables notExtern nodups recorded entries inPlace
-    (ready.routeFunctions links linked isScalar intContracts sliced intSliced natSliced arithSliced
+    (ready.routeFunctions links linked isScalar sliced intSliced natSliced arithSliced contracts
       tables notExtern pointers cells)
     (contractModuleTableFunctionsNatInt_unmapped _ _ _ _ _ _ _ _ _) undeclared
     (globals := globals) builtCode callees value valueTyped member isCode mapped
@@ -723,32 +686,36 @@ end Closing.Input
 
 /-! ## The claim at the inline-closure header -/
 
-/-- `RouteClosuresModuleCallRefines` at the base runtime `routeBase` and the generated-main
-projection identifiers: the claim at the inline-closure header. At `externs = true` the runtime also
-has the contracts of the tables of standard externs (`externBase`). -/
-def HeaderRouteClosuresModuleCallRefines (need : RouteConfig) (program : CheckedProgram)
-    (context : Direct.Context) (members : List Closing.Input)
-    (pointers : List (Name × Clight.Ident))
-    (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) (value : Name → SourceValue)
-    (globals : GlobalInfo) (built : List Name) (P : List (Decl .impure))
-    (function : Clight.Function) (declaration : Decl .impure) (code : Code .impure)
-    (externs smallTags : Bool := false) : Prop :=
-  RouteClosuresModuleCallRefines need (externBase externs (routeBase program)) program context
-    Program.GeneratedMainInlineHeader.identifiers.projection members pointers cells value globals
-    built P function declaration code externs smallTags
+section Header
 
-/-- `RouteBuiltModuleCallRefines` at the base runtime `routeBase` and the generated-main projection
-identifiers: the claim at the inline-closure header. At `externs = true` the runtime also has the
-contracts of the tables of standard externs (`externBase`). -/
-def HeaderRouteBuiltModuleCallRefines (need : RouteConfig) (program : CheckedProgram)
-    (context : Direct.Context) (members : List Closing.Input)
-    (pointers : List (Name × Clight.Ident))
-    (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) (value : Name → SourceValue)
-    (globals : GlobalInfo) (P : List (Decl .impure)) (function : Clight.Function)
-    (declaration : Decl .impure) (code : Code .impure) (externs smallTags : Bool := false) : Prop :=
-  RouteBuiltModuleCallRefines need (externBase externs (routeBase program)) program context
-    Program.GeneratedMainInlineHeader.identifiers.projection members pointers cells value globals P
-    function declaration code externs smallTags
+-- The arguments of the two claims before the switches. The second one has no `built`.
+variable (need : RouteConfig) (program : CheckedProgram) (context : Direct.Context)
+  (members : List Closing.Input) (pointers : List (Name × Clight.Ident))
+  (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) (value : Name → SourceValue)
+  (globals : GlobalInfo) (built : List Name) (P : List (Decl .impure))
+  (function : Clight.Function) (declaration : Decl .impure) (code : Code .impure)
+
+/-- `RouteClosuresModuleCallRefines` at every base runtime with the contracts `asked` (`RouteRuntime`) and at
+the generated-main projection identifiers: the claim at the inline-closure header. At `externs = .tables gives`
+the premise on the runtime also has the contracts of the tables of standard externs. -/
+def HeaderRouteClosuresModuleCallRefines (externs : Source.Model.Externs := .none)
+    (smallTags : Bool := false) (asked : List Contract.Entry := []) : Prop :=
+  ∀ base : MpzGhost → Runtime.Interface, RouteRuntime program base externs asked →
+    RouteClosuresModuleCallRefines need base program context
+      Program.GeneratedMainInlineHeader.identifiers.projection members pointers cells value globals
+      built P function declaration code externs smallTags
+
+/-- `RouteBuiltModuleCallRefines` at every base runtime with the contracts `asked` (`RouteRuntime`) and at the
+generated-main projection identifiers: the claim at the inline-closure header. At `externs = .tables gives` the
+premise on the runtime also has the contracts of the tables of standard externs. -/
+def HeaderRouteBuiltModuleCallRefines (externs : Source.Model.Externs := .none)
+    (smallTags : Bool := false) (asked : List Contract.Entry := []) : Prop :=
+  ∀ base : MpzGhost → Runtime.Interface, RouteRuntime program base externs asked →
+    RouteBuiltModuleCallRefines need base program context
+      Program.GeneratedMainInlineHeader.identifiers.projection members pointers cells value globals P
+      function declaration code externs smallTags
+
+end Header
 
 section Reached
 
@@ -756,30 +723,30 @@ variable {need : RouteConfig} {program : CheckedProgram} {context : Direct.Conte
   {members : List Closing.Input} {pointers : List (Name × Clight.Ident)}
   {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {value : Name → SourceValue}
   {globals : GlobalInfo} {P : List (Decl .impure)} {function : Clight.Function}
-  {declaration : Decl .impure} {code : Code .impure} {externs smallTags : Bool}
+  {declaration : Decl .impure} {code : Code .impure} {externs : Source.Model.Externs} {smallTags : Bool}
+  {asked : List Contract.Entry}
   {held : (Name → Value) → CertiLean.Runtime.State → (Block → Prop) → BlockAllocation →
     Memory.State → Prop}
 
 /-- **The claim of a module that builds closures and applies none, at the reached memories**: at
-every code map with the pointers of the program, from every reached memory that meets `held` at this
+every base runtime with the contracts of the module and every code map with the pointers of the program, from
+every reached memory that meets `held` at this
 code map, which gives the placed statics and the filled cells (`ReachedPremise`), with every part of
 the tie derived (`RouteWarmModuleCallRefinesAt.reachedRuns`). -/
 theorem HeaderRouteBuiltModuleCallRefines.reachedRuns
     (premise : ∀ codes : Name → Value, ReachedPremise need
       (Closing.TablesWarm members program.input pointers cells value) (held codes))
     (refines : HeaderRouteBuiltModuleCallRefines need program context members pointers cells value
-      globals P function declaration code externs smallTags) :
+      globals P function declaration code externs smallTags asked)
+    {base : MpzGhost → Runtime.Interface} (runtime : RouteRuntime program base externs asked) :
     ∀ codes : Name → Value, CodePointers program context codes →
       CountedStaticReachedRunsAt codes program
-        (fun entry entryHeap =>
-          contractArrayRuntimeOver
-            (externBase externs (routeBase program) (MpzGhost.withMalloc entry entryHeap).headed)
-            (MpzGhost.withMalloc entry entryHeap).headed)
+        (fun entry entryHeap => base (MpzGhost.withMalloc entry entryHeap).headed)
         Program.GeneratedMainInlineHeader.identifiers.projection
         (((Source.Model.routePrims externs smallTags).withWarmCells
           (Closing.tablesStored pointers cells value)).closeCallsAt globals P)
         (nonvoidEntries declaration.params.toList) (held codes) function declaration code :=
-  fun codes codePointers => (refines codes codePointers).reachedRuns (premise codes)
+  fun codes codePointers => (refines base runtime codes codePointers).reachedRuns (premise codes)
 
 /-- **The claim of a module that builds and applies closures, at the reached memories**: as
 `HeaderRouteBuiltModuleCallRefines.reachedRuns`, for the calls of the closures of other functions
@@ -795,18 +762,17 @@ theorem HeaderRouteClosuresModuleCallRefines.reachedRunsAt {built : List Name}
         Closing.TablesWarm members program.input pointers cells value reserved allocation memory)
     (premise : ∀ codes : Name → Value, ReachedPremise need warm (held codes))
     (refines : HeaderRouteClosuresModuleCallRefines need program context members pointers cells
-      value globals built P function declaration code externs smallTags) :
+      value globals built P function declaration code externs smallTags asked)
+    {base : MpzGhost → Runtime.Interface} (runtime : RouteRuntime program base externs asked) :
     ∀ codes : Name → Value, CodePointers program context codes →
       ∀ (calls : Nat → SourceCalls) (depth : Nat),
         (∀ below ≤ depth,
-          RouteForeignClosuresAt need (externBase externs (routeBase program)) program
+          RouteForeignClosuresAt need base program
             Program.GeneratedMainInlineHeader.identifiers.projection codes built warm (calls below)
             below) →
           CountedStaticReachedRunsAt codes program
             (fun entry entryHeap =>
-              contractArrayRuntimeOver
-                (nestedRouteBase program (externBase externs (routeBase program)) (depth + 1)
-                  (MpzGhost.withMalloc entry entryHeap).headed)
+              nestedRouteBase program base (depth + 1)
                 (MpzGhost.withMalloc entry entryHeap).headed)
             Program.GeneratedMainInlineHeader.identifiers.projection
             ((((Source.Model.routePrims externs smallTags).withWarmCells
@@ -818,7 +784,7 @@ theorem HeaderRouteClosuresModuleCallRefines.reachedRunsAt {built : List Name}
                     globals P built calls depth))).closeCallsAt globals P)
             (nonvoidEntries declaration.params.toList) (held codes) function declaration code :=
   fun codes codePointers calls depth foreign =>
-    (refines codes codePointers warm transport mono tables calls depth foreign).reachedRuns
+    (refines base runtime codes codePointers warm transport mono tables calls depth foreign).reachedRuns
       (premise codes)
 
 /-- **The claim of a module that builds and applies closures, at the reached memories**, at every
@@ -828,19 +794,18 @@ theorem HeaderRouteClosuresModuleCallRefines.reachedRuns {built : List Name}
     (premise : ∀ codes : Name → Value, ReachedPremise need
       (Closing.TablesWarm members program.input pointers cells value) (held codes))
     (refines : HeaderRouteClosuresModuleCallRefines need program context members pointers cells
-      value globals built P function declaration code externs smallTags) :
+      value globals built P function declaration code externs smallTags asked)
+    {base : MpzGhost → Runtime.Interface} (runtime : RouteRuntime program base externs asked) :
     ∀ codes : Name → Value, CodePointers program context codes →
       ∀ (calls : Nat → SourceCalls) (depth : Nat),
         (∀ below ≤ depth,
-          RouteForeignClosuresAt need (externBase externs (routeBase program)) program
+          RouteForeignClosuresAt need base program
             Program.GeneratedMainInlineHeader.identifiers.projection codes built
             (Closing.TablesWarm members program.input pointers cells value) (calls below)
             below) →
           CountedStaticReachedRunsAt codes program
             (fun entry entryHeap =>
-              contractArrayRuntimeOver
-                (nestedRouteBase program (externBase externs (routeBase program)) (depth + 1)
-                  (MpzGhost.withMalloc entry entryHeap).headed)
+              nestedRouteBase program base (depth + 1)
                 (MpzGhost.withMalloc entry entryHeap).headed)
             Program.GeneratedMainInlineHeader.identifiers.projection
             ((((Source.Model.routePrims externs smallTags).withWarmCells
@@ -852,7 +817,7 @@ theorem HeaderRouteClosuresModuleCallRefines.reachedRuns {built : List Name}
                     globals P built calls depth))).closeCallsAt globals P)
             (nonvoidEntries declaration.params.toList) (held codes) function declaration code :=
   refines.reachedRunsAt (Closing.tablesWarm_transport _ _ _ _ _) (Closing.tablesWarm_mono _ _ _ _ _)
-    (fun _ _ _ held => held) premise
+    (fun _ _ _ held => held) premise runtime
 
 /-- **The claim of a module that builds and applies closures, at the reached memories**, under the
 premise at one relation for all depths (`RouteForeignClosures`) and at every nesting depth of the
@@ -861,19 +826,18 @@ theorem HeaderRouteClosuresModuleCallRefines.reachedRuns_uniform {built : List N
     (premise : ∀ codes : Name → Value, ReachedPremise need
       (Closing.TablesWarm members program.input pointers cells value) (held codes))
     (refines : HeaderRouteClosuresModuleCallRefines need program context members pointers cells
-      value globals built P function declaration code externs smallTags) :
+      value globals built P function declaration code externs smallTags asked)
+    {base : MpzGhost → Runtime.Interface} (runtime : RouteRuntime program base externs asked) :
     ∀ codes : Name → Value, CodePointers program context codes →
       ∀ call :
           Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
             CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop,
-        RouteForeignClosures need (externBase externs (routeBase program)) program
+        RouteForeignClosures need base program
             Program.GeneratedMainInlineHeader.identifiers.projection codes built call →
           ∀ depth : Nat,
             CountedStaticReachedRunsAt codes program
               (fun entry entryHeap =>
-                contractArrayRuntimeOver
-                  (nestedRouteBase program (externBase externs (routeBase program)) (depth + 1)
-                    (MpzGhost.withMalloc entry entryHeap).headed)
+                nestedRouteBase program base (depth + 1)
                   (MpzGhost.withMalloc entry entryHeap).headed)
               Program.GeneratedMainInlineHeader.identifiers.projection
               ((((Source.Model.routePrims externs smallTags).withWarmCells
@@ -886,7 +850,7 @@ theorem HeaderRouteClosuresModuleCallRefines.reachedRuns_uniform {built : List N
               (nonvoidEntries declaration.params.toList) (held codes) function declaration
               code :=
   fun codes codePointers call foreign depth =>
-    (refines.uniform codes codePointers call foreign depth).reachedRuns (premise codes)
+    ((refines base runtime).uniform codes codePointers call foreign depth).reachedRuns (premise codes)
 
 end Reached
 
@@ -895,57 +859,76 @@ theorem routeBase_silent (program : CheckedProgram) (ghost : MpzGhost)
     (trace : (routeBase program ghost).Trace) : trace = (routeBase program ghost).emptyTrace :=
   rfl
 
-/-- The profile of the check of the counted route for bodies that build and apply closures, in the
-runtime of the claims at the nesting depth `depth`: `RouteProfile.headerAt` with the layer and the
-declarations of `lean_alloc_closure` and `lean_closure_set` and those of `lean_apply_n` of the
-inline-closure header, with the arities `globals` of the partial applications, with the calls of the
-tables of standard externs when `externs = true` and with the bound on the tags of a `cases` when
-`smallTags = true`. -/
-noncomputable def _root_.CertiLean.CompCert.V318.Concrete.Runtime.RouteProfile.closures
-    (input : Closing.Input) (inline : input.inlineClosure = true) (globals : GlobalInfo)
-    (depth : Nat) (ghost : MpzGhost)
-    (definitionNamesNodup : (input.program.input.definitions.map Prod.fst).Nodup)
-    (externs smallTags : Bool := false) :
-    RouteProfile input.program
-      (contractArrayRuntimeOver
-        (nestedRouteBase input.program (externBase externs (routeBase input.program)) depth ghost)
-        ghost)
-      Program.GeneratedMainInlineHeader.identifiers.projection input.header
-      ((Source.Model.primsAt smallTags).withPartialApply globals) :=
-  have layer : ClosureRuntimeLayer.Includes
-      (nestedRouteBase input.program (externBase externs (routeBase input.program)) depth ghost) :=
-    nestedRouteBase_of_lift (holds := fun _ => ClosureRuntimeLayer.Includes)
+/-- The base runtime of the claims has the layers of the check, with calls of the tables when `provided`
+has their contracts. -/
+theorem RouteLayers.base {externs : Bool} {provided : Source.Model.Externs}
+    (given : externs = true → provided.on = true) (program : CheckedProgram) (ghost : MpzGhost) :
+    RouteLayers program (externBase provided (routeBase program) ghost) ghost externs where
+  data := externBase_data provided program ghost
+  closures :=
+    externBase_of_lift (holds := fun _ => ClosureRuntimeLayer.Includes)
       (fun added includes => includes.lift added)
-      (externBase_of_lift (holds := fun _ => ClosureRuntimeLayer.Includes)
-        (fun added includes => includes.lift added)
-        (fun _ =>
-          (ClosureRuntimeLayer.includes_generatedRuntime Runtime.Interface.empty input.program
-            Program.GeneratedMainInlineHeader.identifiers.projection).lift _)) depth ghost
-  have data : DataRuntimeIncludes
-      (nestedRouteBase input.program (externBase externs (routeBase input.program)) depth ghost)
-      input.program Program.GeneratedMainInlineHeader.identifiers.projection :=
+      (fun _ =>
+        (ClosureRuntimeLayer.includes_generatedRuntime Runtime.Interface.empty program
+          Program.GeneratedMainInlineHeader.identifiers.projection).lift _) ghost
+  unboxes on := externBase_unboxes (given on) _ ghost
+
+/-- Further external calls keep the layers, among them the contracts of the registry, of the `Nat`
+arithmetic and of the tables of arrays, strings and thunks (`contractArrayRuntimeOver`). -/
+theorem RouteLayers.arrays {program : CheckedProgram} {runtime : Runtime.Interface} {ghost : MpzGhost}
+    {externs : Bool} (layers : RouteLayers program runtime ghost externs) :
+    RouteLayers program (contractArrayRuntimeOver runtime ghost) ghost externs :=
+  ⟨layers.data.lift _, layers.closures.lift _, fun on => (layers.unboxes on).lift _⟩
+
+/-- The layers of the check at a base runtime are layers at every nesting depth of the
+applications. -/
+theorem RouteLayers.nested {program : CheckedProgram} {base : MpzGhost → Runtime.Interface}
+    {externs : Bool} (layers : ∀ ghost, RouteLayers program (base ghost) ghost externs)
+    (depth : Nat) (ghost : MpzGhost) :
+    RouteLayers program (nestedRouteBase program base depth ghost) ghost externs where
+  data :=
     nestedRouteBase_of_lift
       (holds := fun _ runtime =>
-        DataRuntimeIncludes runtime input.program
+        DataRuntimeIncludes runtime program
           Program.GeneratedMainInlineHeader.identifiers.projection)
-      (fun added includes => includes.lift added) (externBase_data externs input.program) depth ghost
-  -- Each closure layer extends the previous runtime and preserves its contracts.
-  have contracts : externs = true → ContractLayer.IncludesOf routeTableEntries
-      (nestedRouteBase input.program (externBase externs (routeBase input.program)) depth ghost)
-      ghost := by
-    intro on
-    subst externs
-    exact nestedRouteBase_of_lift
-      (holds := fun ghost runtime => ContractLayer.IncludesOf routeTableEntries runtime ghost)
-      (fun added includes => includes.lift added) (externBase_contracts _) depth ghost
-  { (((RouteProfile.headerAt input inline globals (data.lift _) definitionNamesNodup).withExterns
-      externs definitionNamesNodup).withUnboxes (input.unboxMembers inline) externs
-        (fun on => (contracts on).lift _)).atSmallTags smallTags with
+      (fun added includes => includes.lift added) (fun ghost => (layers ghost).data) depth ghost
+  closures :=
+    nestedRouteBase_of_lift (holds := fun _ => ClosureRuntimeLayer.Includes)
+      (fun added includes => includes.lift added) (fun ghost => (layers ghost).closures) depth ghost
+  unboxes on := nestedRouteBase_contracts (fun ghost => (layers ghost).unboxes on) depth ghost
+
+/-- The profile of the check of the counted route for bodies that build and apply closures, in every
+runtime with its layers (`RouteLayers`): `RouteProfile.header` with the layer and the
+declarations of `lean_alloc_closure` and `lean_closure_set` and those of `lean_apply_n` of the
+inline-closure header, with the arities `globals` of the partial applications. -/
+noncomputable def _root_.CertiLean.CompCert.V318.Concrete.Runtime.RouteProfile.closuresAt
+    (input : Closing.Input) (inline : input.inlineClosure = true) (globals : GlobalInfo)
+    {runtime : Runtime.Interface} {ghost : MpzGhost} {externs : Bool}
+    (layers : RouteLayers input.program runtime ghost externs)
+    (definitionNamesNodup : (input.program.input.definitions.map Prod.fst).Nodup)
+    (smallTags : Bool := false) :
+    RouteProfile input.program runtime Program.GeneratedMainInlineHeader.identifiers.projection
+      input.header ((Source.Model.primsAt smallTags).withPartialApply globals) :=
+  { RouteProfile.header input inline globals layers definitionNamesNodup smallTags with
     closure :=
-      some ⟨⟨layer.lift _, inlinePartialApplicationHeader (input.inlineHeader_build_eq inline)⟩⟩
+      some ⟨⟨layers.closures,
+        inlinePartialApplicationHeader (input.inlineHeader_build_eq inline)⟩⟩
     partialApplications :=
       some ⟨globals.functionArity, ⟨fun _ _ arity => fun application =>
         CertiLean.Runtime.PartialApplication.of_closurePartialApply arity application⟩⟩
     applications := some ⟨inlineApplicationHeader (input.inlineHeader_build_eq inline)⟩ }
+
+/-- The profile has the layers and the headers of constructors and setters. -/
+theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.RouteProfile.closuresAt_setters
+    (input : Closing.Input) (inline : input.inlineClosure = true) (globals : GlobalInfo)
+    {runtime : Runtime.Interface} {ghost : MpzGhost} {externs : Bool}
+    (layers : RouteLayers input.program runtime ghost externs)
+    (definitionNamesNodup : (input.program.input.definitions.map Prod.fst).Nodup)
+    (smallTags : Bool) :
+    let profile := RouteProfile.closuresAt input inline globals layers definitionNamesNodup smallTags
+    profile.constructorLayer.isSome = true ∧ profile.setterHeader.isSome = true ∧
+      profile.setterLayer.isSome = true ∧ profile.setters.isSome = true ∧
+        profile.littleEndian.isSome = true := by
+  cases externs <;> cases smallTags <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 end CertiLean.EndToEnd

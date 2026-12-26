@@ -23,10 +23,11 @@ open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
 open CertiLean.Source.Claim (stringRep)
 
-/-- The inline path needs four free bytes. The cold path requests five,
-adding the required size to the old capacity. Transfer the bytes including
-the old NUL before freeing the input. Size and length are written below. -/
-private def reserve (m : Memory.State) (b : Block) (size cap : Nat) :
+/-- The room for one more character in the string at `b` with `size` bytes and the capacity `cap`: the block to
+write in, and the memory. The inline path needs four free bytes and keeps the block. The cold path requests five,
+adding the required size to the old capacity. It transfers the bytes including the old NUL before it frees the
+input. `stringPushMemory` writes size and length. -/
+def pushRoom (m : Memory.State) (b : Block) (size cap : Nat) :
     Option (Block × Memory.State) :=
   if size + 4 ≤ cap then some (b, m)
   else do
@@ -48,7 +49,7 @@ def stringPushMemory (m : Memory.State) (b : Block) (s : String) (c : Char)
     (cap : UInt64) : Option (Block × Memory.State) := do
   let t := String.singleton c
   let bytes := s.utf8ByteSize + t.utf8ByteSize
-  let (dst, mem) ← reserve m b (s.utf8ByteSize + 1) cap.toNat
+  let (dst, mem) ← pushRoom m b (s.utf8ByteSize + 1) cap.toNat
   let copied ← mem.storeBytes dst (stringDataOffset + s.utf8ByteSize : Nat)
     (Memory.injectBytes t.toUTF8.data.toList)
   let ended ← copied.store .int8Unsigned dst (stringDataOffset + bytes : Nat) (.int 0)
@@ -62,7 +63,7 @@ theorem stringPushMemory_wrongSize {m : Memory.State} {b : Block} {cap : UInt64}
     (wrong : m.load .int64 b (-8) ≠ some (.long (32 + cap))) :
     stringPushMemory m b s c cap = none := by
   unfold stringPushMemory
-  simp [reserve, cold, wrong, guard, bind, failure]
+  simp [pushRoom, cold, wrong, guard, bind, failure]
 
 /-- The call consumes an exclusive string and a Unicode scalar value. -/
 def StringPush (vs : List Value) (m : Memory.State) (v : Value) (out : Memory.State) : Prop :=
@@ -92,12 +93,12 @@ private theorem read64 (word : UInt64) :
     (chunk := .int64) (value := .long word) (by rfl) trivial
 
 /-- Both branches preserve the prefix and leave space for any UTF-8 scalar. -/
-private theorem reserve_prefix {m mem : Memory.State} {b dst : Block} {s : String} {cap : UInt64}
+private theorem pushRoom_prefix {m mem : Memory.State} {b dst : Block} {s : String} {cap : UInt64}
     (hs : stringRep.holds m s (.pointer b Offset.zero))
     (rc : m.load .int32 b 0 = some (.int Word32.one))
     (capacity : m.load .int64 b 16 = some (.long cap))
     (fit : stringDataOffset + cap.toNat < UInt64.size)
-    (run : reserve m b (s.utf8ByteSize + 1) cap.toNat = some (dst, mem)) :
+    (run : pushRoom m b (s.utf8ByteSize + 1) cap.toNat = some (dst, mem)) :
     mem.load .int32 dst 0 = some (.int Word32.one) ∧
     mem.load .int32 dst 4 = some (.int stringHeaderWord) ∧
     (∃ k : UInt64, mem.load .int64 dst 16 = some (.long k) ∧
@@ -106,7 +107,7 @@ private theorem reserve_prefix {m mem : Memory.State} {b dst : Block} {s : Strin
       some (Memory.injectBytes s.toUTF8.data.toList) := by
   obtain ⟨_, eq, _, header, _, _, _, data, _⟩ := id hs
   cases eq
-  unfold reserve at run
+  unfold pushRoom at run
   split at run
   · cases run
     exact ⟨rc, header, ⟨cap, capacity, by assumption, fit⟩, data⟩
@@ -161,7 +162,7 @@ theorem StringPush.result_rep {m out : Memory.State} {b : Block} {s : String} {c
   unfold stringPushMemory at run
   obtain ⟨⟨d, mem⟩, prepared, run⟩ := Option.bind_eq_some_iff.mp run
   obtain ⟨count, header, ⟨k, space, room, bound⟩, oldData⟩ :=
-    reserve_prefix hs rc capacity fit prepared
+    pushRoom_prefix hs rc capacity fit prepared
   simp only [bind, Option.bind_eq_some_iff] at run
   obtain ⟨copied, copy, ended, last, sized, size, final, len, ret⟩ := run
   cases ret
@@ -232,7 +233,7 @@ theorem StringPush.of_stores {m copied ended sized out : Memory.State} {b : Bloc
     (len : sized.store .int64 b 24 (.long (UInt64.ofNat (s.length + 1))) = some out) :
     StringPush [.pointer b Offset.zero, .int c.val] m (.pointer b Offset.zero) out := by
   refine ⟨_, _, _, _, _, rfl, hs, one, capacity, fits, ?_, rfl⟩
-  simp only [stringPushMemory, reserve, ite_eq_left enough, bind, Option.bind_some, copy, zero, size, len]
+  simp only [stringPushMemory, pushRoom, ite_eq_left enough, bind, Option.bind_some, copy, zero, size, len]
   rfl
 
 /-- Lean 4.37.0 lean.h:1488-1518 and object.cpp:2223-2232. The inline and exclusive

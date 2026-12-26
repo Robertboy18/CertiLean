@@ -544,8 +544,87 @@ private def checkParameterResolver
 
 end ByteComparisons
 
+/-- An internalized section records the raw binder behind every resolved C
+name. Comparing those binders can avoid rendering both names. -/
+private structure Binders (context : Direct.Context) where
+  name : FVarId → Option Name
+  agrees : ∀ x, context.localName x = (name x).map Direct.binderName
+
+/-- Check the raw binder and the lowered type for both lets and parameters.
+Failure defers to the ordinary resolver, which checks emitted identifiers. -/
+private def checkRaw {context : Direct.Context} (source : Option (Binders context))
+    (x : FVarId) (n : Name) (type : Expr) :
+    Option (PLift (∃ ty, Direct.ofImpureType type = .ok ty ∧
+      context.local x = .ok (.local (Direct.binderName n) ty))) :=
+  match source with
+  | none => none
+  | some binder =>
+    match h : binder.name x with
+    | none => none
+    | some raw =>
+      if equal : Utf8.Name.bytesEq raw n then
+        match Direct.ofImpureType type, ht : context.localType x with
+        | .ok ty, some t =>
+          match he : Direct.ofImpureType t with
+          | .error _ => none
+          | .ok other =>
+            if same : other = ty then
+              some ⟨⟨ty, rfl, by
+                simp [Direct.Context.local, binder.agrees, h, ht, he, same, Utf8.Name.bytesEq_iff.mp equal]
+                rfl⟩⟩
+            else none
+        | _, _ => none
+      else none
+
+/-- A variable with a matching raw binder has the exact name and type
+of its destination, even inside a branch or join body. -/
+private def checkParameter {context : Direct.Context} (source : Option (Binders context))
+    (p : Param .impure) : Except CheckError (PLift (ParameterResolverReady context p)) :=
+  match checkRaw source p.fvarId p.binderName p.type with
+  | some ready => .ok ⟨by
+      obtain ⟨ty, h, eq⟩ := ready.down
+      refine ⟨ty, ?_, eq⟩
+      simp only [Direct.parameterExpression, h]
+      rfl⟩
+  | none => checkParameterResolver context p
+
+/-- Use the same raw resolver on every let. -/
+private def checkLet {context : Direct.Context} (source : Option (Binders context))
+    (d : LetDecl .impure) : Except CheckError (PLift (LetResolverReady context d)) :=
+  match checkRaw source d.fvarId d.binderName d.type with
+  | some ready => .ok ready
+  | none => checkLetResolver context d
+
+/-- The raw parameter shortcut and ordinary resolver agree even on malformed
+declarations. On success the proof already fixes both emitted expressions. -/
+private theorem parameter_eq {context : Direct.Context} (source : Option (Binders context))
+    (p : Param .impure) : checkParameter source p = checkParameterResolver context p := by
+  unfold checkParameter
+  cases checkRaw source p.fvarId p.binderName p.type with
+  | none => rfl
+  | some ready =>
+    obtain ⟨ty, h, eq⟩ := ready.down
+    have emits : Direct.parameterExpression p = .ok (.local (Direct.binderName p.binderName) ty) := by
+      simp only [Direct.parameterExpression, h]
+      rfl
+    unfold checkParameterResolver
+    repeat' split
+    all_goals first | rfl | grind
+
+/-- The let shortcut changes exactly the path by which its witness is found. -/
+private theorem let_eq {context : Direct.Context} (source : Option (Binders context))
+    (d : LetDecl .impure) : checkLet source d = checkLetResolver context d := by
+  unfold checkLet
+  cases checkRaw source d.fvarId d.binderName d.type with
+  | none => rfl
+  | some ready =>
+    obtain ⟨ty, h, eq⟩ := ready.down
+    unfold checkLetResolver
+    repeat' split
+    all_goals first | rfl | grind
+
 private def checkJoinParametersResolver
-    (context : Direct.Context) :
+    {context : Direct.Context} (source : Option (Binders context)) :
     (parameters : List (Param .impure)) →
       Except CheckError
         (PLift (JoinParametersResolverReady context parameters))
@@ -553,9 +632,9 @@ private def checkJoinParametersResolver
       .ok ⟨trivial⟩
   | parameter :: parameters => do
       let ⟨headReady⟩ ←
-        checkParameterResolver context parameter
+        checkParameter source parameter
       let ⟨tailReady⟩ ←
-        checkJoinParametersResolver context parameters
+        checkJoinParametersResolver source parameters
       return ⟨headReady, tailReady⟩
 
 private def checkBoxedParameterRepresentations :
@@ -657,35 +736,27 @@ private def checkAltsWithFuel
         | .inr membership =>
             tailReady candidate membership⟩
 
-/--
-Total proof-producing checker for the emitted C-name condition over all real
-impure LCNF code constructors. Fuel exhaustion rejects but cannot manufacture a
-certificate.
--/
-def checkCodeWithFuel :
-    (fuel : Nat) →
-    (context : Direct.Context) →
-    (code : Code .impure) →
-    Except CheckError
-      (PLift (CodeCNamesReady context code))
-  | 0, _, _ =>
+/-- Traverse all nested bodies with the same source of binder names. -/
+private def checkUsing {context : Direct.Context} (source : Option (Binders context)) :
+    Nat → (code : Code .impure) → Except CheckError (PLift (CodeCNamesReady context code))
+  | 0, _ =>
       .error .outOfFuel
-  | fuel + 1, context, code => do
+  | fuel + 1, code => do
       match hcode : code with
       | .let declaration next =>
           let ⟨resolverReady⟩ ←
-            checkLetResolver context declaration
+            checkLet source declaration
           let ⟨nextReady⟩ ←
-            checkCodeWithFuel fuel context next
+            checkUsing source fuel next
           return ⟨hcode.symm ▸ .letDecl resolverReady nextReady⟩
       | .jp declaration next =>
           let ⟨parametersReady⟩ ←
-            checkJoinParametersResolver context
+            checkJoinParametersResolver source
               declaration.params.toList
           let ⟨bodyReady⟩ ←
-            checkCodeWithFuel fuel context declaration.value
+            checkUsing source fuel declaration.value
           let ⟨nextReady⟩ ←
-            checkCodeWithFuel fuel context next
+            checkUsing source fuel next
           return ⟨hcode.symm ▸
             .joinPoint parametersReady bodyReady nextReady⟩
       | .jmp fvarId arguments =>
@@ -707,7 +778,7 @@ def checkCodeWithFuel :
                   (.jumpArity join.params.size arguments.size)
       | .cases cases =>
           let recurse := fun nested =>
-            checkCodeWithFuel fuel context nested
+            checkUsing source fuel nested
           let ⟨alternatives⟩ ←
             checkAltsWithFuel fuel context recurse
               cases.alts.toList
@@ -718,32 +789,61 @@ def checkCodeWithFuel :
           return ⟨hcode.symm ▸ .unreachable⟩
       | .oset _ _ _ next =>
           let ⟨nextReady⟩ ←
-            checkCodeWithFuel fuel context next
+            checkUsing source fuel next
           return ⟨hcode.symm ▸ .objectSet nextReady⟩
       | .uset _ _ _ next =>
           let ⟨nextReady⟩ ←
-            checkCodeWithFuel fuel context next
+            checkUsing source fuel next
           return ⟨hcode.symm ▸ .usizeSet nextReady⟩
       | .sset _ _ _ _ _ next =>
           let ⟨nextReady⟩ ←
-            checkCodeWithFuel fuel context next
+            checkUsing source fuel next
           return ⟨hcode.symm ▸ .scalarSet nextReady⟩
       | .setTag _ _ next =>
           let ⟨nextReady⟩ ←
-            checkCodeWithFuel fuel context next
+            checkUsing source fuel next
           return ⟨hcode.symm ▸ .setTag nextReady⟩
       | .inc _ _ _ _ next =>
           let ⟨nextReady⟩ ←
-            checkCodeWithFuel fuel context next
+            checkUsing source fuel next
           return ⟨hcode.symm ▸ .increment nextReady⟩
       | .dec _ _ _ _ _ next =>
           let ⟨nextReady⟩ ←
-            checkCodeWithFuel fuel context next
+            checkUsing source fuel next
           return ⟨hcode.symm ▸ .decrement nextReady⟩
       | .del _ next =>
           let ⟨nextReady⟩ ←
-            checkCodeWithFuel fuel context next
+            checkUsing source fuel next
           return ⟨hcode.symm ▸ .delete nextReady⟩
+
+/-- Resolver selection leaves the check of a parameter list unchanged. -/
+private theorem parameters_eq {context : Direct.Context} (source : Option (Binders context))
+    (ps : List (Param .impure)) :
+    checkJoinParametersResolver source ps =
+      checkJoinParametersResolver (context := context) none ps := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih =>
+    simp only [checkJoinParametersResolver, parameter_eq, ih]
+
+/-- A raw comparison changes no verdict, even inside a case, join or jump. -/
+private theorem using_eq {context : Direct.Context} (source : Option (Binders context))
+    (fuel : Nat) (code : Code .impure) :
+    checkUsing source fuel code = checkUsing (context := context) none fuel code := by
+  induction fuel generalizing code with
+  | zero => rfl
+  | succ fuel ih =>
+    cases code <;> simp only [checkUsing, let_eq, parameters_eq source, ih]
+
+/--
+Total proof-producing checker for the emitted C-name condition over all real
+impure LCNF code constructors. Fuel exhaustion rejects but cannot manufacture a
+certificate.
+-/
+def checkCodeWithFuel (fuel : Nat) (context : Direct.Context) (code : Code .impure) :
+    Except CheckError
+      (PLift (CodeCNamesReady context code)) :=
+  checkUsing (context := context) none fuel code
 
 /-- Emitted C-name readiness of a declaration value: `CodeCNamesReady` for a code body, and `True` for an extern. -/
 def DeclValueCNamesReady
@@ -769,53 +869,19 @@ structure DeclCNamesReady
       (FunctionContext.forDeclaration baseContext declaration)
       declaration.value
 
-/-- Internalized sections retain the raw binder behind each emitted name.
-Check agreement before mangling, then transport that equality through the
-actual name renderer. On a mismatch fall back to comparing the C names. -/
-private def checkRawLet (context : Direct.Context) (binder : FVarId → Option Name)
-    (names : ∀ x, context.localName x = (binder x).map Direct.binderName)
-    (d : LetDecl .impure) : Except CheckError (PLift (LetResolverReady context d)) :=
-  match hb : binder d.fvarId with
-  | none => checkLetResolver context d
-  | some raw =>
-    if h : Utf8.Name.bytesEq raw d.binderName then
-      match hd : Direct.ofImpureType d.type, ht : context.localType d.fvarId with
-      | .ok ty, some t =>
-        match he : Direct.ofImpureType t with
-        | .error _ => checkLetResolver context d
-        | .ok other =>
-          if e : other = ty then
-            .ok ⟨⟨ty, hd, by
-              simp [Direct.Context.local, names, hb, ht, he, e, Utf8.Name.bytesEq_iff.mp h]
-              rfl⟩⟩
-          else checkLetResolver context d
-      | _, _ => checkLetResolver context d
-    else checkLetResolver context d
-
-/-- Peel the straight-line prefix using the original fuel. The complete
-checker still handles every suffix, including branches and joins. -/
-private def checkPrefix (context : Direct.Context) (binder : FVarId → Option Name)
-    (names : ∀ x, context.localName x = (binder x).map Direct.binderName) :
-    Nat → (code : Code .impure) → Except CheckError (PLift (CodeCNamesReady context code))
-  | n + 1, .let d k => do
-    let ⟨hd⟩ ← checkRawLet context binder names d
-    let ⟨hk⟩ ← checkPrefix context binder names n k
-    return ⟨.letDecl hd hk⟩
-  | n, code => checkCodeWithFuel n context code
-
 /-- Check the parameters, the boxed-entry parameters and, for a code body, the code of one declaration, returning a
 `DeclCNamesReady` proof. -/
 private def checkDeclWith
     (baseContext : Direct.Context)
-    (check : (ctx : Direct.Context) → (∀ x, ctx.localName x = baseContext.localName x) →
-      Nat → (k : Code .impure) → Except CheckError (PLift (CodeCNamesReady ctx k)))
+    (source : Option (Binders baseContext))
     (declaration : Decl .impure) :
     Except CheckError
       (PLift (DeclCNamesReady baseContext declaration)) := do
   let context :=
     FunctionContext.forDeclaration baseContext declaration
+  let names : Option (Binders context) := source.map fun b => ⟨b.name, b.agrees⟩
   let ⟨parametersReady⟩ ←
-    checkJoinParametersResolver context declaration.params.toList
+    checkJoinParametersResolver names declaration.params.toList
   let ⟨boxedParametersReady⟩ ←
     checkBoxedEntryParameters baseContext declaration
   match hvalue : declaration.value with
@@ -828,7 +894,7 @@ private def checkDeclWith
       }⟩
   | .code code =>
       let ⟨ready⟩ ←
-        check context (fun _ => rfl) (codeFuel code + 1) code
+        checkUsing names (codeFuel code + 1) code
       return ⟨{
         parameters := parametersReady
         boxedParameters := boxedParametersReady
@@ -839,7 +905,7 @@ private def checkDeclWith
 /-- The context-only entry point retains the ordinary resolver. -/
 def checkDecl (baseContext : Direct.Context) (declaration : Decl .impure) :
     Except CheckError (PLift (DeclCNamesReady baseContext declaration)) :=
-  checkDeclWith baseContext (fun ctx _ n => checkCodeWithFuel n ctx) declaration
+  checkDeclWith baseContext none declaration
 
 /-- Emitted C-name readiness (`DeclCNamesReady`) for every declaration of a list. -/
 def DeclarationsCNamesReady
@@ -867,6 +933,12 @@ def FunctionSectionCNamesReady
     (resolved.context runtime)
     resolved.internalized.declarations.toList
 
+/-- A declaration gets exactly the same resolver certificate or diagnostic. -/
+private theorem decl_eq (context : Direct.Context) (source : Option (Binders context)) :
+    checkDeclWith context source = checkDeclWith context none := by
+  funext declaration
+  simp only [checkDeclWith, parameters_eq, using_eq]
+
 /-- Check every declaration retained by internalization in the resolved context of the function section. -/
 def checkFunctionSection
     (resolved : Resolve.FunctionSection)
@@ -876,7 +948,16 @@ def checkFunctionSection
   let locals := resolved.internalized.locals.index
   let binder := fun x => Resolve.localBinderName? (locals.table x) x
   Readiness.checkEvery (checkDeclWith (resolved.context runtime)
-    (fun ctx names => checkPrefix ctx binder names)) resolved.internalized.declarations.toList
+    (some ⟨binder, fun _ => rfl⟩)) resolved.internalized.declarations.toList
+
+/-- On every resolved section, checking the raw binders gives exactly the
+ordinary declaration checker’s certificate or its original diagnostic. -/
+theorem checkFunctionSection_eq (resolved : Resolve.FunctionSection)
+    (runtime : Resolve.RuntimeBoundary) :
+    checkFunctionSection resolved runtime =
+      checkDeclarations (resolved.context runtime) resolved.internalized.declarations.toList := by
+  simp only [checkFunctionSection, decl_eq, checkDeclarations]
+  rfl
 
 /-- Select one declaration's proof from a complete section certificate. -/
 theorem FunctionSectionCNamesReady.declaration

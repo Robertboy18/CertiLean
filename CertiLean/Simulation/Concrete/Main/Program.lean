@@ -227,10 +227,7 @@ def Certificate.lp64_headerCheckedProgram
     have programCompositeTypes_eq :
         certificate.program.compositeTypes =
           header.compositeTypes :=
-      Program.assemble_compositeTypes_eq
-        LP64ClightContext.context header certificate.clight.lowered
-          certificate.strings main certificate.program
-          certificate.assemble_eq
+      certificate.compositeTypes_eq
     have headerCompositeTypes_eq :
         header.compositeTypes =
           InlineHeaderClight.compositeTypes

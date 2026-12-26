@@ -254,6 +254,7 @@ def BlockAllocation.compactCell (allocation : BlockAllocation) (cell : SourceAdd
     BlockAllocation where
   sourceNext := allocation.sourceNext - 1
   targetNext := allocation.targetNext
+  digits := allocation.digits
   embedding :=
     { toBlock := fun address => allocation.embedding.toBlock (skipAddress cell address)
       maps_below := fun below => allocation.embedding.maps_below (skipAddress_lt below)
@@ -462,6 +463,7 @@ def BlockAllocation.expandCell (world : BlockAllocation) (cell : SourceAddress) 
     (avoids : world.embedding.Avoids (· = block)) : BlockAllocation where
   sourceNext := world.sourceNext + 1
   targetNext := world.targetNext
+  digits := world.digits
   embedding :=
     { toBlock := fun address =>
         if address = cell then block else world.embedding.toBlock (compactAddress cell address)

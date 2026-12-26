@@ -150,10 +150,7 @@ theorem CalleeEntryReady.countedNatIntArithPrimitivesRefineAt (ready : input.Cal
   have family : ContractLayer.IncludesOf Contract.IntArith.family.entries
       (ContractLayer.extend (NatArithRun.extend (IntArithRun.extend base ghost) ghost) ghost)
       ghost :=
-    ⟨fun call => by
-      cases call with
-      | entry member external_eq trace_eq rule =>
-          exact Or.inl (Or.inl (Or.inr (.entry member external_eq trace_eq rule)))⟩
+    ((ContractLayer.includesOf_union _ _ _).lift _).lift _
   exact (ready.countedNatArithIntPrimitivesRefineAt links linked lifted sliced intSliced natSliced
       notExtern (projectionIds := projectionIds) (route := route)).or
     (IntArithRun.callsRefineAt_selected_withCountsRoute (route := route) ((lifted.lift _).lift _)
@@ -306,7 +303,7 @@ its body over the closed calls of the module at the source primitives with the c
 It is `countedDropsModuleCallRefinesOverNats` at the frame law `MpzGhost.withMalloc_framed`: the
 primitive calls are `CalleeEntryReady.countedNatIntArithPrimitivesRefineAt` over the larger
 runtime (`NatExternal.callsRefineAt_extend`), and the calls of the table refine by
-`NatExternal.natCallsRefineAtWith` at the counts beside the tie (`CallInvariant.withCounts`) and
+`NatExternal.natCallsRefineAt` at the counts beside the tie (`CallInvariant.withCounts`) and
 the contracts of the table (`NatExternal.includesOf_extend`). It holds for every program and every
 module.
 -/
@@ -362,7 +359,7 @@ theorem CalleeEntryReady.countedDropsNatCallIntArithModuleCallRefines_linked
       exact notExtern entry entryMember)
     natFunctions
     (fun _ _ _ closed _ _ =>
-      NatExternal.natCallsRefineAtWith NatExternal.CallInvariant.withCounts
+      NatExternal.natCallsRefineAt NatExternal.CallInvariant.withCounts
         (NatExternal.includesOf_extend _ _) (NatExternal.defines_of_externals nodup externals)
         closed)
     member value mapped
@@ -415,6 +412,6 @@ noncomputable def BodyProfile.natCallIntArithAt (program : CheckedProgram) (glob
       (Source.Model.prims.withPartialApply globals) :=
   { BodyProfile.contractOver program globals
       (((((EndToEnd.dataRuntimeIncludes_dispatcher program).lift _).lift _).lift _).lift _) with
-    natCalls := some ⟨definitionNamesNodup⟩ }
+    natCalls := some (.all definitionNamesNodup) }
 
 end CertiLean.CompCert.V318.Concrete.Runtime

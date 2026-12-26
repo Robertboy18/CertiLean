@@ -481,10 +481,7 @@ theorem includes_ofExtent (base : Runtime.Interface) :
     ContractLayer.IncludesOf family.entries
       (externalUnion base (ContractLayer.Call family.entries MpzGhost.ofExtent base))
       MpzGhost.ofExtent :=
-  ⟨fun call => by
-    cases call with
-    | entry member external_eq trace_eq rule =>
-        exact Or.inr (.entry member external_eq trace_eq rule)⟩
+  ContractLayer.includesOf_union _ _ _
 
 /-- At a runtime that includes the contracts of the family at a ghost that admits them, every call
 of the domain of a runtime function whose effect is ready has an outcome, with the empty trace,
@@ -498,11 +495,11 @@ theorem call_returns {runtime : Runtime.Interface} {ghost : MpzGhost}
       runtime.externalCall (family.entry s).external arguments memory runtime.emptyTrace result
         finalMemory ∧
           family.Returns ghost memory (family.effect s arguments) k result finalMemory := by
-  obtain ⟨result, finalMemory, k', domain', returns⟩ := admits domain ready
+  obtain ⟨_, _, rule⟩ := admits domain ready
+  obtain ⟨result, finalMemory, ⟨_, domain', returns⟩, call⟩ :=
+    includes.outcome (family.entry_mem_entries s) rule
   rw [← family.domain_unique domain domain'] at returns
-  exact ⟨result, finalMemory,
-    includes.call (.entry (family.entry_mem_entries s) rfl rfl ⟨_, domain', by
-      rwa [← family.domain_unique domain domain']⟩), returns⟩
+  exact ⟨result, finalMemory, call, returns⟩
 
 end Family
 

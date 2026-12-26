@@ -11,12 +11,8 @@ import CertiLean.EndToEnd.Evaluation.WordAssignment
 For a recording linked with the 64-bit `clight1` configuration whose file demands the word
 boundary, at any runtime, and for a word at or above `2 ^ 63`: `largeWordEntersAllocator` shows
 that the wrapper body reaches the call of the external `lean_big_uint64_to_nat` on the same word
-in 4 steps with empty traces; `largeWordAssignmentPrefix` shows the same, in 8 steps, for the
-statement lowered from a let of such a natural literal; `initializerEntersAllocator` shows it, in
-11 steps, for a parameterless function whose body starts with a call of the wrapper. The last two
-assume that no local of the caller is named `lean_uint64_to_nat`, and the last one that the local
-names of the function are distinct. Each run preserves existing blocks. The behavior of the external
-itself is not covered here.
+in 4 steps with empty traces and preserves existing blocks. The behavior of the external itself is
+not covered here.
 -/
 
 namespace CertiLean.EndToEnd.Config.WordLinked

@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLeanTest.Certify.ApplyRelease
 import CertiLeanTest.Certify.ClosureParameter
+import CertiLeanTest.Certify.ClosureParameter.Cases
 import CertiLeanTest.Certify.ClosureSelfTail
 import CertiLeanTest.Certify.ForwardArguments
 import CertiLeanTest.Certify.PapHead

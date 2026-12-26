@@ -13,13 +13,14 @@ import CertiLean.Source.Claim.NatCall
 # The calls of the exported `Nat` runtime functions refine
 
 The C file calls a C function of the table `Source.Model.NatCallOp` (`lean_nat_shiftl`, a
-`static inline` wrapper of `lean.h` over the exported runtime function `lean_nat_big_shiftl`, and
-the exported runtime functions `lean_nat_pow`, `lean_nat_gcd`, `lean_nat_log2`, `lean_nat_powmod`)
-as a
+`static inline` wrapper of `lean.h` over the exported runtime function `lean_nat_big_shiftl`,
+`lean_nat_pred`, a `static inline` function of `lean.h` over `lean_nat_sub`, and the exported runtime
+functions `lean_nat_pow`, `lean_nat_gcd`, `lean_nat_log2`, `lean_nat_powmod`) as a
 standard extern, a `let` of an `ErasedExternCallLet`, whose definition in the program is an
 `EF_external` declaration.
 
-* `NatCallsRefineAt good program runtime projectionIds P primitives directContext caller R`: for
+* `NatCallsRefineAt good program runtime projectionIds P primitives directContext caller R
+  definitions`: for
   every such `let` of `caller` that calls an operation `op` of the table (`call.name = op.name`,
   `call.cName = op.symbol`), at a name that no declaration of `P` has and that has no call in
   `primitives`, with a callee that drops no parameter, every typed call of the name under `R`
@@ -49,8 +50,9 @@ open CertiLean
 open CertiLean.EmitC
 
 /--
-`NatCallsRefineAt good program runtime projectionIds P primitives directContext caller R`: the
-calls of the operations of the table of the exported `Nat` runtime functions refine under `good`.
+`NatCallsRefineAt good program runtime projectionIds P primitives directContext caller R
+definitions`: the calls of the operations of the table of the exported `Nat` runtime functions whose
+C function is one of `definitions` (by default those of the program) refine under `good`.
 For every `let` of `caller` that calls an operation `op` of the table as a standard extern
 (`ErasedExternCallLet` whose name is `op.name` and whose C name is `op.symbol`), at a name that no
 declaration of `P` has and that has no call in `primitives`, with a callee that drops no parameter,
@@ -66,10 +68,11 @@ def NatCallsRefineAt
     (primitives : CertiLean.Runtime.Primitives) (directContext : Direct.Context)
     (caller : Clight.Function)
     (R : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
-      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop) : Prop :=
+      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop)
+    (definitions : List (Clight.Ident × Clight.GlobDef) := program.input.definitions) : Prop :=
   TableCallsRefineAt Source.Model.NatCallOp.table good program runtime projectionIds P primitives
-    directContext caller R fun _ parameters =>
-      ∀ parameter ∈ parameters, DroppedParameter parameter = false
+    directContext caller R
+    (fun _ parameters => ∀ parameter ∈ parameters, DroppedParameter parameter = false) definitions
 
 /-- `CallResultType.externType?` has no entry at the name of an operation of the `Nat` table, so
 `CallResultType.checkExtern` accepts none of them. -/

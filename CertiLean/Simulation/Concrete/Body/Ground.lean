@@ -341,10 +341,13 @@ theorem placed_iff {input : Clight.ProgramInput} {statics : GroundStatics}
 end GroundStatics
 
 /-- The allocation that maps the source address `n` to the block `n + 1`, for every `n` below
-`memory.nextBlock.toNat - 1`: every valid block of `memory` is the image of one address. -/
-def BlockAllocation.identity (memory : Memory.State) : BlockAllocation where
+`memory.nextBlock.toNat - 1`, with the table of digits `digits`: every valid block of `memory` is the
+image of one address. -/
+def BlockAllocation.identity (memory : Memory.State) (digits : DigitTable := .witness) :
+    BlockAllocation where
   sourceNext := memory.nextBlock.toNat - 1
   targetNext := memory.nextBlock
+  digits := digits
   embedding :=
     { toBlock := fun address => FrontendHelpers.positiveAdvance .one address
       maps_below := by
@@ -363,10 +366,10 @@ def BlockAllocation.identity (memory : Memory.State) : BlockAllocation where
 
 /-- `BlockAllocation.identity memory` maps the address `block.toNat - 1` of a valid block to the
 block, and the address is allocated. -/
-theorem BlockAllocation.identity_toBlock {memory : Memory.State} {block : Block}
+theorem BlockAllocation.identity_toBlock {memory : Memory.State} {digits : DigitTable} {block : Block}
     (valid : memory.validBlock block) :
-    block.toNat - 1 < (BlockAllocation.identity memory).sourceNext ∧
-      (BlockAllocation.identity memory).embedding.toBlock (block.toNat - 1) = block := by
+    block.toNat - 1 < (BlockAllocation.identity memory digits).sourceNext ∧
+      (BlockAllocation.identity memory digits).embedding.toBlock (block.toNat - 1) = block := by
   have positive := Clight.Positive.toNat_pos block
   unfold Memory.State.validBlock at valid
   refine ⟨by simp only [BlockAllocation.identity]; omega, ?_⟩
@@ -384,29 +387,30 @@ then the table with the address `(target name).toNat - 1` for each name is place
 `BlockAllocation.identity memory`, with the pointer blocks as the reserved set.
 -/
 theorem placed_identityAllocation {input : Clight.ProgramInput} {memory : Memory.State}
-    {pointers : List (Name × Clight.Ident)} (target : Name → Block)
+    {digits : DigitTable} {pointers : List (Name × Clight.Ident)} (target : Name → Block)
     (loads : ∀ entry ∈ pointers, ∃ block,
       (Global.ofProgram input).findSymbol entry.2 = some block ∧
         memory.validBlock (target entry.1) ∧
         memory.load .int64 block 0 = some (.pointer (target entry.1) (Offset.ofInt 0))) :
     (GroundStatics.mk pointers fun name => (target name).toNat - 1).Placed input
       ((GroundStatics.mk pointers fun name => (target name).toNat - 1).PointerBlock input)
-      (BlockAllocation.identity memory) memory := by
+      (BlockAllocation.identity memory digits) memory := by
   intro entry member
   obtain ⟨block, symbol, valid, load⟩ := loads entry member
-  obtain ⟨allocated, image⟩ := BlockAllocation.identity_toBlock valid
+  obtain ⟨allocated, image⟩ := BlockAllocation.identity_toBlock (digits := digits) valid
   exact ⟨block, symbol, ⟨entry, member, symbol⟩, allocated, by simpa only [image] using load⟩
 
 end GroundStatics
 
 /-- The allocation that maps the source address `n` to the `n`-th block of `blocks`, a list of
 distinct valid blocks of `memory`, for every `n` below the length of `blocks`, at the frontier of
-`memory`. -/
+`memory`, with the table of digits `digits`. -/
 def BlockAllocation.ofBlocks (memory : Memory.State) (blocks : List Block)
-    (valid : ∀ block ∈ blocks, memory.validBlock block) (distinct : blocks.Nodup) :
-    BlockAllocation where
+    (valid : ∀ block ∈ blocks, memory.validBlock block) (distinct : blocks.Nodup)
+    (digits : DigitTable := .witness) : BlockAllocation where
   sourceNext := blocks.length
   targetNext := memory.nextBlock
+  digits := digits
   embedding :=
     { toBlock := fun address => blocks[address]?.getD .one
       maps_below := by
@@ -662,7 +666,7 @@ theorem _root_.CertiLean.EmitC.Program.Certificate.pointerTarget?_load
           cases identifier_eq
           exact ⟨block, targetBlock, symbol, valid, targetSymbol,
             Global.initialMemory_findSymbol_validBlock
-              (Program.assemble_definitionNamesNodup _ _ _ _ _ _ certificate.assemble_eq)
+              certificate.definitionNamesNodup
               initialized targetSymbol, load⟩
         · cases read
       · cases read
@@ -743,7 +747,7 @@ certified translation unit) whose source identifier is the identifier of no entr
 source address for each name such that the table is placed in the initial memory by
 `BlockAllocation.identity`, with the pointer blocks of the table as the reserved set.
 -/
-theorem placed_initialMemory
+theorem placed_initialMemory {digits : DigitTable}
     {pointers : List (Name × Clight.Ident)}
     (distinct : (pointers.map Prod.fst).Nodup)
     (reads : ∀ entry ∈ pointers, ∃ cName target,
@@ -753,7 +757,7 @@ theorem placed_initialMemory
     ∃ address : Name → SourceAddress,
       (GroundStatics.mk pointers address).Placed certificate.program
         ((GroundStatics.mk pointers address).PointerBlock certificate.program)
-        (BlockAllocation.identity memory) memory := by
+        (BlockAllocation.identity memory digits) memory := by
   obtain ⟨target, loads⟩ := pointerTargets_initialMemory certificate initialized distinct reads
   exact ⟨_, placed_identityAllocation target fun entry member =>
     (loads entry member).imp fun _ ⟨symbol, valid, load, _⟩ => ⟨symbol, valid, load⟩⟩

@@ -3,6 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+import CertiLean.Contract.Exact.Scalar
 import CertiLean.Contract.Scalar.Export
 import CertiLean.Simulation.Concrete.Call.External
 import CertiLean.Simulation.Concrete.Call.Header
@@ -39,8 +40,8 @@ theorem run {good : BlockAllocation → CertiLean.Runtime.State → Memory.State
   obtain ⟨word, value, rfl⟩ := Option.map_eq_some_iff.1 called
   intro reserved allocation memory targets relation held _ related _
   exact ⟨_, _, memory, allocation,
-    includes.call (.entry (List.mem_map_of_mem (ScalarOp.mem_all op)) rfl rfl
-      ⟨words, word, value, Header.argumentValues_of_words? read related, rfl, rfl⟩),
+    includes.exact (List.mem_map_of_mem (ScalarOp.mem_all op))
+      ⟨words, word, value, Header.argumentValues_of_words? read related, rfl, rfl⟩,
     .refl _, .refl _ _, relation, held, Header.rowValue_related _ _ _, typed⟩
 
 end CertiLean.Tactic.Header.ScalarExport

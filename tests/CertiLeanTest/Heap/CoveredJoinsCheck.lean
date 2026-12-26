@@ -25,7 +25,7 @@ Each example below is one kernel evaluation (`decide +kernel`) of `checkCoveredJ
 recorded impure body (`recording_of%`), in the emitter context of the declaration, with the
 layouts of `List` for its object parameters, no calls, fuel 64 and the budget shown:
 * `listTail` and `listHead` pass it with budget 1 (the increment of the slow arm), so
-  `checkCoveredJoins_sound` gives `CoveredJoinsReady` for their bodies, and not with budget 0;
+  `CoveredJoinsReady.of_check` gives `CoveredJoinsReady` for their bodies, and not with budget 0;
 * `bothList`, whose first reset block holds a second one, does not pass it (shown with budget 4).
 
 certify takes `listTail` and `listHead` by the covered route with reset blocks
@@ -61,7 +61,7 @@ memory (`ScalarHeapReady`) and states the call in it. The heap image places ever
 scalar bytes (`ConstructorImage`), so at `f` the claim covers calls with a heap-allocated
 `Flagged` argument.
 
-These are eight certified examples and one rejected one; `checkCoveredJoins_sound` and the
+These are eight certified examples and one rejected one; `CoveredJoinsReady.of_check` and the
 theorems of the route hold for every program.
 -/
 

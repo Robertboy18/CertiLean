@@ -4,8 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Impure.Ready
-import CertiLean.EmitC.NameBytes
+module
+public import CertiLean.Impure.Ready
+public import CertiLean.EmitC.NameBytes
+
+@[expose] public section
 
 /-!
 # Runtime objects, values and states
@@ -149,7 +152,8 @@ Payload layouts represented by the Lean 4.37 runtime model.
 
 `structArray` and `reserved` retain their ABI tags, but are deliberately
 uninhabited by `HeapObject.Valid`: the pinned runtime exposes no construction
-or destruction semantics for either tag.
+or destruction semantics for either tag. A reference has no value between
+`ST.Prim.Ref.take` and `ST.Prim.Ref.put`.
 -/
 inductive Payload where
   | constructor
@@ -169,7 +173,7 @@ inductive Payload where
   | mpz (value : Int)
   | thunk (value closure : Option Value)
   | task (state : TaskState)
-  | ref (value : Value)
+  | ref (value : Option Value)
   | external (classToken dataToken : Nat)
   | reserved
   deriving Repr
@@ -276,7 +280,7 @@ def HeapObject.Valid (limits : RuntimeLimits) (object : HeapObject) : Prop :=
           object.header.other = 0 ∧ state.Valid
     | .ref value =>
         object.header.tag = SpecialTag.ref.encode ∧
-          object.header.other = 0 ∧ value.IsObject
+          object.header.other = 0 ∧ optionalObjectValue value
     | .external _ _ =>
         object.header.tag = SpecialTag.external.encode ∧
           object.header.other = 0

@@ -637,7 +637,7 @@ def tableClaim? (hooks : Module.Hooks) (f ns refinesName : Name) (shapesE declar
     return some (typedName, typesName,
       theorems ++ #[(coversName, covers), (typedName, typedTheorem)]))
     fun error => do
-      trace[Meta.debug] "table typed: {f}: the typed claim: {error.toMessageData}"
+      claimFails (ns ++ `typed) error
       return none
 
 /-- The typed claim for `f` under the namespace `ns`, from its claim `refinesName`,

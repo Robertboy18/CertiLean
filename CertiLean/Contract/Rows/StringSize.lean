@@ -40,11 +40,8 @@ byte size exactly. The box step then computes `2 * s.utf8ByteSize + 1` modulo `2
 what C's `size_t` arithmetic in `lean_box` computes for every size; this word is the Lean scalar
 object of the size only below `2^63`, hence the extra premise of the last corollary.
 
-## Not covered
-
-The extern is not linked to a Lean source primitive here: the source model has no string
-primitive and the state relation does not tie string values to `stringRep` memory, so neither a
-header row nor a certified call site uses these theorems yet.
+The inline string rows and `Contract.Certify.StringCall` use these results to
+connect the loads to the source primitive.
 -/
 
 namespace CertiLean.Tactic.Header.StringSize

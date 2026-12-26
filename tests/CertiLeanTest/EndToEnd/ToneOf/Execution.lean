@@ -152,7 +152,7 @@ noncomputable def parameterReads
       ClightSemantics.LocalEnvironment (clightModel checked runtime)}
     {entryTemps :
       ClightSemantics.TempEnvironment (clightModel checked runtime)}
-    {entryMemory : Memory.State}
+    {entryMemory : Memory.State} {digits : DigitTable}
     (block : Block)
     (lookup :
       entryLocals parameterBinding.identifier =
@@ -162,7 +162,7 @@ noncomputable def parameterReads
         (.int v.toUInt32)) :
     ScopedCapturedReadBoundary checked runtime toneOfContext
       (Scope.empty.addParams [internalToneOfParameter]) startState entryLocals
-      entryTemps (BlockAllocation.entry entryMemory.nextBlock) entryMemory
+      entryTemps (BlockAllocation.entry entryMemory.nextBlock digits) entryMemory
       (entryState v) :=
   ScopedCapturedReadBoundary.ofOrigin parameterOrigin entryState_read lookup
     { representation := .uint8 v, allocated := trivial } (fun surface => by cases surface)

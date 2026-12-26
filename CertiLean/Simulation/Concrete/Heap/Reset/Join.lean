@@ -29,10 +29,9 @@ Lean's reset expansion of an owned discriminant `x` declares the join point
   the pending values and the values of the moved locals, the fast-arm fact gives the covered fact
   of the other owned locals (`State.CoversExcept.releaseCell`).
   The steps of the fast arm of a reuse switch keep the fast-arm fact:
-  `ResetCellFact.replaceCell` (any object of the same count with a constructor payload at the
-  reuse cell), `ResetCellFact.storeField` (a store `oset t[i] := y`), `ResetCellFact.setTag` (a
-  `setTag t tag`), `ResetCellFact.pend` and `ResetCellFact.pendTagged` (the value of an owned local,
-  or a tagged value, becomes pending), and `ResetCellFact.objectSet` (a store `oset t[i] := v` of
+  `ResetCellFact.storeField` (a store `oset t[i] := y`), `ResetCellFact.setTag` (a
+  `setTag t tag`), `ResetCellFact.pendTagged` (a tagged value becomes pending), and
+  `ResetCellFact.objectSet` (a store `oset t[i] := v` of
   the owned local `v`, which moves its value to the pending values). All but `objectSet` are the
   cases of one cell of the lemmas of `ResetCellsFact` of the same names (`releaseCell` for
   `toCoveredFact`), which hold at a list of open reuse cells.
@@ -195,42 +194,11 @@ theorem ResetCellFact.toCoveredFact {frame : List CertiLean.Runtime.Value}
     (ResetCellsFact.releaseCell (holds := holds) lookup cellChildren split present
       List.not_mem_nil fun _ member => absurd member List.not_mem_nil)
 
-/-- **A replacement of the reuse cell.** Replacing the object at the reuse cell `cell` by an object
-with the same count and a constructor payload keeps the fast-arm fact, for every frame, list of
-owned locals, cell, pending values, state and replacement: the cover does not count the edges of
-`cell` (`State.CoversExcept.replaceCell`), the locals read the same values, the other objects stay,
-and the cell stays a single-threaded constructor (`State.CascadeHeap.replaceObject`). -/
-theorem ResetCellFact.replaceCell {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
-    {cell : CertiLean.Runtime.Address} {pending : List CertiLean.Runtime.Value}
-    {state : CertiLean.Runtime.State} {stored replacement : CertiLean.Runtime.HeapObject}
-    {fields : List CertiLean.Runtime.Value} {usizeFields : List UInt64}
-    {scalarBytes : List UInt8}
-    (holds : ResetCellFact frame owned cell pending state)
-    (storedLookup : state.heap cell = some stored)
-    (header : replacement.header.references = stored.header.references)
-    (payload : replacement.payload = .constructor fields usizeFields scalarBytes) :
-    ResetCellFact frame owned cell pending (state.replaceObject cell replacement) :=
-  ResetCellsFact.replaceCell (holds := holds) (List.mem_singleton_self cell) storedLookup
-    header payload
-
-/-- **A field value handed to the reuse cell.** On the fast arm at the reuse cell `cell` that the
-first owned local `t` names, the value of the next owned local `v` moves from the owned locals to
-the pending values, for every frame, list of owned locals, cell, pending values and state: the
-roots of the cover are the same up to order, and `t` still owns the cell of count 1. -/
-theorem ResetCellFact.pend {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
-    {t v : FVarId} {cell : CertiLean.Runtime.Address} {pending : List CertiLean.Runtime.Value}
-    {state : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
-    (holds : ResetCellFact frame (t :: v :: owned) cell pending state)
-    (token : state.read t = some (.heap cell)) (read : state.read v = some value) :
-    ResetCellFact frame (t :: owned) cell (value :: pending) state :=
-  ResetCellsFact.pend (holds := holds) token read fun _ member =>
-    absurd member List.not_mem_nil
-
 /-- **A store into the reuse cell.** On the fast arm at the reuse cell `cell`, a store
 `oset t[index] := y` into the object at `cell` keeps the fast-arm fact, for every frame, list of
 owned locals, cell, pending values, index, value and state: the store replaces the object at `cell`
 by one with the same header (`HeapObject.withObjectField_header`), whose edges the cover does not
-count (`ResetCellFact.replaceCell`). -/
+count (`ResetCellsFact.storeField` at `[cell]`). -/
 theorem ResetCellFact.storeField {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
     {cell : CertiLean.Runtime.Address} {pending : List CertiLean.Runtime.Value}
     {index : Nat} {source later : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
@@ -266,8 +234,7 @@ theorem ResetCellFact.pendTagged {frame : List CertiLean.Runtime.Value}
 
 /-- **A tag set on the reuse cell.** On the fast arm at the reuse cell `cell`, the step
 `setTag t tag` keeps the fast-arm fact, for every frame, list of owned locals, cell, pending values,
-tag and state: the new header has the same count and the payload stays
-(`ResetCellFact.replaceCell`). -/
+tag and state: the new header has the same count and the payload stays. -/
 theorem ResetCellFact.setTag {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
     {cell : CertiLean.Runtime.Address} {pending : List CertiLean.Runtime.Value} {tag : Nat}
     {source later : CertiLean.Runtime.State}
@@ -479,27 +446,6 @@ theorem ReuseCellsFact.objectSetWith {frame : List CertiLean.Runtime.Value}
     · exact presentValue
     · exact present member other
 
-/-- **A store into the reuse cell.** On the fast arm of a reuse switch at the reuse cell `cell`, the
-next store `oset t[index] := y` of the argument `y` keeps the fact on the rest of the stores, for
-every frame, lists of owned and kept locals, kept indices, token, cell, index, argument, rest,
-state and value, when the store writes `value` and `step` makes it pending in the fast-arm fact
-and present: the index moves to the stores made (`FieldPositions.set`), and replacing the cell
-keeps every present object present. -/
-theorem ReuseCellFact.objectSetWith {frame : List CertiLean.Runtime.Value}
-    {owned kept : List FVarId} {keptIndices : List Nat} {t : FVarId}
-    {cell : CertiLean.Runtime.Address} {index : Nat} {argument : Arg .impure}
-    {next : Code .impure} {source later : CertiLean.Runtime.State}
-    {value : CertiLean.Runtime.Value}
-    (holds : ReuseCellFact frame owned kept keptIndices t cell (.oset t index argument next) source)
-    (store : CertiLean.Runtime.ObjectSet (.heap cell) index value source later)
-    (step : ∀ rest pending, source.read t = some (.heap cell) →
-      ResetCellFact frame (t :: (reuseStoredLocals ((index, argument) :: rest) ++ (kept ++ owned)))
-        cell pending source →
-      ResetCellFact frame (t :: (reuseStoredLocals rest ++ (kept ++ owned))) cell (value :: pending)
-        later ∧ CertiLean.Source.Ownership.Invariant.PresentValue source value) :
-    ReuseCellFact frame owned kept keptIndices t cell next later :=
-  ReuseCellsFact.objectSetWith holds store step
-
 /-- **A store of a local into the reuse cell at open enclosing cells.** On the fast arm of a reuse
 switch at the reuse cell `cell` while the reuse cells `cells` of enclosing reset blocks are open,
 the next store `oset t[index] := y` of the local `y` keeps the fact on the rest of the stores, for
@@ -538,7 +484,7 @@ theorem ReuseCellsFact.objectSet {frame : List CertiLean.Runtime.Value}
 `cell`, the next store `oset t[index] := y` of the local `y` keeps the fact on the rest of the
 stores, for every frame, lists of owned and kept locals, kept indices, token, cell, index, rest
 and state: the value of `y` becomes pending (`ResetCellFact.objectSet`), and it is present since
-`y` is owned and the store writes an object (`ReuseCellFact.objectSetWith`). -/
+`y` is owned and the store writes an object (`ReuseCellsFact.objectSetWith`). -/
 theorem ReuseCellFact.objectSet {frame : List CertiLean.Runtime.Value}
     {owned kept : List FVarId} {keptIndices : List Nat} {t valueId : FVarId}
     {cell : CertiLean.Runtime.Address} {index : Nat} {next : Code .impure}
@@ -572,7 +518,7 @@ theorem ReuseCellsFact.objectSetErased {frame : List CertiLean.Runtime.Value}
 reuse cell `cell`, the next store `oset t[index] := ◾` keeps the fact on the rest of the stores, for
 every frame, lists of owned and kept locals, kept indices, token, cell, index, rest and state: the
 erased value becomes pending (`ResetCellFact.pendTagged`, `ResetCellFact.storeField`) and a tagged
-value is present (`ReuseCellFact.objectSetWith`). -/
+value is present (`ReuseCellsFact.objectSetWith`). -/
 theorem ReuseCellFact.objectSetErased {frame : List CertiLean.Runtime.Value}
     {owned kept : List FVarId} {keptIndices : List Nat} {t : FVarId}
     {cell : CertiLean.Runtime.Address} {index : Nat} {next : Code .impure}

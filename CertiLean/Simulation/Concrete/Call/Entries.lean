@@ -26,17 +26,15 @@ run predicate:
 * `CallsRefineWith.entries`: calls of names that no declaration of the module has refine at
   `EntriesRun`, as the calls of the modeled externs do for a module that declares none of their
   names (`primsCall_outside`);
-* `CallsRefineEntries` and `callsRefineEntries_of_moduleCallees`: the closed calls of a module
-  whose declarations are module callees refine at `EntriesRun` of `ClightCallRun`, from the
-  refining calls of primitives that the module does not declare. The body of each declaration
-  refines from the non-void entries of its own parameters (`ModuleCallee.bodyRefines`), so no
-  premise on the names of the declarations is needed;
-* `EntriesRun.present` and `CallsRefineWith.presentCalls`: at a name that a declaration of `P`
-  has, where every declaration of that name has the void parameters of a parameter list
-  (`voidMask_of_nodup` when the names of `P` are distinct), calls that refine at `EntriesRun` of
-  `ClightCallRunAt good` give a call of an internal C function on the non-void entries of the
-  arguments at that parameter list: the `calls` premise of the `let` call route
-  `LocatedRecursiveWith.presentCallLetAt_of_lowering` at the void parameters.
+* `CallsRefineEntries` and `callsRefineEntries_of_entriesCallees`: the closed calls of a module
+  whose declarations are callees that take the non-void arguments (`EntriesCallee`) refine at
+  `EntriesRun` of `ClightCallRun`, from the refining calls of primitives that the module does not
+  declare, with no premise on the names of the declarations;
+* `EntriesRun.present` and `CallsRefineWith.presentCalls`: at a name that a declaration of `P` has,
+  where every declaration of that name has the void parameters of a parameter list, calls that
+  refine at `EntriesRun` of `ClightCallRunAt good` give a call of an internal C function on the
+  non-void entries of the arguments at that parameter list: the `calls` premise of the `let` call
+  route `LocatedRecursiveWith.presentCallLetAt_of_lowering` at the void parameters.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -108,17 +106,6 @@ theorem EntriesRun.present
     exact ran
   · obtain ⟨d, member, named⟩ := declared
     exact absurd named (different d member)
-
-/-- When the names of the declarations of `P` are distinct, every declaration of `P` with the
-name of a declaration `d` of `P` has the void parameters of `d`: the `mask` premise of
-`EntriesRun.present` at the parameters of `d`. -/
-theorem voidMask_of_nodup {P : List (Decl .impure)} (nodup : (P.map (·.name)).Nodup)
-    {d : Decl .impure} (member : d ∈ P) :
-    ∀ other ∈ P, other.name = d.name →
-      other.params.toList.map (fun parameter => parameter.type.isVoid) =
-        d.params.toList.map fun parameter => parameter.type.isVoid :=
-  fun _ otherMember named => by
-    rw [Source.eq_of_mem_of_name_eq nodup otherMember member named]
 
 /-- Calls that refine from the arguments that the C functions take (`EntriesRun run P`) refine at
 `run` from all the arguments, when `run` lifts from the non-void entries of a parameter list to a
@@ -378,7 +365,7 @@ whose body has the framed located recursive simulation at the declaration's resu
 terminating source run, under every call relation `R` contained in the closed calls of `P` whose
 typed calls refine both from all the arguments (`CallsRefine`) and from the arguments that the C
 functions take (`CallsRefineEntries`). It is a `ModuleCallee` whose body may also call a
-declaration of `P` with a void parameter (`ModuleCallee.entriesCallee` forgets the second form).
+declaration of `P` with a void parameter.
 -/
 structure EntriesCallee (program : CheckedProgram) (runtime : Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers) (P : List (Decl .impure))
@@ -404,20 +391,6 @@ structure EntriesCallee (program : CheckedProgram) (runtime : Runtime.Interface)
         FramedLocatedRecursive program runtime { primitives with call := R } projectionIds
           callee.directContext callee.lowered .stop .stop entryLocals rootAllocation reserved
           rootMemory declaration.type JoinEnv.empty (.returned result bodyState) callee.code
-
-/-- A `ModuleCallee` is an `EntriesCallee`: its simulation does not use the calls from the
-arguments that the C functions take. -/
-def ModuleCallee.entriesCallee
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
-    {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
-    {declaration : Decl .impure}
-    (moduleCallee : ModuleCallee program runtime projectionIds P primitives functions declaration) :
-    EntriesCallee program runtime projectionIds P primitives functions declaration where
-  callee := moduleCallee.callee
-  declaration_eq := moduleCallee.declaration_eq
-  functionLookup := moduleCallee.functionLookup
-  recursive R closed refined _ := moduleCallee.recursive R closed refined
 
 /-- The body of an `EntriesCallee` refines from the arguments of its C definition under every call
 relation `R` contained in the closed calls of `P` whose typed calls refine in both forms
@@ -518,31 +491,6 @@ theorem callsRefineEntries_of_entriesCallees
           refined)
         refined body value function mapped arguments state entryState result bodyState typed bound
         execution⟩)
-
-/--
-**The knot from the arguments that the C functions take.** If every declaration of the module
-`P` is a `ModuleCallee` of `functions` over the primitives with the partial applications at the
-arities of `P`, and the calls of `primitives`, whose names no declaration of `P` has (`outside`),
-refine (`primitiveRuns`), then the closed calls of `P` (`Primitives.closeCalls`) refine from the
-arguments that the C functions take (`CallsRefineEntries`): `callsRefineEntries_of_entriesCallees`
-at the entries callees of the module callees (`ModuleCallee.entriesCallee`), whose bodies use only
-the calls from all the arguments. A call of a declaration with a void parameter then runs from the
-arguments that its C function takes, where `CallsRefine` imposes nothing.
--/
-theorem callsRefineEntries_of_moduleCallees
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
-    {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
-    (outside :
-      ∀ name arguments state finalState result,
-        primitives.call name arguments state finalState result → ∀ d ∈ P, d.name ≠ name)
-    (primitiveRuns : CallsRefine program runtime projectionIds P functions primitives.call)
-    (callees :
-      ∀ d ∈ P, ModuleCallee program runtime projectionIds P
-        (primitives.withPartialApply (GlobalInfo.ofDecls P)) functions d) :
-    CallsRefineEntries program runtime projectionIds P functions (primitives.closeCalls P).call :=
-  callsRefineEntries_of_entriesCallees outside primitiveRuns fun d member =>
-    (callees d member).entriesCallee
 
 /--
 **The calls of a `let` from the arguments that the C function takes.** Typed primitive calls that

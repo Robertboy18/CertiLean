@@ -14,12 +14,14 @@ assembler file for a static ELF64 executable, the way CompCert's own `TargetPrin
 `Asmexpand` print and expand x86-64 code for ELF:
 - each internal function is the symbol `S<id>`, `id` its identifier, with its instructions; the
   label `l` of the function `id` is `.L<id>_<l>`;
-- `Pallocframe sz ofs_ra ofs_link` is `subq $s, %rsp`, `leaq s+8(%rsp), %rax` and
+- `Pallocframe sz ofs_ra ofs_link` is `leaq -s(%rsp), %rsp`, `leaq s+8(%rsp), %rax` and
   `movq %rax, ofs_link(%rsp)` with `s` the size rounded up to 16, minus the 8 bytes of the return
-  address that `call` pushes (`Asmexpand.sp_adjustment_elf64`); `Pfreeframe` is `addq $s, %rsp`.
+  address that `call` pushes (`Asmexpand.sp_adjustment_elf64`); `Pfreeframe` is `leaq s(%rsp), %rsp`.
   The return address is the one on the hardware stack, not the slot `ofs_ra`;
 - `Pjmptbl r tbl` jumps through a table of 32-bit offsets after the function, with `%rax` and
-  `%rdx` as temporaries, which the semantics leaves undefined after the jump;
+  `%rdx` as temporaries, which the semantics leaves undefined after the jump. The
+  index is the unsigned low word. Address arithmetic here and in frame adjustments
+  preserves the condition flags;
 - `Pjcc2 c₁ c₂ l` jumps over a jump to `l` when `c₁` fails;
 - the floating-point literals and the sign masks of `Pnegd`, `Pabsd`, `Pnegs` and `Pabss` are
   16-byte aligned constants in `.rodata`;
@@ -28,8 +30,8 @@ assembler file for a static ELF64 executable, the way CompCert's own `TargetPrin
   one ends with a signal, never with an exit status;
 - a variable is its initial data in `.rodata` (read-only) or `.data`, 16-byte aligned, at least
   one byte;
-- `_start` calls `prog_main` and exits with the low byte of `%eax`, the result of `main`, as the
-  exit status (the system call `exit`).
+- `_start` calls `prog_main` and ends with the system call `exit`. The exit status is the low byte
+  of `%eax`, the result of `main`, exclusive or `statusMask`.
 
 The text is not checked against the program: the printer is trusted, as CompCert's printer and
 expansion are. An addressing mode with a symbol and a base or an index register is an absolute
@@ -314,13 +316,14 @@ def instruction (fn : Nat) (i : CompCert4Lean.X86.Asm.instruction) : PrintM (Lis
   | .Pjmptbl r tbl => do
     let s ← get
     let t := s!".LT{s.next}"
-    let (t1, t2) := if r matches .RAX then (ireg.RDX, ireg.RAX) else (ireg.RAX, ireg.RDX)
+    -- Read the source before overwriting either scratch register, including when r
+    -- itself is RAX or RDX. A 32-bit move clears the high half of the index.
     set { s with
       next := s.next + 1
       tables := s.tables ++ #["\t.balign 4", t ++ ":"] ++
         (tbl.map fun l => s!"\t.long {label l} - {t}").toArray }
-    pure [s!"\tleaq\t{t}(%rip), {reg64 t1}", s!"\tmovslq\t({reg64 t1}, {reg64 r}, 4), {reg64 t2}",
-      s!"\taddq\t{reg64 t2}, {reg64 t1}", s!"\tjmp\t*{reg64 t1}"]
+    pure [s!"\tmovl\t{reg32 r}, %edx", s!"\tleaq\t{t}(%rip), %rax",
+      "\tmovslq\t(%rax, %rdx, 4), %rdx", "\tleaq\t(%rax, %rdx), %rax", "\tjmp\t*%rax"]
   | .Pcall_s id _ => one "call" (symbol id)
   | .Pcall_r r _ => one "call" ("*" ++ reg64 r)
   | .Pret => op "ret"
@@ -331,9 +334,9 @@ def instruction (fn : Nat) (i : CompCert4Lean.X86.Asm.instruction) : PrintM (Lis
   | .Plabel l => pure [label l ++ ":"]
   | .Pallocframe sz _ ofs_link =>
     let s := adjustment sz
-    pure [s!"\tsubq\t${s}, %rsp", s!"\tleaq\t{s + 8}(%rsp), %rax",
+    pure [s!"\tleaq\t{-s}(%rsp), %rsp", s!"\tleaq\t{s + 8}(%rsp), %rax",
       s!"\tmovq\t%rax, {decimal (CompCert4Lean.Lib.Integers.Ptrofs.signed ofs_link)}(%rsp)"]
-  | .Pfreeframe sz _ _ => op s!"addq\t${adjustment sz}, %rsp"
+  | .Pfreeframe sz _ _ => op s!"leaq\t{adjustment sz}(%rsp), %rsp"
   | _ => op "ud2"
 
 /-- The low `bits` bits of a word, in decimal. -/
@@ -369,12 +372,17 @@ def global (id : ident) : globdef fundef Unit → PrintM (Array String)
     return #[if v.gvar_readonly then "\t.section .rodata" else "\t.data", "\t.balign 16",
       symbol id ++ ":"] ++ (if lines.isEmpty then #["\t.space 1"] else lines)
 
+/-- The exit status of a program whose `main` returns `0`, the answer `false`: 40. With `1`, the
+answer `true`, it is 41. A tool or a shell that fails usually ends with 1, 2, 126, 127 or 255, and a
+process that the signal `n` ends gives `128 + n`, so none of these reads as an answer. -/
+def statusMask : UInt32 := 40
+
 /-- The GNU assembler text of the program `p`: `_start`, its global definitions, and the
 read-only constants of its instructions. -/
 def text (p : program) : String :=
   let (body, s) := (p.prog_defs.foldlM (fun acc (id, g) => return acc ++ (← global id g)) #[]).run {}
   let start := #["\t.text", "\t.globl _start", "_start:", s!"\tcall\t{symbol p.prog_main}",
-    "\tmovl\t%eax, %edi", "\tmovl\t$60, %eax", "\tsyscall"]
+    "\tmovl\t%eax, %edi", s!"\txorl\t${statusMask}, %edi", "\tmovl\t$60, %eax", "\tsyscall"]
   let constants := if s.constants.isEmpty then #[] else #["\t.section .rodata"] ++ s.constants
   "\n".intercalate (start ++ body ++ constants ++ #["\t.section .note.GNU-stack,\"\",@progbits", ""]).toList
 

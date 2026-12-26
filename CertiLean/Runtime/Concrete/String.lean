@@ -312,7 +312,7 @@ theorem stringAllocationMemory_preservesExistingBlocks {memory finalMemory : Mem
           terminatorStore
 
 /-- The model `stringAllocationMemory` is a one-object allocation: its memory effect refines
-`ObjectAllocationMemory`, the boundary of `StringRuntimeLayer`. -/
+`ObjectAllocationMemory`, all that the `let` of a string literal uses of it. -/
 theorem stringAllocationMemory_objectAllocationMemory {memory finalMemory : Memory.State}
     {source : Block} {sourceOffset : Int} {byteCount length : Nat}
     (allocated :

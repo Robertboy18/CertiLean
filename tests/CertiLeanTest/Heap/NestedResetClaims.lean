@@ -108,6 +108,6 @@ certilean append
 
 /-- `refines` of `append` is the claim of the counted route: its member resets the list and calls
 itself. -/
-example := (append.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _)
+example := (append.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ (asked := []))
 
 end CertiLeanTest.Heap.NestedResetClaims

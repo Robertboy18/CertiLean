@@ -262,4 +262,11 @@ theorem negOr_countedIntArithCallRefines :
       negOr.certified.declaration negOr.certified.code :=
   negOr.certified.refines
 
+-- Check both headers and every arithmetic selection exercised above at the entry
+-- digit table. The statements at the entry-heap model are checked separately.
+#assert_axioms
+  addOf.certified.refines_digits subOf.certified.refines_digits mulOf.certified.refines_digits
+  width.certified.refines_digits negOf.certified.refines_digits negStart.certified.refines_digits
+  addOrSub.certified.refines_digits divOf.certified.refines_digits tdivOf.certified.refines_digits
+
 end CertiLeanTest.Certify.IntArith

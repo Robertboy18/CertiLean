@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean
+import CertiLean.Tactic.Axioms
 
 /-!
 # JSON observation of theorem statements
@@ -17,7 +17,7 @@ names, literals and projections kept. It fails on loose bound variables, free va
 metavariables and universe parameters missing from the list. `Statement.observe role name` reads
 the theorem `name` in the current environment and returns its role, its name, its number of
 universe parameters, its type written this way and the sorted list of its axioms
-(`collectAxioms`); it fails when `name` is not a theorem.
+(`CertiLean.Tactic.Axioms.of`); it fails when `name` is not a theorem.
 -/
 
 namespace CertiLeanCertify
@@ -81,7 +81,7 @@ def expr (parameters : List Name) (depth : Nat) : Expr → Except String Json
 def observe (role : String) (name : Name) : CoreM Json := do
   let some (.thmInfo info) := (← getEnv).find? name | throwError "{name} is not a theorem"
   let type ← ofExcept (expr info.levelParams 0 info.type)
-  let axioms := (← collectAxioms name).qsort Name.lt
+  let axioms ← CertiLean.Tactic.Axioms.of name
   return Json.mkObj [("role", toJson role), ("theorem", nameComponents name),
     ("universeParameters", toJson info.levelParams.length), ("type", type),
     ("axioms", toJson (axioms.map nameComponents))]

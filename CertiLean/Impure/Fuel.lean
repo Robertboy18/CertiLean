@@ -4,8 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Init
-import Lean.Compiler.LCNF.Basic
+module
+public import Init
+public import Lean.Compiler.LCNF.Basic
+
+@[expose] public section
 
 /-!
 # Structural fuel for LCNF code

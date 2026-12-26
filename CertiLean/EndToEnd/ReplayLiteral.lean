@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.ReplayArray
 import CertiLean.EndToEnd.ReplayNat
 import CertiLean.EndToEnd.ReplayName
+import CertiLean.Contract.CstrToNat
 import CertiLean.Contract.Platform
 import CertiLean.Contract.String.DecEq
 import CertiLean.Contract.String.Byte
@@ -115,18 +116,16 @@ def decimalNat : Operation where
       else none
     | _, _ => none
 
-/-- Decimal replay refines the existing literal-call layer on its actual memory. -/
-theorem decimalCall (base : Runtime.Interface) {vs m v m'} (h : decimalNat.rule vs m v m') :
-    CstrToNatRuntimeLayer.Call base (LiteralCallExecution.cstrExternal LP64ClightContext.context)
-      vs m base.emptyTrace v m' := by
+/-- Decimal replay is an outcome of the contract of `lean_cstr_to_nat`. -/
+theorem decimalCall {vs m v m'} (h : decimalNat.rule vs m v m') : cstrToNatEntry.rule numbers vs m v m' := by
   obtain ⟨b, _, _, n, rfl, _, _, big, rfl, alloc⟩ := h
-  exact .mpz n.property big rfl rfl rfl rfl (mpzMemory_sound alloc).2.1
+  exact ⟨n, _, rfl, n.property, .inr ⟨big, mpzMemory_sound alloc⟩⟩
 
 /-- A generated string literal fixes the allocated memory, even at the two machine
 size arguments of the external call. -/
 theorem stringCall_unique {base : Runtime.Interface} {ef vs m t t' v m' w m''}
-    (h : StringModelRuntimeLayer.Call base ef vs m t v m')
-    (h' : StringModelRuntimeLayer.Call base ef vs m t' w m'') : v = w ∧ m' = m'' := by
+    (h : StringRuntimeLayer.Call base ef vs m t v m')
+    (h' : StringRuntimeLayer.Call base ef vs m t' w m'') : v = w ∧ m' = m'' := by
   cases h with
   | @string _ _ b _ _ s _ args alloc =>
     cases h' with
@@ -144,7 +143,7 @@ theorem stringCall_unique {base : Runtime.Interface} {ef vs m t t' v m' w m''}
       exact ⟨rfl, Option.some.inj (alloc.symm.trans alloc')⟩
 
 private def stringAlloc : Operation where
-  rule vs m v m' := StringModelRuntimeLayer.Call Runtime.Interface.empty
+  rule vs m v m' := StringRuntimeLayer.Call Runtime.Interface.empty
     (LiteralCallExecution.stringExternal LP64ClightContext.context) vs m () v m'
   unique := stringCall_unique
   check _

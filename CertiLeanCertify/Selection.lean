@@ -78,6 +78,21 @@ def resolve (selection : Selection (Array String)) (names : Array Name) :
         return none
   return some chosen.contains
 
+/-- The number of the functions `names` of a module and a digest of these names in report order: 64 bits
+FNV-1a over the components of each name, a string after its number of bytes and a number between `n` and
+`;`, with a line break after each name. So names that only print the same have different digests. All
+shards of a module have the same, and `scripts/join_shards.py` computes the digest again from the rows
+that it joins, so shards of two builds with different functions do not join. -/
+def roster (names : Array Name) : Json :=
+  let text (name : Name) := String.join (name.components.map fun
+    | .str _ part => s!"{part.utf8ByteSize}:{part}"
+    | .num _ part => s!"n{part};"
+    | .anonymous => "") ++ "\n"
+  let digest := names.foldl (init := (0xcbf29ce484222325 : UInt64)) fun digest name =>
+    (text name).toUTF8.foldl (init := digest) fun digest byte =>
+      (digest ^^^ byte.toUInt64) * 0x100000001b3
+  Json.mkObj [("number", names.size), ("digest", toString digest)]
+
 /-- Keep the targets required by `replaceImplemented`, even if those targets
 will have no rows in this selection. Retain the original relative order. -/
 def inputs (env : Environment) (names : Array Name) (selected : Name → Bool) : Array Name :=

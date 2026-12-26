@@ -13,6 +13,7 @@ import CertiLean.Simulation.Concrete.Data.UnboxObject
 import CertiLean.Simulation.Concrete.Heap.Delete
 import CertiLean.Simulation.Concrete.Heap.Counted.Keeping
 import CertiLean.Simulation.Concrete.Heap.SetTag
+import CertiLean.Simulation.Concrete.Let.WordLet
 
 /-!
 # The steps of the counted route at the nodes outside the base route
@@ -36,6 +37,7 @@ the route (`KeepsRouteStep`, at both values of `scalars`).
 | `unboxObject` | `let y := unbox x` at `UInt64`, `USize`, `Float`, `Float32` | the type of `y` |
 | `scalarProjection` | `let y := sproj[n, k] x` | the type, `8 * n + k < 2 ^ 32`, `k` is aligned |
 | `usizeProjection` | `let y := uproj[i] x` | the type `usize`, and `i < 2 ^ 31` |
+| `wordLiteral` | `let y := n`, by `lean_uint64_to_nat` | `2 ^ 32 ≤ n < 2 ^ 63`, `y` is an object |
 
 Each also takes the facts of the module that its call needs: the declaration of the runtime
 function in the header, the layer of the runtime that defines its effect, and the byte order. The
@@ -43,9 +45,9 @@ theorems are the counted steps of the library at these premises (`countedSetTagR
 `ScalarSetters.countedScalarSetRecursiveStore`, `.countedUSizeSetRecursiveStore`,
 `countedDeleteRecursiveWith`, `LocatedRecursiveWith.scalarSwitchJoinsSelected`,
 `countedBoxLetRecursiveWith`, where `KeepsRouteStep.boxCall` carries the tie). The four reads
-are `LocatedRecursiveWith.letCallTo`, the step of every `let` that runs as a call; the two field
-reads and `unboxObject` also need the scalar areas of the constructor objects from the tie
-(`ScalarHeapReady`, the part `scalars` of the tie of the route).
+and the literal are `LocatedRecursiveWith.letCallTo`, the step of every `let` that runs as a call;
+the two field reads and `unboxObject` also need the scalar areas of the constructor objects from the
+tie (`ScalarHeapReady`, the part `scalars` of the tie of the route).
 
 All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
@@ -251,21 +253,20 @@ theorem fillWith {x : FVarId} {info : CtorInfo} {m : ScalarMask} {code : Code .i
     exact scalarSetToWith environment includes setters little fit aligned Filling.setter ih
   | usize fit _ ih => exact usizeSetToWith environment includes setters fit Filling.setter ih
 
-/-- Allocate a reference constructor, execute its setters, then resume the ordinary simulation. -/
-theorem filledWith {declaration : LetDecl .impure} {info : CtorInfo} {args : Array (Arg .impure)}
-    {code : Code .impure}
+omit includes keeps in
+/-- Begin the simulation of a fresh reference constructor with exactly its initialized bytes.
+The continuation supplies the evidence for every further write. -/
+theorem beginFillWith {declaration : LetDecl .impure} {info : CtorInfo}
+    {args : Array (Arg .impure)} {code : Code .impure}
     (ctor : ConstructorRuntimeLayer.Includes runtime program projectionIds)
     (header : Clight1.ObjectSet.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (setters : ScalarSetters program runtimeHeader)
-    (little : primitives.byteOrder = .little)
     (shape : declaration.value = .ctor info args)
     (reference : ¬(info.size = 0 && info.usize = 0 && info.ssize = 0))
-    (chain : FillChain declaration.fvarId info next (.initial info.ssize) code)
     (place : primitives.KeepsInPlace)
     (room : 1 + headroom < 2 ^ 31)
-    (nextRecursive : Simulates at executionContinuation before clightTail next) :
+    (child : UnderTie (Filling projectionIds codes good declaration.fvarId info (.initial info.ssize))
+      at executionContinuation before clightTail code) :
     Simulates at executionContinuation before clightTail (.let declaration code) := by
-  have child := fillWith environment includes keeps setters little chain nextRecursive
   refine LocatedRecursiveWith.withCounts_of_counted (otherType := default)
     (LocatedEntryRelation.countedReferenceConstructorLetRecursiveScalarTo
       (certified := certified) (functionDeclaration := functionDeclaration) ctor
@@ -280,6 +281,23 @@ theorem filledWith {declaration : LetDecl .impure} {info : CtorInfo} {args : Arr
   obtain ⟨rfl, rfl⟩ := Prod.ext_iff.mp alloc
   exact ⟨_, _, _, held, reads, fun p laws h =>
     laws.keeps.allocateConstructor h relation ext (fun addr obj found => (frames addr obj found).2)⟩
+
+/-- Allocate a reference constructor, execute its setters, then resume the ordinary simulation. -/
+theorem filledWith {declaration : LetDecl .impure} {info : CtorInfo} {args : Array (Arg .impure)}
+    {code : Code .impure}
+    (ctor : ConstructorRuntimeLayer.Includes runtime program projectionIds)
+    (header : Clight1.ObjectSet.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
+    (setters : ScalarSetters program runtimeHeader)
+    (little : primitives.byteOrder = .little)
+    (shape : declaration.value = .ctor info args)
+    (reference : ¬(info.size = 0 && info.usize = 0 && info.ssize = 0))
+    (chain : FillChain declaration.fvarId info next (.initial info.ssize) code)
+    (place : primitives.KeepsInPlace)
+    (room : 1 + headroom < 2 ^ 31)
+    (nextRecursive : Simulates at executionContinuation before clightTail next) :
+    Simulates at executionContinuation before clightTail (.let declaration code) :=
+  beginFillWith environment ctor header shape reference place room
+    (fillWith environment includes keeps setters little chain nextRecursive)
 
 end Stores
 
@@ -495,6 +513,32 @@ theorem usizeProjectionWith
 end Fields
 
 end Reads
+
+/-- A natural literal `let y := n` with `2 ^ 32 ≤ n < 2 ^ 63`, the call `lean_uint64_to_nat(n##ULL)`
+of the inline function of the header, in a program that has this function (`boundary`). The call
+returns the tagged word of `n` and allocates nothing, so the step needs no contract of the runtime
+library. -/
+theorem wordLiteralWith
+    (environment :
+      ErasedLetProgramEnvironment certified program runtime functionDeclaration directContext
+        lowered.function)
+    (boundary : WordProgramBoundary program)
+    (literalRefinement :
+      CertiLean.Runtime.LiteralRefinement primitives CertiLean.RuntimeLimits.lean64)
+    (target : directContext.target = LP64ClightContext.context.target)
+    (keepsInPlace : primitives.KeepsInPlace)
+    (keeps : KeepsRouteStep scalars projectionIds codes good)
+    {declaration : LetDecl .impure} {value : Nat}
+    (valueShape : declaration.value = .lit (.nat value))
+    (notSmall : ¬ value < UInt32.size) (small : value < 2 ^ 63)
+    (object : Direct.isObjectType declaration.type = true)
+    (nextRecursive : Simulates at executionContinuation before clightTail next) :
+    Simulates at executionContinuation before clightTail (.let declaration next) :=
+  LocatedRecursiveWith.letCallTo List.mem_cons_self (withCounts_keepsLetAssign keeps)
+    (fun _ _ _ checked evaluation => InPlaceAtWith.letStep checked keepsInPlace evaluation)
+    (fun located _ => LocatedEntryRelation.wordLetSimulation boundary literalRefinement target
+      valueShape notSmall small object located (environment.wordIdentifierAbsent located))
+    nextRecursive
 
 end ProjectionFacts
 

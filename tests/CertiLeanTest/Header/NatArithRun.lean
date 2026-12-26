@@ -80,10 +80,7 @@ theorem routeRuntime_includes (base : Interface) (entry : BlockAllocation)
     (entryHeap : CertiLean.Runtime.Heap) :
     ContractLayer.IncludesOf Contract.NatArith.family.entries (routeRuntime base entry entryHeap)
       (MpzGhost.withWord entry entryHeap) :=
-  ⟨fun call => by
-    cases call with
-    | entry member external_eq trace_eq rule =>
-        exact Or.inr (.entry member external_eq trace_eq rule)⟩
+  ContractLayer.includesOf_union _ _ _
 
 /-- **The premise `returns` for `Nat.sub`.** At `fullSubProgram` and
 `routeRuntime base entry entryHeap`, `natSub_callReturn` runs `lean_nat_sub` on every pair of
@@ -321,10 +318,7 @@ theorem sliceRuntime_includes (base : Interface) (entry : BlockAllocation)
     (entryHeap : CertiLean.Runtime.Heap) :
     ContractLayer.IncludesOf Contract.NatArith.family.entries (sliceRuntime base entry entryHeap)
       (MpzGhost.withWord entry entryHeap) :=
-  ⟨fun call => by
-    cases call with
-    | entry member external_eq trace_eq rule =>
-        exact Or.inr (.entry member external_eq trace_eq rule)⟩
+  ContractLayer.includesOf_union _ _ _
 
 /-- **The satisfiability instance of `Slice.returnsApply`.** At `sliceProgram kind` and
 `sliceRuntime base entry entryHeap`, for every kind other than `.mod`, the Clight1 body of `kind`,

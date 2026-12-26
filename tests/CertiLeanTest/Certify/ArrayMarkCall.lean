@@ -47,7 +47,7 @@ example (ids : ProjectionHeaderClight.Identifiers) (runtime : Runtime.Interface)
   intro first ghost s a good f
   have framed := MpzGhost.withMalloc_framed first Heap.empty
   have empty := RouteTie.ready_empty (projectionIds := ids) (need := switches)
-    (code := fun _ => .int 0) (strings := False) (ghost := ghost) Memory.empty
+    (code := fun _ => .int 0) (strings := False) (ghost := ghost) (digits := first.digits) Memory.empty
   have fits : CertiLean.Source.Claim.arrayDataOffset + 8 * ([] : List Value).length <
       UInt64.size := by decide
   obtain ⟨_, m, alloc, pushes, _, valid, fields, exclusive, writable⟩ :=

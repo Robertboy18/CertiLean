@@ -24,11 +24,10 @@ steps of `lean_apply_n` itself keep. This module gives both sides for a body in 
 * `ClightCallRunAt.stoppedWith`: a call run into a caller frame, as the claims of a module give it,
   is the run of the callee of a closure, in a runtime with one trace; `argumentsCasted_of_objects`
   discharges its premise on the casts for parameters of object types;
-* `CountedStoppedCallRunWith.externalUnion`, `CalleesRunWith.externalUnion`,
-  `CountedApplicationsRefineWith.externalUnion`: runs and contracts hold in a runtime with more
-  external calls;
-* `CalleesRunWith.applicationsWithin`: together, the contract of `lean_apply_n` at a premise `good`
-  and the caller worlds of a frame, in every runtime with the layer of closure applications.
+* `CountedStoppedCallRunWith.externalUnion`, `CalleesRunWith.externalUnion`: runs hold in a runtime
+  with more external calls;
+* `CalleesRunWith.applicationsInFrame`: such runs give the contract of `lean_apply_n` at a premise
+  `good` and the caller worlds of a frame, in the layer of closure applications.
 
 All results are operational refinement statements (compiler IR → C refinement).
 -/
@@ -153,28 +152,6 @@ theorem CalleesRunWith.externalUnion
   intro name arguments state finalState result called
   obtain ⟨function, found, type, run⟩ := callees name arguments state finalState result called
   exact ⟨function, found, type, run.externalUnion added⟩
-
-/-- The contract of `lean_apply_n` over a runtime holds over every runtime with more external
-calls. -/
-theorem CountedApplicationsRefineWith.externalUnion
-    {applyClosure : CertiLean.Runtime.Value → List CertiLean.Runtime.Value →
-      CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
-    {headroom : Nat}
-    (applications :
-      CountedApplicationsRefineWith base projectionIds code applyClosure headroom extra)
-    (added :
-      Clight.ExternalFunction → List Value → Memory.State → base.Trace → Value →
-        Memory.State → Prop) :
-    CountedApplicationsRefineWith (Runtime.externalUnion base added) projectionIds code applyClosure
-      headroom extra := by
-  intro closure arguments state finalState result applied
-  obtain ⟨reads, run⟩ := applications closure arguments state finalState result applied
-  refine ⟨reads, fun arity length_eq reserved allocation memory closureValue argumentValues relation
-    counts closures held valid related => ?_⟩
-  obtain ⟨resultValue, finalMemory, finalAllocation, called, rest⟩ :=
-    run arity length_eq reserved allocation memory closureValue argumentValues relation counts
-      closures held valid related
-  exact ⟨resultValue, finalMemory, finalAllocation, Or.inl called, rest⟩
 
 /-- **The run of the callee of a closure keeps a root frame.** From a caller world of a root frame
 (`RootFrame.WarmWithin`) at reserved blocks `callerReserved`, the callee runs at `callerReserved`
@@ -302,10 +279,10 @@ theorem argumentsCasted_of_objects {memory : Memory.State} {allocation : BlockAl
 /-- **The contract of `lean_apply_n` inside a root frame.** Let the calls of `call` be runs over
 `base` at a premise `good` and the caller worlds of a root frame (`callees`) that keep the locals of
 the caller (`reads`), and let the increments, the decrements and the free of `lean_apply_n` keep
-`good`. Then in every runtime with the layer of closure applications over `base`, the matched
-applications of these calls refine `lean_apply_n` at `good` and the caller worlds of the frame.
-Calls that are runs at `good` alone are runs in every frame (`CalleesRunWith.within`). -/
-theorem CalleesRunWith.applicationsWithin
+`good`. Then in the layer of closure applications over `base`, the matched applications of these
+calls refine `lean_apply_n` at `good` and the caller worlds of the frame. Calls that are runs at
+`good` alone are runs in every frame (`CalleesRunWith.within`). -/
+theorem CalleesRunWith.applicationsInFrame
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {call : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
@@ -322,12 +299,8 @@ theorem CalleesRunWith.applicationsWithin
       ∀ name arguments state finalState result, call name arguments state finalState result →
         ∀ fvarId, finalState.read fvarId = state.read fvarId)
     (increments : KeepsIncrementZero good) (decrements : KeepsDecrement good)
-    (releases : KeepsRelease good)
-    (added :
-      Clight.ExternalFunction → List Value → Memory.State → base.Trace → Value →
-        Memory.State → Prop) :
-    CountedApplicationsRefineWith
-      (Runtime.externalUnion (ClosureApplicationRuntimeLayer.extend program base) added)
+    (releases : KeepsRelease good) :
+    CountedApplicationsRefineWith (ClosureApplicationRuntimeLayer.extend program base)
       projectionIds code (MatchedApplyClosure call) 0
       [good, RootFrame.WarmWithin warm reserved rootMemory returnType targetLocals
         rootAllocation] := by
@@ -342,13 +315,13 @@ theorem CalleesRunWith.applicationsWithin
     · exact first
     · obtain rfl := List.mem_singleton.mp member
       exact second
-  exact (countedApplicationsRefineWith callees reads
+  exact countedApplicationsRefineWith callees reads
     (kept (keeps := fun premise => KeepsIncrementZero premise) increments
       RootFrame.WarmWithin.keepsIncrementZero)
     (kept (keeps := fun premise => KeepsDecrement premise) decrements
       RootFrame.WarmWithin.keepsDecrement)
     (kept (keeps := fun premise => KeepsRelease premise) releases
-      RootFrame.WarmWithin.keepsRelease)).externalUnion added
+      RootFrame.WarmWithin.keepsRelease)
 
 end Runs
 

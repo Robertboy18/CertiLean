@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.Counted.Initial
 import CertiLean.EndToEnd.Closing.Counted.ReachedInitial
-import CertiLeanTest.Certify.ContractModule
+import CertiLeanTest.Certify.ContractModule.SelfCalls
 
 /-!
 # A claim at reached memories from the initial memory

@@ -11,9 +11,9 @@ import CertiLean.Simulation.Concrete.Heap.Header.Calls
 /-!
 # The closing theorem for a counted self tail body that calls header-table functions
 
-A counted body with object `cases` and self tail calls (`Closing/CountedShaped.lean`) may call the
+A counted body with object `cases` and self tail calls (`Closing/Counted/Shaped.lean`) may call the
 functions of `lean.h` with a header row, or the narrow conversions, that the lowered file defines,
-as a body of the shaped route does (`Closing/ShapedLinked.lean`), for example a comparison
+as a body of the shaped route does (`Closing/Shaped/Linked.lean`), for example a comparison
 `x == y` of two `UInt32`s (`UInt32.decEq`) whose result a `cases` then reads:
 
 * `Header.countedCallsRefine_closedExternLinks`: for every module `P` that declares no modeled

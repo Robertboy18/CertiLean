@@ -17,7 +17,8 @@ Lean counts two things against `maxHeartbeats`.
   per thread too. A task resets it when it starts. `addDecl` starts each check from zero, even
   with `Elab.async` off: it resolves promises of the environment (`Environment.addConstAsync`)
   whose dependent tasks run on the thread, which resets the count. Pure kernel calls in a row
-  (`Kernel.Environment.addDecl`, `Kernel.isDefEq`, `Kernel.whnf`) share one count.
+  (`Kernel.Environment.addDecl`, `Kernel.isDefEq`, `Kernel.whnf`) share one count, which
+  `restartSteps` sets back to zero.
 
 So each declaration that `addDecl` checks gets the whole limit for the kernel's steps. But a
 synchronous check (`Elab.async` off), which runs on the elaboration's thread, adds its allocations
@@ -33,10 +34,10 @@ included, so that a cost counts the same work whether or not a check has a count
 Under `certified.sharedHeartbeats` or `certified.checkHeartbeats` (`Tactic.Certify.checksCount`),
 which `certify` sets for the actions it runs under a limit, a check has no count of its own: its
 allocations count toward the limit, as in Lean, so that the limit bounds the checks with the rest.
-The kernel stops a check at its steps, not at its allocations, and its reductions allocate three to
-five small objects a step: a check has a sixth of what is left of the limit for its steps
-(`kernelStepLimit`), at least 1,000 steps, not the whole option `maxHeartbeats`. No check starts
-once the limit is spent (`limitSpent`), and one whose allocations passed it stops the work after
+The kernel stops a check at its steps, not at its allocations, and its reductions allocate about two
+to 6.5 small objects a step on the checks measured. A check has a sixth of what is left of the limit
+for its steps (`kernelStepLimit`), at least 1,000 steps, not the whole option `maxHeartbeats`. No
+check starts once the limit is spent (`limitSpent`), and one whose allocations passed it stops the work after
 it, as the elaboration's next check of the limit would.
 
 This gives no fixed bound on what the work spends over the limit. A check can allocate more than
@@ -48,6 +49,14 @@ after each and checks its declarations again in the kernel with no limit.
 namespace CertiLean.EndToEnd
 
 open Lean
+
+/-- Let the kernel count its steps from zero on this thread. Pure calls of the kernel on one thread share one count. A
+task that waits for a promise runs on the thread that resolves it and resets the count when it starts. -/
+def restartSteps : BaseIO Unit := do
+  let promise ← IO.Promise.new (α := Unit)
+  let waiting := promise.result?.map (sync := true) fun _ => ()
+  promise.resolve ()
+  IO.wait waiting
 
 /-- The allocations of the checks with a count of their own (`withOwnHeartbeats`) of each thread,
 by thread (`IO.getTID`): work that the thread's count does not see. -/
@@ -73,8 +82,8 @@ def withAllHeartbeats [Monad m] [MonadLiftT BaseIO m] (x : m α) : m (α × Nat)
 /-- The small allocations that a check may make for each of its steps under a limit of heartbeats
 (`kernelStepLimit`). The kernel counts its steps, not its allocations: in Lean 4.37.0 it allocates
 about three a step to unfold a recursion and up to five to fold a list of 3,000 structures
-(`tests/CertiLeanTest/Tactic/Heartbeats.lean`), more as the terms that it instantiates grow, so
-this bounds the checks measured, not every check. -/
+(`tests/CertiLeanTest/Tactic/Heartbeats.lean`), and more as the terms that it instantiates grow. The
+largest rate measured is 6.5, so most checks stay under this number and some do not. -/
 def kernelHeartbeatsPerStep : Nat := 6
 
 /-- The kernel's limit of steps, in the thousands of the option `maxHeartbeats`, for a check that

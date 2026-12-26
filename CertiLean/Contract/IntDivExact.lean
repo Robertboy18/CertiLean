@@ -129,13 +129,10 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf
     {first second : List Entry} {runtime : Runtime.Interface} {ghost : MpzGhost}
     (left : ContractLayer.IncludesOf first runtime ghost)
     (right : ContractLayer.IncludesOf second runtime ghost) :
-    ContractLayer.IncludesOf (first ++ second) runtime ghost := by
-  constructor
-  intro external arguments memory trace result finalMemory call
-  cases call with
-  | entry member external_eq trace_eq rule =>
-      exact (List.mem_append.1 member).elim
-        (fun member => left.call (.entry member external_eq trace_eq rule))
-        fun member => right.call (.entry member external_eq trace_eq rule)
+    ContractLayer.IncludesOf (first ++ second) runtime ghost :=
+  ⟨fun member => by
+    rcases List.mem_append.1 member with inside | inside
+    · exact left.call inside
+    · exact right.call inside⟩
 
 end CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntDivExact

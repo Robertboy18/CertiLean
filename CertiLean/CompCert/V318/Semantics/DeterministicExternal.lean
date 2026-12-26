@@ -21,6 +21,9 @@ functional.
   value of an expression that satisfies `callee` is found (`Model.findFunction`) as an internal
   function of `S` or as an external function of `E`. `CallsClosed.externalCallsClosed`:
   `CallsClosed` is the case where `E` is empty.
+* `CallsInto model functionEntry S T callee`: the same for a set `T` of function definitions in the
+  place of the external functions of `E`. A step from a state of `CallsState` stays in these states or
+  calls a function of `T` (`CallsState.step`).
 * `ExternalCallsState functionEntry S E callee bottom`: the states of `CallsState` and the call
   states of the external functions of `E` whose continuation is a call continuation that satisfies
   `CallsWithinTo` down to `bottom`. When `S` and `E` are `ExternalCallsClosed`, a step from such a
@@ -80,6 +83,55 @@ theorem CallsClosed.externalCallsClosed (closed : CallsClosed model functionEntr
   body := closed.body
   resolves hS hlocals hcallee heval hfind := .inl (closed.resolves hS hlocals hcallee heval hfind)
 
+/-- **A set of internal functions that call only each other and the functions of `T`.** This is
+`ExternalCallsClosed` with any set `T` of function definitions in the place of the external functions
+of `E` (`ExternalCallsClosed.callsInto`). A function of `T` can be an internal one whose own calls are
+not described. -/
+structure CallsInto (model : Model) (functionEntry : FunctionEntry model)
+    (S : Clight.Function → Prop) (T : Clight.Fundef → Prop) (callee : Clight.Expr → Bool) :
+    Prop where
+  body : ∀ {function : Clight.Function}, S function → function.body.callsWithin callee = true
+  resolves : ∀ {function : Clight.Function} {locals : LocalEnvironment model}
+    {temps : TempEnvironment model} {memory : model.Memory} {expression : Clight.Expr}
+    {value : model.Value} {fundef : Clight.Fundef}, S function →
+      EntryLocals functionEntry function locals → callee expression = true →
+        EvalExpr model locals temps memory expression value →
+          model.findFunction value = some fundef →
+            (∃ function', fundef = .internal function' ∧ S function') ∨ T fundef
+
+variable {T : Clight.Fundef → Prop}
+
+/-- `ExternalCallsClosed` is `CallsInto` the external functions of `E`. -/
+theorem ExternalCallsClosed.callsInto (closed : ExternalCallsClosed model functionEntry S E callee) :
+    CallsInto model functionEntry S (fun fundef => ∃ external argumentTypes resultType convention,
+      fundef = .external external argumentTypes resultType convention ∧ E external) callee :=
+  ⟨closed.body, closed.resolves⟩
+
+/-- `CallsInto` the external functions of `E` is `ExternalCallsClosed`. -/
+theorem CallsInto.externalCallsClosed
+    (closed : CallsInto model functionEntry S
+      (fun fundef => ∃ external argumentTypes resultType convention,
+        fundef = .external external argumentTypes resultType convention ∧ E external) callee) :
+    ExternalCallsClosed model functionEntry S E callee :=
+  ⟨closed.body, closed.resolves⟩
+
+/-- `arguments` are values cast to the parameter types of `fundef`, as at every call of `fundef`. -/
+def CastArguments (model : Model) (fundef : Clight.Fundef) (arguments : List model.Value) : Prop :=
+  ∃ locals temps memory expressions types result convention,
+    EvalExprList model locals temps memory expressions types arguments ∧
+      fundefType fundef = .function types result convention
+
+/-- The arguments of a call of a function with one parameter: one value cast to its type. -/
+theorem CastArguments.single {function : Clight.Function} {type : Clight.CType}
+    (parameters : function.parameters.map Prod.snd = [type]) {arguments : List model.Value}
+    (cast : CastArguments model (.internal function) arguments) :
+    ∃ value source memory argument, model.cast value source type memory = some argument ∧
+      arguments = [argument] := by
+  obtain ⟨_, _, _, _, types, _, _, evaluated, same⟩ := cast
+  obtain rfl : [type] = types := parameters.symm.trans (Clight.CType.function.inj same).1
+  cases evaluated with
+  | cons _ equation rest => cases rest; exact ⟨_, _, _, _, equation, rfl⟩
+
 /-- The states of a call of a function of `S` with the call continuation `bottom` before it
 returns to `bottom`, when the functions of `S` may call the external functions of `E`: the states
 of `CallsState functionEntry S callee bottom`, and the call states of the external functions of
@@ -100,6 +152,82 @@ inductive ExternalCallsState (functionEntry : FunctionEntry model) (S : Clight.F
       (.calling (.external external argumentTypes resultType convention) arguments continuation
         memory)
 
+/-- A step from a state of `CallsState functionEntry S callee bottom` that does not return to `bottom`
+reaches such a state or calls a function of `T`, on arguments cast to its parameter types, when the
+functions of `S` call only each other and those of `T`. -/
+theorem CallsState.step (closed : CallsInto model functionEntry S T callee)
+    {state target : State model} {trace : model.Trace}
+    (h : CallsState functionEntry S callee bottom state)
+    (hnot : ∀ value memory, state ≠ .returning value bottom memory)
+    (hstep : Step model functionEntry state trace target) :
+    CallsState functionEntry S callee bottom target ∨
+      ∃ fundef arguments continuation memory,
+        target = .calling fundef arguments continuation memory ∧ T fundef ∧
+          CastArguments model fundef arguments ∧
+          continuation.CallsWithinTo callee (SetFrame functionEntry S) bottom ∧
+          continuation.IsCall := by
+  cases h with
+  | calling hf hk =>
+    cases hstep with
+    | internalFunction hentry =>
+      exact .inl (.executing ⟨hf, _, _, _, _, hentry⟩ (closed.body hf) hk)
+  | returning hk call =>
+    rcases hk.eq_or_call call with rfl | ⟨result, function, locals, temps, rest, rfl, hframe, hrest⟩
+    · exact absurd rfl (hnot _ _)
+    · cases hstep with
+      | returnState => exact .inl (.executing hframe rfl hrest)
+  | executing hframe hs hk =>
+    cases hstep with
+    | assign => exact .inl (.executing hframe rfl hk)
+    | setTemp => exact .inl (.executing hframe rfl hk)
+    | call _ hfunction harguments hfind htype =>
+      simp only [Clight.Statement.callsWithin] at hs
+      rcases closed.resolves hframe.1 hframe.2 hs hfunction hfind with ⟨function', rfl, hf'⟩ | found
+      · exact .inl (.calling hf' (Or.inr ⟨hframe, hk⟩))
+      · exact .inr ⟨_, _, _, _, rfl, found, ⟨_, _, _, _, _, _, _, harguments, htype⟩,
+          Or.inr ⟨hframe, hk⟩, trivial⟩
+    | builtin => simp [Clight.Statement.callsWithin] at hs
+    | sequence =>
+      simp only [Clight.Statement.callsWithin, Bool.and_eq_true] at hs
+      exact .inl (.executing hframe hs.1 ⟨hs.2, hk⟩)
+    | skipSequence => exact .inl (.executing hframe hk.1 hk.2)
+    | continueSequence => exact .inl (.executing hframe rfl hk.2)
+    | breakSequence => exact .inl (.executing hframe rfl hk.2)
+    | ifThenElse =>
+      simp only [Clight.Statement.callsWithin, Bool.and_eq_true] at hs
+      split
+      · exact .inl (.executing hframe hs.1 hk)
+      · exact .inl (.executing hframe hs.2 hk)
+    | loop =>
+      have hs' := hs
+      simp only [Clight.Statement.callsWithin, Bool.and_eq_true] at hs'
+      exact .inl (.executing hframe hs'.1 ⟨hs'.1, hs'.2, hk⟩)
+    | skipLoopBody => exact .inl (.executing hframe hk.2.1 hk)
+    | continueLoopBody => exact .inl (.executing hframe hk.2.1 hk)
+    | breakLoopBody => exact .inl (.executing hframe rfl hk.2.2)
+    | skipLoopIncrement =>
+      exact .inl
+        (.executing hframe (by simp [Clight.Statement.callsWithin, hk.1, hk.2.1]) hk.2.2)
+    | breakLoopIncrement => exact .inl (.executing hframe rfl hk.2.2)
+    | returnNone =>
+      exact .inl (.returning hk.callContinuation (Continuation.isCall_callContinuation _))
+    | returnSome =>
+      exact .inl (.returning hk.callContinuation (Continuation.isCall_callContinuation _))
+    | skipCall hcall => exact .inl (.returning hk hcall)
+    | switch =>
+      simp only [Clight.Statement.callsWithin] at hs
+      exact .inl (.executing hframe
+        (sequenceOfLabeledStatements_callsWithin (selectSwitch_callsWithin hs)) hk)
+    | skipSwitch => exact .inl (.executing hframe rfl hk)
+    | breakSwitch => exact .inl (.executing hframe rfl hk)
+    | continueSwitch => exact .inl (.executing hframe rfl hk)
+    | label =>
+      simp only [Clight.Statement.callsWithin] at hs
+      exact .inl (.executing hframe hs hk)
+    | goto hfind =>
+      obtain ⟨hs', hk'⟩ := findLabel_callsWithin (closed.body hframe.1) hk.callContinuation hfind
+      exact .inl (.executing hframe hs' hk')
+
 /-- When `S` and `E` are closed under calls and `bottom` is a call continuation, a step from a
 state of `ExternalCallsState functionEntry S E callee bottom` that does not return to `bottom`
 reaches a state of `ExternalCallsState functionEntry S E callee bottom`. -/
@@ -109,72 +237,17 @@ theorem ExternalCallsState.step (closed : ExternalCallsClosed model functionEntr
     (hnot : ∀ value memory, state ≠ .returning value bottom memory)
     (hstep : Step model functionEntry state trace target) :
     ExternalCallsState functionEntry S E callee bottom target := by
+  -- `CallsState.step` does not need this premise; it stays in the statement.
+  have _ := hbottom
   cases h with
   | external _ hk call =>
     cases hstep with
     | externalFunction => exact .internal (.returning hk call)
   | internal h =>
-  cases h with
-  | calling hf hk =>
-    cases hstep with
-    | internalFunction hentry =>
-      exact .internal (.executing ⟨hf, _, _, _, _, hentry⟩ (closed.body hf) hk)
-  | returning hk call =>
-    rcases hk.eq_or_call call with rfl | ⟨result, function, locals, temps, rest, rfl, hframe, hrest⟩
-    · exact absurd rfl (hnot _ _)
-    · cases hstep with
-      | returnState => exact .internal (.executing hframe rfl hrest)
-  | executing hframe hs hk =>
-    cases hstep with
-    | assign => exact .internal (.executing hframe rfl hk)
-    | setTemp => exact .internal (.executing hframe rfl hk)
-    | call _ hfunction _ hfind _ =>
-      simp only [Clight.Statement.callsWithin] at hs
-      rcases closed.resolves hframe.1 hframe.2 hs hfunction hfind with
-        ⟨function', rfl, hf'⟩ | ⟨external, _, _, _, rfl, hE⟩
-      · exact .internal (.calling hf' (Or.inr ⟨hframe, hk⟩))
-      · exact .external hE (Or.inr ⟨hframe, hk⟩) trivial
-    | builtin => simp [Clight.Statement.callsWithin] at hs
-    | sequence =>
-      simp only [Clight.Statement.callsWithin, Bool.and_eq_true] at hs
-      exact .internal (.executing hframe hs.1 ⟨hs.2, hk⟩)
-    | skipSequence => exact .internal (.executing hframe hk.1 hk.2)
-    | continueSequence => exact .internal (.executing hframe rfl hk.2)
-    | breakSequence => exact .internal (.executing hframe rfl hk.2)
-    | ifThenElse =>
-      simp only [Clight.Statement.callsWithin, Bool.and_eq_true] at hs
-      split
-      · exact .internal (.executing hframe hs.1 hk)
-      · exact .internal (.executing hframe hs.2 hk)
-    | loop =>
-      have hs' := hs
-      simp only [Clight.Statement.callsWithin, Bool.and_eq_true] at hs'
-      exact .internal (.executing hframe hs'.1 ⟨hs'.1, hs'.2, hk⟩)
-    | skipLoopBody => exact .internal (.executing hframe hk.2.1 hk)
-    | continueLoopBody => exact .internal (.executing hframe hk.2.1 hk)
-    | breakLoopBody => exact .internal (.executing hframe rfl hk.2.2)
-    | skipLoopIncrement =>
-      exact .internal
-        (.executing hframe (by simp [Clight.Statement.callsWithin, hk.1, hk.2.1]) hk.2.2)
-    | breakLoopIncrement => exact .internal (.executing hframe rfl hk.2.2)
-    | returnNone =>
-      exact .internal (.returning hk.callContinuation (Continuation.isCall_callContinuation _))
-    | returnSome =>
-      exact .internal (.returning hk.callContinuation (Continuation.isCall_callContinuation _))
-    | skipCall hcall => exact .internal (.returning hk hcall)
-    | switch =>
-      simp only [Clight.Statement.callsWithin] at hs
-      exact .internal (.executing hframe
-        (sequenceOfLabeledStatements_callsWithin (selectSwitch_callsWithin hs)) hk)
-    | skipSwitch => exact .internal (.executing hframe rfl hk)
-    | breakSwitch => exact .internal (.executing hframe rfl hk)
-    | continueSwitch => exact .internal (.executing hframe rfl hk)
-    | label =>
-      simp only [Clight.Statement.callsWithin] at hs
-      exact .internal (.executing hframe hs hk)
-    | goto hfind =>
-      obtain ⟨hs', hk'⟩ := findLabel_callsWithin (closed.body hframe.1) hk.callContinuation hfind
-      exact .internal (.executing hframe hs' hk')
+    rcases h.step closed.callsInto hnot hstep with
+      h | ⟨_, _, _, _, rfl, ⟨_, _, _, _, rfl, hE⟩, _, hk, call⟩
+    · exact .internal h
+    · exact .external hE hk call
 
 /-- A step from a state of `ExternalCallsState` is deterministic, trace included, when the calls
 of the external functions of `E` are functional. -/

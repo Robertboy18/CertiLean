@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.RefCount.ReleaseReady
+module
+public import CertiLean.Runtime.RefCount.ReleaseReady
+
+@[expose] public section
 
 /-!
 # The footprint of a release cascade

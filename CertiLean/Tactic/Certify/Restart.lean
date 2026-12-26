@@ -40,7 +40,7 @@ def replayTails (v : Expr) : MetaM Expr := do
   let (head, a) := v.getAppFnArgs
   unless (head == ``Closing.Input.shapedModuleCallRefines_of_tail_linked && a.size == 20) ||
       (head == ``Closing.Input.shapedModuleCallRefines_of_tails_linked && a.size == 25) do
-    throwError "expected a module of checked tails"
+    throwError "the claim does not come from the self tail module route"
   let empty := mkConst ``EntrySwitch.empty
   let yes ← mkEqRefl (mkConst ``Bool.true)
   let mut args := a.map fun arg => arg.replace fun e => if e == a[3]! then some empty else none

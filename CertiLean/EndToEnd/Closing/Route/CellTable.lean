@@ -3,6 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+import CertiLean.Runtime.Text
 import CertiLean.Source.Claim.AllTables
 import CertiLean.Source.Readback
 
@@ -33,15 +34,15 @@ def length (f : Name) (a : Address) (s : State) : Option (State × Value) := do
   let .string size _ _ bytes := o.payload | none
   if f = ``String.utf8ByteSize then
     return ← if size - 1 < Model.bound then some (s, .tagged (size - 1)) else none
-  let text ← String.fromUTF8? ⟨bytes.dropLast.toArray⟩
-  if (f = ``String.length ∨ f = ``String.Internal.length) ∧
-      stringRuntimeBytes text = bytes ∧ text.length < Model.bound then
+  let text ← Text.ofBytes? bytes
+  if (f = ``String.length ∨ f = ``String.Internal.length) ∧ text.length < Model.bound then
     some (s, .tagged text.length)
   else none
 
 /-- Both measures return a tagged natural under their respective size bound. -/
-theorem length_sound {p : Primitives} {f : Name} {a : Address} {s t : State} {v : Value}
-    (h : length f a s = some (t, v)) : p.withTables.call f [.heap a] s t v := by
+theorem length_sound {gives : Model.ForeignAnswers} {p : Primitives} {f : Name} {a : Address}
+    {s t : State} {v : Value}
+    (h : length f a s = some (t, v)) : (p.withTables gives).call f [.heap a] s t v := by
   obtain ⟨o, found, step⟩ := Option.bind_eq_some_iff.mp h
   split at step <;> try contradiction
   rename_i size capacity n bytes payload
@@ -53,13 +54,15 @@ theorem length_sound {p : Primitives} {f : Name} {a : Address} {s t : State} {v 
     exact .inl (.inl (.inl (.inr ⟨Model.ArrayOp.utf8ByteSize, rfl,
       Model.ArrayOp.CountedStep.of_step (op := .utf8ByteSize)
         ⟨a, o, size, capacity, n, bytes, rfl, found, payload, small, rfl, rfl⟩⟩)))
-  obtain ⟨text, _, answer⟩ := Option.bind_eq_some_iff.mp step
+  obtain ⟨text, decoded, answer⟩ := Option.bind_eq_some_iff.mp step
+  have same := Text.of_ofBytes? decoded
+  obtain ⟨text, _, _, rfl, rfl⟩ := text
   split at answer <;> try contradiction
   rename_i ok
   cases answer
-  obtain ⟨name, same, small⟩ := ok
+  obtain ⟨name, small⟩ := ok
   have valid : Model.ArrayOp.Step .length [.heap a] s s (.tagged text.length) :=
-    ⟨a, o, size, capacity, n, bytes, text, rfl, found, payload, same, small, rfl, rfl⟩
+    ⟨a, o, size, capacity, n, bytes, text, rfl, found, payload, same.symm, small, rfl, rfl⟩
   rcases name with rfl | rfl
   · exact .inl (.inl (.inl (.inr ⟨Model.ArrayOp.length, rfl,
       Model.ArrayOp.CountedStep.of_step (op := .length) valid⟩)))
@@ -104,9 +107,10 @@ def push (s : State) (a : Address) (v : Value) : Option (State × Value) := do
   else none
 
 /-- Replay of a successful append satisfies the regular array table. -/
-theorem push_sound {p : Primitives} {a : Address} {s t : State} {v r : Value}
+theorem push_sound {gives : Model.ForeignAnswers} {p : Primitives} {a : Address} {s t : State}
+    {v r : Value}
     (ty : Value) (h : push s a v = some (t, r)) :
-    p.withTables.call ``Array.push [ty, .heap a, v] s t r := by
+    (p.withTables gives).call ``Array.push [ty, .heap a, v] s t r := by
   obtain ⟨o, read, step⟩ := Option.bind_eq_some_iff.mp h
   split at step <;> try contradiction
   rename_i unique
@@ -120,6 +124,35 @@ theorem push_sound {p : Primitives} {a : Address} {s t : State} {v r : Value}
     Model.ArrayOp.CountedStep.of_step (op := .push) ⟨ty, a, o, v, n, c, xs, rfl, read, unique,
       payload, of_decide_eq_true small, ?_, rfl, rfl⟩⟩)))
   cases v <;> simp_all only [objectSlot, Value.IsObject, Bool.false_eq_true]
+
+/-- Whether the conversion `w` takes the number `a`, a tagged value, on every platform: a word of the
+size of a pointer has at least 32 bits. -/
+def takesNumber (w : Model.BoundedWord) (a : Nat) : Bool :=
+  match w with
+  | .word .uint8 => a < UInt8.size
+  | .word .uint16 => a < UInt16.size
+  | .word .uint32 => a < UInt32.size
+  | .word .uint64 => a < Model.bound
+  | .word .usize | .size32 => a < 2 ^ 32
+  | .char => a < 0xd800 || (0xdfff < a && a < 0x110000)
+
+/-- The test gives the bound that the proof argument of the conversion states. -/
+theorem takesNumber_sound {w : Model.BoundedWord} {a : Nat} (h : takesNumber w a = true) :
+    a < Model.bound ∧ w.Bound a := by
+  have low {b : Nat} (small : a < b) (le : b ≤ Model.bound) : a < Model.bound :=
+    Nat.lt_of_lt_of_le small le
+  unfold takesNumber at h
+  split at h
+  · exact ⟨low (of_decide_eq_true h) (by decide), of_decide_eq_true h⟩
+  · exact ⟨low (of_decide_eq_true h) (by decide), of_decide_eq_true h⟩
+  · exact ⟨low (of_decide_eq_true h) (by decide), of_decide_eq_true h⟩
+  · exact ⟨of_decide_eq_true h, Nat.lt_trans (of_decide_eq_true h) (by decide)⟩
+  · exact ⟨low (of_decide_eq_true h) (by decide),
+      Nat.lt_of_lt_of_le (of_decide_eq_true h) USize.le_size⟩
+  · exact ⟨low (of_decide_eq_true h) (by decide), of_decide_eq_true h⟩
+  · have valid : a.isValidChar := by
+      simpa [Nat.isValidChar] using h
+    exact ⟨low (b := 0x110000) (by rcases valid with h | ⟨-, h⟩ <;> omega) (by decide), valid⟩
 
 /-- Selected runtime table calls. The capacity test precedes construction of the array. -/
 def table (f : Name) (vs : List Value) (s : State) : Option (State × Value) :=
@@ -143,25 +176,31 @@ def table (f : Name) (vs : List Value) (s : State) : Option (State × Value) :=
     -- the cardinality of a machine word. Limit replay to 4,096 output bits.
     if f = ``Nat.pow ∧ a < Model.bound ∧ b < 2 ^ 32 ∧ (a.log2 + 1) * b ≤ 4096 then
       some (Model.natResult? s (a ^ b))
-    else if f = ``USize.ofNatLT ∧ a < 2 ^ 32 then some (s, .scalar (.usize (UInt64.ofNat a)))
     else if f = ``Nat.shiftLeft ∧ a < Model.bound ∧ b < 2 ^ 32 ∧ a.log2 + 1 + b ≤ 4096 then
       some (Model.natResult? s (a <<< b))
     else if (f = ``Array.mkEmpty ∨ f = ``Array.emptyWithCapacity) ∧ 24 + 8 * b < 2 ^ 64 then
       some (s.allocate (Model.arrayObject b []))
-    else none
+    else (Model.BoundedWord.all.find? fun w => w.name == f && takesNumber w a).map fun w =>
+      (s, .scalar (w.kind.scalar (w.kind.ofNatWord a)))
   | [_, .heap a, v] => if f = ``Array.push then push s a v else none
   | [_, .heap a, .tagged i, _] =>
     if f = ``Array.getInternalBorrowed then borrowSlot s a i else none
   | [_, .heap a, .scalar (.usize w), _] =>
     if f = ``Array.ugetBorrowed then borrowSlot s a w.toNat else none
   | [.tagged c] =>
-    if f = ``ByteArray.emptyWithCapacity ∧ c < Model.bound then
-      some (s.allocate (Model.ByteWriteOp.buffer c []))
+    if let some op := Model.RuntimeTable.allocations.ofName? f then
+      if c < Model.FreshCall.limit op then some (s.allocate (Model.FreshCall.object op c))
+      else none
+    else if f = ``ByteArray.emptyWithCapacity ∧ c < Model.bound then
+      some (s.allocate (Model.ScalarKind.byte.empty c))
     else if f = ``System.Platform.getNumBits ∧ c = 0 then
       some (s, .tagged (RuntimeLimits.lean64.wordBytes * 8))
     else if c = 0 then
-      (Model.PlatformFlag.all.find? (·.name == f)).map fun q =>
-        (s, .scalar (.uint8 q.value.toUInt8))
+      if let some q := Model.PlatformFlag.all.find? (·.name == f) then
+        some (s, .scalar (.uint8 q.value.toUInt8))
+      else
+        (CertiLean.Tactic.Header.Inline.Constant.all.find? (·.source == f)).map fun q =>
+          (s, q.result)
     else none
   | [_, .tagged n, .tagged k] =>
     if f = ``Array.replicate ∧ 24 + 8 * n < 2 ^ 64 then
@@ -170,8 +209,9 @@ def table (f : Name) (vs : List Value) (s : State) : Option (State × Value) :=
   | _ => none
 
 /-- Successful calls use the existing number and array tables. -/
-theorem table_sound {p : Primitives} {f : Name} {vs : List Value} {s t : State} {v : Value}
-    (h : table f vs s = some (t, v)) : p.withTables.call f vs s t v := by
+theorem table_sound {gives : Model.ForeignAnswers} {p : Primitives} {f : Name} {vs : List Value}
+    {s t : State} {v : Value}
+    (h : table f vs s = some (t, v)) : (p.withTables gives).call f vs s t v := by
   unfold table at h
   split at h
   · exact length_sound h
@@ -210,28 +250,29 @@ theorem table_sound {p : Primitives} {f : Name} {vs : List Value} {s t : State} 
         .inr limit, Model.natResult?_iff.mp (Option.some.inj h)⟩))
     · split at h
       · rename_i ok
-        obtain ⟨rfl, small⟩ := ok
-        cases h
-        refine .inr ⟨.fixed .numbers, Model.NumberOp.ofNatLT (.word .usize), rfl, a,
-          .tagged a, .tagged b, rfl, Model.NatRep.small (Nat.lt_trans small (by decide)),
-          Nat.lt_of_lt_of_le small USize.le_size, rfl, ?_⟩
-        rw [Model.BoundedWord.value_eq]
-        rfl
+        obtain ⟨rfl, small, limit, _⟩ := ok
+        exact .inl (.inl (.inr ⟨Model.NatCallOp.shiftLeft, rfl, [a, b],
+          .cons (Model.NatRep.small small)
+            (.cons (Model.NatRep.small (Nat.lt_trans limit (by decide))) .nil),
+          .inr limit, Model.natResult?_iff.mp (Option.some.inj h)⟩))
       · split at h
         · rename_i ok
-          obtain ⟨rfl, small, limit, _⟩ := ok
-          exact .inl (.inl (.inr ⟨Model.NatCallOp.shiftLeft, rfl, [a, b],
-            .cons (Model.NatRep.small small)
-              (.cons (Model.NatRep.small (Nat.lt_trans limit (by decide))) .nil),
-            .inr limit, Model.natResult?_iff.mp (Option.some.inj h)⟩))
-        · split at h <;> try contradiction
-          rename_i ok
           obtain ⟨named, fits⟩ := ok
           have step : Model.ArrayOp.Step .mkEmpty [.tagged a, .tagged b] s t v :=
             ⟨.tagged a, b, rfl, fits, (Option.some.inj h).symm⟩
           rcases named with rfl | rfl
           · exact .inl (.inl (.inl (.inr ⟨Model.ArrayOp.mkEmpty, rfl, step⟩)))
           · exact .inl (.inl (.inl (.inr ⟨Model.ArrayOp.emptyWithCapacity, rfl, step⟩)))
+        · obtain ⟨w, found, same⟩ := Option.map_eq_some_iff.mp h
+          have test : (w.name == f && takesNumber w a) = true :=
+            List.find?_some (p := fun w : Model.BoundedWord => w.name == f && takesNumber w a) found
+          obtain ⟨named, takes⟩ := Bool.and_eq_true_iff.mp test
+          obtain rfl : w.name = f := eq_of_beq named
+          obtain ⟨small, bound⟩ := takesNumber_sound takes
+          cases same
+          refine .inr ⟨.fixed .numbers, Model.NumberOp.ofNatLT w, rfl, a, .tagged a, .tagged b, rfl,
+            Model.NatRep.small small, bound, rfl, ?_⟩
+          rw [Model.BoundedWord.value_eq]
   · split at h <;> try contradiction
     subst f
     exact push_sound _ h
@@ -251,6 +292,13 @@ theorem table_sound {p : Primitives} {f : Name} {vs : List Value} {s t : State} 
         ⟨ty, a, o, n, c, xs, w, proof, rfl, read, payload, lt, found, obj, same⟩⟩)))
   · rename_i c
     split at h
+    · rename_i op found
+      split at h <;> try contradiction
+      rename_i small
+      cases h
+      exact .inr ⟨.fixed .allocations, op,
+        Model.RuntimeTable.name_of_ofName? found, c, small, rfl, rfl, rfl⟩
+    split at h
     · rename_i ok
       obtain ⟨rfl, small⟩ := ok
       cases h
@@ -262,12 +310,17 @@ theorem table_sound {p : Primitives} {f : Name} {vs : List Value} {s t : State} 
         exact .inr ⟨.fixed .numbers, Model.NumberOp.platformBits, rfl, rfl, rfl, rfl⟩
       · split at h <;> try contradiction
         subst c
+        split at h
+        · rename_i q found
+          have selected := List.find?_some found
+          have named : q.name = f := eq_of_beq selected
+          cases h
+          exact .inr ⟨.fixed .numbers, Model.NumberOp.platformFlag q, named, rfl, rfl, rfl⟩
         obtain ⟨q, found, same⟩ := Option.map_eq_some_iff.mp h
         have selected := List.find?_some found
-        have named : q.name = f := eq_of_beq selected
-        subst f
+        have named : q.source = f := eq_of_beq selected
         cases same
-        exact .inr ⟨.fixed .numbers, Model.NumberOp.platformFlag q, rfl, rfl, rfl, rfl⟩
+        exact .inr ⟨.fixed .numbers, Model.NumberOp.constant q, named, rfl, rfl, rfl⟩
   · rename_i a n k
     split at h <;> try contradiction
     rename_i ok

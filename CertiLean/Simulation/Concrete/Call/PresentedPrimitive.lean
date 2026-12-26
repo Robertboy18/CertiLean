@@ -32,7 +32,7 @@ structure PresentedPrimitiveCall
   notArray : ∀ op : Source.Model.ArrayOp, op.name ≠ call.name
   notNat : ∀ op : Source.Model.NatCallOp, op.name ≠ call.name
   notExact : ∀ op : Source.Model.ExactOp, op.name ≠ call.name
-  notRuntime : ∀ (kind : Source.Model.CallFamily) (op : kind.Op), kind.table.name op ≠ call.name
+  notRuntime : ∀ (kind : Source.Model.CallFamily) (op : kind.Op), kind.name op ≠ call.name
   resultTyped : ∀ arguments state finalState result,
     primitives.call call.name arguments state finalState result →
       GeneratedValueType result declaration.type
@@ -75,12 +75,14 @@ theorem sourceStep (semantic : PresentedPrimitiveCall (runtime := runtime) proje
           outside semantic.notExact step)))
 
 /-- A name outside the module and the calls of all tables still executes its primitive. -/
-theorem sourceStepTables (semantic : PresentedPrimitiveCall (runtime := runtime) projectionIds P
-    primitives call) (outside : ∀ d ∈ P, d.name ≠ call.name)
+theorem sourceStepTables {gives : Source.Model.ForeignAnswers}
+    (semantic : PresentedPrimitiveCall (runtime := runtime) projectionIds P primitives call)
+    (outside : ∀ d ∈ P, d.name ≠ call.name)
     {arguments : List CertiLean.Runtime.Value} {state finalState : CertiLean.Runtime.State}
     {result : CertiLean.Runtime.Value}
-    (step : Source.closedCall (rt := CertiLean.Runtime.model primitives) P primitives.withTables.call
-      Source.Model.enter Source.Model.leave call.name arguments state finalState result) :
+    (step : Source.closedCall (rt := CertiLean.Runtime.model primitives) P
+      (primitives.withTables gives).call Source.Model.enter Source.Model.leave call.name arguments
+      state finalState result) :
     primitives.call call.name arguments state finalState result :=
   CertiLean.Runtime.Primitives.call_of_withTables semantic.notArray semantic.notNat
     semantic.notExact semantic.notRuntime (Source.prim_of_closedCall_outside outside step)

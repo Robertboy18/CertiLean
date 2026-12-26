@@ -94,7 +94,8 @@ structure `lean_object` of its result type (`toNatNames`); `lean_uint64_to_nat` 
 (`uint64ToNatNames`); a function on floats has the names `FloatRow.names`. The header
 theorems take the identifiers of the names in this order.
 
-`UIntHeaderClight.function? symbol ident` is the body of `symbol` over the naming `ident`. The
+`UIntHeaderClight.function? symbol ident` (`CertiLean/ToClight/SelectionBytes.lean`) is the body of
+`symbol` over the naming `ident`. The
 test `CertiLeanTest.Header.Definitions` checks, in the kernel, that the symbols are those of the
 rows and that each body is the function of the theorem of its row. A
 header build that defines these functions as internal functions (a prototype of a `static inline`
@@ -108,12 +109,8 @@ contains.
 
 The signed functions listed are thus `add`, `sub`, `mul`, `neg`, `div`, `mod`, `abs`, the
 comparisons, the bitwise operations, the shifts and the conversions between the signed types, at
-`Int8`, …, `Int64` and `ISize`. Not listed: the functions without a row, which are the casts of a
-float to `size_t` and `ptrdiff_t`, those on `Nat` and `Int` objects (`lean_uintN_of_nat`,
-`_of_nat_mk` and `_to_nat` beyond the four above, `lean_intN_of_int`, `_of_nat` and `_to_int`,
-`lean_int64_to_int_sint`, at `usize` and `isize` too), `lean_uint64_mix_hash`,
-`lean_uintN_once`, and `lean_usize_add_checked`, `_mul_checked`, `_add_would_overflow` and
-`_mul_would_overflow` (`N` = 8, 16, 32, 64 and `usize`).
+`Int8`, …, `Int64` and `ISize`. Conversions on Lean objects and floating-point values have separate
+rows in `Contract.Rows.Inline.ToNat`, `OfNat` and `Floats`.
 -/
 
 namespace CertiLean.EmitC.UIntHeaderClight
@@ -167,7 +164,7 @@ def uint64ToNatDefinition : Definition :=
 /-- The integer and `Bool` functions of `lean.h` that the header rows state: the unsigned ones in
 the order of their rows, then the signed ones, then the `Bool` conversions, then the signed
 comparisons (`signed_compare_definitions%`); then the conversions `lean_uintN_to_nat`
-(`toNatDefinitions`) and `lean_uint64_to_nat` (`uint64ToNatDefinition`), which have no row. -/
+(`toNatDefinitions`) and `lean_uint64_to_nat` (`uint64ToNatDefinition`). -/
 def definitions : List Definition := [
   ⟨"lean_uint8_add", ["a1", "a2"], fun ident => add .uint8 (ident "a1") (ident "a2")⟩,
   ⟨"lean_uint8_sub", ["a1", "a2"], fun ident => sub .uint8 (ident "a1") (ident "a2")⟩,
@@ -359,12 +356,6 @@ def strictDefinitions : List Definition := [
 /-- The C symbols of `definitions`. -/
 def symbols : List String :=
   definitions.map (·.symbol)
-
-/-- The Clight1 body of the function `symbol` of `definitions` over the naming `ident`, or `none`
-when `definitions` does not list `symbol`. -/
-def function? (symbol : String) (ident : String → Clight.Ident) : Option Clight.Function :=
-  let _ : BEq String := @instBEqOfDecidableEq String instDecidableEqString
-  (definitions.find? (·.symbol == symbol)).map fun definition => definition.function ident
 
 /-- Every definition of a successful `entries.mapM (headerDefinition context)` is the identifier
 `function` of a function `definition` of `entries` with the internal function

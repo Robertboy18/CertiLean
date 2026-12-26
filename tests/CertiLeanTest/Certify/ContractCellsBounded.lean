@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Contract.Cells
+import CertiLean.Tactic.Certify.Decision
 
 /-!
 # The heartbeats of an attempt of `ContractCells.bounded`
@@ -24,6 +25,9 @@ left (`left`), each case in a command of its own:
 * an attempt that logs an error and then runs out of heartbeats, as an elaboration with
   `errToSorry` does with a runtime error of a tactic block (Lean's `runTactic`), gives `none`, and
   the error is dropped with the attempt.
+
+A stop is recorded for the theorem that the attempt was for, and the costs of the decision name it when
+the certificate does not have this theorem in the end (`withStopped`).
 -/
 
 namespace CertiLeanTest.Certify.ContractCellsBounded
@@ -80,5 +84,43 @@ run_cmd Command.liftTermElabM do
     throwError "a claim spent more than half of the heartbeats left"
   if (← getThe Core.State).messages.hasErrors then
     throwError "the error of a dropped attempt stays"
+
+/-! ## What a decision says of a stop -/
+
+/-- The claim of the attempts below. -/
+def claim : Name := `f.certified.refines_initial_cells
+
+/-- An attempt that runs out of heartbeats. -/
+def stops (claim : Name) (whole : Bool := false) : TermElabM Unit := do
+  let rest ← left
+  discard <| ContractCells.bounded claim (spend (if whole then rest + 1000 else rest * 4 / 5)) (whole := whole)
+
+/-- An attempt that adds the theorem `name`. -/
+def adds (name : Name) : TermElabM Unit :=
+  discard <| ContractCells.bounded name <| addDecl <|
+    .thmDecl { name, levelParams := [], type := mkConst ``True, value := mkConst ``True.intro }
+
+/-- The steps that a decision about `f` with these attempts and heartbeats of its own names as not added. -/
+def missing (attempts : List (TermElabM Unit)) : TermElabM (List String) :=
+    withoutModifyingEnv <| withCurrHeartbeats do
+  let decision : DecisionM Certified := do
+    for attempt in attempts do attempt
+    return { fragment := "", refines := `f.certified.refines, returns? := none, axioms := #[]
+             kernelHeartbeats := #[] }
+  let .ok certified ← (withStopped `f.certified decision).run | throwError "a rejection"
+  return certified.costs.toList.filterMap fun cost => cost.notAdded?.map (·.1)
+
+-- A claim whose attempts all stop is named once, also when the reading of its form is what stops. A claim
+-- that another attempt adds, before or after, is not named. An error that is no limit is not named either.
+/--
+info: [[refines_initial_cells], [refines_initial_cells], [], [], [refines_fresh], []]
+-/
+#guard_msgs in
+set_option maxHeartbeats 100000 in
+run_cmd Command.liftTermElabM do
+  let fails := discard <| ContractCells.bounded claim (throwError "no form" : TermElabM Unit)
+  logInfo m!"{[← missing [stops claim, stops claim], ← missing [stops claim (whole := true)],
+    ← missing [stops claim, adds claim], ← missing [adds claim, stops claim],
+    ← missing [adds claim, stops `f.certified.refines_fresh], ← missing [fails]]}"
 
 end CertiLeanTest.Certify.ContractCellsBounded

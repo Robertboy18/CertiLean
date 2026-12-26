@@ -43,6 +43,7 @@ import CertiLean.EndToEnd.Closing.ReadReached
 import CertiLean.EndToEnd.Closing.Scalar.ShapedInitial
 import CertiLean.EndToEnd.Closing.Counted.ReachedInitial
 import CertiLean.EndToEnd.Closing.RetainedTotal
+import CertiLean.Simulation.Concrete.Heap.ReleaseShapes
 import CertiLean.Simulation.Init.DirectLocals
 import CertiLean.EndToEnd.Closing.Warm.Call
 import CertiLean.EndToEnd.Closing.Joined.Calls
@@ -77,7 +78,9 @@ import CertiLean.Contract.Counted.DropsMembers
 import CertiLean.Contract.Counted.DropsModuleTails
 import CertiLean.Tactic.Certify.AppliedModule
 import CertiLean.Tactic.Certify.AssumedReached
+import CertiLean.Tactic.Certify.Fresh.ForeignRuns
 import CertiLean.Tactic.Certify.ReadDrops
+import CertiLean.Tactic.Certify.Route.EntryDigits
 import CertiLean.Simulation.Contract.CountedReturnAt
 import CertiLean.EndToEnd.Contract.PayloadHeaderDrops
 import CertiLean.Contract.Counted.Shaped
@@ -136,7 +139,6 @@ import CertiLean.Simulation.Concrete.Cases.ObjTagHeader
 import CertiLean.Simulation.Concrete.Cases.ObjTagNat
 import CertiLean.Simulation.Concrete.Closure.ApplyNode
 import CertiLean.Simulation.Concrete.Closure.Counts
-import CertiLean.Simulation.Concrete.Closure.Decrement
 import CertiLean.Simulation.Concrete.Closure.KindedEntry
 import CertiLean.Simulation.Concrete.Closure.ObjTagOthers
 import CertiLean.Simulation.Concrete.Closure.OwnedBodyAt
@@ -185,7 +187,6 @@ import CertiLean.Simulation.Concrete.Heap.Run.Reset
 import CertiLean.Simulation.Concrete.Heap.ReadRun
 import CertiLean.Simulation.Concrete.Heap.ScalarHeapKeeps
 import CertiLean.Simulation.Concrete.Heap.SetTag
-import CertiLean.Simulation.Concrete.Heap.ShapedDecrement
 import CertiLean.Simulation.Concrete.Layers.CountedIncrement
 import CertiLean.Simulation.Concrete.Layers.Forward
 import CertiLean.EndToEnd.Concrete.Let.BigNatStep
@@ -231,7 +232,7 @@ import CertiLean.Tactic.Certify.Byte.ArrayClosing
 import CertiLean.Tactic.Certify.Closing.Exact
 import CertiLean.Tactic.Certify.Paths.Big
 import CertiLean.Tactic.Certify.ReadyReleases
-import CertiLean.Tactic.Certify.Route.World
+import CertiLean.Tactic.Certify.Route.Everywhere
 import CertiLean.Tactic.Certify.Tagged.Call
 import CertiLean.Tactic.Certify.String.Release
 import CertiLean.EndToEnd.Certify.StringWritable
@@ -283,14 +284,22 @@ import CertiLean.Tactic.Ownership.Search
 import CertiLean.Tactic.Readback.CertiLeanEq
 import CertiLean.Simulation.Concrete.Body.TaggedRunCases
 import CertiLean.Simulation.Concrete.Body.ImageEntryReady
+import CertiLean.EndToEnd.Closing.Closure.ProgramStates
 import CertiLean.EndToEnd.Closing.Closure.Wrapper
 import CertiLean.EndToEnd.Closing.Tagged.Inputs
 import CertiLean.Runtime.RefCount.Retain
 import CertiLean.Contract.Rows.Inline.NewObjects
 import CertiLean.EndToEnd.Clight
 import CertiLean.EndToEnd.Closing.CalleeParameters
+import CertiLean.EndToEnd.Closing.Closure.OneResult
+import CertiLean.Contract.MpzRead
+import CertiLean.EndToEnd.Closing.ChosenDecimal
+import CertiLean.EndToEnd.Closing.Closure.Completed
+import CertiLean.EndToEnd.Runtime.Bounded
+import CertiLean.EndToEnd.Closing.Whole
 import CertiLean.EndToEnd.Runtime.CallFree
 import CertiLean.EndToEnd.Runtime.FieldEntryOn
+import CertiLean.EndToEnd.Union
 import CertiLean.Runtime.Concrete.CtorRead
 import CertiLean.Runtime.RefCount.KeptRelease
 import CertiLean.Simulation.Backend
@@ -303,6 +312,7 @@ import CertiLean.Source.Record
 import CertiLean.Source.Sx
 import CertiLean.Tactic.Certify.Certificate
 import CertiLean.Tactic.Certify.RecordingOf
+import CertiLean.Tactic.Certify.WholeModule
 import CertiLean.Tactic.CodeReady
 
 /-!

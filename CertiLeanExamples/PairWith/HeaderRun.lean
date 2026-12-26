@@ -36,19 +36,19 @@ theorem closure_headerHeapRelation
     {code : Name → Value} {functionBlock : Block} {functionOffset : Offset}
     (codePointer : code ``pair = .pointer functionBlock functionOffset)
     (ids : ProjectionHeaderClight.Identifiers) (composites : CompositeEnvironment)
-    (memory : Memory.State) {payload : Nat}
+    (memory : Memory.State) {digits : DigitTable} {payload : Nat}
     (fits : payload < CertiLean.Runtime.smallNatBound CertiLean.RuntimeLimits.lean64) :
     ∃ finalMemory,
       GeneratedFunctionStateRelation ids composites
           (ClightSemantics.emptyLocalEnvironment (clightModel checked (dispatcher checked)))
-          (BlockAllocation.entry memory.nextBlock).extend
+          (BlockAllocation.entry memory.nextBlock digits).extend
           (CertiLean.Runtime.State.empty.allocateClosure ``pair 2 [.tagged payload]).1
           finalMemory ∧
-        EmbeddedHeaderHeapRelation (BlockAllocation.entry memory.nextBlock).extend.embedding
+        EmbeddedHeaderHeapRelation (BlockAllocation.entry memory.nextBlock digits).extend.embedding
           (CertiLean.Runtime.State.empty.allocateClosure ``pair 2 [.tagged payload]).1.heap
           finalMemory := by
   obtain ⟨_, finalMemory, _, _, state, closures, _, _⟩ :=
-    closure_stateRelation codePointer ids composites memory fits
+    closure_stateRelation codePointer ids composites memory (digits := digits) fits
   exact ⟨finalMemory, state, .ofConstructorsClosures state.runtime.constructors closures
     ConstructorClosureHeap.empty.allocateClosure⟩
 

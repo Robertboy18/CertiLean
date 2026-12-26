@@ -82,6 +82,8 @@ certilean_before_passes zoneShifted
 #guard_msgs (drop warning, all) in
 certilean zoneShifted
 example := (zoneShifted.certified.refines : ∀ value _typed,
-  CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _ .none false
+    (asked := CertiLean.CompCert.V318.Concrete.Runtime.Contract.registry ++
+      CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntArith.family.entries))
 
 end CertiLeanTest.Certify.CountedFieldReads

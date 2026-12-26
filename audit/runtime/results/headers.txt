@@ -1,0 +1,1 @@
+219 header functions, 2804999 comparisons

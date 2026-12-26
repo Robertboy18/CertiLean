@@ -60,11 +60,15 @@ Simulation/Concrete/Layers.lean):
   (`Contract.IntOfNat.Slice`, Contract/IntOfNat.lean). `mem_layerRegistry_of_mem_registry`
   and `bigSizeToIntEntry_mem_layerRegistry` do not depend on the order either.
 * `ContractLayer`: the layer. `ContractLayer.extend base ghost` adds the rules of
-  `layerRegistry` at `ghost`; `ContractLayer.IncludesOf entries runtime ghost` says every rule of
-  `entries` at `ghost` is an external call of `runtime`, and `ContractLayer.Includes runtime
-  ghost`, the premise of the comparison and `ofNat` routes, is `IncludesOf registry`;
-  `includesOf_extend` and `includes_extend` are their instances at every base runtime, with
-  `IncludesOf.mono`, `Includes.lift` and `extend_eq_of_includes`.
+  `layerRegistry` at `ghost`. `ContractLayer.IncludesOf entries runtime ghost` is the premise of the
+  claims about the runtime: wherever the rule of an entry admits a call, `runtime` has one with an
+  outcome of the rule. A rule may leave open what the C function decides (the digits of a new big
+  number, the bytes that the allocator leaves), and a runtime with one result for each call meets the
+  premise. `Contract.Entry.parts` says for which outcomes the premise asks one by one, and
+  `Contract.Entry.Exact` is the class of the contracts for which it gives every call of the rule
+  (`IncludesOf.exact`). `ContractLayer.Includes runtime ghost`, the premise of the comparison and
+  `ofNat` routes, is `IncludesOf registry`; `includesOf_extend` and `includes_extend` are their
+  instances at every base runtime, with `includesOf_union`, `IncludesOf.mono` and `IncludesOf.lift`.
 * `Contract.NatComparison.inline_of_prim`: the link to the source. At every runtime that includes
   the layer at a ghost tying the source MPZ objects, a source `Nat.decEq`, `Nat.decLt`,
   `Nat.decLe`, `Int.decEq`, `Int.decLt` or `Int.decLe` step (`Source.Model.Prim`) on two related
@@ -350,22 +354,73 @@ theorem read_of_rep (d : NumberDomain) {ghost : MpzGhost} {allocation : BlockAll
 
 end NumberDomain
 
+/-- A set of outcomes of calls: at a ghost, the values and the memories that a call with the arguments
+can leave in a memory. -/
+abbrev Outcomes := MpzGhost → List Value → Memory.State → Value → Memory.State → Prop
+
+/-- All outcomes. -/
+def Outcomes.all : Outcomes := fun _ _ _ _ _ => True
+
+/-- One set for each value and memory after a call. -/
+def Outcomes.Each (part : Outcomes) : Prop :=
+  ∃ result finalMemory, part = fun _ _ _ value memory => value = result ∧ memory = finalMemory
+
 /--
-One contract: the C symbol, argument types and result type of a runtime function (`spec`), and
-the calls it admits (`rule ghost arguments memory result finalMemory`), read through the ghost
-reading of MPZ objects.
+One contract: the C symbol, argument types and result type of a runtime function (`spec`), the
+calls it admits (`rule ghost arguments memory result finalMemory`), read through the ghost
+reading of MPZ objects, the calling convention of its declaration, and what it asks of a runtime
+(`parts`).
 -/
 structure Entry where
   /-- The C symbol and signature, as `RuntimeHeaderClight.externalSpecs` states its entries. -/
   spec : RuntimeHeaderClight.ExternalSpec
   /-- The calls the contract admits: arguments, memory, result and final memory. -/
   rule : MpzGhost → List Value → Memory.State → Value → Memory.State → Prop
+  /-- The convention of a prototype, or of a declaration `T f();`. -/
+  convention : Clight.CallingConvention := Clight.defaultCallingConvention
+  /-- **What a runtime must have of the rule.** For each part, wherever the rule has an outcome in the
+  part, the runtime has a call with an outcome of the rule in this part (`ContractLayer.IncludesOf`).
+  By default all outcomes are one part, so one of them is enough for each call. A contract has more
+  parts when the source step says more about the outcome: which answer a foreign call has, or which
+  changes other threads make around a call. -/
+  parts : Outcomes → Prop := (· = .all)
 
-/-- The Clight external of an entry, as `RuntimeHeaderClight.externalFundef` declares it. -/
+/-- The Clight external of an entry. With a prototype it is that of
+`RuntimeHeaderClight.externalFundef`. -/
 def Entry.external (entry : Entry) : Clight.ExternalFunction :=
   ToClight.externalFunction LP64ClightContext.context entry.spec.name
-    (ToClight.externalSignature entry.spec.arguments entry.spec.result
-      Clight.defaultCallingConvention)
+    (ToClight.externalSignature entry.spec.arguments entry.spec.result entry.convention)
+
+/-- The definition of an entry in a program that declares it. -/
+def Entry.fundef (entry : Entry) : Clight.Fundef :=
+  .external entry.external entry.spec.arguments entry.spec.result entry.convention
+
+/-- **Each outcome of the rule is the only one in some part.** Then a runtime that meets the contract
+has every call of the rule (`ContractLayer.IncludesOf.exact`). The instances are the contracts whose
+arguments and memory fix the value and the memory after the call (`of_one`), and those with a part
+for each outcome (`of_each`). The contracts that allocate a big number have none: there the claims
+take the outcome that the runtime has (`ContractLayer.IncludesOf.outcome`). -/
+class Entry.Exact (entry : Entry) : Prop where
+  only : ∀ {ghost : MpzGhost} {arguments : List Value} {memory finalMemory : Memory.State}
+    {result : Value}, entry.rule ghost arguments memory result finalMemory →
+      ∃ part, entry.parts part ∧ part ghost arguments memory result finalMemory ∧
+        ∀ {value : Value} {later : Memory.State}, entry.rule ghost arguments memory value later →
+          part ghost arguments memory value later → value = result ∧ later = finalMemory
+
+/-- A contract with one outcome for each call. -/
+theorem Entry.Exact.of_one {entry : Entry}
+    (one : ∀ {ghost : MpzGhost} {arguments : List Value} {memory finalMemory later : Memory.State}
+      {result value : Value}, entry.rule ghost arguments memory result finalMemory →
+        entry.rule ghost arguments memory value later → result = value ∧ finalMemory = later)
+    (whole : entry.parts .all := by exact rfl) : entry.Exact :=
+  ⟨fun rule => ⟨.all, whole, trivial, fun other _ => one other rule⟩⟩
+
+/-- A contract with a part for each outcome. -/
+theorem Entry.Exact.of_each {entry : Entry} (each : entry.parts = Outcomes.Each := by rfl) :
+    entry.Exact :=
+  ⟨fun {_ _ _ finalMemory result} _ =>
+    ⟨fun _ _ _ value memory => value = result ∧ memory = finalMemory,
+      by rw [each]; exact ⟨result, finalMemory, rfl⟩, ⟨rfl, rfl⟩, fun _ same => same⟩⟩
 
 /--
 The comparisons whose slow paths call the runtime, one family over the number domain
@@ -462,6 +517,9 @@ theorem rule_det {c : NatComparison} {ghost : MpzGhost} {arguments : List Value}
   obtain rfl : b = b' := Option.some.inj (hy.symm.trans hy')
   exact ⟨rfl, rfl⟩
 
+instance {c : NatComparison} : c.entry.Exact :=
+  .of_one rule_det
+
 /-- The members of the family. -/
 theorem mem_all (c : NatComparison) : c ∈ all := by
   cases c <;> simp [all]
@@ -500,6 +558,13 @@ theorem unbox_rule (ghost : MpzGhost) (memory : Memory.State) (w : UInt64) :
   ⟨w, rfl, rfl, rfl⟩
 
 attribute [contract_row "lean_unbox" unbox_rule called_by Int.decLt Int.decLe] unboxEntry
+
+instance : unboxEntry.Exact :=
+  .of_one fun first second => by
+    obtain ⟨w, rfl, rfl, rfl⟩ := first
+    obtain ⟨w', same, rfl, rfl⟩ := second
+    obtain rfl := Value.long.inj (List.cons.inj same).1
+    exact ⟨rfl, rfl⟩
 
 /--
 The calls of `lean_object * lean_big_size_t_to_int(size_t v)` (lean.h:1942) that the contract
@@ -641,84 +706,95 @@ inductive Call (entries : List Entry) (ghost : MpzGhost) (base : Runtime.Interfa
 def extend (base : Runtime.Interface) (ghost : MpzGhost) : Runtime.Interface :=
   externalUnion base (Call layerRegistry ghost base)
 
-/--
-Every contract of `entries` at `ghost`, read at the trace type of `runtime`, is an external call
-of `runtime`.
--/
+/-- **The runtime meets the contracts `entries` at `ghost`.** For each part of a contract, wherever its
+rule has an outcome in the part, the runtime has a call, with the empty trace, that leaves an outcome
+of the rule in this part. The rule may admit other outcomes that the runtime does not have. -/
 structure IncludesOf (entries : List Entry) (runtime : Runtime.Interface) (ghost : MpzGhost) :
     Prop where
   call :
-    ∀ {external : Clight.ExternalFunction}
-      {arguments : List Value}
-      {memory : Memory.State}
-      {trace : runtime.Trace}
-      {result : Value}
-      {finalMemory : Memory.State},
-      Call entries ghost runtime external arguments memory trace result finalMemory →
-        runtime.externalCall external arguments memory trace result finalMemory
+    ∀ {entry : Entry}, entry ∈ entries → ∀ {part : Outcomes}, entry.parts part →
+      ∀ {arguments : List Value} {memory finalMemory : Memory.State} {result : Value},
+        entry.rule ghost arguments memory result finalMemory →
+          part ghost arguments memory result finalMemory →
+            ∃ value later, entry.rule ghost arguments memory value later ∧
+              part ghost arguments memory value later ∧
+                runtime.externalCall entry.external arguments memory runtime.emptyTrace value later
 
 /--
-Every contract of the registry (`lean_unbox` and the slow paths of the comparisons) at `ghost`
-is an external call of `runtime`: the contracts the comparison and `ofNat` routes call.
+`runtime` meets the contracts of the registry (`lean_unbox` and the slow paths of the comparisons) at
+`ghost`: the contracts the comparison and `ofNat` routes call.
 -/
 abbrev Includes (runtime : Runtime.Interface) (ghost : MpzGhost) : Prop :=
   IncludesOf registry runtime ghost
 
-/-- A runtime that includes the contracts of `entries` includes those of every list whose entries
-are entries of `entries`. -/
-theorem IncludesOf.mono {entries smaller : List Entry} {runtime : Runtime.Interface}
-    {ghost : MpzGhost} (includes : IncludesOf entries runtime ghost)
+section Premise
+
+variable {entries smaller : List Entry} {runtime : Runtime.Interface} {ghost : MpzGhost}
+  {entry : Entry} {arguments : List Value} {memory finalMemory : Memory.State} {result : Value}
+
+/-- A runtime that has every call of the rules meets the contracts. -/
+theorem IncludesOf.of_calls
+    (calls : ∀ {entry : Entry}, entry ∈ entries →
+      ∀ {arguments : List Value} {memory finalMemory : Memory.State} {result : Value},
+        entry.rule ghost arguments memory result finalMemory →
+          runtime.externalCall entry.external arguments memory runtime.emptyTrace result
+            finalMemory) : IncludesOf entries runtime ghost :=
+  ⟨fun member _ _ _ _ _ _ rule inside => ⟨_, _, rule, inside, calls member rule⟩⟩
+
+/-- **The premise gives the calls of an exact contract**: every call that its rule admits is an
+external call of the runtime. -/
+theorem IncludesOf.exact (includes : IncludesOf entries runtime ghost) [exact : entry.Exact]
+    (member : entry ∈ entries) (rule : entry.rule ghost arguments memory result finalMemory) :
+    runtime.externalCall entry.external arguments memory runtime.emptyTrace result finalMemory := by
+  obtain ⟨_, is, inside, only⟩ := exact.only rule
+  obtain ⟨value, later, other, found, call⟩ := includes.call member is rule inside
+  obtain ⟨rfl, rfl⟩ := only other found
+  exact call
+
+/-- **The outcome that the runtime has**, where the rule of a contract with the default parts admits a
+call. -/
+theorem IncludesOf.outcome (includes : IncludesOf entries runtime ghost) (member : entry ∈ entries)
+    (rule : entry.rule ghost arguments memory result finalMemory)
+    (whole : entry.parts .all := by exact rfl) :
+    ∃ value later, entry.rule ghost arguments memory value later ∧
+      runtime.externalCall entry.external arguments memory runtime.emptyTrace value later :=
+  let ⟨value, later, other, _, call⟩ := includes.call member whole rule trivial
+  ⟨value, later, other, call⟩
+
+/-- A runtime that meets the contracts of `entries` meets those of every list whose entries are entries
+of `entries`. -/
+theorem IncludesOf.mono (includes : IncludesOf entries runtime ghost)
     (sub : ∀ ⦃entry : Entry⦄, entry ∈ smaller → entry ∈ entries) :
-    IncludesOf smaller runtime ghost := by
-  constructor
-  intro external arguments memory trace result finalMemory call
-  cases call with
-  | entry member external_eq trace_eq rule =>
-      exact includes.call (.entry (sub member) external_eq trace_eq rule)
+    IncludesOf smaller runtime ghost :=
+  ⟨fun member => includes.call (sub member)⟩
+
+/-- Adding further rules to a runtime keeps the contracts. -/
+theorem IncludesOf.lift (includes : IncludesOf entries runtime ghost)
+    (added :
+      Clight.ExternalFunction → List Value → Memory.State → runtime.Trace → Value →
+        Memory.State → Prop) :
+    IncludesOf entries (externalUnion runtime added) ghost :=
+  ⟨fun member _ is _ _ _ _ rule inside =>
+    let ⟨value, later, other, found, call⟩ := includes.call member is rule inside
+    ⟨value, later, other, found, .inl call⟩⟩
+
+/-- Every runtime extended by the calls of the contracts `entries` at `ghost` (`ContractLayer.Call`)
+meets them, for every list of entries and every base runtime. -/
+theorem includesOf_union (entries : List Entry) (base : Runtime.Interface) (ghost : MpzGhost) :
+    IncludesOf entries (externalUnion base (Call entries ghost base)) ghost :=
+  .of_calls fun member _ _ _ _ rule => .inr (.entry member rfl rfl rule)
 
 /-- The extended interface includes the contracts of the layer. -/
 theorem includesOf_extend (base : Runtime.Interface) (ghost : MpzGhost) :
-    IncludesOf layerRegistry (extend base ghost) ghost := by
-  constructor
-  intro external arguments memory trace result finalMemory call
-  cases call with
-  | entry member external_eq trace_eq rule =>
-      exact Or.inr (.entry member external_eq trace_eq rule)
+    IncludesOf layerRegistry (extend base ghost) ghost :=
+  includesOf_union _ _ _
 
 /-- The extended interface includes the contracts of the registry. -/
 theorem includes_extend (base : Runtime.Interface) (ghost : MpzGhost) :
     Includes (extend base ghost) ghost :=
   (includesOf_extend base ghost).mono mem_layerRegistry_of_mem_registry
 
-/-- Adding further rules to a runtime keeps the contracts. -/
-theorem Includes.lift {runtime : Runtime.Interface} {ghost : MpzGhost}
-    (includes : Includes runtime ghost)
-    (added :
-      Clight.ExternalFunction → List Value → Memory.State →
-        runtime.Trace → Value → Memory.State → Prop) :
-    Includes (externalUnion runtime added) ghost := by
-  constructor
-  intro external arguments memory trace result finalMemory call
-  cases call with
-  | entry member external_eq trace_eq rule =>
-      exact Or.inl (includes.call (.entry member external_eq trace_eq rule))
-
-/-- Extending a runtime that already includes the contracts of the layer gives back the same
-runtime. -/
-theorem extend_eq_of_includes {runtime : Runtime.Interface} {ghost : MpzGhost}
-    (includes : IncludesOf layerRegistry runtime ghost) :
-    extend runtime ghost = runtime :=
-  externalUnion_eq_of_included (added := Call layerRegistry ghost runtime) includes.call
-
-/-- A call admitted by the rule of a registry entry is an external call of every runtime that
-includes the contracts. -/
-theorem Includes.external {runtime : Runtime.Interface} {ghost : MpzGhost}
-    (includes : Includes runtime ghost) {entry : Entry} (member : entry ∈ registry)
-    {arguments : List Value} {memory finalMemory : Memory.State} {result : Value}
-    (rule : entry.rule ghost arguments memory result finalMemory) :
-    runtime.externalCall entry.external arguments memory runtime.emptyTrace result
-      finalMemory :=
-  includes.call (.entry member rfl rfl rule)
+end Premise
 
 end ContractLayer
 
@@ -846,7 +922,7 @@ theorem inline_of_prim {runtime : Runtime.Interface} {ghost : MpzGhost}
   · obtain ⟨wx, rfl, oddX⟩ := fast.1.exists_long
     obtain ⟨wy, rfl, oddY⟩ := fast.2.exists_long
     exact Or.inl ⟨wx, wy, rfl, rfl, oddX, oddY, by rw [wordTest_of_read c readX readY]⟩
-  · exact Or.inr ⟨fast, includes.external (c.entry_mem_registry)
+  · exact Or.inr ⟨fast, includes.exact c.entry_mem_registry
       ⟨x, y, a, b, rfl, fast, readX, readY, rfl, rfl⟩⟩
 
 end Contract.NatComparison

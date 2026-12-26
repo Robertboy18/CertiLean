@@ -584,7 +584,7 @@ covered fact (`CountedReturnRecursive`), for every program of `certified`, when 
 names of `signatures` are `CoveredCallRuns` (`runs`) and the count 1 has room for `headroom`
 (`bounded`), by the node rules `coveredDecCallRecursive`,
 `coveredDecKnownCallRecursive`, `coveredIncRecursive`, `coveredProjectionLetRecursive` and
-`coveredCallLetRecursive`. It is
+`coveredCallLetRecursiveAbove`. It is
 `CoveredRunReady.countedReturnRecursiveAbove` at the premise that always holds. -/
 theorem CoveredRunReady.countedReturnRecursive
     {returnType : Expr} {finalHeadroom : Nat} {frame : List CertiLean.Runtime.Value}
@@ -664,36 +664,6 @@ theorem lower_coveredCallClightCallReturn
       (SourceStateTyped.enter callee.directContext state) bound)
     entryFact execution).allArguments (bindParams_length_eq_of_some bound)
       callee.parameters_length
-
-/-- The `CountedClightCallRun` of `lower_coveredCallClightCallReturn`: from every caller frame, the
-call steps back to the caller with the result in the temporary. -/
-theorem lower_coveredCallClightCallRun
-    {signatures : Name → Option (CountedSignature certified program runtime)}
-    (checkedProgramInput : program.input = certified.program)
-    (callee : GeneratedCallee program runtime)
-    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
-    (runs : CoveredCallRuns program runtime projectionIds primitives signatures)
-    {headroom finalHeadroom : Nat} {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
-    (ready :
-      CoveredRunReady certified program runtime projectionIds primitives callee.directContext
-        callee.declaration.type callee.lowered.function signatures frame finalHeadroom headroom
-        owned callee.code)
-    (bounded : 1 + headroom < 2 ^ 31)
-    {arguments : List CertiLean.Runtime.Value}
-    {state entryState bodyState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
-    (typed : ParametersTyped callee.declaration.params.toList arguments)
-    (bound :
-      bindParams (Runtime.model primitives) callee.declaration.params.toList arguments
-        (Source.Model.enter state) = some entryState)
-    (entryFact : CoveredFact frame owned entryState)
-    (execution :
-      Exec (Runtime.model primitives) .empty entryState callee.code
-        (.returned result bodyState)) :
-    CountedClightCallRun program runtime projectionIds callee.lowered.function
-      (GeneratedValueType · callee.declaration.type) headroom finalHeadroom arguments state
-      (Source.Model.leave state bodyState) result :=
-  (lower_coveredCallClightCallReturn checkedProgramInput callee baseContext_eq runs ready bounded
-    typed bound entryFact execution).callRun
 
 /-- `CoveredRunReady` at another call relation: the constructors read `primitives` only through
 `DecrementRefinement`, which does not read the calls (`decrementRefinement_withCall`), and through

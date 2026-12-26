@@ -420,7 +420,8 @@ The run of a shaped body that reads once cells and no ground static, at the memo
 initial memory of the program holds the stored values of the cells: `program` has an initial
 memory `memory`, and some memory `warmMemory` with the frontier of `memory`, which agrees with it
 at every block that is no slot or cell block of the table (`OnceStatics.CellBlock`), and from
-which the body runs in the world `BlockAllocation.entry` at that frontier, with the blocks of all
+which the body runs in the world `BlockAllocation.entry` at that frontier, at every table of
+digits, with the blocks of all
 global symbols as the reserved set and the empty source state (`HeaderWarmShapedRunsFrom`): no
 premise about the caller world is left.
 -/
@@ -435,10 +436,10 @@ def HeaderWarmShapedCellInitialRuns
       (∀ block, ¬ OnceStatics.CellBlock program.input
           (cells.map fun entry => (entry.1, entry.2.2)) block →
         memory.AgreesAt warmMemory block) ∧
-      HeaderWarmShapedRunsFrom good program shapes [] cells value
+      ∀ digits, HeaderWarmShapedRunsFrom good program shapes [] cells value
         (fun block => ∃ identifier,
           (Global.ofProgram program.input).findSymbol identifier = some block)
-        (BlockAllocation.entry memory.nextBlock) warmMemory (emptySourceAt 0) function
+        (BlockAllocation.entry memory.nextBlock digits) warmMemory (emptySourceAt 0) function
         declaration code
 
 /-- **The warm claim of a shaped body with once cells and no ground statics, at the initial
@@ -460,7 +461,7 @@ theorem HeaderContractWarmShapedCallRefines.cellInitialRuns {input : Closing.Inp
       good allocation CertiLean.Runtime.Heap.empty allocation
         (emptySourceAt allocation.sourceNext) memory)
     {shapes : ShapeContext} {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
-    {value : Name → SourceValue} {chunk : Name → Clight.MemoryChunk}
+    {value : Name → SourceValue} {chunk : Name → Clight.MemoryChunk} {digits : DigitTable}
     (fits : ∀ entry ∈ cells.map (fun entry => (entry.1, entry.2.2)),
       Memory.chunkSize (OnceStatics.slotChunk (value entry.1)) ≤ Memory.chunkSize (chunk entry.1))
     (checked : OnceStatics.cellsDefinedCheck input.evaluation.lowered.definitions
@@ -468,7 +469,7 @@ theorem HeaderContractWarmShapedCallRefines.cellInitialRuns {input : Closing.Inp
     (distinct : ((cells.map fun entry => (entry.1, entry.2.2)).flatMap
       fun entry => [entry.2.1, entry.2.2]).Nodup)
     (targets : ∀ entry ∈ cells.map (fun entry => (entry.1, entry.2.2)), ∀ next, ∃ target,
-      EmbeddedValueRelation (BlockAllocation.entry next).embedding (value entry.1) target ∧
+      EmbeddedValueRelation (BlockAllocation.entry next digits).embedding (value entry.1) target ∧
         Memory.decode (OnceStatics.slotChunk (value entry.1))
           (Memory.encode (OnceStatics.slotChunk (value entry.1)) target) = target)
     {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}
@@ -479,16 +480,16 @@ theorem HeaderContractWarmShapedCallRefines.cellInitialRuns {input : Closing.Inp
   obtain ⟨memory, initialized⟩ := input.initialMemory_exists
   have cold := (input.onceInitialWorld initialized).2
     (statics := ⟨cells.map fun entry => (entry.1, entry.2.2), value⟩)
-    (BlockAllocation.entry memory.nextBlock) fits checked
+    (BlockAllocation.entry memory.nextBlock digits) fits checked
   obtain ⟨warmMemory, warm, warmNext, agrees⟩ := OnceStatics.warm_of_coldStores cold distinct
     fun entry member => targets entry member memory.nextBlock
   refine ⟨memory, initialized, warmMemory, warmNext, agrees, ?_⟩
-  intro arguments entryState bodyState result typed shaped bound execution argumentValues caller
-    callerLocals callerTemps continuation temporary related casted
-  exact refines (BlockAllocation.entry memory.nextBlock) CertiLean.Runtime.Heap.empty arguments
+  intro digits arguments entryState bodyState result typed shaped bound execution argumentValues
+    caller callerLocals callerTemps continuation temporary related casted
+  exact refines (BlockAllocation.entry memory.nextBlock digits) CertiLean.Runtime.Heap.empty arguments
     (emptySourceAt 0) entryState bodyState result
     typed shaped (fun _ _ lookup => (emptySourceAt_heap_ne lookup).elim) bound execution _
-    (BlockAllocation.entry memory.nextBlock) warmMemory
+    (BlockAllocation.entry memory.nextBlock digits) warmMemory
     argumentValues caller callerLocals callerTemps continuation temporary
     (allocationStateRelation_emptySourceAt warmNext.symm
       fun _ below => absurd below (Nat.not_lt_zero _))

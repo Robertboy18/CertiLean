@@ -20,17 +20,17 @@ import CertiLean.Contract.Rows.Nat.ArithCounted
   (`OtherHeaders`) are again an invariant of these calls: the steps that keep every existing
   block keep them (`OtherHeaders.keepsPreserveTarget`), and the fresh big number of a call has
   the big number tag in the header that the ghost reads (`OtherHeaders.allocate`,
-  `HeaderTagRelation.ofMpzHeader`). So `natCallsRefineAtWith` gives the refinement of these calls
+  `HeaderTagRelation.ofMpzHeader`). So `natCallsRefineAt` gives the refinement of these calls
   under the invariant with `OtherHeaders`, the premise of the run of the `lean_obj_tag` callee on
   a discriminant of any kind (`ObjectTagCalleeRuns.of_others`).
 * `CallInvariant.withPayloadHeaders`: beside every invariant of the calls of the table under the
   counts (`WithCounts`), the headers of the heap objects that a selection `select` picks
   (`PayloadHeaders`) are again an invariant of these calls when `select` picks no big number (the
-  strings and scalar arrays, `Payload.ScalarOf.not_mpz`): the steps that keep every existing block
-  keep them (`PayloadHeaders.preserveTarget`), and the fresh object of a call is a big number
-  (`PayloadHeaders.allocate`). So `natCallsRefineAtWith` gives the refinement of these calls under
-  the counts and the invariant with the headers of the strings and scalar arrays, the premise of
-  the release of a string or a scalar array on the counted route.
+  strings, scalar arrays, files and locks, `Payload.ScalarOf.not_mpz`): the steps that keep every
+  existing block keep them (`PayloadHeaders.preserveTarget`), and the fresh object of a call is a
+  big number (`PayloadHeaders.allocate`). So `natCallsRefineAt` gives the refinement of these calls
+  under the counts and the invariant with the headers of the strings, scalar arrays, files and
+  locks, the premise of the release of such an object on the counted route.
 * `PayloadHeaders.natArithKeeps`: the same headers have the laws of the counted Nat arithmetic
   (`NatArithRun.NatArithKeeps`), the tie premise of the calls of the modeled externs under the MPZ
   tie and the counts (`CalleeEntryReady.countedNatArithPrimitivesRefineAtAnd`): the steps that

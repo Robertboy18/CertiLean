@@ -23,7 +23,7 @@ in the source semantics that returns `boolVal (decide (pow3 5 = 243))`; the equa
 the `Step` proofs, the guard contributes structural well-formedness and fragment membership only,
 and nothing here is about the emitted C. `certificatePow3` is a `Model.Certificate`, with the pinned
 frame, primitives and ABI of `CertiLean.Source.Model`; the statement of `certificatePow3.topHalf`
-is an example in `CertiLeanTest.Source.Guard`.
+is an example in `CertiLeanTest.Source.HeapChanges`.
 -/
 
 open Lean Lean.Compiler.LCNF CertiLean CertiLean.Runtime

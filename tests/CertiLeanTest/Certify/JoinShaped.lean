@@ -37,6 +37,8 @@ pins one example of each side of the checks:
 
 namespace CertiLean.Tactic.JoinShapedTests
 
+open CertiLean.CompCert.V318.Concrete.Runtime (Contract.registry Contract.NatArith.family)
+
 /-- `k` for `none` and `7` for `some`, where `k` is `3` or `5` by two flags. -/
 def optJoin (o : @& Option Nat) (a b : Bool) : UInt8 :=
   let k : UInt8 := if a && b then 3 else 5
@@ -122,6 +124,7 @@ certilean_before_passes natJoin
 #guard_msgs (drop warning, all) in
 certilean natJoin
 example := (natJoin.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _
+    (asked := Contract.registry ++ Contract.NatArith.family.entries))
 
 end CertiLean.Tactic.JoinShapedTests

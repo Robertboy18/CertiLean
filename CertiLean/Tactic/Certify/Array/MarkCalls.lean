@@ -32,7 +32,7 @@ theorem within (op : ArrayMarkOp) : Step.Within op.Step (Linear.propagateMarkCal
 
 /-- The exact external declaration expected by the counted header. -/
 def callee (_ : ArrayMarkOp) : Clight.Fundef :=
-  RuntimeHeaderClight.externalFundef LP64ClightContext.context entry.spec
+  entry.fundef
 
 /-- The definition lookup checked for every emitted program. -/
 def Externals (program : CheckedProgram) : Prop :=

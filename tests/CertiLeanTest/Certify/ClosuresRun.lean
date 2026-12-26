@@ -52,6 +52,11 @@ def appendTwice (xs ys : List Nat) : List Nat := twice (List.append xs) ys
 #guard_msgs (drop warning, all) in
 certilean appendTwice
 
+-- The claims of `appendTwice` and of `twice`, the other function of its module.
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean_everywhere appendTwice
+
 /-- Checks what the statement of `claim` assumes about the runs of closures. -/
 def expect (claim : Name) (runs? : Option ClosureRuns) : MetaM Unit := do
   let found? ← closureRuns? (← getConstInfo claim).type
@@ -93,6 +98,8 @@ run_meta do
     expect (counted ++ `addersOf.certified ++ claim) none
     expect (`CertiLeanTest.Certify.ClosuresRun.appendTwice.certified ++ claim)
       (foreignClosures #[``List.appendTR])
+  -- The claim in every program that contains the C file has the hypothesis too.
+  expect ``appendTwice.certified.refines_in (foreignClosures #[``List.appendTR])
 
 /-- The row of a claim in the JSON report, and the line of the plain report. -/
 def printed (claim : Name) : MetaM String := do
@@ -130,8 +137,11 @@ run_meta do
   let known := closureRunForms.map (·.1) ++ closureRunClaims ++ certificates ++
     [``CountedStoppedCallRunWith, ``CountedStoppedCallRun]
   -- Without the parts that Lean generates for the inductive ones, such as `below`.
+  -- `CertifiedIn` says that a function may be one of a world. It has the claim `RefinesIn` of this
+  -- function, and the closed world proves the hypothesis of that claim.
   let others := users.filter fun (name, used) =>
     used.any known.contains && !known.contains name && !known.contains name.getPrefix &&
+      name != ``RouteFunction.CertifiedIn &&
       (env.find? name).any fun info => info.type.getForallBody.isProp
   unless others.isEmpty do throwError "other predicates on the runs of closures: {others.map (·.1)}"
 

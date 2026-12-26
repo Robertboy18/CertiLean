@@ -67,9 +67,6 @@ inductive BigTree where
   | apply (application next closure arguments : Expr) (size : Nat) (steps : Array ClosureStep)
       (tail : Expr)
 
-/-- The default `BigTree`: an `apply` node of default expressions, size `0` and no steps. -/
-instance : Inhabited BigTree := ⟨.apply default default default default 0 #[] default⟩
-
 /-- A body as a tree in front of `Nat.sub` lets whose results `BigTree`s hold (`natTree`): a
 `cases` block on a scalar discriminant (`scalarIf`), a release `dec x 1 c false o` (`o` no field
 count or one below `2 ^ 32`) or the `let` of a natural literal before a subtree, a `Nat.sub` let
@@ -89,9 +86,6 @@ inductive NatTree where
   | increment (objectId count check next : Expr) (rest : NatTree)
   | projection (declaration next objectId index : Expr) (rest : NatTree)
   | contractLet (declaration next : Expr) (function : Name) (rest : NatTree)
-
-/-- The default `NatTree`: a `leaf` of default expressions with no steps. -/
-instance : Inhabited NatTree := ⟨.leaf default #[] default⟩
 
 /-- The local of the impure `let` declaration `declaration`. -/
 def letFVarId (declaration : Expr) : Expr :=
@@ -193,7 +187,7 @@ partial def natTree (callees : List Name) (tagged : Array Name) (code : Expr) : 
       if name == some ``Nat.sub then
         if (← natApplication? next result).isNone then
           try return .natSub declaration next values (← bigTree callees tagged result next)
-          catch _ => pure ()
+          catch error => stepFails (.mkSimple "path after a big subtraction") error
       if let some name := name then
         if CallResultType.contractNames.contains (Source.canonical name) then
           let rest ← natTree callees tagged next

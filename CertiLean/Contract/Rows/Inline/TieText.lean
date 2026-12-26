@@ -19,8 +19,8 @@ the caller (`condition?`). A tie with any other condition, or with one of these 
 has no text, and `Row.addRow` rejects its row.
 
 The conditions fall in two groups, as for the claims of modules. The conditions on the memory of the
-caller are premises. The ties of the big numbers (`MpzTied`) and of the elements of scalar arrays
-(`ScalarArrayCall.Held`), which only say what the ghost and the payloads are, belong to the scope.
+caller are premises. The tie of the big numbers (`MpzTied`), which only says what the ghost is,
+belongs to the scope.
 -/
 
 namespace CertiLean.Tactic.Header.Inline
@@ -92,6 +92,21 @@ def predicateText? (e : Expr) : Option String := do
   let arguments ← e.getAppArgs.toList.mapM fun a => shortName <$> a.constName?
   return " ".intercalate (shortName name :: arguments)
 
+/-- The premise of a claim whose tie is `ByteArrayCall.PayloadTie held`: the objects `what` of the
+caller are at their blocks. The relation of the two states does not give this. -/
+def payloadPremise (held what : String) : String :=
+  s!"PayloadTie {held} caller ({what} is at its block)"
+
+/-- The premise of a claim that reads the scalar arrays of the kind named `kind`
+(`ScalarArrayCall.Held`). -/
+def scalarPremise? (kind : Name) : Option String :=
+  match kind with
+  | ``Source.Model.ScalarKind.byte =>
+    some (payloadPremise "(ScalarArrayCall.Held .byte)" "every byte array")
+  | ``Source.Model.ScalarKind.float =>
+    some (payloadPremise "(ScalarArrayCall.Held .float)" "every FloatArray")
+  | _ => none
+
 /-- What a report says of the tie of a claim: the premises on the memory of the caller, and the ties
 that belong to the scope. `none` for a tie with a condition that has no text. -/
 def tieText? (env : Environment) (tie : Expr) : Option (Array String × Array String) := do
@@ -113,7 +128,7 @@ def tieText? (env : Environment) (tie : Expr) : Option (Array String × Array St
     | (``Certify.ThunkCall.ThunkTie, []) => premises := premises.push "ThunkCall.ThunkTie caller"
     | (``Certify.ByteArrayCall.PayloadTie, [held]) =>
       guard (held.isAppOfArity ``Certify.ScalarArrayCall.Held 1)
-      scope := scope.push s!"the scalar array tie ({← predicateText? held.appArg!})"
+      premises := premises.push (← scalarPremise? (← held.appArg!.constName?))
     | (``CompCert.V318.Concrete.Runtime.ObjectsTie, [good]) =>
       premises := premises.push s!"ObjectsTie ({← predicateText? good}) caller"
     | _ => none

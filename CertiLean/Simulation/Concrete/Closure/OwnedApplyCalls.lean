@@ -14,9 +14,9 @@ premises on the calls of `call`, for every call relation:
 
 * `MatchedApplyClosure.keepsReady`: calls that keep worklists ready (`CallsKeepReady`) meet
   `ApplicationsKeepReady`. An exclusive application moves the fixed arguments of the erased
-  closure into the worklist (`MatchedApplyClosure.keepsReady_exclusive`); a shared one increments
+  closure into the worklist (`MatchedApplyClosure.keepsReadyOn_exclusive`); a shared one increments
   them, which the closure reaches, saturating counts included (`ArgumentsReady.increments`),
-  releases the closure and runs the call (`MatchedApplyClosure.keepsReady_shared`). Both hold
+  releases the closure and runs the call (`MatchedApplyClosure.keepsReadyOn_shared`). Both hold
   beside further values that meet a predicate `kept` that the increments and the releases keep
   (`CallsKeepReadyOn`, `MatchedApplyClosure.keepsReadyOn`); at big numbers (`State.BigAt`, kept by
   `Increments.keepsBigBelow` and `SynchronousRelease.keepsBigAt`) this is `ApplicationsKeepReadyBig`
@@ -548,21 +548,6 @@ theorem MatchedApplyClosure.keepsReadyOn_shared
     (fun value member => releases release value
       (increments steps argumentsReady.2.1 value (bigs value member))) releasedReady
 
-/-- A shared application of calls that keep worklists ready keeps its values ready
-(`keepsReadyOn_shared` with no further values). -/
-theorem MatchedApplyClosure.keepsReady_shared
-    {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
-      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
-    (calls : CallsKeepReady call)
-    {closure : CertiLean.Runtime.Value} {values : List CertiLean.Runtime.Value}
-    {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
-    (applied : CertiLean.Runtime.sharedApplyClosure call closure values state finalState result)
-    (frame : List CertiLean.Runtime.Value)
-    (ready : CertiLean.Runtime.ArgumentsReady (closure :: values ++ frame) state true) :
-    CertiLean.Runtime.ArgumentsReady (result :: frame) finalState true :=
-  keepsReadyOn_shared calls.on (fun _ _ _ _ _ _ none => none) (fun _ _ _ _ _ _ none => none)
-    applied values [] frame (by rw [List.append_nil]) (fun _ member => nomatch member) ready
-
 /-- **The matched applications of calls that keep worklists ready beside values that meet `kept`
 keep owned locals ready beside them.** Every call relation whose calls keep worklists ready beside
 values that meet `kept` (`CallsKeepReadyOn`), where the increments and the releases keep `kept`,
@@ -731,13 +716,6 @@ theorem TaggedWordCalls.keepsReady
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     (tagged : TaggedWordCalls call) : CallsKeepReady call :=
   tagged.releasing.keepsReady
-
-/-- Tagged-word calls keep every count. -/
-theorem TaggedWordCalls.keepsCounts
-    {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
-      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
-    (tagged : TaggedWordCalls call) : CallsKeepCounts call :=
-  tagged.releasing.keepsCounts
 
 /-- Tagged-word calls keep worklists ready beside any further values: they keep the state and
 return a tagged word. -/

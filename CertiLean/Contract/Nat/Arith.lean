@@ -59,10 +59,9 @@ These statements are at the level of the C meaning of each `lean.h` function (it
 calls), not of a Clight execution of its body; the Clight executions of the small paths of
 `lean_nat_add` and `lean_nat_sub` are `computes_natAdd_small` and `computes_natSub_small` of
 `Tactic.Header`. The premises of `inline_returns` hold at the extension of every runtime by the
-contracts at `ofExtent` (`Family.includes_ofExtent`, `Family.ofExtent_admits`). The contract
-route calls the contracts of the slow paths of `lean_nat_add` and `lean_nat_sub` and of
-`lean_big_usize_to_nat` (`EndToEnd.NatArithCallRefines` and `EndToEnd.HeaderNatArithCallRefines`);
-no route calls those of the other operations yet.
+contracts at `ofExtent` (`Family.includes_ofExtent`, `Family.ofExtent_admits`). The call proofs in
+`Contract.Rows.Nat` use the slow-path contracts for arithmetic, division, remainder,
+bit operations and right shift.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -173,14 +172,14 @@ word it returns when it calls no runtime function, with `n1 = lean_unbox(a1)` an
 
 * `lean_nat_add` (lean.h:1731-1736): `lean_usize_to_nat(n1 + n2)`, the tagged sum when it is at
   most `LEAN_MAX_SMALL_NAT` (lean.h:1708-1713), else a call of `lean_big_usize_to_nat`;
-* `lean_nat_sub` (:1665-1676): `n1 < n2 ? lean_box(0) : lean_box(n1 - n2)`;
-* `lean_nat_mul` (:1678-1692): `a1` when `n1 == 0`, else with `r = n1 * n2` the tagged `r` when
+* `lean_nat_sub` (:1738-1749): `n1 < n2 ? lean_box(0) : lean_box(n1 - n2)`;
+* `lean_nat_mul` (:1751-1765): `a1` when `n1 == 0`, else with `r = n1 * n2` the tagged `r` when
   `r <= LEAN_MAX_SMALL_NAT && r / n1 == n2`, else a call of `lean_nat_overflow_mul(n1, n2)`;
-* `lean_nat_div` (:1694-1705): `n2 == 0 ? lean_box(0) : lean_box(n1 / n2)`;
-* `lean_nat_mod` (:1721-1732): `n2 == 0 ? lean_box(n1) : lean_box(n1 % n2)`;
-* `lean_nat_land`, `lean_nat_lor` (:1780-1794): the words `a1 & a2`, `a1 | a2`;
-* `lean_nat_lxor` (:1796-1802): `lean_box(n1 ^ n2)`;
-* `lean_nat_shiftr` (:1813-1822): `lean_box(n2 < 64 ? n1 >> n2 : 0)`.
+* `lean_nat_div` (:1767-1778): `n2 == 0 ? lean_box(0) : lean_box(n1 / n2)`;
+* `lean_nat_mod` (:1794-1805): `n2 == 0 ? lean_box(n1) : lean_box(n1 % n2)`;
+* `lean_nat_land`, `lean_nat_lor` (:1853-1867): the words `a1 & a2`, `a1 | a2`;
+* `lean_nat_lxor` (:1869-1875): `lean_box(n1 ^ n2)`;
+* `lean_nat_shiftr` (:1910-1919): `lean_box(n2 < 64 ? n1 >> n2 : 0)`.
 -/
 def fastPath (op : NatArith) (x y : UInt64) : Option UInt64 :=
   let n1 := x >>> 1

@@ -1,3 +1,4 @@
+import csv
 import io
 import json
 import tempfile
@@ -18,7 +19,32 @@ class CensusTest(unittest.TestCase):
         self.assertEqual((row.status, row.labels), ("assumed", ("A.callee",)))
         row = census.report_row("M", {"name": "g", "status": "certified", "assumptions": ["A.callee"],
                                       "premises": ["CountsReady entry"]})
-        self.assertEqual((row.status, row.labels), ("premise", ("CountsReady entry",)))
+        self.assertEqual((row.status, row.labels), ("premise", ("CountsReady entry", "A.callee")))
+
+    def test_initializers(self):
+        """A claim that assumes runs of initializers is not done, and its row says so beside any other condition."""
+        cases = [({}, "initializers", (census.RUNS,)),
+                 ({"assumptions": ["A.callee"]}, "initializers", (census.RUNS, "A.callee")),
+                 ({"premises": ["CountsReady entry"]}, "premise", ("CountsReady entry", census.RUNS))]
+        rows = [census.report_row("M", {"name": f"f{n}", "status": "certified", "initializersRun": ["f._closed_1"], **more})
+                for n, (more, _, _) in enumerate(cases)]
+        self.assertEqual([(row.status, row.labels) for row in rows], [(status, labels) for _, status, labels in cases])
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()) as printed:
+            table = Path(temp) / "out.tsv"
+            census.summarize(rows, table)
+            with table.open(encoding="utf-8", newline="") as stream:
+                written = [(row["status"], row["labels"]) for row in csv.DictReader(stream, dialect="excel-tab")]
+        self.assertEqual(written, [(status, " + ".join(labels)) for _, status, labels in cases])
+        self.assertIn(f"initializers {census.RUNS} listed 2 sole label 1", printed.getvalue())
+
+    def test_assumption_of_another_claim(self):
+        listed = {"role": "reached", "theorem": "f.certified.refines_assumed", "premises": [], "assumptions": ["A.callee"]}
+        named = {"theorem": "f.certified.cell_1.refines", "assumptions": ["A.cell"]}
+        entry = {"name": "f", "status": "certified", "listedClaims": [listed], "otherAssumptions": [named]}
+        row = census.report_row("M", entry)
+        self.assertEqual((row.status, row.labels), ("done", ()))
+        self.assertEqual(census.stated_assumptions(entry), {"A.callee", "A.cell"})
+        self.assertEqual(census.stated_assumptions({"assumptions": ["A.callee"]}), {"A.callee"})
 
     def test_report(self):
         call = {"body": "f", "class": "otherModuleCall", "node": "let x := A.«has space» a"}

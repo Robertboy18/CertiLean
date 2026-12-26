@@ -271,7 +271,7 @@ def certify? (hooks : Module.Hooks) (context : RunCheck.Context) : TermElabM (Op
           | throwError "tagged call: unexpected statement {lookupType}"
         v := mkApp v
           (mkApp2 (mkConst ``Closing.Input.function_mem) member.input (← mkEqRefl lookupRight))
-        v := mkApp v (← Calls.memProof declarationType declarations (position + 1))
+        v := mkApp v (← Module.memOf declarationsE (position + 1))
         v := mkApp v (← mkDecideProof (← premiseType v))
         let unstoredE ← appNamed ``StaticValues.unstored_of_names
           [(`statics, staticsE), (`cells, cellsE), (`P, declarationsE)] []
@@ -327,7 +327,7 @@ def certify? (hooks : Module.Hooks) (context : RunCheck.Context) : TermElabM (Op
                     #[(calleeRunName, calleeRunHeartbeats), (runName, runHeartbeats),
                       (context.refinesName, refinesHeartbeats)] })
     fun error => do
-      trace[Meta.debug] "tagged call: {error.toMessageData}"
+      stepFails ((certileanNamespace (← getEnv) context.f).str "tagged call route") error
       return none
 
 end CertiLean.Tactic.Certify.TaggedCall

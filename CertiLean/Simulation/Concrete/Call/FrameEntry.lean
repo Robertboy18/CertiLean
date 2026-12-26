@@ -14,16 +14,16 @@ import CertiLean.Simulation.Concrete.HeapImage
 `Global.ProgramLocalFrameBaseline program runtime locals memory` holds when `memory` preserves the
 initialized memory of the complete program and every block of `locals` is fresh with respect to
 it. Steps that read generated globals, such as the decimal string of `lean_cstr_to_nat`, use it.
-This module carries it across the two ends of a call, for every program and runtime:
+This module gives it at the entry of a call and keeps the memory baseline after the return, for every
+program and runtime:
 
 * `ProgramMemoryBaseline.localFrameOfEntry`: at the entry of a callee. The concrete
   `function_entry1` preserves every block of the caller's memory and allocates the callee's locals
   at or beyond its frontier (`functionEntry1_frame`), so the callee's locals are fresh with respect
   to the initialized memory below the caller's memory.
-* `ProgramLocalFrameBaseline.preserveReserved`: after the call returns. A memory that preserves
-  the blocks valid in the initialized memory, as the `reserved` blocks of a framed callee
-  (`State.PreservesReservedBlocks`), keeps the caller's frame; `ProgramMemoryBaseline.preserveReserved`
-  is the same for the memory baseline alone.
+* `ProgramMemoryBaseline.preserveReserved`: after the call returns. A memory that preserves the
+  blocks valid in the initialized memory, as the `reserved` blocks of a framed callee
+  (`State.PreservesReservedBlocks`), keeps the memory baseline.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Global
@@ -82,25 +82,5 @@ def ProgramMemoryBaseline.preserveReserved
     agrees := fun block valid =>
       (baseline.preservation.agrees block valid).trans (preserved.agrees block valid)
   }
-
-/--
-A memory change that preserves the blocks valid in the initialized complete-program memory keeps
-the complete-program frame of the same locals.
--/
-def ProgramLocalFrameBaseline.preserveReserved
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {locals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {earlier later : Memory.State}
-    (baseline : ProgramLocalFrameBaseline program runtime locals earlier)
-    (preserved :
-      earlier.PreservesReservedBlocks
-        (fun block => baseline.initialMemory.validBlock block) later) :
-    ProgramLocalFrameBaseline program runtime locals later where
-  initialMemory := baseline.initialMemory
-  initialized := baseline.initialized
-  preservation := (baseline.toProgramMemoryBaseline.preserveReserved preserved).preservation
-  localFresh := baseline.localFresh
 
 end CertiLean.CompCert.V318.Concrete.Global

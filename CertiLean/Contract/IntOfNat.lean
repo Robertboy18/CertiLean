@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Contract.Of.Nat
+import CertiLean.Contract.MallocGhost
 import CertiLean.Simulation.Contract.BigSizeToInt
 import CertiLean.Runtime.Header.NatToInt
 
@@ -426,9 +427,9 @@ theorem tagged_callReturn (slice : Slice program ids)
         (.inl ⟨testValue, rfl, rfl, argumentRead⟩) rfl freeLocals⟩
   · rw [decide_eq_false small] at testValue
     have large : 2 ^ 31 ≤ n := Nat.not_lt.mp small
-    obtain ⟨result, returnMemory, rule⟩ := admits large storedMemory storedPreservation
-    have call := contracts.call
-      (.entry (entry := bigSizeToIntEntry) bigSizeToIntEntry_mem_layerRegistry rfl rfl rule)
+    obtain ⟨_, _, rule⟩ := admits large storedMemory storedPreservation
+    obtain ⟨result, returnMemory, rule, call⟩ :=
+      contracts.outcome bigSizeToIntEntry_mem_layerRegistry rule
     obtain ⟨w, argumentsEq, -, -, rfl, transition, reading, -, count, writable⟩ := rule
     simp only [List.cons.injEq, Value.long.injEq, and_true] at argumentsEq
     subst argumentsEq
@@ -628,6 +629,33 @@ theorem clightCallRunAt
         allocated, typed⟩
     · omega
 
+/-- After a frame-preserving step the entry blocks are still valid. Route satisfiability
+therefore supplies the large result of the unsigned conversion for any route ghost. -/
+theorem admits_route {ghost : MpzGhost} {entry : BlockAllocation} [route : ghost.Route entry]
+    {projectionIds : ProjectionHeaderClight.Identifiers} {state : CertiLean.Runtime.State}
+    {n : Nat} (large : 2 ^ 31 ≤ n) (small : n < Source.Model.bound)
+    {reserved : Block → Prop} {allocation : BlockAllocation} {memory laterMemory : Memory.State}
+    (relation : AllocationStateRelation projectionIds reserved allocation state memory)
+    (tied : MpzTied ghost entry allocation state memory)
+    (preserved : memory.PreservesExistingBlocks laterMemory) :
+    ∃ bigResult bigMemory,
+      BigSizeToInt ghost [.long (UInt64.ofNat n)] laterMemory
+        bigResult bigMemory := by
+  have boundEq : Source.Model.bound = 2 ^ 63 := rfl
+  have word : (UInt64.ofNat n).toNat = n := by
+    rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
+  have valid : ∀ ⦃address : SourceAddress⦄, address < entry.sourceNext →
+      laterMemory.validBlock (entry.embedding address) := by
+    intro address below
+    rw [← tied.1.toBlock_eq below]
+    refine preserved.validBlock ?_
+    unfold Memory.State.validBlock
+    rw [relation.targetNext_eq]
+    exact allocation.embedding.maps_below (Nat.lt_of_lt_of_le below tied.1.sourceBound)
+  obtain ⟨result, finalMemory, allocated⟩ :=
+    (route.satisfiable valid).allocates ((UInt64.ofNat n).toNat : Int)
+  exact ⟨result, finalMemory, _, rfl, by rw [word]; exact large, by rw [word]; omega, allocated⟩
+
 /--
 The premise `admits` of `clightCallRunAt` at the memory-reading invariant
 `MpzTied (MpzGhost.withWord entry entryHeap) entry`: from a memory related to the source state
@@ -645,17 +673,56 @@ theorem admits_mpzTied {entry : BlockAllocation} {entryHeap : CertiLean.Runtime.
     (preserved : memory.PreservesExistingBlocks laterMemory) :
     ∃ bigResult bigMemory,
       BigSizeToInt (MpzGhost.withWord entry entryHeap) [.long (UInt64.ofNat n)] laterMemory
-        bigResult bigMemory := by
-  have boundEq : Source.Model.bound = 2 ^ 63 := rfl
-  have word : (UInt64.ofNat n).toNat = n := by
-    rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
-  refine (Contract.withWord_admits entry entryHeap).2 _ (fun address below => ?_)
-    (by rw [word]; exact large) (by rw [word]; omega)
-  rw [← tied.1.toBlock_eq below]
-  refine preserved.validBlock ?_
-  unfold Memory.State.validBlock
-  rw [relation.targetNext_eq]
-  exact allocation.embedding.maps_below (Nat.lt_of_lt_of_le below tied.1.sourceBound)
+        bigResult bigMemory :=
+  admits_route large small relation tied preserved
+
+/-- The conversion preserves the memory tie for every framed route with allocation,
+including a headed table of digits. The fresh block reads the converted integer. -/
+theorem clightCallRunAt_route (slice : Slice program ids)
+    (isScalar : IsScalarRuntimeLayer.Includes runtime) {entry : BlockAllocation}
+    {ghost : MpzGhost} [route : ghost.Route entry]
+    (contracts : ContractLayer.IncludesOf layerRegistry runtime ghost)
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {resultTyped : CertiLean.Runtime.Value → Prop} {va result : CertiLean.Runtime.Value}
+    {state finalState : CertiLean.Runtime.State}
+    (step : Source.Model.Prim ``Int.ofNat [va] state finalState result)
+    (typed : resultTyped result) :
+    ClightCallRunAt (MpzTied ghost entry) program runtime
+      projectionIds (clight1NatToIntFunction NatComparison.objectPointer ids) resultTyped [va]
+      state finalState result := by
+  have framed := route.framed
+  have embeddedValid : ∀ ⦃reserved : Block → Prop⦄ ⦃allocation : BlockAllocation⦄
+      ⦃memory : Memory.State⦄,
+      AllocationStateRelation projectionIds reserved allocation state memory →
+        ∀ ⦃address : SourceAddress⦄, address < allocation.sourceNext →
+          memory.validBlock (allocation.embedding address) := by
+    intro _ allocation _ relation _ below
+    unfold Memory.State.validBlock
+    rw [relation.targetNext_eq]
+    exact allocation.embedding.maps_below below
+  refine clightCallRunAt slice isScalar contracts framed
+    (by
+      intro _ large small _ _ _ _ _ relation tied preserved
+      exact admits_route large small relation tied preserved)
+    (MpzTied.of_preservesExistingBlocks framed) ?_ step typed
+  · intro n _ _ allocates _ allocation laterAllocation _ _ relation tied extension laterNext
+      preserved reading _ _
+    subst allocates
+    refine ⟨tied.1.trans extension,
+      MpzGhost.Ties.of_mpzGrown tied.2 (fun _ _ found => relation.heapAddressBelow found)
+        relation.sourceNext_eq extension (MpzGrown.allocate _ _) (fun _ below => ?_)
+        (fun address object value above laterBelow found payload => ?_)⟩
+    · exact framed.agrees (preserved.agrees _ (embeddedValid relation below))
+    · have fresh : address = state.next := by
+        rw [relation.sourceNext_eq]
+        rw [laterNext] at laterBelow
+        exact Nat.le_antisymm (Nat.le_of_lt_succ laterBelow) above
+      subst fresh
+      rw [CertiLean.Runtime.State.allocate_lookup] at found
+      cases found
+      cases payload
+      rw [← relation.sourceNext_eq] at reading
+      exact reading
 
 /--
 **The non-vacuity of `clightCallRunAt`: its premises hold at the ghost of the route.** At the
@@ -680,40 +747,8 @@ theorem clightCallRunAt_mpzTied (slice : Slice program ids)
     (typed : resultTyped result) :
     ClightCallRunAt (MpzTied (MpzGhost.withWord entry entryHeap) entry) program runtime
       projectionIds (clight1NatToIntFunction NatComparison.objectPointer ids) resultTyped [va]
-      state finalState result := by
-  have framed := MpzGhost.withWord_framed entry entryHeap
-  have embeddedValid : ∀ ⦃reserved : Block → Prop⦄ ⦃allocation : BlockAllocation⦄
-      ⦃memory : Memory.State⦄,
-      AllocationStateRelation projectionIds reserved allocation state memory →
-        ∀ ⦃address : SourceAddress⦄, address < allocation.sourceNext →
-          memory.validBlock (allocation.embedding address) := by
-    intro _ allocation _ relation _ below
-    unfold Memory.State.validBlock
-    rw [relation.targetNext_eq]
-    exact allocation.embedding.maps_below below
-  refine clightCallRunAt slice isScalar contracts framed
-    (by
-      intro _ large small _ _ _ _ _ relation tied preserved
-      exact admits_mpzTied large small relation tied preserved)
-    (MpzTied.of_preservesExistingBlocks framed) ?_ step typed
-  · intro n _ _ allocates _ allocation laterAllocation _ _ relation tied extension laterNext
-      preserved reading _ _
-    subst allocates
-    refine ⟨tied.1.trans extension,
-      MpzGhost.Ties.of_mpzGrown tied.2 (fun _ _ found => relation.heapAddressBelow found)
-        relation.sourceNext_eq extension (MpzGrown.allocate _ _) (fun _ below => ?_)
-        (fun address object value above laterBelow found payload => ?_)⟩
-    · exact framed.agrees (preserved.agrees _ (embeddedValid relation below))
-    · have fresh : address = state.next := by
-        rw [relation.sourceNext_eq]
-        rw [laterNext] at laterBelow
-        exact Nat.le_antisymm (Nat.le_of_lt_succ laterBelow) above
-      subst fresh
-      rw [CertiLean.Runtime.State.allocate_lookup] at found
-      cases found
-      cases payload
-      rw [← relation.sourceNext_eq] at reading
-      exact reading
+      state finalState result :=
+  clightCallRunAt_route slice isScalar contracts step typed
 
 /-- The Clight function of `Int.ofNat` over the identifiers `ids`: every name whose canonical name
 (`Source.canonical`) is `Int.ofNat` maps to the Clight1 `lean_nat_to_int`, and no other name maps

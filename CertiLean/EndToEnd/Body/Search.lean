@@ -510,6 +510,7 @@ def bodyReady (goal : MVarId) (profile : Syntax) (module? : Option Syntax) :
   let readyOf := type.appFn!
   let rows ← try
       pure ((← kernelWhnf (← mkAppM ``BodyProfile.rowResults #[profile])).isAppOf ``Option.some)
+    -- No record: certify does not run this tactic.
     catch _ => pure false
   let moduleNames ← if rows then
       (← listElements P).mapM fun d => do
@@ -522,6 +523,7 @@ def bodyReady (goal : MVarId) (profile : Syntax) (module? : Option Syntax) :
   try
     proveWith goal readyOf context code witness holes
   catch _ =>
+    -- No record: certify does not run this tactic, and the second search gives the error.
     let context := { context with checkNodes := true }
     let (witness, holes) ← (search context code).run #[]
     proveWith goal readyOf context code witness holes

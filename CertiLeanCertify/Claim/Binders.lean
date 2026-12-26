@@ -40,11 +40,13 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 
 /-- The types with a value whatever their parameters are, so that a variable of one hides no
 hypothesis: the data of the source and target models that a claim holds for all of, with the program and the local
-names of the C function in a claim about a header function, the sets of calls, and the types of Lean that hold the
-arguments of a function. An encoding of any type is one: `Encoding.tagged` past
+names of the C function in a claim about a header function, the sets of calls, the relations between foreign calls and
+their answers (a claim holds for each of them, and `answersScope` says which runs that covers), and the types of Lean that
+hold the arguments of a function. An encoding of any type is one: `Encoding.tagged` past
 the small numbers, which no Clight value holds, encodes every type. -/
 def variableTypes : List Name := [
-  ``CheckedProgram, ``Clight.Ident, ``Interface, ``MpzGhost, ``SourceCalls, ``CertiLean.CompCert.V318.Concrete.Value,
+  ``CheckedProgram, ``Clight.Ident, ``Interface, ``MpzGhost, ``SourceCalls, ``CertiLean.Source.Model.ForeignAnswers,
+  ``CertiLean.CompCert.V318.Concrete.Value,
   ``CertiLean.CompCert.V318.Concrete.Memory.State, ``CertiLean.GlobalInfo, ``CertiLean.Runtime.State,
   ``CertiLean.Runtime.Value, ``SourceValue, ``CertiLean.Runtime.Address, ``SourceAddress,
   ``CertiLean.Source.Claim.Encoding,
@@ -56,6 +58,16 @@ tagged word: a `Nat` below `2 ^ 63`, or a small `Int`. Both hold of zero. -/
 def isArgumentRange (range : Expr) : Bool :=
   range.isConstOf ``CertiLean.Source.Model.IntSmall ||
     range == CertiLean.Tactic.Certify.LeanScalar.smallNatPredicate
+
+/-- Whether a variable of the type `type` passes a number that has a tagged word: a subtype at a range of
+`isArgumentRange`, or a pair with such a component. A claim about every value of this type says nothing of a call with a
+big number there. -/
+partial def isTaggedNumber (type : Expr) : Bool :=
+  let type := type.consumeMData
+  match type.getAppFn.constName?, type.getAppArgs with
+  | some ``Prod, components => components.any isTaggedNumber
+  | some ``Subtype, #[_, range] => isArgumentRange range
+  | _, _ => false
 
 /-- Whether every type of the form `type` has a value, so that a variable of it asks nothing of a caller: one of
 `variableTypes`, a sort, a state or value of the source model, a function type into such a type (a relation
@@ -218,6 +230,12 @@ def Contracts (ghost : MpzGhost) (runtime : Interface) : Prop := ContractLayer.I
 /-- The runtime has the contract of `lean_is_scalar`. -/
 def ScalarTest (runtime : Interface) : Prop := IsScalarRuntimeLayer.Includes runtime
 
+/-- The base runtime of a claim of the counted route has what the claim asks for. There is one for every list of contracts
+(`EndToEnd.RouteRuntime.least`), and the scope of the claim names them (`CountedRuntime.plainScope`). -/
+def Base (program : CheckedProgram) (externs : CertiLean.Source.Model.Externs) (asked : List Contract.Entry)
+    (base : MpzGhost → Interface) : Prop :=
+  CertiLean.EndToEnd.RouteRuntime program base externs asked
+
 /-- Two local names of the C function are different, as C asks of the names of its parameters and variables. -/
 def Distinct (first second : Clight.Ident) : Prop := first ≠ second
 
@@ -288,6 +306,7 @@ def rangeForms : List (Template × RangeKind) := [
   (template% Range.Table, .table), (template% Range.Cells, .table),
   (template% Range.Code, .data), (template% Range.Symbols, .data), (template% Range.NoScalarTest, .data),
   (template% Range.Contracts, .contracts), (template% Range.ScalarTest, .contracts),
+  (template% Range.Base, .contracts),
   (template% Range.Distinct, .names)]
 
 /-- The variable that the hypothesis `domain` of a claim gives a range (`rangeForms`), a de Bruijn index at

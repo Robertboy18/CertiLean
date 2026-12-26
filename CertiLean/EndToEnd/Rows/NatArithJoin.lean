@@ -126,10 +126,7 @@ theorem CalleeEntryReady.joinNatArithStepsRefines_linked (ready : input.CalleeEn
       have contracts : ContractLayer.IncludesOf Contract.NatArith.family.entries
           (headerNatArithRuntime input.program entry entryHeap)
           (MpzGhost.withWord entry entryHeap) :=
-        ⟨fun call => by
-          cases call with
-          | entry member external_eq trace_eq rule =>
-              exact Or.inl (Or.inr (.entry member external_eq trace_eq rule))⟩
+        (ContractLayer.includesOf_union _ _ _).lift _
       closedCallsRefineAt_contractCellFunctionsOr
         ((ready.countedPrimitivesRefineAt links linked lifted sliced
           (projectionIds := Program.GeneratedMainInlineHeader.identifiers.projection)

@@ -44,6 +44,8 @@ for every such body that also calls Nat arithmetic of `lean.h`,
 -/
 namespace CertiLean.Tactic.JoinContractReadsTests
 
+open CertiLean.CompCert.V318.Concrete.Runtime (Contract.registry Contract.NatArith.family)
+
 /-- A configuration with one scalar field and two object fields. -/
 structure Cfg where
   flag : Bool
@@ -84,7 +86,8 @@ certilean_before_passes bumpIf
 #guard_msgs (drop warning, all) in
 certilean bumpIf
 example := (bumpIf.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _
+    (asked := Contract.registry ++ Contract.NatArith.family.entries))
 
 /-- A time stamp: seconds and nanoseconds, a scalar field. -/
 structure Stamp where
@@ -171,6 +174,7 @@ certilean_before_passes stampBump
 set_option maxRecDepth 100000 in
 certilean stampBump
 example := (stampBump.certified.refines : ∀ value _typed,
-  CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _
+    (asked := Contract.registry ++ Contract.NatArith.family.entries))
 
 end CertiLean.Tactic.JoinContractReadsTests

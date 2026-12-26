@@ -90,14 +90,37 @@ def contractComparisons :
     List (CompCert.V318.Concrete.Runtime.Contract.NatComparison × NatCompareClight.Comparison) :=
   List.zip CompCert.V318.Concrete.Runtime.Contract.NatComparison.all NatCompareClight.comparisons
 
+/-- The proof of `Kept (identifier, definition)`: the definition is none that another file of a
+program may replace. The kernel checks that it is neither a declaration nor the initializer of a
+module (`Clight.GlobDef.isKept`); a declared function has its C name in `contractSymbols`, at the
+position that the proof gives. -/
+def keptProof (identifier : Clight.Ident) (definition : Clight.GlobDef) : MetaM Expr := do
+  let entry := mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``Clight.Ident) (mkConst ``Clight.GlobDef)
+    (quote identifier) (quote definition)
+  if definition.isKept then
+    let final ← mkEq (mkApp (mkConst ``Clight.GlobDef.isKept) (quote definition))
+      (mkConst ``Bool.true)
+    return mkApp3 (mkConst ``Or.inl) final (mkApp (mkConst ``IsRuntime) entry)
+      (← mkEqRefl (mkConst ``Bool.true))
+  let .function (.external (.external symbol signature) arguments result convention) := definition
+    | throwError "the lowered file only declares a constant of another file"
+  let some position := contractSymbols.idxOf? symbol
+    | throwError "`{symbol}` is not a runtime function of `{.ofConstName ``contractSymbols}`"
+  let found ← mkEqRefl (mkApp2 (mkConst ``Option.some [0]) (mkConst ``String) (toExpr symbol))
+  let listed := mkAppN (mkConst ``List.mem_of_getElem? [0])
+    #[mkConst ``String, mkConst ``contractSymbols, mkNatLit position, toExpr symbol, found]
+  return mkAppN (mkConst ``Kept.contract) #[quote identifier, toExpr symbol, quote signature,
+    quote arguments, quote result, quote convention, listed]
+
 /-- The proof of `(identifier, definition) ∈ input.program.input.definitions` for a definition of
-the lowered file of `input` (`Closing.Input.lowered_mem`; the kernel checks the lookup). -/
+the lowered file of `input` that no other file of a program replaces (`Closing.Input.lowered_mem`
+with `keptProof`; the kernel checks the lookup). -/
 def loweredMember (input : Expr) (identifier : Clight.Ident) (definition : Clight.GlobDef) :
     MetaM Expr := do
   let found ← mkEqRefl (mkApp2 (mkConst ``Option.some [0]) (mkConst ``Clight.GlobDef)
     (quote definition))
   return mkAppN (mkConst ``Closing.Input.lowered_mem)
-    #[input, quote identifier, quote definition, found]
+    #[input, quote identifier, quote definition, found, ← keptProof identifier definition]
 
 /-- A checked membership in the LP64 header, retaining only definitions
 absent from the lowered unit when the input uses a filtered header. -/

@@ -420,13 +420,6 @@ theorem insert (kinds : ConstructorClosureHeap heap)
   · simp only [CertiLean.Runtime.Heap.insert, same, ↓reduceIte] at candidateLookup
     exact kinds candidate candidateObject candidateLookup
 
-/-- Changing the count of a heap object keeps the property: the payload and the tag are
-unchanged. -/
-theorem insert_withReferences {references : CertiLean.Runtime.RefCount}
-    (kinds : ConstructorClosureHeap heap) (lookup : heap address = some object) :
-    ConstructorClosureHeap (heap.insert address (object.withReferences references)) :=
-  kinds.insert (kinds address object lookup)
-
 /-- Erasing a heap object keeps the property. -/
 theorem erase (kinds : ConstructorClosureHeap heap) (address : SourceAddress) :
     ConstructorClosureHeap (heap.erase address) := by

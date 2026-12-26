@@ -169,7 +169,7 @@ theorem initFn_computes {runtime : Interface} :
     (fun _ => by header_exec [initFn]) (fun _ => by header_exec [initFn]) (.next ?_)))))
   refine .sequence (.sequence (.sequence (.next (.call (callee := pickFn)
     ⟨coldChar.certified.input.programCertificate.definitionNamesNodup,
-      coldChar.certified.input.lowered_function_mem pickFn_defined, by decide⟩
+      coldChar.certified.input.lowered_function_mem pickFn_defined (by decide), by decide⟩
     (fun _ => by header_exec [initFn, pickFn, evalArgs?, setVariable]) pickFn_computes
     (.next ?_)))))
   exact .assign (by simp [initFn]) rfl (fun _ => by header_exec [initFn])
@@ -288,7 +288,7 @@ run_meta do
 open Lean Meta Elab Term in
 run_elab do
   let rejected := `OnceInit.rejectedCold
-  let outcome ← Tactic.Certify.Once.tryCold do
+  let outcome ← Tactic.Certify.Once.tryCold rejected do
     return some (← Tactic.Certify.addTheorem rejected (mkConst ``False) (mkConst ``True.intro)
       "Rejected by the kernel.")
   let some error := outcome.failure?
@@ -302,7 +302,7 @@ run_elab do
   let reason := Tactic.Certify.Once.premise refines names none error
   unless reason.endsWith s!"; the attempt at the cold claim refines_cold failed: {error}" do
     throwError "the reason of the once route does not report the failure: {reason}"
-  let skipped ← Tactic.Certify.Once.tryCold (pure none)
+  let skipped ← Tactic.Certify.Once.tryCold rejected (pure none)
   unless skipped matches .notApplicable do
     throwError "an attempt that states no claim is not reported as not applicable"
   let unfailed := Tactic.Certify.Once.premise refines names none skipped.failure?

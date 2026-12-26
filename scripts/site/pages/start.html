@@ -25,12 +25,11 @@ certilean addOne
 <div class="code"><pre><code>lake test
 lake env lean audit/Axioms.lean</code></pre></div>
 <p>For assembly, follow the separate instructions for <a href="{{blob:Asm/README.md}}">CompCert4Lean</a> or <a href="{{blob:MetaAsm/README.md}}">Meta’s Lean CompCert</a>. The <a href="assembly.html">assembly guide</a> explains which evidence each route takes.</p>
+<p>Lean checks the generated proofs. Our audit permits <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>. The <a href="{{blob:docs/TRUST.md}}">trust inventory</a> lists the modeling assumptions and the extra trust required for native execution.</p>
 <h2>Contribute a proof</h2>
 <p>If you find a function we can’t handle, I’d love to see a small example in a GitHub issue. If you’d like to work on a proof, pick an open problem on the <a href="roadmap.html">roadmap</a> or find a blocker shared by several functions in the <a href="progress.html">census</a>. <a href="{{blob:CONTRIBUTING.md}}">CONTRIBUTING.md</a> and <a href="{{blob:AGENTS.md}}">AGENTS.md</a> describe how to check a change.</p>
-<h2>How coding agents helped</h2>
-<p>I used coding agents extensively. Lean checks the generated proofs. Our audit permits <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>. The <a href="{{blob:docs/TRUST.md}}">trust inventory</a> lists the modeling assumptions and the extra trust required for native execution.</p>
-<h2>License</h2>
-<p>The library and the assembly package are Apache-2.0, copyright Robert Joseph George. The twelve files under <code>CertiLean/CompCert/V318</code> that transcribe CompCert's dual-licensed definitions are LGPL-3.0-or-later. Two files of the package adapt CompCert4Lean code under CompCert's INRIA Non-Commercial License Agreement, so they are under that agreement too: <code>Asm/CertiLeanAsm/ClightAsm.lean</code> (a proof of <code>Driver/Compiler.lean</code>) and <code>Asm/CertiLeanAsm/Entry/Switch.lean</code> (the switch compilation of <code>Prototype/RuntimeHelpers.lean</code>), for educational, research or evaluation use only.</p>
+<details><summary>License and dependencies</summary>
+<p>The library and the assembly package are Apache-2.0, copyright Robert Joseph George. The thirteen files under <code>CertiLean/CompCert/V318</code> that transcribe CompCert's dual-licensed definitions are LGPL-3.0-or-later. Two files of the package adapt CompCert4Lean code under CompCert's INRIA Non-Commercial License Agreement, so they are under that agreement too: <code>Asm/CertiLeanAsm/ClightAsm.lean</code> (a proof of <code>Driver/Compiler.lean</code>) and <code>Asm/CertiLeanAsm/Entry/Switch.lean</code> (the switch compilation of <code>Prototype/RuntimeHelpers.lean</code>), for educational, research or evaluation use only.</p>
 <p>Building the assembly package needs CompCert4Lean, whose LICENSE puts its authors' own work under MIT and keeps CompCert's non-commercial terms for its compiler passes, so that build is also for educational, research or evaluation use only. <a href="{{blob:NOTICE}}">NOTICE</a> lists the files under each license and credits CompCert, CompCert4Lean and Lean.</p>
 <p>The site's fonts are Noto Sans and Source Code Pro, both under the SIL Open Font License (<a href="assets/fonts/LICENSE-OFL-NotoSans.txt">assets/fonts</a>).</p>
-
+</details>

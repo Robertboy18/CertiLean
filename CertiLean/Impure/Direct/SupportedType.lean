@@ -4,8 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Base.Utf8Of
-import Lean.Elab.Tactic.Location
+module
+public import CertiLean.Base.Utf8Of
+public import Lean.Elab.Tactic.Location
+public meta import Lean.Elab.Tactic.ElabTerm
+public meta import Lean.Elab.Tactic.Location
+public import Lean.Compiler.LCNF.Basic
+
+@[expose] public section
 
 /-!
 # The supported impure types and their names by UTF-8 bytes

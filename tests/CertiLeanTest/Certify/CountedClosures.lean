@@ -57,7 +57,7 @@ certilean addersOf
 
 example := (addersOf.certified.refines : HeaderRouteBuiltModuleCallRefines
   { drops := true, closures := true, tags := true, scalars := false, arrays := false }
-  _ _ _ _ _ _ _ _ _ _ _)
+  _ _ _ _ _ _ _ _ _ _ _ (asked := []))
 
 /-- `addersOf` at every reached memory and every code map with the pointers of its program: no
 premise on the arguments. -/
@@ -68,7 +68,7 @@ example (codes : Name → Concrete.Value)
       CountedStaticReachedRunsAt codes addersOf.certified.program runtime projectionIds model view
         (fun _ => warm) addersOf.certified.function addersOf.certified.declaration
         addersOf.certified.code :=
-  ⟨_, _, _, _, _, addersOf.certified.refines_reached codes named⟩
+  ⟨_, _, _, _, _, addersOf.certified.refines_reached _ (.least _ _ _) codes named⟩
 
 /-- The program has such a code map. -/
 example : ∃ codes, CodePointers addersOf.certified.program
@@ -89,7 +89,8 @@ it has three parameters. -/
 example : ∃ globals : CertiLean.GlobalInfo, globals.functionArity ``List.appendTR = some 3 ∧
     ∃ need program context members pointers cells value P,
       HeaderRouteBuiltModuleCallRefines need program context members pointers cells value globals P
-        appendsOf.certified.function appendsOf.certified.declaration appendsOf.certified.code := by
+        appendsOf.certified.function appendsOf.certified.declaration appendsOf.certified.code
+        (asked := []) := by
   refine ⟨_, ?_, _, _, _, _, _, _, _, _, appendsOf.certified.refines⟩
   decide +kernel
 
@@ -136,7 +137,7 @@ certilean applyAll
 /-- No function of a closure is certified in this module. -/
 example := (applyAll.certified.refines : HeaderRouteClosuresModuleCallRefines
   { drops := true, closures := true, tags := true, scalars := false, arrays := false }
-  _ _ _ _ _ _ _ [] _ _ _ _)
+  _ _ _ _ _ _ _ [] _ _ _ _ (asked := []))
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
@@ -145,7 +146,8 @@ certilean addTwice
 /-- The function of the closure is certified in this module. -/
 example := (addTwice.certified.refines : HeaderRouteClosuresModuleCallRefines
   { drops := true, closures := true, tags := false, scalars := false, arrays := false }
-  _ _ _ _ _ _ _ [`CertiLeanTest.Certify.CountedClosures.addTwice._lam_0._boxed] _ _ _ _)
+  _ _ _ _ _ _ _ [`CertiLeanTest.Certify.CountedClosures.addTwice._lam_0._boxed] _ _ _ _
+    (asked := Contract.registry ++ Contract.NatArith.family.entries))
 
 /-- The premise holds when no closure of another function is applied, so the claim covers every run
 that applies the closures of the module only, at every nesting depth. -/
@@ -157,7 +159,8 @@ example (codes : Name → Concrete.Value)
       CountedStaticReachedRunsAt codes addTwice.certified.program runtime projectionIds model view
         (fun _ => warm) addTwice.certified.function addTwice.certified.declaration
         addTwice.certified.code :=
-  ⟨_, _, _, _, _, addTwice.certified.refines_reached codes named _ depth fun below _ => .none below⟩
+  ⟨_, _, _, _, _, addTwice.certified.refines_reached _ (.least _ _ _) codes named _ depth
+    fun below _ => .none below⟩
 
 /-- The premise at one relation for all depths gives the claim too: it holds at each depth. -/
 example (codes : Name → Concrete.Value)
@@ -166,14 +169,14 @@ example (codes : Name → Concrete.Value)
     {call : SourceCalls}
     (foreign : RouteForeignClosures
       { drops := true, closures := true, tags := true, scalars := false, arrays := false }
-      (routeBase applyAll.certified.program) applyAll.certified.program
+      (headerRouteBaseAt [] .none applyAll.certified.program) applyAll.certified.program
       Concrete.Program.GeneratedMainInlineHeader.identifiers.projection codes [] call)
     (depth : Nat) :
     ∃ runtime projectionIds model view warm,
       CountedStaticReachedRunsAt codes applyAll.certified.program runtime projectionIds model view
         (fun _ => warm) applyAll.certified.function applyAll.certified.declaration
         applyAll.certified.code :=
-  ⟨_, _, _, _, _, applyAll.certified.refines_reached codes named (fun _ => call) depth
+  ⟨_, _, _, _, _, applyAll.certified.refines_reached _ (.least _ _ _) codes named (fun _ => call) depth
     fun below _ => foreign.at below⟩
 
 -- The body of `member` applies no closure, the linked `List.elem` does. The route alone, with

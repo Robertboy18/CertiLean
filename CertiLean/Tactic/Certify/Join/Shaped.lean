@@ -24,8 +24,8 @@ of the generated-main inline header.
 * `candidate?`: a body of the evaluation under `Config.lp64` that declares a join point, has the
   parameters of the callee route and has claims;
 * `readyE`: the readiness `Closing.Input.JoinShapedReady` at the shape context, from the kernel's
-  evaluation of `Closing.Input.joinShapedCheck` on the input with the evaluation's identifiers
-  computed from character lists (`Closing.Input.of_joinShapedCheck_of_evaluation_eq`);
+  check of `Closing.Input.joinShapedCheck` at an equal evaluation
+  (`Closing.Input.of_joinShapedCheck_of_evaluation_eq`);
 * `claim`: the claim of the route and its proof from that readiness.
 -/
 

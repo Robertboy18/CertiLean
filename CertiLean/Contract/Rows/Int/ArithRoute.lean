@@ -305,10 +305,7 @@ def extend (base : Concrete.Runtime.Interface) (ghost : MpzGhost) :
 /-- The extended runtime includes the contracts of `Contract.IntArith.family` at the ghost. -/
 theorem includesOf_extend (base : Concrete.Runtime.Interface) (ghost : MpzGhost) :
     ContractLayer.IncludesOf Contract.IntArith.family.entries (extend base ghost) ghost :=
-  ⟨fun call => by
-    cases call with
-    | entry member external_eq trace_eq rule =>
-        exact Or.inr (.entry member external_eq trace_eq rule)⟩
+  ContractLayer.includesOf_union _ _ _
 
 /-- The Clight1 functions of the kinds `selected` at the LP64 identifiers
 (`NatArithRun.selectedMap`): a name whose canonical name is the extern of the source operation of
@@ -316,6 +313,26 @@ a kind of `selected` maps to the Clight1 body of the first such kind
 (`functions (intOp kind) (lp64Function kind)`), and no other name maps to a function. -/
 def selectedFunctions : List Kind → Lean.Name → Option Clight.Function :=
   NatArithRun.selectedMap fun kind => functions (intOp kind) (lp64Function kind)
+
+/-- Use the allocation and frame laws of the supplied route for every selected
+integer operation. -/
+theorem selectedAtRoute {entry : BlockAllocation} {ghost : MpzGhost} [route : ghost.Route entry]
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {P : List (Lean.Compiler.LCNF.Decl .impure)}
+    (isScalar : IsScalarRuntimeLayer.Includes runtime)
+    (layer : ContractLayer.Includes runtime ghost)
+    (contracts :
+      ContractLayer.IncludesOf Contract.IntArith.family.entries runtime
+        ghost) :
+    ∀ {selected : List Kind},
+      (∀ kind ∈ selected, Slice program kind) →
+      (∀ d ∈ P, ∀ kind ∈ selected, Source.canonical d.name ≠ (intOp kind).name) →
+      CallsRefineAt (MpzTied ghost entry) program runtime
+        projectionIds P (selectedFunctions selected) Source.Model.prim :=
+  fun sliced undeclared => NatArithRun.callsRefineAt_selectedMap fun kind selected =>
+    callsRefineAt_prim_of (clightCallRunAt_route (retained?_intOp kind (sliced kind selected).builds)
+      ((sliced kind selected).returnsEval isScalar layer contracts route.framed))
+      fun d member => undeclared d member kind selected
 
 /--
 **The calls of a selection refine on the contract route.** For every list `selected` of kinds, in
@@ -341,10 +358,6 @@ theorem callsRefineAt_selected {entry : BlockAllocation} {entryHeap : CertiLean.
       (∀ d ∈ P, ∀ kind ∈ selected, Source.canonical d.name ≠ (intOp kind).name) →
       CallsRefineAt (MpzTied (MpzGhost.withWord entry entryHeap) entry) program runtime
         projectionIds P (selectedFunctions selected) Source.Model.prim :=
-  fun sliced undeclared => NatArithRun.callsRefineAt_selectedMap fun kind selected =>
-    callsRefineAt_prim (retained?_intOp kind (sliced kind selected).builds)
-      ((sliced kind selected).returnsEval isScalar layer contracts
-        (MpzGhost.withWord_framed entry entryHeap))
-      fun d member => undeclared d member kind selected
+  selectedAtRoute isScalar layer contracts
 
 end CertiLean.Tactic.Header.IntArithRun

@@ -109,6 +109,29 @@ inductive ReachedFrom
       (agrees : ∀ block, ¬ reserved block → memory.AgreesAt storedMemory block) :
       ReachedFrom initial code reserved allocation state storedMemory
 
+/-- When every start stays a start at the table of digits `digits`, so does every memory reached
+from there: the steps keep the table of their start. -/
+theorem ReachedFrom.withDigits
+    {initial : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {code : Name → Value} {reserved : Block → Prop} {allocation : BlockAllocation}
+    {state : CertiLean.Runtime.State} {memory : Memory.State}
+    (reached : ReachedFrom initial code reserved allocation state memory) {digits : DigitTable}
+    (starts : ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+      {memory : Memory.State}, initial allocation state memory →
+        initial (allocation.withDigits digits) state memory) :
+    ReachedFrom initial code reserved (allocation.withDigits digits) state memory := by
+  induction reached with
+  | start started => exact .start (starts started)
+  | place _ arityFit numFixedFit codePointer lengths related objects allocated set reached =>
+      have step := ReachedFrom.place reached arityFit numFixedFit codePointer lengths related
+        objects allocated set
+      exact step
+  | construct _ readiness arity lengths related objects allocated reached =>
+      have step := ReachedFrom.construct reached readiness arity lengths related objects allocated
+      exact step
+  | setScalar _ step reached => exact .setScalar reached (step.withDigits digits)
+  | store _ frontier agrees reached => exact .store reached frontier agrees
+
 /-- The initial world with statics of `program` at the initial memory: `GroundValueInitialWorld` at
 some declarations, pointers and strings, with the source state of its objects, where every block of
 `reserved` is a pointer block of its statics or a valid block of the memory that no object of the
@@ -126,6 +149,14 @@ def StaticStart (program : CheckedProgram) (reserved : Block → Prop) (allocati
           memory.validBlock block ∧
             ∀ source, source < allocation.sourceNext → allocation.embedding source ≠ block) ∧
       state = GroundStatics.initialSourceOf allocation.sourceNext objects
+
+/-- An initial world with statics is one at every table of digits. -/
+theorem StaticStart.withDigits {program : CheckedProgram} {reserved : Block → Prop}
+    {allocation : BlockAllocation} {state : CertiLean.Runtime.State} {memory : Memory.State}
+    (start : StaticStart program reserved allocation state memory) (digits : DigitTable) :
+    StaticStart program reserved (allocation.withDigits digits) state memory := by
+  obtain ⟨_, _, _, _, _, initialized, world, inside, same⟩ := start
+  exact ⟨_, _, _, _, _, initialized, world.withDigits digits, inside, same⟩
 
 /--
 `ClosureStaticReached program code reserved allocation state memory`: the world, the source state

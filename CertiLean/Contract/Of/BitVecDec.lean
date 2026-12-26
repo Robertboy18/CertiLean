@@ -10,8 +10,8 @@ import CertiLean.Simulation.Concrete.Data.DecExternal
 /-!
 # The object path of the Clight1 `lean_dec` through the external `lean_dec_ref`
 
-The internal `lean_dec` (`DataRuntimeHeaderClight.decFunction`) that the ofBitVec unit defines
-(`OfNatClight.ofBitVecUnit`) calls
+The internal `lean_dec` (`DataRuntimeHeaderClight.decFunction`) of the unit
+`OfNatClight.ofBitVecUnit` calls
 `lean_dec_ref` when `lean_is_scalar` fails, and the LP64 header declares `lean_dec_ref` external.
 This module runs that object path, with the external `lean_dec_ref` answered by its contract,
 `DecRefRuntimeLayer.OwnedDecrement` (instances `OwnedDecrement.ofShared` for a count above 1 and

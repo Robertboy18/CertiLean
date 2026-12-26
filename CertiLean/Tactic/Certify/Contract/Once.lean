@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Once
 import CertiLean.Tactic.Rows.Contract
+import CertiLean.Contract.Rows.ArithDigits
 
 /-!
 # The contract route at once reads, in `certilean`
@@ -60,6 +61,30 @@ def readsCell (reads : List Once.Read) : Code .impure → Bool
     | _ => false
   | _ => false
 
+/-- Projection identifiers used by the arithmetic body and both of its claims. -/
+def arithmeticIds (header : Bool) (program : Expr) : MetaM Expr := do
+  if header then return (← ContractHeader.claimBaseArgs true true program)[1]!
+  return mkConst ``dispatcherIds
+
+/-- Abstract the runtime and its data layers before validation. The same proof
+then serves every implementation of the arithmetic contracts and their model. -/
+private def withProfile {α : Type} (uniform header : Bool) (input program globals : Expr)
+    (fallback : Expr → Expr → MetaM (Expr × Expr))
+    (k : Array Expr → Expr → Expr → MetaM α) : MetaM α := do
+  unless uniform do
+    return ← withLocalDeclD `entry (mkConst ``BlockAllocation) fun entry =>
+      withLocalDeclD `entryHeap (mkConst ``CertiLean.Runtime.Heap) fun heap => do
+        let (runtime, profile) ← fallback entry heap
+        k #[entry, heap] runtime profile
+  let ids ← arithmeticIds header program
+  withLocalDeclD `runtime (mkConst ``CompCert.V318.Concrete.Runtime.Interface) fun runtime =>
+    withLocalDeclD `data (mkApp3 (mkConst ``DataRuntimeIncludes) runtime program ids) fun data => do
+      let profile ← if header then
+          mkAppM ``BodyProfile.headerContractOver #[input, ← mkEqRefl (mkConst ``Bool.true), globals, data]
+        else
+          Module.profileAtInput input (← mkAppM ``BodyProfile.contractOver #[program, globals, data])
+      k #[runtime, data] runtime profile
+
 /--
 The body `codeE` certified under the profile of the contract route
 (`ContractHeader.runtimeProfileOf` at `header`, moved to the filtered header at a `filtered` input)
@@ -82,7 +107,8 @@ the runtime and the profile at `entry` and `entryHeap` are `runtimeProfile entry
 place of those of `ContractHeader.runtimeProfileOf`, and the search checks each node
 (`checkNodes := true`), which the `arrayCall` nodes of a profile with the callees of the `Array`
 table need. It returns
-the type and the proof, over `entry` and `entryHeap`, and the short form of the witness, or the
+the type and proof over `entry` and `entryHeap`, or over each runtime with the data layers for plain arithmetic,
+and the short form of the witness, or the
 text of the error.
 -/
 def bodyReady (header : Bool) (inputE programE globalsE entryReadyE calleeBodyE declarations
@@ -108,13 +134,10 @@ def bodyReady (header : Bool) (inputE programE globalsE entryReadyE calleeBodyE 
         mkApp3 (mkConst ``CompCert.V318.Concrete.Runtime.BodyModule.ofTargets) programE
           functionsE targetsE
     let onceNames := (reads.map (·.name)).toArray
-    withLocalDeclD `entry (mkConst ``CompCert.V318.Concrete.Runtime.BlockAllocation) fun entry =>
-    withLocalDeclD `entryHeap (mkConst ``CertiLean.Runtime.Heap) fun entryHeap => do
-      let (runtimeE, profileE) ← match runtimeProfile? with
-        | some runtimeProfile => runtimeProfile entry entryHeap
-        | none =>
-          ContractHeader.runtimeProfileOf header inputE programE globalsE entry entryHeap natArith
-            intArith natAbs
+    let uniform := (natArith || intArith) && !counted && !natAbs && cells?.isNone && runtimeProfile?.isNone
+    let fallback := runtimeProfile?.getD fun entry heap =>
+      ContractHeader.runtimeProfileOf header inputE programE globalsE entry heap natArith intArith natAbs
+    withProfile uniform header inputE programE globalsE fallback fun args runtimeE profileE => do
       let calleeE := mkAppN (mkConst ``Closing.Input.CalleeEntryReady.callee)
         #[inputE, entryReadyE, calleeBodyE, programE, runtimeE,
           ← Module.sameInputE inputE programE]
@@ -154,8 +177,8 @@ def bodyReady (header : Bool) (inputE programE globalsE entryReadyE calleeBodyE 
         #[← mkExpectedTypeHint
           (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)) validEq]
       let value ← instantiateMVars goal
-      return .ok (← mkForallFVars #[entry, entryHeap] type,
-        ← mkLambdaFVars #[entry, entryHeap] value, toString (Body.witnessFormat witness))
+      return .ok (← mkForallFVars args type,
+        ← mkLambdaFVars args value, toString (Body.witnessFormat witness))
   catch error => return .error (← error.toMessageData.toString)
 
 /-- The documentation of the theorem `f.certified.body_ready` of the contract route at the once cells

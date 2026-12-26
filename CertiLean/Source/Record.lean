@@ -4,8 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean
-import CertiLean.Quote.LCNF
+module
+public import Lean
+public import CertiLean.Quote.LCNF
+public meta import Lean
+public meta import CertiLean.Quote.LCNF
+
+@[expose] public meta section
 
 /-!
 # Recording compiled code as kernel constants

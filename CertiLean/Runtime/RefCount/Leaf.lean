@@ -1,9 +1,12 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Runtime.RefCount.Encoding
-import CertiLean.Runtime.RefCount.KeptFields
-import CertiLean.Runtime.RefCount.LastReference
+module
+public import CertiLean.Runtime.RefCount.Encoding
+public import CertiLean.Runtime.RefCount.KeptFields
+public import CertiLean.Runtime.RefCount.LastReference
+
+@[expose] public section
 
 /-!
 # Releasing one object without children

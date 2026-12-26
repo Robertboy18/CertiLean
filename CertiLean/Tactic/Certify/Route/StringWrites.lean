@@ -25,10 +25,11 @@ theorem Fresh.writtenString {block : Block} {text : String} {cap : Nat}
     (held : StringBlock memory block text cap) :
     Fresh need code strings ghost allocation (stringObject text cap) memory block where
   released := fun _ =>
-    .inr (.inr ⟨1, rfl, .inr (.inr (.inr (.inl ⟨rfl, .string, .inl ⟨rfl, _, _, _, _, rfl⟩⟩)))⟩)
+    .of_cascades (.inr (.inr (.inr (.inl ⟨rfl, .string, .inl ⟨rfl, _, _, _, _, rfl⟩⟩))))
   scalarHeaders := by
-    rintro _ _ (⟨rfl, -⟩ | ⟨-, _, _, _, _, same⟩) -
+    rintro _ _ (⟨rfl, -⟩ | ⟨-, _, _, _, _, same⟩ | ⟨-, _, _, same, _⟩) -
     · exact held.header
+    · cases same
     · cases same
   stringCaps := fun _ _ _ _ _ _ payload => by cases payload; exact held.cap
   stringAreas := fun _ _ _ _ _ _ _ payload => by

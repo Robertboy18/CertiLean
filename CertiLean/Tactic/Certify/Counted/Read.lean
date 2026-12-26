@@ -98,7 +98,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
         bodyReady := ns ++ `body_ready }]
   -- A forwarding initializer may need the inline header for its literal. All the helpers
   -- must refer to that same checked program, including its header.
-  let inline ← Once.inputInline members[0]!.input
+  let inline ← Module.inputInline members[0]!.input
   let mut routes : Array Name := #[route]
   for j in context.members.tail do
     let (member, route, heartbeats) ← Module.addMemberReady hooks context inline true j
@@ -235,7 +235,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
         let some (entryReadyE, bodyE, bodyReadyE) := bodies[index]?
           | throwError "counted read: no body theorem of the member {member.name}"
         let calleeProof := mkAppN (mkConst ``Closing.Input.CalleeEntryReady.exists_tablesCallee)
-          #[member.input, entryReadyE, bodyE, membersE, ← WarmModule.memE inputType inputs index,
+          #[member.input, entryReadyE, bodyE, membersE, ← Module.memOf membersE index,
             declarationsE, primitivesE, functionsE, mkConst ``Bool.true, Module.lookupOf member,
             staticsE, cellsE,
             ← WarmModule.boolCheck
@@ -245,7 +245,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
             unmapped, bodyReadyE, value]
         elements := elements ++ [(member.input, calleeProof)]
       let calleesProof ← Module.forallMem inputType p elements
-      let notExtern ← mkDecideProof notExternType
+      let notExtern ← Module.notExterns notExternType (inputs.zip (bodies.toList.map (·.1)))
       let nodup ← mkDecideProof nodupType
       let tail ← mkListLit inputType inputs.tail
       let mem := mkApp3 (mkConst ``List.mem_cons_self [0]) inputType first.input tail
@@ -301,7 +301,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
             closure objects of `{staticsName}` in the initial source heap, for every decoding \
             of the stored code symbols (`Closing.WarmModuleCountedInitialRuns`).")
         fun e => do
-          trace[CertiLean.kernel] "no initial closure claim of {context.f}: {e.toMessageData}"
+          claimFails initialName e
           pure none
       if let some heartbeats := initial then
         costs := costs.push (initialName, heartbeats)
@@ -327,7 +327,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
             "The checked static image supplies the closure pointers and counts from the initial \
               memory through caller placements of closures and constructor objects."
         if let some cost ← attemptOr (some <$> attempt) (fun e => do
-            trace[CertiLean.kernel] "no placed closure claim of {context.f}: {e.toMessageData}"
+            claimFails later e
             return none) then
           costs := costs.push (later, cost)
   return costs
@@ -336,7 +336,8 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
 when the warm module route throws, from the environment before it. -/
 def certifyWarm (hooks : Module.Hooks) (context : Module.Context) (recording : Recording) :
     TermElabM (Array (Name × Nat)) := do
-  attemptOr (limits := false) (WarmModule.certify hooks context recording)
-    fun _ => certify hooks context recording
+  attemptOr (limits := false) (WarmModule.certify hooks context recording) fun error => do
+    stepFails ((certileanNamespace (← getEnv) context.f).str "warm module route") error
+    certify hooks context recording
 
 end CertiLean.Tactic.Certify.CountedRead

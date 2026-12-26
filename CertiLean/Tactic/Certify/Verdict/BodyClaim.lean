@@ -29,6 +29,32 @@ open Lean.Compiler.LCNF
 open CertiLean.EndToEnd
 open CertiLean.Tactic
 
+/-- Apply the same checked body at the headed digit table of each caller.
+The entry, contract layer and final tie all use this particular table. -/
+private def arithmeticDigits (header nat : Bool) (ns : Name)
+    (program function declaration code : Expr) (args selection : Array Expr) (line : Expr) :
+    MetaM KernelCost := do
+  let (claim, proof) := if nat then
+      (if header then ``HeaderNatArithDigits else ``NatArithDigits,
+        ``Closing.Input.CalleeEntryReady.natArithCallAtRoute)
+    else
+      (if header then ``HeaderIntArithDigits else ``IntArithDigits,
+        ``Closing.Input.CalleeEntryReady.intArithCallAtRoute)
+  let type := mkApp4 (mkConst claim) program function declaration code
+  let value ← forallBoundedTelescope type (some 5) fun xs _ => do
+    let #[entry, runtime, data, layer, calls] := xs | throwError "expected an arithmetic claim"
+    let scalar ← mkAppM ``CompCert.V318.Concrete.Runtime.DataRuntimeIncludes.isScalar #[data]
+    let ids ← ContractOnce.arithmeticIds header program
+    let general := mkAppN (mkConst proof) (args ++ #[runtime, ids, scalar] ++ selection)
+    let digits := mkApp (mkConst ``CompCert.V318.Concrete.Runtime.BlockAllocation.digits) entry
+    let ghost := mkApp (mkConst ``CompCert.V318.Concrete.Runtime.DigitTable.ghost) digits
+    let route := mkApp (mkConst ``CompCert.V318.Concrete.Runtime.MpzGhost.digitsRoute) entry
+    let ready := mkApp2 (mkConst (ns ++ `body_at_runtime)) runtime data
+    let excluded := mkApp (mkConst ``List.nil [0]) (mkConst ``Lean.Name)
+    mkLambdaFVars xs (mkAppN general #[entry, ghost, route, layer, calls, ready, excluded, line])
+  addTheorem (ns ++ `refines_digits) type value
+    "The Clight function refines the source body at the caller's digit table for any runtime meeting the arithmetic contracts."
+
 /-- Keep the startup theorem and also certify calls after allocation of the caller's
 objects. For a result that already describes the static values, recover the simpler
 placement proof from the same checked body and table. -/
@@ -55,7 +81,7 @@ private def groundCaller? (stated : Stated) (ready : BodyReady) (staticsE : Expr
         program's world and the memory keeps the initialized blocks. Fresh blocks can hold \
         arbitrary caller objects. The original startup claim is `{refinesName}`."
     return some (name, kernel)) fun error => do
-      trace[CertiLean.kernel] "no caller claim for {ns}: {error.toMessageData}"
+      claimFails (ns ++ `refines_caller) error
       return none
 
 /-- The claim `f.certified.refines` over the body certificate `ready`, with the reason for no `total` that its
@@ -175,6 +201,13 @@ def bodyClaim (stated : Stated) (ready : BodyReady) (progress : Progress) : Deci
       kernelHeartbeats := kernelHeartbeats.push ("refines", kernel.heartbeats)
       push (← StepCost.since mark "refines" [refinesName] kernel)
       mark ← Mark.now
+      if (← getEnv).contains (ns ++ `body_at_runtime) then
+        let digits ← inPhase "I (instantiation)" (arithmeticDigits contractHeader contractNatArith ns
+          programE functionE paramsE codeE #[inputE, entryReadyE, calleeBodyE, linksE, linkedE']
+          selectionArgs lineE)
+        kernelHeartbeats := kernelHeartbeats.push ("refines_digits", digits.heartbeats)
+        push (← StepCost.since mark "refines_digits" [ns ++ `refines_digits] digits)
+        mark ← Mark.now
       -- At once reads: the claim from the initial memory with the cells (`ContractCells.add`).
       if let some (_, reads) := contractCells? then
         for (name, heartbeats) in ← ContractCells.add hooks (moduleContext [index]) reads inputE do

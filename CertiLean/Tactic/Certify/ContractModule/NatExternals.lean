@@ -30,6 +30,13 @@ def hasExtern (evaluation : Evaluation) (symbol : String) : Bool :=
   evaluation.lowered.definitions.any fun entry =>
     entry.1 == id && match entry.2 with | .function _ => true | _ => false
 
+/-- The proof of `∀ x ∈ elements, motive x` from the proof of each element, of the type `type`. -/
+def forallMem (type motive : Expr) (elements proofs : Array Expr) : Expr :=
+  (elements.zip proofs).foldr (init := (mkApp (mkConst ``List.nil [0]) type,
+      mkApp2 (mkConst ``Body.forall_mem_nil_of) type motive)) (fun (element, head) (tail, proof) =>
+    (mkApp3 (mkConst ``List.cons [0]) type element tail,
+      mkAppN (mkConst ``Body.forall_mem_cons_of) #[type, motive, element, tail, head, proof])) |>.2
+
 /-- Check every operation of a runtime table. The C names in `symbols` are in
 `all` order, including for operations with arguments. After choosing a disjunct
 using the evaluated unit, prove its equation by reflexivity and use `mem_all`
@@ -43,9 +50,7 @@ def tableExternals (externals tableName : Name) (programE : Expr) (evaluation : 
   unless ops.size == symbols.length do
     throwError "unexpected number of operations of {tableName}"
   let motive := Expr.lam `op opType body .default
-  let mut tail := mkApp (mkConst ``List.nil [0]) opType
-  let mut proof := mkApp2 (mkConst ``Body.forall_mem_nil_of) opType motive
-  for op in ops.reverse, symbol in symbols.reverse do
+  let proofs ← (ops.zip symbols.toArray).mapM fun (op, symbol) => do
     let statement := body.instantiate1 op
     let_expr Or isNone isSome := statement
       | throwError "the case of {op} is no disjunction{indentExpr statement}"
@@ -53,15 +58,11 @@ def tableExternals (externals tableName : Name) (programE : Expr) (evaluation : 
       | throwError "the case of {op} is no equation{indentExpr isNone}"
     let_expr Eq _ _ someE := isSome
       | throwError "the case of {op} is no equation{indentExpr isSome}"
-    let branch ← if hasExtern evaluation symbol then
-        pure (mkApp3 (mkConst ``Or.inr) isNone isSome
-          (← mkExpectedTypeHint (← mkEqRefl someE) isSome))
-      else
-        pure (mkApp3 (mkConst ``Or.inl) isNone isSome
-          (← mkExpectedTypeHint (← mkEqRefl noneE) isNone))
-    proof := mkAppN (mkConst ``Body.forall_mem_cons_of)
-      #[opType, motive, op, tail, branch, proof]
-    tail := mkApp3 (mkConst ``List.cons [0]) opType op tail
+    if hasExtern evaluation symbol then
+      return mkApp3 (mkConst ``Or.inr) isNone isSome
+        (← mkExpectedTypeHint (← mkEqRefl someE) isSome)
+    return mkApp3 (mkConst ``Or.inl) isNone isSome (← mkExpectedTypeHint (← mkEqRefl noneE) isNone)
+  let proof := forallMem opType motive ops proofs
   let member := mkApp (mkConst (tableName ++ `mem_all)) (.bvar 0)
   return .lam `op opType (mkApp2 proof (.bvar 0) member) .default
 

@@ -34,10 +34,6 @@ reserved blocks other than its own slot and cell and the slots and cells of `inn
   (`LocatedRecursiveWith.onceColdReadLet_of_cold` with the cold call above), from a root frame at
   which both the table of the read and `inner` are cold or warm, with the continuation at a root
   frame `kept` apart from the slot and the cell of the read and from the cells of `inner`.
-* `Closing.Input.ScalarColdRead.locatedWith`: a chain of such reads at the head of a body
-  (`ScalarColdRead.located` at depth `depth + 1`), the initializer of each read reading its own
-  cells `inner read`, all these cells distinct (`ScalarColdRead.ApartWith`), with the
-  continuation at the blocks that the reads keep (`ScalarColdRead.keptBlocksWith`).
 
 `OnceInitRunsWith.callReturn`, `LocatedRecursiveWith.onceInitRunsReadLet` and
 `ScalarColdRead.locatedRunsWith` are the same steps from `OnceInitRunsWith`, the initializer
@@ -785,9 +781,10 @@ theorem keptBlocksWith_of_outsideCells
                 (List.mem_flatMap.mpr ⟨second, List.mem_cons_of_mem _ secondMember, laterMember⟩))⟩
 
 /--
-**A chain of scalar once reads whose initializers run from cold or warm cells.** The statement
-of `locatedWith` with the initializer of each read meeting `OnceInitRunsWith` at no final fact in
-place of `OnceInitReadsRefines`. Each read is `LocatedRecursiveWith.onceInitRunsReadLet`.
+**A chain of scalar once reads whose initializers run from cold or warm cells.**
+`ScalarColdRead.located` at the runtime of depth `depth + 1` (`onceColdDispatcherAt`), where the
+initializer of each read meets `OnceInitRunsWith` at no final fact and reads once cells of its own,
+distinct from those of the chain. Each read is `LocatedRecursiveWith.onceInitRunsReadLet`.
 -/
 theorem locatedRunsWith {depth : Nat}
     {statics : OnceStatics} {cells : Name → Option SourceValue}
@@ -863,7 +860,8 @@ theorem locatedRunsWith {depth : Nat}
       let initTarget :=
         (Laws.globalEnvironment input.program (onceColdDispatcherAt input.program depth)
           rootMemory).resolveFunctionMemberWithoutLocals namesNodup
-          (input.lowered_function_mem read.initDefined)
+          (input.lowered_function_mem read.initDefined
+            (Program.isModuleInitializer_of_parameters_eq_nil (initReads read head).1))
       have widen : ∀ later ∈ reads.map entry ++ reads.flatMap inner,
           later ∈ (read :: reads).map entry ++ (read :: reads).flatMap inner := by
         intro later member
@@ -913,7 +911,7 @@ theorem locatedRunsWith {depth : Nat}
         facts.valueShape (valueTyped read head) read.surfaceEmission read.slotLowering
         facts.readName facts.notCurrent required callMode referenceMode parameters rfl rfl
         slotResolution cellResolution initResolution (loweredFunction ▸ facts.notLocal)
-        namesNodup (input.lowered_function_mem read.onceDefined)
+        namesNodup (input.lowered_function_mem read.onceDefined rfl)
         (lp64OnceIds_separated read.kind.onceName read.kind.onceColdName)
         (lp64OnceIds_stateOffset read.kind.onceName read.kind.onceColdName input.inlineClosure)
         ((valueTyped read head).mem_scalarColdPaths read.surfaceEmission) named coldMember
@@ -942,68 +940,6 @@ theorem locatedRunsWith {depth : Nat}
           (fun other member => ownApart other (List.mem_cons_of_mem _ member))
           apartRest restRelated nextRecursive)
 
-/--
-**A chain of scalar once reads of distinct cells, cold or warm, whose initializers read once
-cells.** `ScalarColdRead.located` at the runtime of depth `depth + 1`
-(`onceColdDispatcherAt input.program (depth + 1)`), with the initializer of each read `read`
-reading the cells `inner read` at depth `depth` (`OnceInitReadsRefines`) in place of an
-initializer that reads no once cell: a recursive simulation of `next` at the root frame
-`⟨keptBlocksWith inner reads reserved, rootMemory, returnType⟩` extends to `chain reads next` at
-the root frame `⟨reserved, rootMemory, returnType⟩` when the table of the reads followed by the
-cells of their initializers is cold or warm at `reserved`, the cell of each read is distinct from
-the cells that its initializer reads, and the cells of two reads and of their initializers are
-distinct (`ApartWith`). Each read is `LocatedRecursiveWith.onceInitReadLet`.
--/
-theorem locatedWith {depth : Nat}
-    {statics : OnceStatics} {cells : Name → Option SourceValue}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation
-        (clightModel input.program (onceColdDispatcherAt input.program (depth + 1)))}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment
-        (clightModel input.program (onceColdDispatcherAt input.program (depth + 1)))}
-    {rootAllocation : BlockAllocation} {sourceJoins : JoinEnv}
-    {sourceResult :
-      ExecResult (CertiLean.Runtime.model
-        ((Source.Model.prims.withWarmCells statics.stored).closeCalls [input.declaration]))}
-    {resultRelation :
-      ExecResult (CertiLean.Runtime.model
-          ((Source.Model.prims.withWarmCells statics.stored).closeCalls [input.declaration])) →
-        ClightSemantics.State
-          (clightModel input.program (onceColdDispatcherAt input.program (depth + 1))) →
-          Prop}
-    {clightTail : List Clight.Statement} {root : Option LexicalRoot}
-    {rootMemory : Memory.State} {returnType : Expr} {next : Code .impure}
-    (inner : ScalarColdRead input → List (Name × Clight.Ident × Clight.Ident))
-    (loweredFunction : lowered.function = input.function)
-    (filled : ∀ name value, cells name = some value → value = statics.value name) :
-    ∀ (reads : List (ScalarColdRead input)) (reserved : Block → Prop),
-      (∀ read ∈ reads, read.entry ∈ statics.cells) →
-      (∀ read ∈ reads, GeneratedValueType (statics.value read.name) read.declaration.type) →
-      (∀ read ∈ reads,
-        OnceInitReadsRefines input.program depth ⟨inner read, statics.value⟩ read.initFunction
-          (statics.value read.name)) →
-      (∀ read ∈ reads, ∀ entry ∈ inner read, EntriesApart read.entry entry) →
-      reads.Pairwise (ApartWith inner) →
-      (OnceStatics.mk (reads.map entry ++ reads.flatMap inner) statics.value).ColdOrWarm
-        input.program.input cells reserved rootAllocation rootMemory →
-      LocatedRecursiveWith (some ⟨keptBlocksWith inner reads reserved, rootMemory, returnType⟩)
-        none input.program (onceColdDispatcherAt input.program (depth + 1))
-        ((Source.Model.prims.withWarmCells statics.stored).closeCalls [input.declaration])
-        dispatcherIds input.directContext lowered functionContinuation executionContinuation
-        targetLocals rootAllocation sourceJoins sourceResult resultRelation next clightTail
-        root →
-      LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) none
-        input.program (onceColdDispatcherAt input.program (depth + 1))
-        ((Source.Model.prims.withWarmCells statics.stored).closeCalls [input.declaration])
-        dispatcherIds input.directContext lowered functionContinuation executionContinuation
-        targetLocals rootAllocation sourceJoins sourceResult resultRelation (chain reads next)
-        clightTail root :=
-  fun reads reserved members valueTyped initReads =>
-    locatedRunsWith inner loweredFunction filled reads reserved members valueTyped
-      fun read member => (initReads read member).runsWith.mono fun _ _ _ _ => trivial
-
 end ScalarColdRead
 
 end Closing.Input
@@ -1015,7 +951,7 @@ caller worlds and the kept blocks over a table `table` (the cells of `statics` a
 initializers of the cold cells read): every terminating run of `code` gives, for every caller world
 in which `table` is cold or warm against source cells holding its stored values, a run of the call
 of `function` back to the caller frame that keeps `table.OutsideCells program.input reserved`.
-At depth 1 with `table := statics` it is `OnceColdCallRefines` (`onceColdCallRefinesAt_one`).
+At depth 1 with `table := statics` it is `OnceColdCallRefines`.
 -/
 def OnceColdCallRefinesAt (program : CheckedProgram) (depth : Nat) (statics table : OnceStatics)
     (function : Clight.Function) (declaration : Decl .impure) (code : Code .impure) : Prop :=
@@ -1051,12 +987,6 @@ def OnceColdCallRefinesAt (program : CheckedProgram) (depth : Nat) (statics tabl
           callerLocals callerTemps continuation temporary memory allocation
           (GeneratedValueType · declaration.type) (Source.Model.leave state bodyState) result
 
-/-- At depth 1, over one table, `OnceColdCallRefinesAt` is `OnceColdCallRefines`. -/
-theorem onceColdCallRefinesAt_one {program : CheckedProgram} {statics : OnceStatics}
-    {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure} :
-    OnceColdCallRefinesAt program 1 statics statics function declaration code =
-      OnceColdCallRefines program statics function declaration code := rfl
-
 namespace Closing.Input
 
 variable {input : Input}
@@ -1064,9 +994,11 @@ variable {input : Input}
 /--
 **The body of a declaration that starts with scalar once reads whose initializers run from cold or
 warm cells refines under its closed calls (compiler IR → C refinement at the runtime of depth `depth + 1`).**
-The statement of `CalleeEntryReady.onceInitReadsCallRefines` with the initializer of each read
-meeting `OnceInitRunsWith` at depth `depth` with no final fact in place of
-`OnceInitReadsRefines`: `CalleeEntryReady.onceReadsCallRun` with
+The initializer of each read `read` reads the cells `inner read` and meets `OnceInitRunsWith` at
+depth `depth` with no final fact. The cells of the reads and of their initializers are pairwise
+distinct (`ScalarColdRead.ApartWith`), and the function refines the body over the stored values of
+the reads from every caller world in which the table of the reads followed by the cells of their
+initializers is cold or warm (`OnceColdCallRefinesAt`): `CalleeEntryReady.onceReadsCallRun` with
 `ScalarColdRead.locatedRunsWith`.
 -/
 theorem CalleeEntryReady.onceInitRunsCallRefines (ready : input.CalleeEntryReady)
@@ -1104,46 +1036,6 @@ theorem CalleeEntryReady.onceInitRunsCallRefines (ready : input.CalleeEntryReady
         inner loweredFunction filled reads _
         (fun _ member => List.mem_map_of_mem member) valueTyped initReads ownApart apart
         coldOrWarm nextRecursive
-
-/--
-**The body of a declaration that starts with scalar once reads of distinct cells, whose
-initializers read once cells, refines under its closed calls from cold or warm cells (claim level
-1 at the runtime of depth `depth + 1`).** `CalleeEntryReady.onceColdReadsCallRefines` at
-`onceColdDispatcherAt input.program (depth + 1)`, with the initializer of each read `read`
-reading the cells `inner read` at depth `depth` (`OnceInitReadsRefines`) in place of
-`OnceInitRefines`: the cells of the reads and of their initializers are pairwise distinct
-(`ScalarColdRead.ApartWith`, and each read apart from the cells of its own initializer), and the
-function refines the body over the stored values of the reads from every caller world in which the
-table of the reads followed by the cells of their initializers is cold or warm
-(`OnceColdCallRefinesAt`): `CalleeEntryReady.onceReadsCallRun` with `ScalarColdRead.locatedWith`.
--/
-theorem CalleeEntryReady.onceInitReadsCallRefines (ready : input.CalleeEntryReady)
-    (body : input.CalleeBody) (links : List (Name × Clight.Function))
-    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2) {depth : Nat}
-    {reads : List (ScalarColdRead input)} {next : Code .impure}
-    (inner : ScalarColdRead input → List (Name × Clight.Ident × Clight.Ident))
-    (shape : input.code = ScalarColdRead.chain reads next)
-    (apart : reads.Pairwise (ScalarColdRead.ApartWith inner))
-    (ownApart : ∀ read ∈ reads, ∀ entry ∈ inner read, ScalarColdRead.EntriesApart read.entry entry)
-    (unlinked : (reads.all fun read => (links.lookup read.name).isNone) = true)
-    (bodyReady :
-      CalleeBodyReady input.programCertificate input.program
-        (onceColdDispatcherAt input.program (depth + 1))
-        dispatcherIds [input.declaration]
-        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
-        (fun name => links.lookup name)
-        (ready.callee body input.program (onceColdDispatcherAt input.program (depth + 1))) next)
-    (value : Name → SourceValue)
-    (valueTyped : ∀ read ∈ reads, GeneratedValueType (value read.name) read.declaration.type)
-    (initReads :
-      ∀ read ∈ reads,
-        OnceInitReadsRefines input.program depth ⟨inner read, value⟩ read.initFunction
-          (value read.name)) :
-    OnceColdCallRefinesAt input.program (depth + 1) ⟨reads.map ScalarColdRead.entry, value⟩
-      ⟨reads.map ScalarColdRead.entry ++ reads.flatMap inner, value⟩ input.function
-      input.declaration input.code :=
-  ready.onceInitRunsCallRefines body links linked inner shape apart ownApart unlinked bodyReady
-    value valueTyped fun read member => (initReads read member).runsWith.mono fun _ _ _ _ => trivial
 
 end Closing.Input
 

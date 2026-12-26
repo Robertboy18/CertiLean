@@ -24,7 +24,7 @@ certilean twice
 certilean resolve
 certilean System.FilePath.pathExists
 
-example := (twice.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (twice.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 #assert_axioms prefix CertiLean.Source.Model.CallFamily
 #assert_axioms prefix CertiLean.Source.Model.FamilyOp

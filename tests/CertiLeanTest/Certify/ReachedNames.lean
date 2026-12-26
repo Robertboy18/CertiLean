@@ -73,6 +73,25 @@ def table.certified.module_statics : UInt32 := 7
     (`A.certified.initAt.c.certified.callee.g.refines, some `A)].all fun (name, owner?) =>
   certificateOwner? name == owner?
 
+-- Distinct hygienic initializers keep distinct certificate names below the caller,
+-- even when they share a base name and one has the same scope as the caller.
+#guard
+  let owner := addMacroScope `M `f 1
+  let child := fun i => CountedRoute.certificateChild (owner ++ `certified.initAt)
+    (addMacroScope `M `c i) ++ `certified.input
+  child 1 != child 2 && [1, 2].all fun i => certificateOwner? (child i) == some owner
+
+#guard CountedRoute.certificateChild `f.certified.callee `g == `f.certified.callee.g
+
+-- So do the claims over worlds, which `certilean_world f`, `certilean_everywhere f` and certify add,
+-- but not the theorem of `certilean_in_module f`, which no report names.
+#guard [(`f.certified.refines_world, some `f), (`f.certified.refines_over_every_world, some `f),
+    (`f.certified.refines_world_graph, some `f), (`f.certified.callee.g.route_function, some `f),
+    (`f.certified.worlds.input, some `f), (`f.certified.worlds.callee.g.certified_in, some `f),
+    (`f.certified.localWorld.refines_world, some `f), (`f.certified.unlinked.refines, some `f),
+    (`f.certified.in_module, none), (`f.certified.worlds.in_module, none)].all
+  fun (name, owner?) => certificateOwner? name == owner?
+
 -- No certificate: no function before `certified`, no name after it, a name directly below it that is
 -- not reserved, and an auxiliary constant of the elaborator. A function whose name has the component
 -- `certified` followed by no part of a certificate is the owner of its own certificates.

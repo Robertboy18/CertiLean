@@ -13,7 +13,7 @@ import CertiLean.Contract.Concrete.Closure.RestartCall
   `ModuleEntryClosureSpinesRefinesTo` of the module of one self tail callee whose body is
   certified by `ClosureCasesReadyOn … true …` (self tail calls allowed), with no tagged and no
   shared parameter, at closures, at every room of the claim, from
-  `ClosureCasesReadyOn.closureCountedCallRunTails`.
+  `ClosureCasesReadyOn.tailPathCalls`.
 
 Compiler IR → C refinement, for every program, runtime and code map.
 -/
@@ -129,7 +129,7 @@ by `ClosureCasesReadyOn … paps applies [] true spines` on the owned locals of 
 `keep` selects, where the primitive calls never answer the callee's name (`primitiveCalls`):
 `function` refines `body` with no tagged and no shared parameter, at closures, from the callers
 whose arguments have the spines of `spines` and whose counts have room for `room` increments
-(`ModuleEntryClosureSpinesRefinesTo`), by `ClosureCasesReadyOn.closureCountedCallRunTailsExits`
+(`ModuleEntryClosureSpinesRefinesTo`), by `ClosureCasesReadyOn.tailPathCalls`
 from the counts in their range (`CountsFit.mono`). For every program, runtime, code map and room.
 -/
 theorem moduleEntryClosureSpinesRefinesTo_tailsExits

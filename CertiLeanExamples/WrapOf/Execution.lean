@@ -349,7 +349,7 @@ def wrapOfParameterReads
       ClightSemantics.LocalEnvironment (clightModel checked runtime)}
     {entryTemps :
       ClightSemantics.TempEnvironment (clightModel checked runtime)}
-    {entryMemory : Memory.State}
+    {entryMemory : Memory.State} {digits : DigitTable}
     (block : Block)
     (lookup :
       entryLocals wrapOfParameterBinding.identifier = some (block, wrapOfParameterBinding.type))
@@ -357,7 +357,7 @@ def wrapOfParameterReads
       Memory.dereference uint32Type entryMemory block Offset.zero .full (.int x)) :
     ScopedCapturedReadBoundary checked runtime wrapOfContext
       (Scope.empty.addParams [wrapOfParameter]) wrapOfStartState entryLocals
-      entryTemps (BlockAllocation.entry entryMemory.nextBlock) entryMemory
+      entryTemps (BlockAllocation.entry entryMemory.nextBlock digits) entryMemory
       (wrapOfEntryState x) :=
   ScopedCapturedReadBoundary.ofOrigin wrapOfParameterOrigin wrapOfEntryState_read lookup
     { representation := .uint32 x, allocated := trivial } (fun surface => by cases surface)
@@ -385,7 +385,7 @@ theorem wrapOfRootInvariant
     {runtime : Concrete.Runtime.Interface}
     (projectionIds : ProjectionHeaderClight.Identifiers)
     {x : UInt32}
-    {initialMemory entryMemory : Memory.State}
+    {initialMemory entryMemory : Memory.State} {digits : DigitTable}
     {entryLocals :
       ClightSemantics.LocalEnvironment (clightModel checked runtime)}
     {entryTemps :
@@ -396,7 +396,7 @@ theorem wrapOfRootInvariant
         initialMemory entryLocals entryTemps entryMemory) :
     AllocationRootRuntimeInvariant checked runtime projectionIds
       wrapOfContext wrapOfLowered.function wrapOfStartState entryLocals entryTemps
-      (BlockAllocation.entry entryMemory.nextBlock) entryMemory JoinEnv.empty
+      (BlockAllocation.entry entryMemory.nextBlock digits) entryMemory JoinEnv.empty
       (wrapOfEntryState x) wrapOfCode := by
   obtain ⟨block, lookup, stored⟩ :=
     FunctionEntry1.singleParameter_readback wrapOfLowered_parameters rfl
@@ -424,7 +424,7 @@ theorem wrapOfRootEnvironment
     (continuation :
       ClightSemantics.Continuation (clightModel checked runtime))
     {x : UInt32}
-    {initialMemory entryMemory : Memory.State}
+    {initialMemory entryMemory : Memory.State} {digits : DigitTable}
     {entryLocals :
       ClightSemantics.LocalEnvironment (clightModel checked runtime)}
     {entryTemps :
@@ -435,7 +435,7 @@ theorem wrapOfRootEnvironment
         initialMemory entryLocals entryTemps entryMemory) :
     RootEnvironment checked runtime projectionIds
       wrapOfContext wrapOfLowered continuation entryLocals entryTemps
-      (BlockAllocation.entry entryMemory.nextBlock) JoinEnv.empty
+      (BlockAllocation.entry entryMemory.nextBlock digits) JoinEnv.empty
       (wrapOfEntryState x) wrapOfCode (wrapOfPlacement runtime continuation)
       (fun memory => memory = entryMemory) where
   entryInvariant _ atEntry := by
@@ -466,7 +466,7 @@ theorem wrapOfLocatedRoot
     (continuation :
       ClightSemantics.Continuation (clightModel checked runtime))
     {x : UInt32}
-    {initialMemory entryMemory : Memory.State}
+    {initialMemory entryMemory : Memory.State} {digits : DigitTable}
     {entryLocals :
       ClightSemantics.LocalEnvironment (clightModel checked runtime)}
     {entryTemps :
@@ -478,7 +478,7 @@ theorem wrapOfLocatedRoot
     Nonempty
       (LocatedRoot checked runtime projectionIds wrapOfContext
         wrapOfLowered continuation entryLocals entryTemps
-        (BlockAllocation.entry entryMemory.nextBlock) entryMemory JoinEnv.empty
+        (BlockAllocation.entry entryMemory.nextBlock digits) entryMemory JoinEnv.empty
         (wrapOfEntryState x) wrapOfCode (wrapOfPlacement runtime continuation)) :=
   (wrapOfRootEnvironment projectionIds continuation entry).toLocatedSection
     (outerMemory := entryMemory) rfl functionSectionCertificate wrapOfDeclaration_mem
@@ -528,7 +528,7 @@ theorem wrapOfBodyCertificate
     (continuation :
       ClightSemantics.Continuation (clightModel checked runtime))
     {x : UInt32}
-    {initialMemory entryMemory : Memory.State}
+    {initialMemory entryMemory : Memory.State} {digits : DigitTable}
     {entryLocals :
       ClightSemantics.LocalEnvironment (clightModel checked runtime)}
     {entryTemps :
@@ -545,7 +545,7 @@ theorem wrapOfBodyCertificate
     Nonempty
       (BodyCertificate
         (ResultRelation checked runtime primitives projectionIds
-          continuation.callContinuation entryLocals (BlockAllocation.entry entryMemory.nextBlock))
+          continuation.callContinuation entryLocals (BlockAllocation.entry entryMemory.nextBlock digits))
         wrapOfContext LP64ClightContext.context
         (Clight1FunctionEntry checked runtime)
         wrapOfLowered continuation entryLocals entryTemps entryMemory JoinEnv.empty
@@ -606,7 +606,7 @@ theorem wrapOfExecution
           exact .int _ _ _)
         (by rw [wrapOfLowered_parameters]; rfl))
     (fun entry =>
-      ⟨_, wrapOfBodyCertificate primitives projectionIds calls continuation entry
+      ⟨_, wrapOfBodyCertificate (digits := .witness) primitives projectionIds calls continuation entry
           sourceExecution⟩)
     rfl
 

@@ -81,14 +81,16 @@ example : ScalarTable.IndexedRefines .float FloatArray.get?.certified.program
     FloatArray.get?.certified.declaration FloatArray.get?.certified.code :=
   FloatArray.get?.certified.refines
 
+/-! The report lists the tie on the arrays of the caller as a premise, for reads as for writes. -/
+
 /--
-info: some #[]
+info: some #["PayloadTie ByteArrayHeld caller (every byte array is at its block)"]
 ---
 info: some #["ByteWrite.Tied caller"]
 ---
-info: some #[]
+info: some #["PayloadTie (ScalarArrayCall.Held .byte) caller (every byte array is at its block)"]
 ---
-info: some #[]
+info: some #["PayloadTie (ScalarArrayCall.Held .float) caller (every FloatArray is at its block)"]
 -/
 #guard_msgs in
 #eval show Lean.CoreM Unit from do

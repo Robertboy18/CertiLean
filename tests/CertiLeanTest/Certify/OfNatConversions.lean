@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanCertify.Claim.Report
 
 /-!
 # Total correctness of the conversions `Nat.toUInt8` to `Nat.toUInt64`
@@ -15,8 +16,9 @@ external function `lean_uintN_of_big_nat` in the branch for a big number, which 
 declares for `lean_uint64_of_nat` (`ToClight.ofNatBigKinds`): the contract of `UInt64.ofNatLT`
 needs it. The total theorem takes a program that declares it since it is a big-number function of
 `lean.h` (`EndToEnd.bignumName`), of which the dispatcher has no call. The first example states this
-for the helper of every conversion from `Nat` and from `Int`, declared or not. The last test is the
-refusal of an external function that is neither known to the dispatcher nor a big-number function.
+for the helper of every conversion from `Nat` and from `Int`, declared or not. The claims cover the numbers
+below `2 ^ 63`, and the report states this domain. The last test is the refusal of an external function that
+is neither known to the dispatcher nor a big-number function.
 -/
 
 namespace CertiLeanTest.Certify.OfNatConversions
@@ -56,6 +58,17 @@ certilean Nat.toUInt32
 #guard_msgs in
 certilean Nat.toUInt64
 
+/-- A function that the C file keeps as a call. -/
+@[noinline]
+def addWords (a b : UInt32) : UInt32 := a + b
+
+/-- A call of it on machine words. -/
+def sumOfWords (a b c : UInt32) : UInt32 := addWords (addWords a b) c
+
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certilean sumOfWords
+
 example : Converts Nat.toUInt8.certified.program Nat.toUInt8.certified.function
     (.uint8 ·.toUInt8) := Nat.toUInt8.certified.returnsAtCalls
 
@@ -79,6 +92,17 @@ run_meta do
         throwError "the level (3) claim of {conversion} does not state {used}"
     unless total.value.getUsedConstants.contains (conversion ++ `certified ++ `computes) do
       throwError "the level (3) claim of {conversion} does not use its `Computes` theorem"
+
+open CertiLeanCertify in
+-- The claim of a conversion is at every memory, but for the numbers of a tagged word only, and the report says so. A
+-- function on machine words has no such domain.
+run_meta do
+  for (function, expected) in [(``Nat.toUInt8, #[ArgumentDomain.reachedNumbers]), (``Nat.toUInt16, #[.reachedNumbers]),
+      (``Nat.toUInt32, #[.reachedNumbers]), (``Nat.toUInt64, #[.reachedNumbers]), (``sumOfWords, #[])] do
+    let claim ← reportedClaim function (function ++ `certified ++ `computes) #[function ++ `certified ++ `computes]
+    unless claim.memories?.isNone && claim.premises? == some #[] do throwError "unexpected premises of {function}"
+    unless claim.domains == expected do
+      throwError "the report of {function} has the domains {claim.domains.map (·.name)}"
 
 /-- The definitions of a function `caller` that calls the external function `name`. -/
 private def callerOf (name : String) : List (Clight.Ident × Clight.GlobDef) :=

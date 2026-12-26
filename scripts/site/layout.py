@@ -7,9 +7,9 @@ from model import COLUMNS, COLUMN_TITLES, fmt
 
 REPO = "https://github.com/Robertboy18/CertiLean"
 HERE = Path(__file__).resolve().parent
-NAV = (("index.html", "Overview"), ("how.html", "How it works"), ("assembly.html", "Assembly"),
-       ("compare.html", "Comparison"), ("progress.html", "Progress"), ("roadmap.html", "Roadmap"),
-       ("start.html", "Get started"))
+NAV = (("index.html", "Overview"), ("start.html", "Get started"), ("how.html", "How it works"),
+       ("progress.html", "Coverage"), ("assembly.html", "Assembly"), ("compare.html", "Comparison"),
+       ("roadmap.html", "Roadmap"))
 DESCRIPTION = ("CertiLean checks the C emitted by Lean’s compiler against its intermediate code. "
                "Explore the proofs, the Init and Std census and selected results down to x86-64 assembly.")
 
@@ -60,7 +60,7 @@ class Site:
 
     def page(self, name, title, body, wide=False):
         here = name if name in dict(NAV) else ("progress.html" if name != "index.html" else name)
-        mark_here = lambda href: ' class="here"' if href == here else ""
+        mark_here = lambda href: ' class="here" aria-current="page"' if href == here else ""
         nav = "".join(f'<a href="{href}"{mark_here(href)}>{label}</a>'
                       for href, label in NAV)
         full = "CertiLean" if name == "index.html" else f"{title} · CertiLean"
@@ -84,7 +84,7 @@ class Site:
 {body}
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Commit <a href="{REPO}/commit/{self.commit}"><code>{self.commit[:12]}</code></a> ·
+Documentation revision <a href="{REPO}/commit/{self.commit}"><code>{self.commit[:12]}</code></a> ·
 <a href="{self.blob("lean-toolchain")}">Lean {esc(self.lean)}</a></span>
 <span><a href="{self.blob("LICENSE")}">Apache-2.0</a>, with the exceptions in <a href="{self.blob("NOTICE")}">NOTICE</a></span></div></footer>
 </body>

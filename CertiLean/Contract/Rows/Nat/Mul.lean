@@ -90,7 +90,7 @@ theorem _root_.CertiLean.Tactic.Header.Unbox.UnboxCall.callsReach {function : Cl
   | external target contracts =>
       exact .external target hargs
         (fun memory => ⟨_, memory, .refl memory,
-          contracts.external Contract.unboxEntry_mem_registry ⟨w, rfl, rfl, rfl⟩⟩) hrest
+          contracts.exact Contract.unboxEntry_mem_registry ⟨w, rfl, rfl, rfl⟩⟩) hrest
 
 /-- The test `r <= LEAN_MAX_SMALL_NAT && r / n1 == n2` of `lean_nat_mul` on `n1 = a ≠ 0` and
 `n2 = b`, with `r` the word of `a * b`: when `r` is at most `LEAN_MAX_SMALL_NAT`, `r / n1 == n2`

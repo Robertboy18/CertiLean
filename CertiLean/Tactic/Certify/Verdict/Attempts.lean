@@ -65,7 +65,11 @@ def attempts (stated : Stated) : DecisionM Attempts := do
         let joined : TermElabM (Option (Array (Name × Nat))) := do
           if members.any fun j => evaluation.definitions[j]?.any
               (hasJoinPoint ·.declaration.name evaluation) then
-            Except.toOption <$> JoinedModule.attempt? hooks context (mkConst readyName) true
+            match ← JoinedModule.attempt? hooks context (mkConst readyName) true with
+            | .ok costs => pure (some costs)
+            | .error reason =>
+              noteDropped (ns.str "joined module route") reason
+              pure none
           else pure none
         let joined := if flags.tableHeader then pure none else joined
         -- The module route with the calls of one runtime table (`TableModule.certify`). A limit in
@@ -75,10 +79,12 @@ def attempts (stated : Stated) : DecisionM Attempts := do
             | joined
           tryFresh (some <$> TableModule.certify hooks context table flags.tableHeader)
             fun error => do
-              trace[Meta.debug] "the table module route: {error.toMessageData}"
+              stepFails (ns.str "table module route") error
               joined
         if flags.tableHeader then table
-        else attemptOr (limits := false) (some <$> Module.certify hooks context) fun _ => table
+        else attemptOr (limits := false) (some <$> Module.certify hooks context) fun error => do
+          stepFails (ns.str "module route") error
+          table
       (Module.keepingMembers (α := Option (Array (Name × Nat))) ns kept Option.isSome hooks
         attempt : DecisionM _)
   if moduleCosts?.isNone then
@@ -97,6 +103,7 @@ def attempts (stated : Stated) : DecisionM Attempts := do
         hooks <| (SelfTail.attempt · (moduleContext selfTailMembers)) :
         DecisionM _)
     else pure none
+  if let some (.error reason) := selfTailAttempt? then noteDropped (ns.str "self tail route") reason
   let moduleCosts? := moduleCosts? <|> selfTailAttempt?.bind Except.toOption
   let applies := stated.applies
   let closed? ← if applies then do
@@ -144,7 +151,9 @@ def attempts (stated : Stated) : DecisionM Attempts := do
           some <$> CountedRead.certifyWarm hooks
             (moduleContext members)
             recording)
-          fun _ => pure none
+          fun error => do
+            stepFails (ns.str "counted read route") error
+            return none
       (Module.keepingMembers (α := Option (Array (Name × Nat))) ns kept Option.isSome hooks
         attempt : DecisionM _)
   if moduleCosts?.isNone then
@@ -185,6 +194,8 @@ def attempts (stated : Stated) : DecisionM Attempts := do
           checksE := mkConst checksName, evaluationBits, evaluationBitsEq := evaluationBits_eq }
         inline headers moduleLinksE moduleLinkedE (ContractModule.moduleReads recording evaluation
           members) (arrayExternals? := some (Verdict.arrayExternals evaluation))) : DecisionM _)
+  if let some (.error reason) := contractModuleAttempt? then
+    noteDropped (ns.str "contract module route") reason
   let contractModuleCosts? := contractModuleAttempt?.bind Except.toOption
   if !memberRoots.isEmpty && contractModuleCosts?.isNone then
     reject "I (instantiation)" (ContractModule.rejection contractModuleAttempt?
@@ -273,10 +284,11 @@ def attempts (stated : Stated) : DecisionM Attempts := do
         -- On the module route, the callees of `f` (`Module.shapedMembers`), with the header
         -- targets and links of the C file.
         let module? := if candidate.countedMembers then none else (Module.members? evaluation
-          index candidate.selfModule).map fun members inputE inlineE shaped =>
-          Module.shapedMembers hooks
-            (moduleContext members)
-            inputE inlineE shaped
+          index candidate.selfModule).map fun members inputE inlineE shaped => do
+          let (others, costs) ← Module.addMembers hooks (moduleContext members) true
+          let result ← Module.shapedMembers hooks (moduleContext members) others inputE (mkConst readyName) inlineE
+            shaped
+          return { result with theorems := costs ++ result.theorems }
         let outcome? ← if candidate.countedMembers && memberRoute?.isNone then pure none else
           (ShapedTable.certify? hooks
           { f, line, candidate, inputE, functionE, declarationE := paramsE, codeE, readyName, refinesName,
@@ -363,7 +375,7 @@ def attempts (stated : Stated) : DecisionM Attempts := do
                   checksE := mkConst checksName, evaluationBits,
                   evaluationBitsEq := evaluationBits_eq } headers linksName linkedE)
                 arrayModuleHeader recording.internalized.declarations)) fun error => do
-            trace[Meta.debug] "the array module route: {error.toMessageData}"
+            stepFails (ns.str "array module route") error
             pure none
         (attempt : DecisionM _)
       else pure none
@@ -416,7 +428,7 @@ def Attempts.record? (attempts : Attempts) (stated : Stated) (progress : Progres
           return some (← addTheorem totalName t.type t.value doc, t.scope))
           fun error => do
             if error.isInterrupt || error.isRuntime then throw error
-            trace[Meta.debug] "retained argument: {error.toMessageData}"
+            claimFails totalName error
             pure none
       if let some (cost, scope) ← attempt then
         total? := some totalName

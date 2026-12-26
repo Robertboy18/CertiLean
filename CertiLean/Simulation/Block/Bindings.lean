@@ -10,10 +10,7 @@ import CertiLean.Simulation.Block.Locals
 # Generated-local bindings
 
 Facts about generated locals between function entry and the recursively simulated basic
-block. The outer and code prefixes of a generated function compose into value evolution
-from function entry to the basic-block state
-(`GeneratedFunctionPrefixExecution.targetValueEvolution`). Generated-local value
-certificates evaluate singleton argument lists and boxed-argument right-hand sides
+block. Generated-local value certificates evaluate singleton argument lists and boxed-argument right-hand sides
 through the `_args` stack slot, and are built for parameters directly from CompCert
 `function_entry1`; `BoxedArgumentListExecution.consParameterStore` prepends one
 boxed-argument store.

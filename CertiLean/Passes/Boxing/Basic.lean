@@ -143,7 +143,7 @@ def ExplicitBoxingDeclValueReady : DeclValue .impure → Prop
 Input contract used by the boxing verification.
 
 `DeclReady` supplies scope, arity, constructor, and accessor obligations.
-`DeclValue.ExplicitBoxingInputReady` supplies the exact pass-ordering
+`ExplicitBoxingDeclValueReady` supplies the exact pass-ordering
 contract corresponding to the pinned pass's `unreachable!` branches.
 -/
 structure ExplicitBoxingDeclReady

@@ -8,12 +8,12 @@ import CertiLeanAsm.FrontEnd.Witness
 import CertiLeanAsm.Witness.UpperF
 
 /-!
-# The headline from CompCert C at the witness of `CertiLean.Witness.UpperF`
+# The headline from CompCert C at the witness of `CertiLeanAsm.Witness.UpperF`
 
-`front_end_witness` (`CertiLean.FrontEnd.Witness`) at the witness `CertiLean.Witness.letterF`: the
-premises of `FrontEnd.headline` at the CompCert C program of the emitted C unit, each checked by the
-kernel, and `behavesC`, the witness's `behaves` with CompCert's C compiler as the compile premise
-(one example).
+`front_end_witness` (`CertiLeanAsm.FrontEnd.Witness`) at the witness `CertiLean.Witness.letterF`:
+the premises of `FrontEnd.headline` at the CompCert C program of the emitted C unit, each checked by
+the kernel, and `behavesC`, the witness's `behaves` with CompCert's C compiler as the compile
+premise (one example).
 -/
 
 front_end_witness CertiLean.Witness.letterF

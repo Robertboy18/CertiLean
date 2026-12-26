@@ -108,10 +108,7 @@ theorem CalleeEntryReady.intArithModulePrimitivesRefineAt (ready : input.CalleeE
   have contracts : ContractLayer.IncludesOf Contract.IntArith.family.entries
       (ContractLayer.extend (IntArithRun.extend base (MpzGhost.withWord entry entryHeap))
         (MpzGhost.withWord entry entryHeap)) (MpzGhost.withWord entry entryHeap) :=
-    ⟨fun call => by
-      cases call with
-      | entry member external_eq trace_eq rule =>
-          exact Or.inl (Or.inr (.entry member external_eq trace_eq rule))⟩
+    (ContractLayer.includesOf_union _ _ _).lift _
   exact (ready.contractModulePrimitivesRefineAt notExtern links linked lifted sliced intSliced
       (MpzGhost.withWord_framed entry entryHeap) fun _ => ⟨entryHeap, rfl⟩).or
     (IntArithRun.callsRefineAt_selected (lifted.lift _) (ContractLayer.includes_extend _ _)

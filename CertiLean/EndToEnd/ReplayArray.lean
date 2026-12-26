@@ -307,13 +307,6 @@ private def ownedBang : Operation :=
         return ⟨out, d, args, rfl, call⟩
       | [], _ => none }
 
-/-- LP64 signature of the owned checked read in lean.h. -/
-private def arrayGetBangExternal :=
-  let ctx := LP64ClightContext.context
-  let obj := RuntimeHeaderClight.objectPointerType ctx
-  ToClight.externalFunction ctx "lean_array_get"
-    (ToClight.externalSignature [obj, obj, obj] obj Clight.defaultCallingConvention)
-
 /-- Below the tagged-word limit, converting an index to a raw 64-bit word cannot wrap. -/
 private theorem rawIndex {i j : Nat} (hi : i < Source.Model.bound) (hj : j < Source.Model.bound)
     (eq : UInt64.ofNat i = UInt64.ofNat j) : i = j := by
@@ -513,7 +506,7 @@ def arrayOperation (ef : Clight.ExternalFunction) : Option Operation :=
   else if ef = arraySizeEntry.external then some sizeOfArray
   else if ef = arrayUsizeEntry.external then some usizeOfArray
   else if ef = arrayGetBorrowedEntry.external then some borrowed
-  else if ef = arrayGetBangExternal then some ownedBang
+  else if ef = arrayGetBangEntry.external then some ownedBang
   else if ef = arrayGetBangBorrowedEntry.external then some borrowedBang
   else if ef = arrayUgetBorrowedEntry.external then some borrowedUsize
   else if ef = arrayFgetEntry.external then some (owned taggedWord (·.toNat / 2) taggedWord_injective)

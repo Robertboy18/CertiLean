@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Route.Closures
+import CertiLean.EndToEnd.Closing.Closure.SameCalls
 
 /-!
 # Worlds of certified functions
@@ -15,7 +15,13 @@ same program, by induction on the depth.
 
 * `RouteFunction`: a function with the data of its claim; `RouteFunction.Refines` is the claim and
   `RouteFunction.Certified` the claim with a C function that `lean_apply_n` may call
-  (`Closing.ClosureCode`);
+  (`Closing.ClosureCode`) and with the check of the setters and the deletions of its module
+  (`Runtime.declsInPlace`);
+* `RouteFunction.renameLocals`: the function with other names for the parameters, local variables,
+  temporaries and labels of its C function. The claim is the same for all choices of these names
+  (`RouteFunction.Refines.renameLocals`), so a certified function may have other local names in the
+  program than in its certificate, and it passes from the program with renamed functions to the
+  program (`RouteFunction.Refines.of_renameLocals`);
 * `World`: a set of certified functions of one program, all at the same tie `need`;
 * `World.calls depth`: the source runs of the functions of the world (`worldCalls`). The closures
   that such a run applies are those that the module of the function builds itself or are calls of the
@@ -50,8 +56,9 @@ open CertiLean.EmitC.Simulation
 the function table `context` of its module, the inputs `members` and the tables of closed terms
 `pointers` and `cells` with their values `value`, the arities `globals`, the functions `built` that
 the module partially applies, its declarations `P`, whether it calls the tables of standard externs
-(`externs`), whether its `cases` read only tags below `2 ^ 32` (`smallTags`), and the C function,
-the declaration and the body of the function itself. -/
+(`externs`), whether its `cases` read only tags below `2 ^ 32` (`smallTags`), the contracts for numbers that
+the module asks of a base runtime (`contracts`, see `RouteRuntime`), and the C function, the declaration and
+the body of the function itself. -/
 structure RouteFunction where
   context : Direct.Context
   members : List Closing.Input
@@ -64,13 +71,14 @@ structure RouteFunction where
   function : Clight.Function
   declaration : Decl .impure
   code : Code .impure
-  externs : Bool := false
+  externs : Source.Model.Externs := .none
   smallTags : Bool := false
+  contracts : List Contract.Entry := []
 
 namespace RouteFunction
 
 /-- The source primitives of the claim: those of the source model, with the calls of the tables of
-standard externs when `f.externs` holds, with a `cases` that reads only tags below `2 ^ 32` when
+standard externs when `f.externs` has them, with a `cases` that reads only tags below `2 ^ 32` when
 `f.smallTags` holds, and with the values of the closed terms. -/
 def primitives (f : RouteFunction) : CertiLean.Runtime.Primitives :=
   (Source.Model.routePrims f.externs f.smallTags).withWarmCells
@@ -91,16 +99,66 @@ def Refines (f : RouteFunction) (need : RouteConfig) (base : MpzGhost → Runtim
   RouteClosuresModuleCallRefines need base program f.context projectionIds f.members f.pointers
     f.cells f.value f.globals f.built f.P f.function f.declaration f.code f.externs f.smallTags
 
-/-- The function has its claim, its body is that of a declaration of its module, and at every code
-map with the pointers of the program `lean_apply_n` may call its C function for its closures. -/
+/-- The function with the parameters, local variables, temporaries and labels of its C function
+renamed by `names`. The other data of its claim, among them its source runs, stay. -/
+def renameLocals (names : Clight.Renaming) (f : RouteFunction) : RouteFunction :=
+  { f with function := f.function.renameLocals names }
+
+/-- The renaming that changes no name leaves the function as it is. -/
+@[simp]
+theorem renameLocals_refl (f : RouteFunction) : f.renameLocals .refl = f := by
+  simp only [renameLocals, Clight.Function.renameLocals_refl]
+
+/-- **The claim is the same for all names of the local variables**: a function with its claim has it
+under other local names, which leave the names of the definitions of the program alone. -/
+theorem Refines.renameLocals {f : RouteFunction} {need : RouteConfig}
+    {base : MpzGhost → Runtime.Interface} {program : CheckedProgram}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (refines : f.Refines need base program projectionIds) {names : Clight.Renaming}
+    (fixed : names.Fixes program.input) :
+    (f.renameLocals names).Refines need base program projectionIds :=
+  RouteClosuresModuleCallRefines.move (.refl program) (.rename fixed f.function) refines
+
+/-- **The claim passes from the program with renamed functions to the program**, for the function
+under all names of its local variables. -/
+theorem Refines.of_renameLocals {f : RouteFunction} {need : RouteConfig}
+    {base : MpzGhost → Runtime.Interface} {program : CheckedProgram}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {renamings : Clight.Ident → Clight.Renaming}
+    (fixes : ∀ name, (renamings name).Fixes program.input)
+    (refines : f.Refines need base (program.renameLocals renamings) projectionIds)
+    {names : Clight.Renaming} (fixed : names.Fixes program.input) :
+    (f.renameLocals names).Refines need base program projectionIds :=
+  RouteClosuresModuleCallRefines.move (SameCalls.renameLocals fixes).symm
+    (.of_renameLocals fixes fixed f.function) refines
+
+/-- The function has its claim, its body is that of a declaration of its module, the setters and the
+deletions of this module act on objects with one reference (`inPlace`, a check that every
+certificate of the route makes), and at every code map with the pointers of the program
+`lean_apply_n` may call its C function for its closures. The program may have this C function under
+other names of its local variables, which does not change its calls (`Refines.renameLocals`). -/
 structure Certified (f : RouteFunction) (need : RouteConfig) (base : MpzGhost → Runtime.Interface)
     (program : CheckedProgram) (projectionIds : ProjectionHeaderClight.Identifiers) : Prop where
   refines : f.Refines need base program projectionIds
   declared : f.declaration ∈ f.P
   isCode : f.declaration.value = .code f.code
+  inPlace : CertiLean.Runtime.declsInPlace f.P = true
   closureCode :
     ∀ codes, CodePointers program f.context codes →
-      Closing.ClosureCode program Runtime.Interface.empty codes f.declaration f.function
+      ∃ names : Clight.Renaming, names.Fixes program.input ∧
+        Closing.ClosureCode program Runtime.Interface.empty codes f.declaration
+          (f.function.renameLocals names)
+
+/-- The code of a certified function is a pointer at every code map with the pointers of the
+program, as the block of a closure of this function asks. -/
+theorem Certified.pointer {f : RouteFunction} {need : RouteConfig}
+    {base : MpzGhost → Runtime.Interface} {program : CheckedProgram}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (certified : f.Certified need base program projectionIds) {codes : Name → Value}
+    (pointers : CodePointers program f.context codes) :
+    ∃ block offset, codes f.declaration.name = .pointer block offset :=
+  have ⟨_, _, code⟩ := certified.closureCode codes pointers
+  code.pointer
 
 end RouteFunction
 
@@ -208,9 +266,7 @@ theorem closuresRunWith (w : World need base program projectionIds) {codes : Nam
     (holds := fun depth name arguments state finalState result =>
       ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
         Closing.CalleeRunWithin program
-          (contractArrayRuntimeOver
-            (nestedRouteBase program base depth (MpzGhost.withMalloc entry entryHeap).headed)
-            (MpzGhost.withMalloc entry entryHeap).headed)
+          (nestedRouteBase program base depth (MpzGhost.withMalloc entry entryHeap).headed)
           projectionIds codes
           (RouteTie need codes (RouteStrings program) (MpzGhost.withMalloc entry entryHeap).headed
             entry)
@@ -221,9 +277,13 @@ theorem closuresRunWith (w : World need base program projectionIds) {codes : Nam
       rintro depth before _ ⟨f, member, rfl⟩ arguments state finalState result
         ⟨-, typed, entryState, bodyState, bound, execution, rfl⟩ entry entryHeap
       have certified := w.certified member
-      exact (certified.closureCode codes (named member)).calleeRun transport mono typed
-        (certified.refines codes (named member) warm transport mono
-          (fun _ _ _ held => tables held member) (w.callsWith foreign) depth
+      have pointers : CodePointers program f.context codes := named member
+      have own : ∀ ⦃reserved allocation memory⦄, warm reserved allocation memory →
+          f.Tables program reserved allocation memory := fun _ _ _ held => tables held member
+      obtain ⟨names, fixed, code⟩ := certified.closureCode codes pointers
+      exact code.calleeRun transport mono typed
+        (certified.refines.renameLocals fixed codes pointers warm transport mono own
+          (w.callsWith foreign) depth
           (fun below le => ⟨keeps below, fun called => objects below called,
             fun entry entryHeap _ _ _ _ _ called => before below le called.2 entry entryHeap⟩)
           entry entryHeap arguments state entryState result bodyState typed bound execution)
@@ -285,16 +345,18 @@ theorem refines_member (w : World need base program projectionIds) {codes : Name
     (fun _ _ _ held => held member) (fun _ _ _ held => held) depth
 
 /-- **The functions of one module are a world when each has its claim** (`claims`, what
-`CalleeEntryReady.routeClosuresModuleCallRefines_linked` gives for every declaration of the module):
-the functions `names`, those of the module that `lean_apply_n` may call for their closures
-(`closureCode`). -/
+`CalleeEntryReady.routeClosuresModuleCallRefines_linked` gives for every declaration of the module)
+and the module passes the check of its setters and deletions (`inPlace`): the functions `names`,
+those of the module that `lean_apply_n` may call for their closures (`closureCode`). -/
 def ofModule (tied : (need.drops || need.closures) = true)
     (silent : ∀ ghost, ∀ trace : (base ghost).Trace, trace = (base ghost).emptyTrace)
     {context : Direct.Context} {members : List Closing.Input}
     {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {value : Name → SourceValue}
-    {globals : GlobalInfo} {built : List Name} {P : List (Decl .impure)} {externs smallTags : Bool}
+    {globals : GlobalInfo} {built : List Name} {P : List (Decl .impure)}
+    {externs : Source.Model.Externs} {smallTags : Bool}
     {functions : Name → Option Clight.Function}
+    (inPlace : CertiLean.Runtime.declsInPlace P = true)
     (claims :
       ∀ declaration ∈ P, ∀ {code : Code .impure}, declaration.value = .code code →
         ∀ {function : Clight.Function}, functions declaration.name = some function →
@@ -313,8 +375,11 @@ def ofModule (tied : (need.drops || need.closures) = true)
                 code, externs, smallTags }
   certified := by
     rintro _ ⟨declaration, declared, named, code, isCode, function, mapped, rfl⟩
-    refine ⟨claims declaration declared isCode mapped, declared, isCode, fun codes pointers => ?_⟩
+    refine ⟨claims declaration declared isCode mapped, declared, isCode, inPlace,
+      fun codes pointers => ?_⟩
     obtain ⟨other, found, target⟩ := closureCode codes pointers declaration declared named
+    refine ⟨.refl, .refl _, ?_⟩
+    rw [Clight.Function.renameLocals_refl]
     exact Option.some.inj (found.symm.trans mapped) ▸ target
   tied := tied
   silent := silent
@@ -327,8 +392,10 @@ theorem moduleCallbacks (tied : (need.drops || need.closures) = true)
     {context : Direct.Context} {members : List Closing.Input}
     {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {value : Name → SourceValue}
-    {globals : GlobalInfo} {built : List Name} {P : List (Decl .impure)} {externs smallTags : Bool}
+    {globals : GlobalInfo} {built : List Name} {P : List (Decl .impure)}
+    {externs : Source.Model.Externs} {smallTags : Bool}
     {functions : Name → Option Clight.Function}
+    (inPlace : CertiLean.Runtime.declsInPlace P = true)
     (claims :
       ∀ declaration ∈ P, ∀ {code : Code .impure}, declaration.value = .code code →
         ∀ {function : Clight.Function}, functions declaration.name = some function →
@@ -342,10 +409,10 @@ theorem moduleCallbacks (tied : (need.drops || need.closures) = true)
     ∀ below ≤ depth, RouteForeignClosuresAt need base program projectionIds
       (codePointerMap program context other) built
       (Closing.TablesWarm members program.input pointers cells value)
-      ((ofModule tied silent claims names closureCode).calls below) below := by
+      ((ofModule tied silent inPlace claims names closureCode).calls below) below := by
   intro below _
   refine RouteForeignClosuresAt.except ?_ (List.nil_subset _)
-  refine (ofModule tied silent claims names closureCode).closuresRun ?_
+  refine (ofModule tied silent inPlace claims names closureCode).closuresRun ?_
     (Closing.tablesWarm_transport _ _ _ _ _) (Closing.tablesWarm_mono _ _ _ _ _) ?_ below
   · rintro _ ⟨_, _, _, _, _, _, _, rfl⟩
     exact codePointers_codePointerMap program context other
@@ -363,8 +430,10 @@ theorem refines_ofModule (tied : (need.drops || need.closures) = true)
     {context : Direct.Context} {members : List Closing.Input}
     {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {value : Name → SourceValue}
-    {globals : GlobalInfo} {built : List Name} {P : List (Decl .impure)} {externs smallTags : Bool}
+    {globals : GlobalInfo} {built : List Name} {P : List (Decl .impure)}
+    {externs : Source.Model.Externs} {smallTags : Bool}
     {functions : Name → Option Clight.Function}
+    (inPlace : CertiLean.Runtime.declsInPlace P = true)
     (claims :
       ∀ declaration ∈ P, ∀ {code : Code .impure}, declaration.value = .code code →
         ∀ {function : Clight.Function}, functions declaration.name = some function →
@@ -386,11 +455,11 @@ theorem refines_ofModule (tied : (need.drops || need.closures) = true)
               (gradedCalls
                 ((Source.Model.routePrims externs smallTags).withWarmCells
                   (Closing.tablesStored pointers cells value))
-                globals P built (ofModule tied silent claims names closureCode).calls depth)))
+                globals P built (ofModule tied silent inPlace claims names closureCode).calls depth)))
         (Closing.TablesWarm members program.input pointers cells value) program projectionIds P
         function declaration code := by
   intro codes codePointers depth
-  refine (ofModule tied silent claims names closureCode).refines (codes := codes) ?_
+  refine (ofModule tied silent inPlace claims names closureCode).refines (codes := codes) ?_
     (f := { context, members, pointers, cells, value, globals, built, P, function, declaration,
             code, externs, smallTags }) claim codePointers
     (Closing.tablesWarm_transport members program.input pointers cells value)
@@ -403,12 +472,11 @@ theorem refines_ofModule (tied : (need.drops || need.closures) = true)
 
 end World
 
-/-- A world at the inline-closure header: over the base runtime `routeBase`, with the contracts of the
-tables of standard externs when `externs` holds (`externBase`), and the generated-main projection
-identifiers, as the claims `HeaderRouteClosuresModuleCallRefines`. -/
-abbrev HeaderWorld (need : RouteConfig) (program : CheckedProgram) (externs : Bool := false) :=
-  World need (externBase externs (routeBase program)) program
-    Program.GeneratedMainInlineHeader.identifiers.projection
+/-- A world at the inline-closure header: over the base runtimes `base` and the generated-main projection
+identifiers, as the claims `HeaderRouteClosuresModuleCallRefines`, which hold at every `base` with the contracts of
+their module (`RouteRuntime`). -/
+abbrev HeaderWorld (need : RouteConfig) (program : CheckedProgram) (base : MpzGhost → Runtime.Interface) :=
+  World need base program Program.GeneratedMainInlineHeader.identifiers.projection
 
 /-- Specialize a module proof at the code pointers resolved from its own program. The
 fallback is arbitrary for names without a resolved symbol. Complete placements supply
@@ -424,8 +492,7 @@ theorem RouteWarmModuleCallRefinesAt.programRuns
       RouteWarmModuleCallRefinesAt codes globals need base primitives warm program projectionIds P
         function declaration code) (other : Name → Value) :
     CountedStaticReachedRunsAt (codePointerMap program context other) program
-      (fun entry heap => contractArrayRuntimeOver (base (MpzGhost.withMalloc entry heap).headed)
-        (MpzGhost.withMalloc entry heap).headed)
+      (fun entry heap => base (MpzGhost.withMalloc entry heap).headed)
       projectionIds (primitives.closeCallsAt globals P) (nonvoidEntries declaration.params.toList)
       (AtComplete program (codePointerMap program context other) warm) function declaration code :=
   (refines _ (codePointers_codePointerMap program context other)).reachedRuns .complete

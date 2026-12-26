@@ -28,8 +28,7 @@ carried through a call by `ClightCallRun`. This module adds them at both ends:
   is one at every headroom (`ClightCallRun.entryCountedCallRun`);
 * `EntryCountedCallRun.counted_of_constructors`: when the final heap holds only constructors whose
   counts have room for `finalHeadroom`, every `EntryCountedCallRun` at `headroom` is a
-  `CountedClightCallRun` from `headroom`, and every `ClightCallRun` one from every headroom
-  (`ClightCallRun.counted_of_constructors`);
+  `CountedClightCallRun` from `headroom`;
 * `CountedClightCallRun.heapBoundary`: if the call is a shape step in the source, a counted call
   that starts in the caller's `HeapBoundary` returns to the caller in the `HeapBoundary` at
   `finalHeadroom`.
@@ -332,30 +331,6 @@ theorem EntryCountedCallRun.counted_of_constructors
     constructors address object lookup
   exact ⟨⟨objectFields, usizeFields, scalarBytes, payload⟩, fits,
     finalRelation.countWritable lookup payload counted⟩
-
-/--
-If every object of the final heap is a counted constructor whose count has room for increments by
-`finalHeadroom`, a `ClightCallRun` is a `CountedClightCallRun` from every headroom to
-`finalHeadroom`: it is an `EntryCountedCallRun` at every headroom
-(`ClightCallRun.entryCountedCallRun`, `EntryCountedCallRun.counted_of_constructors`).
--/
-theorem ClightCallRun.counted_of_constructors
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
-    {resultTyped : Runtime.Value → Prop} {headroom finalHeadroom : Nat}
-    {arguments : List Runtime.Value} {state finalState : Runtime.State} {result : Runtime.Value}
-    (run :
-      ClightCallRun program runtime projectionIds function resultTyped arguments state finalState
-        result)
-    (constructors :
-      ∀ address object, finalState.heap address = some object →
-        (∃ objectFields usizeFields scalarBytes,
-            object.payload = .constructor objectFields usizeFields scalarBytes) ∧
-          object.header.references.IncrementFits finalHeadroom ∧
-            object.header.references ≠ .uncounted) :
-    CountedClightCallRun program runtime projectionIds function resultTyped headroom
-      finalHeadroom arguments state finalState result :=
-  (run.entryCountedCallRun headroom).counted_of_constructors constructors
 
 /--
 **The heap boundary through a counted call.** Suppose the `HeapBoundary` holds at `headroom`

@@ -15,7 +15,7 @@ open CertiLean.EmitC CertiLean.EmitC.Simulation
 
 /-- Each cell initializer returns its stored value and leaves the source state
 unchanged. Over the same ground objects and warm cells every caller graph
-supports the reader. This makes no claim about lock acquisition. -/
+supports the reader for every table of digits. This makes no claim about lock acquisition. -/
 def StoredGraphRuns (codes : Name → Value) (need : RouteNeeds) (program : CheckedProgram)
     (runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface)
     (prims : (Name → SourceValue) → CertiLean.Runtime.Primitives)
@@ -31,8 +31,8 @@ def StoredGraphRuns (codes : Name → Value) (need : RouteNeeds) (program : Chec
     (∀ cell ∈ cells, actual cell.1 = value cell.1) ∧
     ClosureStaticReached program codes reserved start state memory ∧
     Closing.TablesWarm members program.input pointers cells actual reserved start memory ∧
-    GraphCalls need (RouteStrings program) codes reserved state program runtime (prims actual)
-      fn decl body
+    ∀ digits : DigitTable, GraphCalls need (RouteStrings program) codes reserved digits state program
+      runtime (prims actual) fn decl body
 
 /-- The count and layout facts come from the reached memory after the cell
 stores. Recover cell typing from the checked initializer results. -/
@@ -58,7 +58,10 @@ theorem CountedClosedCellRuns.graphs {codes : Name → Value} {need : RouteNeeds
   have reader := runs (Closing.groundCellValue pointers address value) fun cell h => by
     rw [same cell h]
     exact typed cell h
-  exact reader.onGraphs ((reached codes).heapHeld (need := need) (strings := RouteStrings program)
+  -- The placement steps preserve every choice of table. Choose it before adding the caller graph.
+  intro digits
+  have atTable := (reached codes).withDigits (digits := digits) (fun h => h.withDigits digits)
+  exact reader.onGraphs (ClosureStaticReached.heapHeld atTable (need := need) (strings := RouteStrings program)
     (by simp [unread])) id (fun _ _ => Closing.tablesWarm_transport _ _ _ _ _ _ _ _ _ _ warm)
 
 end CertiLean.EndToEnd

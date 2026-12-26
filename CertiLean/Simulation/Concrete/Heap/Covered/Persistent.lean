@@ -23,8 +23,8 @@ borrowed position, and a `return` may return it.
 * `OwnedLocalsCovered.sharePersistent`: an owned local that holds a persistent value may be owned
   any number of times more; `OwnedLocalsCovered.write_persistentShared` binds such a local with
   `copies + 1` owned copies.
-* `CoveredFact.write_persistent` and `CoveredFact.write_persistentShared`: the same for the covered
-  fact, with the heap scope (`ChildrenPresent`, `State.CascadeHeap`) kept by the write.
+* `CoveredFact.write_persistentShared`: the same for the covered fact, with the heap scope
+  (`ChildrenPresent`, `State.CascadeHeap`) kept by the write.
 
 These hold for every state and every persistent value: in particular for the reads of statics
 whose values the module initializer marked persistent.
@@ -110,17 +110,8 @@ namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 open Lean
 
-/-- Binding a persistent value to a local whose name no owned local has adds the local to the
-owned locals of the covered fact, with the same frame. -/
-theorem CoveredFact.write_persistent {frame : List CertiLean.Runtime.Value}
-    {owned : List FVarId} {state : CertiLean.Runtime.State} {localId : FVarId}
-    {value : CertiLean.Runtime.Value} (holds : CoveredFact frame owned state)
-    (fresh : ∀ other ∈ owned, other.name ≠ localId.name) (persistent : state.Persistent value) :
-    CoveredFact frame (localId :: owned) (state.write localId value) :=
-  ⟨holds.1.write_persistent fresh persistent, holds.2.1.write _ _, holds.2.2.write _ _⟩
-
-/-- `CoveredFact.write_persistent` with `copies` more owned copies of the new local
-(`OwnedLocalsCovered.write_persistentShared`). -/
+/-- A write of a persistent value to a new local keeps `CoveredFact`, with `copies + 1` owned copies of the
+local (`OwnedLocalsCovered.write_persistentShared`). -/
 theorem CoveredFact.write_persistentShared {frame : List CertiLean.Runtime.Value}
     {owned : List FVarId} {state : CertiLean.Runtime.State} {localId : FVarId}
     {value : CertiLean.Runtime.Value} (holds : CoveredFact frame owned state)

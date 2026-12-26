@@ -277,8 +277,9 @@ theorem tone_countedCallsRefine_given (runtime : Concrete.Runtime.Interface)
 
 /-! The statements of the retired `ReadySignatures.countedCallsRefine_of_countedCallsOn`,
 `ReadySignatures.countedBodiesOn` and `ReadySignatures.countedCallsRefine`, from the general forms
-over `ReadySignaturesAt … counted` at `counted = false`. The retired abbreviation `ReadySignatures`
-of `ReadySignaturesAt … false` is written out here. The counted bodies take the premise
+over `CertifiedSignaturesAt … counted` at `counted = false` with no member to give
+(`ReadySignaturesAt.givenCountedAt`). The retired abbreviation `ReadySignatures` of
+`ReadySignaturesAt … false` is written out here. The counted bodies take the premise
 `DeclaredNonvoid P primitives.call` of the body constructor of calls of other declarations of `P`;
 it holds when no declaration of `P` has a void parameter (`DeclaredNonvoid.of_nonvoid`). -/
 
@@ -312,7 +313,8 @@ example
         signatures)
     {headroom : Nat} (admitted : headrooms headroom) (fits : HeadroomFits headroom) :
     CountedCallsRefine program runtime projectionIds P functions headroom R :=
-  readies.countedCallsRefine_of_countedCallsOn closed calls admitted fits
+  readies.countedCallsRefine_of_countedCallsOn (readies.givenCountedAt headroom) closed calls
+    admitted fits
 
 example
     (readies :
@@ -320,7 +322,8 @@ example
         signatures)
     (nonvoid : DeclaredNonvoid P primitives.call) (headrooms : Nat → Prop) :
     CountedBodiesOn program runtime projectionIds primitives P headrooms signatures :=
-  readies.countedBodiesOn nonvoid headrooms fun counted_eq => absurd counted_eq Bool.false_ne_true
+  readies.countedBodiesOn nonvoid headrooms (fun headroom _ => readies.givenCountedAt headroom)
+    fun counted_eq => absurd counted_eq Bool.false_ne_true
 
 example
     (readies :

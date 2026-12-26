@@ -25,12 +25,12 @@ theorem freshBuffer {need : RouteConfig} {code : Name → Value} {strings : Prop
     {h : CertiLean.Runtime.Header} {n c : Nat} {xs : List UInt8} {rc : Int32}
     (tag : h.tag = CertiLean.Runtime.SpecialTag.scalarArray.encode)
     (enc : h.references.Encodes rc) (buf : Contract.ByteWrite.Buffer m block c rc)
-    (bytes : CertiLean.Source.Claim.byteArrayRep.holds m xs (.pointer block Offset.zero))
-    (released : need.drops = true → h.references = .uncounted ∨ h.references.SingleOrStuck) :
+    (bytes : CertiLean.Source.Claim.byteArrayRep.holds m xs (.pointer block Offset.zero)) :
     RouteTie.Fresh need code strings ghost allocation ⟨h, .scalarArray 1 n c xs⟩ m block := by
   have nz := encoded_ne_zero enc
   refine {
-    released := fun on => ?_
+    released := fun _ => .of_cascades (.inr (.inr (.inr (.inl ⟨rfl, .scalarArray,
+      .inr (.inl ⟨rfl, _, _, _, _, rfl⟩)⟩))))
     scalarHeaders := ?_
     others := fun _ _ block => ?_
     byteArrays := fun _ _ _ _ eq => by cases eq; exact bytes
@@ -38,14 +38,10 @@ theorem freshBuffer {need : RouteConfig} {code : Name → Value} {strings : Prop
     byteOwner := fun _ counted _ _ _ eq => by
       cases eq
       exact ⟨buf.allocation (nz counted), buf.free (nz counted), buf.write (nz counted)⟩ }
-  · rcases released on with zero | stuck | ⟨k, single⟩
-    · exact .inl zero
-    · exact .inr (.inl stuck)
-    · exact .inr (.inr ⟨k, single, .inr (.inr (.inr (.inl
-        ⟨rfl, .scalarArray, .inr ⟨rfl, _, _, _, _, rfl⟩⟩)))⟩)
-  · rintro _ _ (⟨_, _, _, _, _, eq⟩ | ⟨rfl, _⟩) counted
+  · rintro _ _ (⟨_, _, _, _, _, eq⟩ | ⟨rfl, _⟩ | ⟨_, _, _, eq, _⟩) counted
     · cases eq
-    exact buf.special (nz counted)
+    · exact buf.special (nz counted)
+    · cases eq
   · obtain ⟨_, word⟩ := buf.tag
     rw [tag]
     exact .ofHeaderWord block (by decide) word
@@ -60,22 +56,23 @@ theorem keepsBuffer {need : RouteConfig} {code : Name → Value} {strings : Prop
   obtain ⟨c, rfl, buf, bytes⟩ := fresh
   exact ⟨⟨⟨1, buf.count, Nat.zero_lt_succ _, rfl⟩, by change 1 + 0 < 2 ^ 31; decide,
     fun _ => (buf.valid (by decide)).1⟩,
-    freshBuffer rfl ⟨Nat.zero_lt_succ _, rfl⟩ buf bytes (fun _ => .inr (.inr ⟨1, rfl⟩))⟩
+    freshBuffer rfl ⟨Nat.zero_lt_succ _, rfl⟩ buf bytes⟩
 
 /-- The contracts used by the read and allocation cases. -/
 def routeEntries := Contract.byteArrayEmptyEntry :: Contract.byteArrayGetEntry :: ByteArrayCall.entries
 
 /-- Reads use the payload of each defined read. Allocation requires only closure of the
-invariant under fresh empty buffers. -/
-theorem callsRefineAt {program : CheckedProgram} {runtime : Runtime.Interface}
+invariant under fresh empty buffers. The C functions of the calls are definitions of `unit`, which
+pass the check. -/
+theorem callsRefineAt {unit program : CheckedProgram} {runtime : Runtime.Interface}
     {ids : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (keeps : KeepsAllocation EmptyBuffer good)
-    (nodup : (program.input.definitions.map Prod.fst).Nodup) (defined : Externals program)
+    (nodup : (unit.input.definitions.map Prod.fst).Nodup) (defined : Externals unit)
     (contracts : ContractLayer.IncludesOf routeEntries runtime ghost)
     (available : ∀ (op : ByteWriteOp) id fd,
       LP64ClightContext.context.identifier op.symbol = some id →
-      (id, .function fd) ∈ program.input.definitions →
+      (id, .function fd) ∈ unit.input.definitions →
       match op with
       | .read _ | .getBang => ∀ {a s m}, good a s m → ByteArrayCall.PayloadTie ByteArrayCall.ByteArrayHeld a s m
       | .empty => True
@@ -87,7 +84,8 @@ theorem callsRefineAt {program : CheckedProgram} {runtime : Runtime.Interface}
       Source.closedCall (rt := CertiLean.Runtime.model primitives) P
         (primitives.withTable ByteWriteOp.table).call Source.Model.enter Source.Model.leave
         name args s t v) :
-    TableCallsRefineAt ByteWriteOp.table good program runtime ids P primitives context caller R := by
+    TableCallsRefineAt ByteWriteOp.table good program runtime ids P primitives context caller R
+      (definitions := unit.input.definitions) := by
   refine TableCallsRefineAt.of_runs (T := ByteWriteOp.table) (q := primitives)
     callee (fun op => (entry op).spec.arguments) (fun _ => ⟨_, _, rfl⟩)
     (fun _ _ _ _ _ step => ByteWriteOp.Step.reads step) (fun _ _ _ _ _ => id)

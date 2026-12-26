@@ -3,6 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+import CertiLean.Contract.Exact.Objects
 import CertiLean.Contract.Panic
 import CertiLean.Source.Claim.PanicCall
 import CertiLean.Tactic.Certify.Array.WriteCall
@@ -41,6 +42,10 @@ namespace CertiLean.Tactic.Certify.PanicCall
 def entry : PanicOp → Contract.Entry
   | .core => Contract.panicEntry
 
+instance entry_exact {op : PanicOp} : (entry op).Exact := by
+  cases op
+  exact (inferInstance : Contract.panicEntry.Exact)
+
 /-- The contracts of the table. -/
 def entries : List Contract.Entry := PanicOp.all.map entry
 
@@ -50,7 +55,7 @@ theorem entry_mem (op : PanicOp) : entry op ∈ entries :=
 
 /-- The C declaration of a function, from the signature of its contract. -/
 def callee (op : PanicOp) : Clight.Fundef :=
-  RuntimeHeaderClight.externalFundef LP64ClightContext.context (entry op).spec
+  (entry op).fundef
 
 /-- Every function of the table that the program defines is the external function of its contract. -/
 def Externals (program : CheckedProgram) : Prop :=
@@ -88,21 +93,22 @@ theorem refines [ObjectReading] {op : PanicOp} {arguments : List CertiLean.Runti
     first.trans second, kept⟩
 
 /-- **The calls of `panicCore` refine**, under the counts and every tie `good` with the three laws of
-`refines`, in every runtime with the contract (`available`), for every program with distinct
-definition names whose definition of the C function is the external function of the contract
-(`externals`). The strings are asked for only when the program declares the function. -/
-theorem callsRefineAt [reading : ObjectReading] {program : CheckedProgram}
+`refines`, in every program and every runtime with the contract (`available`), for the calls of the C
+functions of a `unit` with distinct definition names whose definition of the C function is the
+external function of the contract (`externals`). The strings are asked for only when `unit` declares
+the function. -/
+theorem callsRefineAt [reading : ObjectReading] {unit program : CheckedProgram}
     {runtime : Runtime.Interface} {P : List (Decl .impure)}
     {primitives : CertiLean.Runtime.Primitives}
     {directContext : Direct.Context} {caller : Clight.Function}
     {R : Source.CallRel (CertiLean.Runtime.model primitives)}
-    (nodup : (program.input.definitions.map Prod.fst).Nodup) (externals : Externals program)
+    (nodup : (unit.input.definitions.map Prod.fst).Nodup) (externals : Externals unit)
     (available : ContractLayer.IncludesOf entries runtime ghost)
     (increment : KeepsIncrementZero good) (releases : ReleasesObjects (WithCounts 0 good))
     (strings :
       ∀ (op : PanicOp) (identifier : Clight.Ident) (fundef : Clight.Fundef),
         LP64ClightContext.context.identifier op.symbol = some identifier →
-          (identifier, .function fundef) ∈ program.input.definitions →
+          (identifier, .function fundef) ∈ unit.input.definitions →
             ∀ {allocation state memory}, good allocation state memory →
               StringTie allocation state memory)
     (closed :
@@ -111,7 +117,7 @@ theorem callsRefineAt [reading : ObjectReading] {program : CheckedProgram}
           (primitives.withTable PanicOp.table).call Source.Model.enter Source.Model.leave name
           arguments state finalState result) :
     TableCallsRefineAt PanicOp.table (WithCounts 0 good) program runtime ids P primitives
-      directContext caller R := by
+      directContext caller R (definitions := unit.input.definitions) := by
   refine TableCallsRefineAt.of_runs (q := primitives) callee (fun op => (entry op).spec.arguments)
     (fun _ => ⟨_, _, rfl⟩) (fun op _ _ _ _ step => PanicOp.Step.reads (op := op) step)
     (fun _ _ _ _ _ => id) (EndToEnd.tableDefines .panics callee nodup externals) closed ?_

@@ -12,7 +12,7 @@ import CertiLean.Tactic.Certify.Certify
 
 On the call route `certilean f` proves `f.certified.returns : ∀ x₀ … xₙ, Returns
 f.certified.program f.certified.function [.row₀ x₀, …] (.row (f x₀ …))` and no `returnsValue`;
-`computes_witness` (`CertiLean.Entry`) takes it, uncurried to the tuple of the arguments, at the
+`computes_witness` (`CertiLeanAsm.Entry`) takes it, uncurried to the tuple of the arguments, at the
 functions certified below, whose bodies add through the `lean.h` helpers. It adds every premise of
 `computes_uint32` or `computes_uint64`, each checked by the kernel, and `computes`: at every
 external-call model, the only behaviour of the x86-64 assembly `tp` that CompCert4Lean compiles

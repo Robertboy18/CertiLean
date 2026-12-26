@@ -6,26 +6,26 @@ Authors: Robert Joseph George
 
 import CertiLean.EndToEnd.Certify.Total
 import CertiLean.Base.Heartbeats.Basic
+import CertiLean.Base.Dropped
 
 /-!
 # The return equations of the call route
 
 In a branch of a body whose truth value the arguments do not compute, the call route
-(`Tactic.Certify.Calls`) proves that the Lean term of the returned Clight value is the Lean
-function applied to the arguments, `lean = f parts`, by rewriting the body of `f` with the truth
-values of the conditions of the splits around the branch (`returnEquation`). The body is rewritten
-under the truth values of each split at most once, for all the branches below it (`Rewritten`):
-the body of a split is computed when a return equation below it asks for it, from the nearest body
-computed above it with the truth values of the splits between in one `Rewritten.assume`, and kept
-for the others (`RewrittenCell`); a return equation (`Rewritten.equation`) rewrites only that body
-and the returned term, and joins the shared proof by `Eq.trans`. So a body of `n` nested splits is
-rewritten at most `n` times, not once in each of its `n + 1` branches with all the truth values of
-the splits around it. A branch whose truth values bind the arguments to closed terms asks for no
-body when the kernel checks its equation at those terms (`closedEquation?`). So in the chain of
-splits `x = v` on the literals of a `match` (`Std.Http.isKnownStatusCode`, a `match` on 63
-`UInt16` literals), only the last return asks for a body: the whole `match` rewritten once under
-the truth values `x ≠ v` of the splits; `matchStep` tries only the equations whose patterns can
-match (`patternsExclude`).
+(`Tactic.Certify.Calls`) proves that the Lean term of the returned Clight value is the Lean function
+applied to the arguments, `lean = f parts`, by rewriting the body of `f` with the truth values of
+the conditions of the splits around the branch (`returnEquation`). The branches share their work:
+the rules of the truth values of a split are made once, for all the branches below it (`Truths`),
+and each is found by all of its left side (`addTruth`), so `simp` does not try the rules of the
+other splits on a condition; the body of the function is unfolded once, and the body of a branch is
+computed when a return equation asks for it, from the nearest body computed above it, and kept for
+the others (`RewrittenCell`). A return equation (`Rewritten.equation`) rewrites only that body and
+the returned term, and joins the shared proof by `Eq.trans`. A branch whose truth values bind the
+arguments to closed terms asks for no body when the kernel checks its equation at those terms
+(`closedEquation?`). So in the chain of splits `x = v` on the literals of a `match`
+(`Std.Http.isKnownStatusCode`, a `match` on 63 `UInt16` literals), only the last return asks for a
+body: the whole `match` rewritten once under the truth values `x ≠ v` of the splits; `matchStep`
+tries only the equations whose patterns can match (`patternsExclude`).
 -/
 
 namespace CertiLean.Tactic.Certify.Calls
@@ -130,8 +130,8 @@ def charLiteralEquation? (h : Expr) : MetaM (Option Expr) := do
   let x := left.appArg!
   let literal := mkApp (mkConst ``Char.ofNat) (mkRawNatLit n)
   let hint ← mkExpectedTypeHint h (← mkEq left (mkApp (mkConst ``Char.val) literal))
-  unless (Kernel.isDefEq (← getEnv) (← getLCtx) (← inferType h) (← inferType hint)).toOption ==
-      some true do return none
+  unless ← kernelEqual (.mkSimple "character of a condition") (← inferType h) (← inferType hint) do
+    return none
   return some (mkApp3 (mkConst ``Char.ext) x literal hint)
 where
   /-- The value of a `UInt32` numeral `OfNat.ofNat n`. -/
@@ -149,7 +149,8 @@ imports it under its name, `certifyingEnvironment`: `Std.Http.Internal.Char.quot
 whose module simplifies by the equations of its `match`). Empty when there are neither. -/
 def matchEquations (matcher : Name) : MetaM (Array Name) := do
   try return (← Match.getEquationsFor matcher).eqnNames
-  catch _ =>
+  catch error =>
+    stepFails (matcher.str "equations") error
     let env ← getEnv
     let some module := env.getModuleIdxFor? matcher | return #[]
     let base := mkPrivateNameCore env.header.moduleNames[module.toNat]! matcher
@@ -215,13 +216,21 @@ def unfoldsInReturn (env : Environment) (module : Option ModuleIdx) (name : Name
         home != `Init.Prelude && home != `Init.Core) &&
       unfoldsInReadback env (env.getModuleIdxFor? name) name
 
+/-- The unfold equation `f.eq_def` of `f` that `env` holds, by that name or by its private name in the
+main module: the latter is its name in a `module` that does not export the body of `f`
+(`Lean.Meta.mkEqLikeNameFor`), and certify copies it by that name into an environment that is no
+`module` (`CertiLeanCertify.missingDependencies`), where `getUnfoldEqnFor?` does not look for it. -/
+def unfoldEquation? (env : Environment) (f : Name) : Option Name :=
+  let equation := f.str unfoldThmSuffix
+  [equation, mkPrivateName env equation].find? (env.contains ·)
+
 /-- The body of `application`, `f parts` (or a projection of it, `(f parts).val`), with the
 definitions that `returnEquation` unfolds (`unfoldsInReturn`) unfolded by `deltaExpand`, and a proof
 of `application = body` when the kernel does not check it by `δ`. For a recursive `f` (structural
 or well-founded recursion, `isRecursiveDefinition`), whose unfolded value the kernel does not
-reduce to its body, the body is the right side of its unfold equation `f.eq_def` (`getUnfoldEqnFor?`)
-at `parts`, in which the recursive calls of `f` stay folded, and the proof is that equation;
-otherwise the proof is `none`. -/
+reduce to its body, the body is the right side of its unfold equation `f.eq_def` (`unfoldEquation?`,
+`getUnfoldEqnFor?`) at `parts`, in which the recursive calls of `f` stay folded, and the proof is
+that equation; otherwise the proof is `none`. -/
 def bodyOf (application : Expr) : MetaM (Expr × Option Expr) := do
   let .const f us := application.getAppFn | throwError "{application} is not an application"
   let env ← getEnv
@@ -230,7 +239,9 @@ def bodyOf (application : Expr) : MetaM (Expr × Option Expr) := do
     | _, _ => f
   let unfolds := unfoldsInReturn env (env.getModuleIdxFor? g)
   if ← isRecursiveDefinition f then
-    if let some name ← getUnfoldEqnFor? f (nonRec := true) then
+    let equation? ← if let some equation := unfoldEquation? env f then pure (some equation)
+      else getUnfoldEqnFor? f (nonRec := true)
+    if let some name := equation? then
       let proof := mkAppN (mkConst name us) application.getAppArgs
       if let some (_, left, right) := (← instantiateForall (← inferType (mkConst name us))
           application.getAppArgs).eq? then
@@ -251,11 +262,11 @@ def usizeLemmas : MetaM SimpTheorems := do
 /-- The configuration of `simp` in the return equations: `zeta`, `beta` and `iota`, no `decide`. -/
 def returnConfig : Meta.Simp.Config := { zeta := true, beta := true, iota := true, decide := false }
 
-/-- `e` rewritten by `simp` with `theorems`, the default simprocs and `returnMethods`. -/
+/-- `e` rewritten by `simp` with `theorems`, `readbackSimprocs` and `returnMethods`. -/
 def returnSimp (theorems : SimpTheorems) (e : Expr) : MetaM Simp.Result := do
   let context ← Meta.Simp.mkContext returnConfig (simpTheorems := #[theorems])
     (congrTheorems := ← getSimpCongrTheorems)
-  let (result, _) ← Simp.main e context (methods := returnMethods #[← Meta.Simp.getSimprocs])
+  let (result, _) ← Simp.main e context (methods := returnMethods (← readbackSimprocs))
   let expr ← instantiateMVars result.expr
   let proof? ← result.proof?.mapM instantiateMVars
   return { result with expr, proof? }
@@ -272,6 +283,26 @@ def numeralOf? (e : Expr) : Option Nat :=
     | .const (.str _ "ofNat") _ | .const (.str _ "ofNatLT") _ =>
       e.getAppArgs.findSome? (·.rawNatLit?)
     | _ => none
+
+/-- Whether the compiler can have folded the operation `e` into a term that is not equal to it by
+definition (`arithmeticFolders` of `Lean.Compiler.LCNF.Simp.ConstantFold`): a product or a quotient by
+a power of two, which becomes a shift (`PowerOfTwo.shiftStep`), or by `1`; an operation with the
+numeral `0`; a remainder by `1`; a difference, a remainder, `&&&`, `|||` or `^^^` of equal terms. A
+product of natural numbers becomes no shift, and counts too. `&&&` and `|||` with a numeral whose bits
+are all set are not looked for. -/
+def foldedOperation (e : Expr) : Bool :=
+  if e.getAppNumArgs != 6 then false else
+  let x := e.getArg! 4
+  let y := e.getArg! 5
+  let numeral (p : Nat → Bool) : Bool := (numeralOf? x).any p || (numeralOf? y).any p
+  match e.getAppFn with
+  | .const ``HMul.hMul _ | .const ``HDiv.hDiv _ => numeral fun n => n == 0 || 2 ^ n.log2 == n
+  | .const ``HMod.hMod _ => x == y || numeral (· ≤ 1)
+  | .const ``HSub.hSub _ | .const ``HAnd.hAnd _ | .const ``HOr.hOr _ | .const ``HXor.hXor _ =>
+    x == y || numeral (· == 0)
+  | .const ``HAdd.hAdd _ | .const ``HShiftLeft.hShiftLeft _ | .const ``HShiftRight.hShiftRight _ =>
+    numeral (· == 0)
+  | _ => false
 
 /-- A bound on the natural number `n t` of a term `t` of type `Nat` (`n t` is `t`), `UInt8`,
 `UInt16`, `UInt32` or `UInt64` (`n t` is `t.toNat`, whose order is the order of these types by
@@ -369,7 +400,7 @@ def Bound.contradiction? (bound : Bound) (bounds : List Bound) : MetaM (Option E
     try
       Meta.check proof
       if ← isDefEq (← inferType proof) (mkConst ``False) then return some proof
-    catch _ => pure ()
+    catch error => stepFails (.mkSimple "contradiction of two bounds") error
   return none
 
 /-- The rules of the truth values of the conditions of the splits around a branch, for `simp`:
@@ -391,13 +422,25 @@ def Truths.start : MetaM Truths := do
     theorems.addConst name
   return { theorems := ← theorems.addDeclToUnfold ``Char.ofUInt8 }
 
+/-- `theorems` with the equations of the truth value `rule`, each found by all of its left side (the
+keys of `DiscrTree.mkPath`, as for a global lemma). `SimpTheorems.add` finds an equation of a local
+proof by the head symbol of its left side alone, so in a chain of tests `x = v` `simp` tries the
+rules of all the tests above on each condition. -/
+def addTruth (theorems : SimpTheorems) (origin : Origin) (rule : Expr) : MetaM SimpTheorems :=
+  withConfigWithKey simpGlobalConfig <| withReducible do
+    (← mkSimpTheoremFromExpr origin #[] rule).foldlM (init := theorems) fun theorems equation => do
+      let (_, _, type) ← forallMetaTelescopeReducing (← inferType equation.proof)
+      let some (_, left, _) := (← whnfR type).eq?
+        | throwError "the rule of a truth value is no equation: {type}"
+      return theorems.addSimpTheorem { equation with keys := ← DiscrTree.mkPath left }
+
 /-- `truths` with the truth values `hypotheses` as well, outermost first. Each is first rewritten
 by `simp` with `theorems`, so also by the rules of the truth values before it (in the notation of
 the lemmas, `notationForm`): one that becomes `False` excludes the branch (`excluded?`), as
 `x.val = 955` does `¬ 913 ≤ x.val`, and so does one whose bound (`boundsOf`) contradicts a bound
 before it (`Bound.contradiction?`), as `969 < x.val` does `x.val ≤ 937`; otherwise its bounds are
 added to `bounds`, and the truth value, its rewritten form unless that is `True`, and its `Char`
-literal equation (`charLiteralEquation?`) are added to `theorems`. -/
+literal equation (`charLiteralEquation?`) are added to `theorems` (`addTruth`). -/
 def Truths.assume (truths : Truths) (hypotheses : List Expr) : MetaM Truths := do
   if truths.excluded?.isSome then return truths
   let mut theorems := truths.theorems
@@ -424,90 +467,81 @@ def Truths.assume (truths : Truths) (hypotheses : List Expr) : MetaM Truths := d
     let rewrittenRule :=
       if rewrittenHypothesis == hypothesis || result.expr.isTrue then [] else [rewrittenHypothesis]
     for rule in [hypothesis] ++ rewrittenRule ++ literal?.toList do
-      theorems ← theorems.add (.other (.num `CertiLean.Tactic.Certify.condition count)) #[] rule
+      theorems ← addTruth theorems (.other (.num `CertiLean.Tactic.Certify.condition count)) rule
       count := count + 1
   return { theorems, count, bounds }
 
-/-- The body of the Lean function of a split context rewritten under the truth values of the
-conditions of the splits around it, for the return equations of the branches below them:
-`application` is `f parts` (or a projection of it, `(f parts).val`) and `expanded` its body with the
-definitions of the module of `f` and the inlined definitions of other modules unfolded
-(`unfoldsInReturn`, by `deltaExpand`, which the kernel checks by `δ`); `residual` is `expanded`
-rewritten by `simp` with `theorems` (`returnSimp`), with the proof of `expanded = residual.expr`
-(`none` when the two are definitionally equal); `lemmas` are `returnLemmas` and `conditionLemmas`;
-`theorems` are `returnLemmas` and, once a truth value is `assumed`, `conditionLemmas` and the
-`count` rules of the truth values (`assume`); `excluded?` is a proof of `False` when a truth value
-rewrites to `False`, in a branch that the truth values exclude. -/
+/-- The body of the Lean function `f` of a split context for the return equations of the branches:
+`residual` is the body of `application`, `f parts` (or a projection of it, `(f parts).val`), with
+the definitions of the module of `f` and the inlined definitions of other modules unfolded
+(`bodyOf`), rewritten by `simp` under the truth values of the splits around the branch (`under`),
+with the proof of `application = residual.expr` (`none` when the two are definitionally equal);
+`truths?` are the rules of these truth values, `none` before the first split. -/
 structure Rewritten where
-  application : Expr
-  expanded : Expr
   residual : Simp.Result
-  lemmas : SimpTheorems
-  theorems : SimpTheorems
-  count : Nat := 0
-  assumed : Bool := false
-  excluded? : Option Expr := none
+  truths? : Option Truths := none
 
 namespace Rewritten
 
-/-- The body of `application`, `f parts` (or a projection of it, `(f parts).val`), under no truth
-value (`bodyOf`; `expanded` is `application` itself when the body comes with the proof of its
-unfold equation). -/
+/-- The body of `application` under no truth value (`bodyOf`; of a recursive function by its unfold
+equation, the proof of `residual`). -/
 def start (application : Expr) : MetaM Rewritten := do
-  -- The body of a recursive function by its unfold equation, the proof of `residual`
-  -- (`bodyOf`).
   let (body, proof?) ← bodyOf application
-  let expanded := if proof?.isSome then application else body
-  let theorems ← returnLemmas
-  let lemmas := (← Truths.start).theorems
-  return { application, expanded, residual := { expr := body, proof? }, lemmas, theorems }
+  return { residual := { expr := body, proof? } }
 
-/-- `rewritten` under the truth values `hypotheses` as well (`Truths.assume`, from `lemmas` at the
-first truth value and from `theorems` after it): one that becomes `False` excludes the branch
-(`excluded?`); otherwise `residual` is rewritten by `simp` with the rules of `Truths.assume`, its
-proof joined to the one before by `Eq.trans`. -/
-def assume (rewritten : Rewritten) (hypotheses : List Expr) : MetaM Rewritten := do
-  if hypotheses.isEmpty || rewritten.excluded?.isSome then return rewritten
-  let theorems := if rewritten.assumed then rewritten.theorems else rewritten.lemmas
-  let truths ← Truths.assume { theorems, count := rewritten.count } hypotheses
-  if let some excluded := truths.excluded? then
-    return { rewritten with assumed := true, excluded? := some excluded }
+/-- `rewritten` under `truths`, the truth values of the splits around a branch: `residual` rewritten
+by `simp` with their rules, the proof joined to the one before by `Eq.trans`. -/
+def under (rewritten : Rewritten) (truths : Truths) : MetaM Rewritten := do
   let step ← returnSimp truths.theorems rewritten.residual.expr
-  let residual ← rewritten.residual.mkEqTrans step
-  let { theorems, count, .. } := truths
-  return { rewritten with residual, theorems, count, assumed := true }
+  return { residual := ← rewritten.residual.mkEqTrans step, truths? := some truths }
+
+/-- `goal.refl` within the default of `maxHeartbeats`, counted from its own start (`tryFresh`). `lake
+exe certify` elaborates without a limit. When the two values are not equal by definition, each
+operation around the difference multiplies the work of `isDefEq`, so nine nested operations are
+enough to keep it busy for a very long time. A comparison above the limit fails with an ordinary
+error, so the decision goes on without this equation. -/
+private def reflWithinDefault (goal : MVarId) : MetaM Unit := do
+  let limit := 1000 * maxHeartbeats.defValue
+  let error? ← tryFresh
+    (do withTheReader Core.Context (capHeartbeats limit) goal.refl; return none)
+    (fun error => return some error)
+  let some error := error? | return
+  if error.isRuntime then throwError "`Eq.refl` is not decided: {error.toMessageData}"
+  throw error
 
 /-- A proof of `lean = application` in the branch of `rewritten`: the equation of
 `notationForm lean` and `residual.expr` (with a `Bool` literal `lean` on the right once a truth
-value is assumed, the form of `conditionLemmas`, then `Eq.symm`) is rewritten by `simp` with
-`theorems` and what is left is closed by `Eq.refl`, an equation of `USize` terms otherwise by `simp`
-with `usizeLemmas`; joined to the proof of `expanded = residual.expr` by `Eq.trans`. By
-`False.elim` in a branch that the truth values exclude. -/
+value is assumed, the form of `conditionLemmas`, then `Eq.symm`) is rewritten by `simp` with the
+rules of the truth values (`returnLemmas` before the first split) and what is left is closed by
+`Eq.refl` (`reflWithinDefault`), an equation of `USize` terms otherwise by `simp` with
+`usizeLemmas`; joined to the proof of `application = residual.expr` by `Eq.trans`. -/
 def equation (rewritten : Rewritten) (lean : Expr) : MetaM Expr := do
   let written ← notationForm lean
-  if let some excluded := rewritten.excluded? then
-    return ← mkFalseElim (← mkEq written rewritten.expanded) excluded
-  let flip := rewritten.assumed && (lean.isConstOf ``Bool.true || lean.isConstOf ``Bool.false)
+  let theorems ← match rewritten.truths? with
+    | some truths => pure truths.theorems
+    | none => returnLemmas
+  let flip := rewritten.truths?.isSome &&
+    (lean.isConstOf ``Bool.true || lean.isConstOf ``Bool.false)
   let residual := rewritten.residual.expr
   let goal ← mkFreshExprSyntheticOpaqueMVar
     (← if flip then mkEq residual written else mkEq written residual)
   let target ← instantiateMVars (← goal.mvarId!.getType)
-  let result ← returnSimp rewritten.theorems target
+  let result ← returnSimp theorems target
   if result.expr.isTrue then
     goal.mvarId!.assign (← match result.proof? with
       | some proof => mkOfEqTrue proof
       | none => pure (mkConst ``True.intro))
   else
     let rest ← applySimpResultToTarget goal.mvarId! target result
-    try rest.refl
+    try reflWithinDefault rest
     catch error =>
-      -- An equation of `USize` literals, which no simproc computes: as natural numbers.
+      -- No record: no simproc computes an equation of `USize` literals. It is tried as one of numbers.
       let some (type, _, _) := (← instantiateMVars (← rest.getType)).eq? | throw error
       unless type.isConstOf ``USize do throw error
       let usize ← Meta.Simp.mkContext returnConfig (simpTheorems := #[← usizeLemmas])
         (congrTheorems := ← getSimpCongrTheorems)
       let (rest?, _) ← simpGoal rest usize (simprocs := #[← Meta.Simp.getSimprocs])
-      if let some (_, rest) := rest? then rest.refl
+      if let some (_, rest) := rest? then reflWithinDefault rest
   let proof ← instantiateMVars goal
   match rewritten.residual.proof? with
   | none => if flip then mkEqSymm proof else return proof
@@ -541,63 +575,76 @@ private def constructorDecision? (lean application : Expr) : MetaM (Option Expr)
   return some (← mkAppM ``Iff.mpr #[congr, iff])
 
 /-- A proof of `lean = application`, where `application` is `f parts` for a function `f` (or a
-projection of it, `(f parts).val`), with the truth values `hypotheses` of the conditions in a
+projection of it, `(f parts).val`), with the truth values `truths?` of the conditions around a
 branch (`conditionSplit?`, `returnSplit?`): `Rewritten.equation` of the body of `f`
-(`Rewritten.start`) under `hypotheses` (`Rewritten.assume`). With no truth value, the equation of
-`notationForm lean` and the body of `f` is rewritten by `simp` with `returnLemmas` and the default
-simprocs (`zeta`, `iota`, ground literal arithmetic, `if` on decided conditions; no `decide`; a
-`match` by `matchStep`, `returnMethods`), and what is left is closed by `Eq.refl`, an equation of
-`USize` terms otherwise by `simp` with `usizeLemmas`. -/
-def returnEquation (lean application : Expr) (hypotheses : List Expr := []) : MetaM Expr := do
+(`Rewritten.start`) under them (`Rewritten.under`). With no truth value, the equation of
+`notationForm lean` and the body of `f` is rewritten by `simp` with `returnLemmas` and
+`readbackSimprocs` (`zeta`, `iota`, ground literal arithmetic, `if` on decided conditions, shifts for
+powers of two; no `decide`; a `match` by `matchStep`, `returnMethods`), and what is left is closed by
+`Eq.refl`, an equation of `USize` terms otherwise by `simp` with `usizeLemmas`. -/
+def returnEquation (lean application : Expr) (truths? : Option Truths := none) : MetaM Expr := do
   if let some proof ← constructorDecision? lean application then return proof
-  (← (← Rewritten.start application).assume hypotheses).equation lean
+  let body ← Rewritten.start application
+  (← truths?.elim (pure body) body.under).equation lean
 
-/-- The body of the returned application `application` of a split context, rewritten under the
-truth values of the splits around it (`Rewritten`) when a return equation below it asks for it
-(`get`), and kept in `cell` for the others: `parent` is the cell of the enclosing split (`none` at
-the outermost split, which starts from `Rewritten.start application`) and `hypotheses` the truth
-values of this branch. `cell` is `none` while the body is not computed and `some none` when the
-rewriting failed. -/
+/-- The body of the returned application `application` of a context (`Rewritten`), computed when a
+return equation asks for it (`get`) and kept in `cell` for the others. The cell of the function has
+no `parent` and holds its body (`Rewritten.start`); the cell of a branch holds the body under the
+rules `truths?` of the truth values of all the splits around the branch, and `parent` is the cell
+of the enclosing split. `cell` is `none` while the body is not computed and `some none` when a step
+failed. -/
 structure RewrittenCell where
   application : Expr
-  parent : Option RewrittenCell
-  hypotheses : List Expr
+  parent : Option RewrittenCell := none
+  truths? : Option Truths := none
   cell : IO.Ref (Option (Option Rewritten))
 
-/-- The body from which the body of a cell below `cell` is rewritten, and the truth values to
-assume on it: the body of the nearest cell at or above `cell` whose body is computed (`some` of
-its `cell`), or `none` above the outermost split (whose body is `Rewritten.start`); with the
-truth values of the cells between it and `cell` and of `cell`, outermost first, then `below`. -/
-partial def RewrittenCell.pending (cell : RewrittenCell) (below : List Expr) :
-    MetaM (Option (Option Rewritten) × List Expr) := do
-  if let some rewritten := ← cell.cell.get then return (some rewritten, below)
-  match cell.parent with
-  | some parent => parent.pending (cell.hypotheses ++ below)
-  | none => return (none, cell.hypotheses ++ below)
+/-- The cell of the function whose returned application is `application`. -/
+def RewrittenCell.start (application : Expr) : MetaM RewrittenCell :=
+  return { application, cell := ← IO.mkRef none }
 
-/-- The body of `cell` (`RewrittenCell`): the nearest body computed above it (`pending`;
-`Rewritten.start` at the outermost split) under the truth values of the splits from there to
-`cell`, in one `Rewritten.assume`, each step with its heartbeats counted from its own start
-(`tryFresh`); computed once and kept. The cells between are not computed, so a chain of `n`
-splits whose branches but the last one ask for no body (`closedEquation?`) costs one rewriting.
-`none` when a step fails. The implementation of `RewrittenCell.get`. -/
-def RewrittenCell.compute (cell : RewrittenCell) : MetaM (Option Rewritten) := do
-  if let some rewritten := ← cell.cell.get then return rewritten
-  let (base?, hypotheses) ← match cell.parent with
-    | some parent => parent.pending cell.hypotheses
-    | none => pure (none, cell.hypotheses)
-  let base? ← match base? with
-    | some base => pure base
-    | none => tryFresh (some <$> Rewritten.start cell.application) fun _ => pure none
-  let rewritten? ← match base? with
-    | some base => tryFresh (some <$> base.assume hypotheses) fun _ => pure none
-    | none => pure none
+/-- The cell of a branch below `cell` with the rules `truths?`. -/
+def RewrittenCell.branch (cell : RewrittenCell) (truths? : Option Truths) : MetaM RewrittenCell :=
+  return { application := cell.application, parent := some cell, truths?, cell := ← IO.mkRef none }
+
+/-- `body`, with its heartbeats counted from its own start (`tryFresh`), kept in `cell`; `none` when
+it fails. -/
+def RewrittenCell.keep (cell : RewrittenCell) (body : MetaM Rewritten) :
+    MetaM (Option Rewritten) := do
+  let rewritten? ← tryFresh (some <$> body) fun error => do
+    stepFails (.mkSimple "body in a branch") error
+    return none
   cell.cell.set (some rewritten?)
   return rewritten?
+
+/-- The body of the nearest cell at or above `cell` whose body is computed; that of the function is
+computed here. -/
+partial def RewrittenCell.nearest (cell : RewrittenCell) : MetaM (Option Rewritten) := do
+  if let some rewritten := ← cell.cell.get then return rewritten
+  match cell.parent with
+  | some parent => parent.nearest
+  | none => cell.keep (Rewritten.start cell.application)
+
+/-- The body of `cell` (`RewrittenCell`): the nearest body computed above it (`nearest`) under the
+truth values of all the splits around the branch, in one `Rewritten.under`; computed once and kept.
+The cells between are not computed, so a chain of `n` splits whose branches but the last one ask for
+no body (`closedEquation?`) costs one rewriting. `none` when a step fails. The implementation of
+`RewrittenCell.get`. -/
+def RewrittenCell.compute (cell : RewrittenCell) : MetaM (Option Rewritten) := do
+  let some rewritten ← cell.nearest | return none
+  if (← cell.cell.get).isSome then return rewritten
+  cell.keep (cell.truths?.elim (pure rewritten) rewritten.under)
 
 /-- The body of `cell`: `RewrittenCell.compute`. An opaque constant implemented by it. -/
 @[implemented_by RewrittenCell.compute]
 opaque RewrittenCell.get (cell : RewrittenCell) : MetaM (Option Rewritten)
+
+/-- Whether the body of the function of `cell` has an operation that the compiler can have folded
+(`foldedOperation`). -/
+partial def RewrittenCell.folded (cell : RewrittenCell) : MetaM Bool := do
+  if let some parent := cell.parent then return ← parent.folded
+  let some body ← cell.get | return false
+  return (body.residual.expr.find? foldedOperation).isSome
 
 /-- Whether `e` has a sum or a product (an application of a constant `add`, `mul`, `hAdd` or
 `hMul`, on its last two arguments) of a term with free variables and a numeral of `2 ^ 12` or more
@@ -629,7 +676,7 @@ def kernelNotAsked (a b : Expr) : MetaM Bool := do
 (`kernelNotAsked`), so that an equation is needed. -/
 def needsEquation (a b : Expr) : MetaM Bool := do
   if ← kernelNotAsked a b then return true
-  return (Kernel.isDefEq (← getEnv) (← getLCtx) a b).toOption == some false
+  return !(← kernelEqual (.mkSimple "return equation") a b (otherwise := true))
 
 /-- Whether `a = b` holds by `isDefEq` within `20000` thousand heartbeats (a tenth of the default
 `maxHeartbeats`), for a value whose check the kernel is not asked (`kernelNotAsked`). -/
@@ -637,7 +684,9 @@ def boundedDefEq (a b : Expr) : MetaM Bool :=
   tryFresh
     (withTheReader Core.Context (capHeartbeats 20000000)
       (withNewMCtxDepth (isDefEq a b)))
-    fun _ => pure false
+    fun error => do
+      stepFails (.mkSimple "equality that the kernel is not asked") error
+      return false
 
 /-- The truth values among `hypotheses` that bind a free variable `x` without a value to a closed
 term `c`, `x = c` (or `c = x`): `(x, c, h)` with `h : x = c`, the first one of each variable. -/
@@ -671,8 +720,8 @@ def closedEquation? (hypotheses : List Expr) (lean application : Expr) : MetaM (
   if closedLean.hasFVar || closedApplication.hasFVar || closedLean.hasMVar ||
       closedApplication.hasMVar then return none
   if ← kernelNotAsked closedLean closedApplication then return none
-  unless (Kernel.isDefEq (← getEnv) (← getLCtx) closedLean closedApplication).toOption ==
-      some true do return none
+  unless ← kernelEqual (.mkSimple "return equation of a branch") closedLean closedApplication do
+    return none
   let mut proof ← mkExpectedTypeHint (← mkEqRefl closedLean)
     (← mkEq closedLean closedApplication)
   -- `proof` is the equation with `x_j := c_j` for `j ≥ i`; the motive puts back `x_i`.

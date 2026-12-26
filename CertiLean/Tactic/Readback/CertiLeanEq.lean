@@ -300,7 +300,7 @@ elab "certilean_eq_step " hP:term:max " [" ts:Lean.Parser.Tactic.simpLemma,* "]"
   if ctx.isSome then
     args := args.push ⟨(← `(Lean.Parser.Tactic.simpStar| *)).raw⟩
   for n in certileanEqSimps do
-    args := args.push ⟨(← `(Lean.Parser.Tactic.simpLemma| $(mkIdent n):ident)).raw⟩
+    args := args.push ⟨(← `(Lean.Parser.Tactic.simpLemma| $(mkCIdent n):ident)).raw⟩
   args := args.push ⟨(← `(Lean.Parser.Tactic.simpLemma| Program.semCall_prim $hP)).raw⟩
   args := args.push ⟨(← `(Lean.Parser.Tactic.simpLemma| ↓reduceIte)).raw⟩
   for t in ts.getElems do
@@ -345,6 +345,7 @@ elab "certilean_eq_omega" ctx:(" *")? : tactic => do
     let decided ← g.withContext do
       for p in [c, mkNot c] do
         let pf ← mkFreshExprMVar p
+        -- No record: `omega` proves the condition, its negation or none of them.
         let ok ← try
             let gs ← Lean.Elab.Tactic.run pf.mvarId! (evalTactic (← `(tactic| omega)))
             pure gs.isEmpty
@@ -355,6 +356,7 @@ elab "certilean_eq_omega" ctx:(" *")? : tactic => do
     let g₁ ← g.assert `certilean_eq_if p pf
     let (_, g₂) ← g₁.intro1P
     replaceMainGoal [g₂]
+    -- No record: the goal stays as it was without this rewriting.
     try
       evalTactic (← `(tactic| simp only [$(mkIdent `certilean_eq_if):ident]))
       progress := true
@@ -409,6 +411,7 @@ def specializeHyp : Nat → MVarId → FVarId → TacticM MVarId
     if q.hasLooseBVars then return g
     unless ← isProp p do return g
     let pf ← mkFreshExprMVar p
+    -- No record: a premise that `omega` does not prove stays in the hypothesis.
     let ok ← try
         let gs ← Lean.Elab.Tactic.run pf.mvarId! (evalTactic (← `(tactic| omega)))
         pure gs.isEmpty

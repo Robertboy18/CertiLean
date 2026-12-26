@@ -238,7 +238,9 @@ def bodyReady (stated : Stated) (contractModuleAttempt? : Option (Except String 
                 (Calls.natToIntNode? evaluation inputE programE namesNodupE inline)
             else pure none)
             fun rejection => match keptOnce? with
-              | some reason => reject "G (residual)" reason
+              | some reason => do
+                noteDropped (ns.str "calls of Int.ofNat") rejection.summary
+                reject "G (residual)" reason
               | none => throwThe Rejection rejection
           let natToIntNode? := if Verdict.callsNatToInt code then natToInt? else none
           -- The kinds of the Nat arithmetic of `lean.h` that the holes or the body call (a hole
@@ -373,6 +375,7 @@ def bodyReady (stated : Stated) (contractModuleAttempt? : Option (Except String 
                 pure kernel
             | .error reason =>
                 before.restore
+                noteDropped (ns.str "contract route") reason
                 if let some kept := keptOnce? then
                   reject "G (residual)" kept
                 contractArrayOr false do
@@ -389,6 +392,7 @@ def bodyReady (stated : Stated) (contractModuleAttempt? : Option (Except String 
                 arrayCounted := counted
                 pure kernel
             | some (.error reason) =>
+              noteDropped (ns.str "array route") reason
               contractArrayOr false (reject "G (residual)" s!"callee: the array route: {reason}")
             | none =>
               let some route := Verdict.TableRoute.ofBody? holes code

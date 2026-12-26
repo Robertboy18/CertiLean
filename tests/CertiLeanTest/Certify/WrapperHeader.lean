@@ -64,7 +64,7 @@ certilean_before_passes pickNested
 certilean pickNested
 
 example := (pickNested.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ (asked := []))
 
 /-- The list of the pair when its word is `0`, else the empty list; `flag` is unused. The arm that
 returns the list increments its count, so the callee is not a body of the shaped validator. -/
@@ -84,6 +84,6 @@ certilean_before_passes pickList
 certilean pickList
 
 example := (pickList.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ (asked := []))
 
 end CertiLeanTest.Certify.WrapperHeader

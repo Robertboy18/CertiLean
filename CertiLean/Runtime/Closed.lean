@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Impure.Semantics
+module
+public import CertiLean.Impure.Semantics
+
+@[expose] public section
 
 /-!
 # The closed-program call relation

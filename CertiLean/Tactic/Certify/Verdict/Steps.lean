@@ -147,7 +147,9 @@ def ground (ns : Name) (statics : Array (Name × String)) (f : Name) (inputE : E
       (Statics.bodyReadyDoc ns f witnessText headerCalls?.isSome ++
         Module.profileDoc filtered "BodyProfile.dispatcher")
     return some (mkConst staticsName, kernel))
-    fun _ => return none
+    fun error => do
+      stepFails (ns.str "route of the ground statics") error
+      return none
 
 /--
 `let once` of `certifyRecordedCostingWithRoots`: The once route (`Tactic.Certify.Once`): `none` without
@@ -191,7 +193,7 @@ def once (recording : Recording) (evaluation : Evaluation) (code : Code Purity.i
       else do
         pure (runtimeE, mkConst ``EndToEnd.dispatcherIds, ← Once.profileInline inputE profileE,
           calleeE)
-    let inline ← Once.inputInline inputE
+    let inline ← Module.inputInline inputE
     let inlineDoc := if onceHeader then "" else Once.inlineDoc inline
     let (type, value, witnessText) ← Once.bodyReady
       (mkApp (mkConst ``Closing.Input.programCertificate) inputE) programE onceRuntimeE
@@ -216,10 +218,10 @@ def once (recording : Recording) (evaluation : Evaluation) (code : Code Purity.i
           else none) ++ idsDoc)
     -- Not applicable (none) at a body with ground statics, at a recording without the
     -- chains of its closed terms (`Recording.isCut`), without a head chain of
-    -- scalar once reads or an object once read at its head with no once read after it, or
-    -- when the heartbeats left do not fit; an error of the attempt is a failure, kept with
-    -- its message for the reason (`Once.tryCold`).
-    let cold : TermElabM Once.ColdOutcome := Once.tryCold do
+    -- scalar once reads or an object once read at its head with no once read after it; an error
+    -- of the attempt, also that the heartbeats left do not fit (`needHeartbeats`), is a failure, kept
+    -- with its message for the reason (`Once.tryCold`).
+    let cold : TermElabM Once.ColdOutcome := Once.tryCold (ns ++ `refines_cold) do
       if staticsE?.isSome || counted then return none
       -- A recording without the chains of its closed terms declares their
       -- initializers without defining them, and the cold claim runs them.
@@ -244,12 +246,7 @@ def once (recording : Recording) (evaluation : Evaluation) (code : Code Purity.i
         return none
       -- The cold claim costs about the kernel time of the body and of the warm claim
       -- again: it is tried only when that fits in the heartbeats left.
-      let context ← readThe Core.Context
-      let used := (← IO.getNumHeartbeats) - context.initHeartbeats
-      if context.maxHeartbeats != 0 &&
-          used + 2 * 1000 * (kernel.heartbeats + claimKernel.heartbeats) >
-            context.maxHeartbeats then
-        return none
+      needHeartbeats (2 * 1000 * (kernel.heartbeats + claimKernel.heartbeats))
       let coldRuntimeE := mkApp (mkConst ``EndToEnd.onceColdDispatcher) programE
       let coldCalleeE := mkAppN (mkConst ``Closing.Input.CalleeEntryReady.callee)
         #[inputE, entryReadyE, calleeBodyE, programE, coldRuntimeE,
@@ -303,7 +300,7 @@ def once (recording : Recording) (evaluation : Evaluation) (code : Code Purity.i
     return some (names, kernel, claimKernel, ← cold, staticsName?.map (·, scalar),
       counted))
     fun error => do
-      trace[CertiLean.kernel] "the once route does not take {f}: {error.toMessageData}"
+      stepFails (ns.str "once route") error
       return none
 
 /--
@@ -660,7 +657,9 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
         (if header then "" else Module.profileDoc filtered profileText))
     return some (.ok (kernel, externalsE, counted)))
     fun error => do
-      if !statics.isEmpty || !headers.isEmpty then return none
+      if !statics.isEmpty || !headers.isEmpty then
+        stepFails (ns.str "array route") error
+        return none
       return some (.error (← error.toMessageData.toString))
 
 /-- The runtime `EndToEnd.contractArrayRuntime program ghost` and the profile
@@ -750,14 +749,9 @@ def contractAttempt (natToIntNode? : Option Calls.NatToIntNode) (programE : Expr
   let linksE := if headers.isEmpty then
       mkApp (mkConst ``List.nil [0]) Calls.linkType
     else mkConst linksName
-  -- the `ofBitVec` constructors `lean_uintN_of_nat_mk` that the lowered file defines
-  -- with the internal `lean_dec` (`Calls.ofBitVecNodes`), whose slices
-  -- `Calls.ofBitVecSelection` proves; with none, no kind is selected
-  let ofBitVecNodes ← inPhase "I (instantiation)"
-    (Calls.ofBitVecNodes evaluation inputE inline ofNatNodes)
+  -- No `ofBitVec` conversion: the counted route takes a body that calls one.
   let (ofBitVecSelectedE, ofBitVecIdsE, ofBitVecMkE, decIdsE, ofBitVecSlicesE) ←
-    inPhase "I (instantiation)"
-      (Calls.ofBitVecSelection ofBitVecNodes programE namesNodupE)
+    inPhase "I (instantiation)" (Calls.noOfBitVecSelection programE)
   let selectionE := mkAppN (mkConst ``Closing.ContractSelection.mk)
     #[selectedE, idsE, ofNatSelectedE, ofNatIdsE, ofIntSelectedE, ofIntIdsE,
       scalarToInt64E, ofBitVecSelectedE, ofBitVecIdsE, ofBitVecMkE, decIdsE]
@@ -841,7 +835,6 @@ def contractAttempt (natToIntNode? : Option Calls.NatToIntNode) (programE : Expr
     ofNatNodes.flatMap (·.targets programE functionsE namesNodupE) ++
     ofIntNodes.flatMap (·.targets programE functionsE namesNodupE) ++
     natToIntNodes.flatMap (·.targets programE functionsE namesNodupE) ++
-    ofBitVecNodes.flatMap (·.targets programE functionsE namesNodupE) ++
     natArithNodes.flatMap (·.targets programE functionsE namesNodupE) ++
     intArithNodes.flatMap (·.targets programE functionsE namesNodupE) ++
     natAbsNode?.toList.flatMap (·.targets programE functionsE namesNodupE)
@@ -851,7 +844,6 @@ def contractAttempt (natToIntNode? : Option Calls.NatToIntNode) (programE : Expr
     (ofNatNodes.flatMap fun node => node.names.map some) ++
     (ofIntNodes.flatMap fun node => node.names.map some) ++
     (natToIntNodes.flatMap fun _ => Calls.natToIntNames.map some) ++
-    (ofBitVecNodes.flatMap fun node => node.names.map some) ++
     (natArithNodes.flatMap fun node =>
       (Calls.natArithNames node.kind).map some) ++
     (intArithNodes.flatMap fun node =>
@@ -957,10 +949,27 @@ def contractAttempt (natToIntNode? : Option Calls.NatToIntNode) (programE : Expr
             else if !natArithNodes.isEmpty then "BodyProfile.natArith"
             else if !intArithNodes.isEmpty then "BodyProfile.intArith"
             else "BodyProfile.contract")
-      -- A kernel error at a body that the route did not take before it is a rejection.
-      let kernel ← if newShapes then
-          inPhase "K (kernel evaluation)" (addTheorem bodyReadyName type value doc)
-        else addTheorem bodyReadyName type value doc
+      -- Validate a plain arithmetic body once. Preserve the public body theorem
+      -- by specializing that proof at the entry-heap model.
+      let publish : MetaM KernelCost := do
+        unless type.isForall && type.bindingDomain!.isConstOf ``CompCert.V318.Concrete.Runtime.Interface do
+          return ← addTheorem bodyReadyName type value doc
+        let generic := ns ++ `body_at_runtime
+        let cost ← addTheorem generic type value
+          s!"The checked body of `{f}` at every runtime with the data layers."
+        let ids ← ContractOnce.arithmeticIds contractHeader programE
+        let family := if natArithNodes.isEmpty then ``CompCert.V318.Concrete.Runtime.Contract.IntArith.family
+          else ``CompCert.V318.Concrete.Runtime.Contract.NatArith.family
+        let entries ← mkAppM ``CompCert.V318.Concrete.Runtime.Contract.Family.entries #[mkConst family]
+        let proof ← withLocalDeclD `entry (mkConst ``CompCert.V318.Concrete.Runtime.BlockAllocation)
+            fun entry => withLocalDeclD `entryHeap (mkConst ``CertiLean.Runtime.Heap) fun heap => do
+              let ghost := mkApp2 (mkConst ``CompCert.V318.Concrete.Runtime.MpzGhost.withWord) entry heap
+              let data := mkApp4 (mkConst ``arithModelData) programE ids entries ghost
+              let model ← whnf (← inferType data)
+              mkLambdaFVars #[entry, heap] (mkApp2 (mkConst generic) model.getAppArgs[0]! data)
+        let small ← addTheorem bodyReadyName (← inferType proof) proof doc
+        return ⟨cost.heartbeats + small.heartbeats, cost.milliseconds + small.milliseconds⟩
+      let kernel ← if newShapes then inPhase "K (kernel evaluation)" publish else liftM publish
       let slicedE := mkAppN (mkConst ``Closing.ContractSelection.Slices.mk)
         #[selectionE, programE, slicesE, ofNatSlicesE, ofIntSlicesE, ofBitVecSlicesE]
       -- With count steps and `Int.ofNat`, the selection of `Int.ofNat` and its slice (the
@@ -1047,7 +1056,9 @@ def addFirstClaim (name : Name) : List (Expr × Expr × String) → MetaM Kernel
   | [] => throwError "no claim for {name}"
   | [(type, value, doc)] => addTheorem name type value doc
   | (type, value, doc) :: rest =>
-      attemptOr (addTheorem name type value doc) fun _ => addFirstClaim name rest
+      attemptOr (addTheorem name type value doc) fun error => do
+        stepFails (name.appendAfter " (from the initial memory)") error
+        addFirstClaim name rest
 
 /-- The reason `reason` for no `total` of the contract route with its own body check, or, when
 the theorem `refinesName` is the claim from the initial memory
@@ -1060,7 +1071,7 @@ def warmReasonAt (refinesName : Name) (reason : String) : CoreM String := do
 
 /-- The last passes of the decision (`Declaration.certifyRecordedWithMembers`), in their
 order: the shaped candidate at `fieldMembers` (`Shaped.candidate?`), the contract module route at
-the `ofNat`, `ofInt` and `ofBitVec` conversions of the registry (`registry` of
+the `ofNat` and `ofInt` conversions of the registry (`registry` of
 `routeFlagsWithRoots`), the contract route at the reads of the `Array` table widened at header
 rows, those conversions and a body that the array route leaves to the residual (`arrays` of
 `contractArrayOr`), the counted route (`counted`: `CountedRoute.build`), and the older counted route
@@ -1128,8 +1139,8 @@ count step or covered run, it passes `ContractLine.check`, it is not `late`, and
 the C function of no operation of the table other than the reads (`ArrayCall.keptOp`, decided by
 the kernel's reduction of `ArrayCall.definesOps`). At the pass `Last.arrays` the body may also be
 `late`, have header rows (the functions of `lean.h` with a header row that it calls,
-`Calls.lineHeaders`, call targets of its search as on the contract route) and call an `ofNat`,
-`ofInt` or `ofBitVec` extern of the registry instead (`Contract.callsRegistry`); before it, a body
+`Calls.lineHeaders`, call targets of its search as on the contract route) and call an `ofNat`
+or `ofInt` extern of the registry instead (`Contract.callsRegistry`); before it, a body
 with no residual, statics, once reads, count steps or covered run and with checked holes that the
 route does not take marks that pass in `seen?` with the other tests at that pass. Else
 `contractAttempt` with `array` at `natArithNodes` and the
@@ -1173,7 +1184,9 @@ def contractArrayOr (closeResidual? : Option (MVarId → TermElabM Bool))
     programE
   let kept ← tryCatchThe Rejection
     (inPhase "I (instantiation)" (Body.kernelTrue (mkApp (mkConst ``Bool.not) changesE)))
-    fun _ => pure false
+    fun why => do
+      noteDropped (ns.str "contract route with array reads") why.summary
+      return false
   unless kept do return ← otherwise
   let before ← Before.now
   let attempt ← tryCatchThe Rejection
@@ -1186,8 +1199,12 @@ def contractArrayOr (closeResidual? : Option (MVarId → TermElabM Bool))
       | .ok (kernel, linksE, selectionArgs, _) =>
           return some (kernel, linksE, selectionArgs,
             ← inPhase "I (instantiation)" (arrayExternals evaluation programE namesNodupE))
-      | .error _ => pure none)
-    fun _ => pure none
+      | .error reason =>
+          noteDropped (ns.str "contract route with array reads") reason
+          return none)
+    fun why => do
+      noteDropped (ns.str "contract route with array reads") why.summary
+      return none
   let some (kernel, linksE, selectionArgs, externalsE) := attempt
     | before.restore; otherwise
   found.set (some (linksE, selectionArgs, externalsE))

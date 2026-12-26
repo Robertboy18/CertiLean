@@ -23,12 +23,12 @@ def normalize (s : String) (v6 : Bool) : String :=
 
 certilean normalize
 
-example := (normalize.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (normalize.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 certilean Std.Net.IPAddr.toString
 
-#assert_axioms CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.acceptsCopy CertiLean.CompCert.V318.Concrete.Runtime.AcceptsCopy.allocate
+#assert_axioms CertiLean.CompCert.V318.Concrete.Runtime.ForeignCalls.eachSteps
 #assert_axioms prefix CertiLean.Tactic.Certify.CountedIP
-#assert_axioms CertiLean.CompCert.V318.Concrete.Runtime.Contract.PrintBuffer.exists_copy
+#assert_axioms CertiLean.CompCert.V318.Concrete.Runtime.Contract.Returned.printed
 
 end CertiLeanTest.Certify.CountedIP

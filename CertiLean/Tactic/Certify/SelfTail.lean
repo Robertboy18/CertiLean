@@ -141,8 +141,10 @@ def addBodyReady (hooks : Module.Hooks) (f : Name) (member : Module.Member) (cod
     `{Body.witnessFormat witness}` and one of `BodyProfile.checkSelfTails` at its holes \
     (`BodyModule.checkAt_sound_selfTails`).{filteredText}"
   try hooks.addTheorem member.bodyReady type bodyReadyProof bodyReadyDoc
-    catch _ => throwError "the kernel rejects the witness {Body.witnessFormat witness} of the \
-      body (`BodyModule.checkAt`)"
+    catch error =>
+      stepFails member.bodyReady error
+      throwError "the kernel rejects the witness {Body.witnessFormat witness} of the body \
+        (`BodyModule.checkAt`)"
 
 /-- Whether a member of the module `members` of `evaluation` has a self call in tail position
 (`tailCalls`). -/

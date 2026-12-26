@@ -100,8 +100,10 @@ certilean_before_passes NatRight.flagsWrapped
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean NatRight.flagsWrapped
+open CertiLean.CompCert.V318.Concrete.Runtime in
 example := (NatRight.flagsWrapped.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ .none false
+    (Contract.registry ++ Contract.NatArith.family.entries))
 
 /--
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.WrapperPrefix.NatRight.flagsOf (witness hole, without node checks): let _x.12 := CertiLeanTest.Certify.WrapperPrefix.NatRight.bits first.10; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
@@ -112,8 +114,10 @@ certilean_before_passes NatRight.flagsOf
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean NatRight.flagsOf
+open CertiLean.CompCert.V318.Concrete.Runtime in
 example := (NatRight.flagsOf.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ .none false
+    (Contract.registry ++ Contract.NatArith.family.entries))
 
 /-- Rights with a sticky bit. -/
 structure ModeRight where

@@ -34,6 +34,67 @@ def negativeEffect : List Value → Effect
   | [x@(.pointer ..)] => .consumed x
   | _ => .built
 
+open CertiLean.Source.Model (IntSmall)
+
+/-- The positive intermediate of negation occupies a block when it does not fit a signed
+word. A general ghost need only support one allocation. At a ghost admitting allocation
+on the next frontier, the result must come after the intermediate. Every table of digits
+admits that second allocation, as proved by `negativeFrontier_of_table`. -/
+noncomputable def negativeFrontier (ghost : MpzGhost) (block : Block) (i : Int) : Block := by
+  classical
+  exact if ¬IntSmall (-i) ∧ (∀ m : Memory.State, m.nextBlock = FrontendHelpers.positiveSucc block →
+      ∀ j, ∃ v after, Allocates ghost m j v after)
+    then FrontendHelpers.positiveSucc block else block
+
+/-- A freed temporary leaves no live bytes. Record its effect on the block frontier
+before constructing the result, keeping every block live when the argument was released. -/
+def NegativeBuild (ghost : MpzGhost) (m : Memory.State) (i : Int) (v : Value) (out : Memory.State) :
+    Prop :=
+  ∃ before : Memory.State, m.PreservesExistingBlocks before ∧
+    before.nextBlock = negativeFrontier ghost m.nextBlock i ∧ IntArith.Builds ghost before i v out
+
+/-- The positive temporary and negative result can both be placed when the reading admits
+allocation at the next frontier. At a one-allocation reading the original construction suffices. -/
+theorem negativeBuild_exists {ghost : MpzGhost} {m : Memory.State}
+    (allocates : ∀ j, ∃ v after, Allocates ghost m j v after) (i : Int) :
+    ∃ v out, NegativeBuild ghost m i v out := by
+  by_cases large : ¬IntSmall (-i) ∧ (∀ later : Memory.State,
+      later.nextBlock = FrontendHelpers.positiveSucc m.nextBlock →
+        ∀ j, ∃ v after, Allocates ghost later j v after)
+  · obtain ⟨v, out, made⟩ := IntArith.builds_exists (large.2 (m.allocate 0 0).1 rfl) i
+    exact ⟨v, out, _, (Memory.State.PreservesExistingBlocks.refl m).allocate 0 0,
+      (ite_eq_left large).symm, made⟩
+  · obtain ⟨v, out, made⟩ := IntArith.builds_exists allocates i
+    exact ⟨v, out, m, .refl _, (ite_eq_right large).symm, made⟩
+
+/-- A scalar is already consumed. An owned pointer needs one release before the result
+is built. The call never retains a borrowed argument. -/
+def NegativeReturns (ghost : MpzGhost) (m : Memory.State) :
+    Effect → Int → Value → Memory.State → Prop
+  | .built, i, v, out => NegativeBuild ghost m i v out
+  | .retained _, _, _, _ => False
+  | .consumed x, i, v, out => ∃ dropped, Releases ghost m x dropped ∧ NegativeBuild ghost dropped i v out
+
+/-- Releasing the input does not move the frontier. The positive intermediate moves it by
+the same amount for all outcomes, so the result pointer or tagged word is fixed. -/
+theorem NegativeReturns.result_eq {ghost : MpzGhost} {m out out' : Memory.State}
+    {effect : Effect} {i : Int} {v v' : Value}
+    (left : NegativeReturns ghost m effect i v out)
+    (right : NegativeReturns ghost m effect i v' out') : v = v' := by
+  have unique {a b : Memory.State} (same : a.nextBlock = b.nextBlock)
+      (one : NegativeBuild ghost a i v out) (two : NegativeBuild ghost b i v' out') : v = v' := by
+    obtain ⟨_, -, pos, made⟩ := one
+    obtain ⟨_, -, pos', made'⟩ := two
+    rw [same] at pos
+    exact IntArith.Builds.result_eq (pos.trans pos'.symm) made made'
+  cases effect with
+  | retained => exact False.elim left
+  | built => exact unique (a := m) (b := m) rfl left right
+  | consumed =>
+    obtain ⟨_, first, one⟩ := left
+    obtain ⟨_, second, two⟩ := right
+    exact unique (first.nextBlock_eq.trans second.nextBlock_eq.symm) one two
+
 /-- The consuming constructor uses the allocation and release rules of
 signed arithmetic. It computes negative successor on every represented Nat. -/
 def negative : Family Unit Int where
@@ -45,18 +106,18 @@ def negative : Family Unit Int where
   Domain _ ghost m args i :=
     ∃ x n, args = [x] ∧ ghost.natOf m x = some n ∧ i = Int.negSucc n
   effect _ := negativeEffect
-  Returns := IntArith.Returns
+  Returns := NegativeReturns
   domain_unique := by
     intro _ _ _ _ _ _ a b
     obtain ⟨x, n, rfl, read, rfl⟩ := a
     obtain ⟨y, k, h, read', rfl⟩ := b
     cases h
     exact congrArg Int.negSucc (Option.some.inj (read.symm.trans read'))
-  result_eq := IntArith.Returns.result_eq
+  result_eq := NegativeReturns.result_eq
   returns_exists := by
     intro ghost op m args i satisfiable _ ready
-    exact satisfiable.outcome_exists ready (IntArith.builds_exists · i)
-      (Outcome := (IntArith.Returns ghost m · i)) id
+    exact satisfiable.outcome_exists ready (negativeBuild_exists · i)
+      (Outcome := (NegativeReturns ghost m · i)) id
       (fun retained => by
         unfold negativeEffect at retained
         split at retained <;> cases retained)

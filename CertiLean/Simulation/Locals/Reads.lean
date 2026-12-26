@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Impure.Ready
+module
+public import CertiLean.Impure.Ready
+
+@[expose] public section
 
 /-!
 # Prepared reads of LCNF arguments and of the variables of a scope

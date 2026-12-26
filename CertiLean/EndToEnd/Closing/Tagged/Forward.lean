@@ -162,7 +162,7 @@ theorem of_checked (input : Input) (read : input.ObjectColdRead)
   intro caller locals temps k dst
   obtain ⟨target, later, next, traces, steps, _, frame, relation, related, _⟩ :=
     literal.2 source (globals input.program) (BlockAllocation.entry initial.nextBlock) initial
-      [] caller locals temps k dst (input.onceInitialWorld initialized).1
+      [] caller locals temps k dst ((input.onceInitialWorld initialized).1 _)
       (fun b h => (kept b h).1) .nil (by rw [parameters]; exact .nil)
   have result : target = .long (taggedWord n) := by cases related.representation; rfl
   subst target

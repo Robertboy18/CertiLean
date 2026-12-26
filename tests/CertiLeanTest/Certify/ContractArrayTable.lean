@@ -13,7 +13,7 @@ import CertiLeanTest.Certify.EarlierDecision
 
 The contract route at the reads of the `Array` table (`EndToEnd.ArrayContractCallRefines`) takes
 a body whose holes call operations of the table and functions of the contract registry: the
-comparisons, and the `ofNat`, `ofInt` and `ofBitVec` conversions (`Contract.callsRegistry`), and
+comparisons, and the `ofNat` and `ofInt` conversions (`Contract.callsRegistry`), and
 whose other calls are functions of `lean.h` with a header row, which its search takes as call
 targets (`Verdict.contractArrayOr` at the pass `Verdict.Last.arrays`, after the decision before
 the last passes rejects the body). These are examples of the route, whose theorem holds for
@@ -25,6 +25,8 @@ the table) and adds an integer (`Int.add`). The counted route combines the two t
 -/
 
 namespace CertiLeanTest.Certify.ContractArrayTable
+
+open CertiLean.CompCert.V318.Concrete.Runtime (Contract.registry Contract.IntArith.family)
 
 /-- The size of an array as a word: one call of `Array.size` and one of `USize.ofNat`. -/
 def sizeWord (a : Array Nat) : USize := USize.ofNat a.size
@@ -85,8 +87,8 @@ certilean_before_passes forcedPlus
 #guard_msgs (drop warning, all) in
 certilean forcedPlus
 example := (forcedPlus.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+  ∀ gives, CertiLean.EndToEnd.HeaderRouteModuleCallRefines
     { drops := true, closures := false, tags := false, scalars := false, arrays := true }
-    _ _ _ _ _ true)
+    _ _ _ _ _ (.tables gives) (asked := Contract.registry ++ Contract.IntArith.family.entries))
 
 end CertiLeanTest.Certify.ContractArrayTable

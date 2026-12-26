@@ -24,7 +24,7 @@ every branch from the values of the arguments or splits on its conditions.
   induction, of three parameters, covers that block;
 * `parity` calls itself outside tail position, so its C function calls itself. The decision
   function of `parity 3 = true`, with the literal `3` as a parameter, has no total correctness claim (its
-  call graph is recursive), so `certified_decide` takes the kernel route: the root of the goal is
+  call graph is recursive), so `certified_decide` takes the root route: the root of the goal is
   certified on the closure route (`root.certified.closureComputes`), and `parity 4 = true` is
   rejected, its certified program returning `false`.
 -/
@@ -101,9 +101,9 @@ run_meta do
           throwError "{claim} is not on the closure route: it does not use {used}"
 
 /--
-error: certified_decide: the proposition is false: the certified program of the root CertiLean.Tactic.DecideTests.SelfCalls._example.certified_decide_1 returns false (the kernel checks its level-3 claim for the constant false)
+error: certified_decide: the proposition is false: the certified program of the root CertiLean.Tactic.DecideTests.SelfCalls._example.certified_decide_1 returns false (the kernel checks the total correctness claim for the constant false)
 -/
 #guard_msgs in
-example : parity 4 = true := by certified_decide
+example : parity 4 = true := by certified_decide (share := 0)
 
 end CertiLean.Tactic.DecideTests.SelfCalls

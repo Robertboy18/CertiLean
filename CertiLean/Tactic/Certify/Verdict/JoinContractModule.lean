@@ -482,8 +482,9 @@ def refines? (f ns : Name) (inputE : Expr) (code : Code .impure) (headers : List
       evaluation definition.declaration.params index leafIndices untargeted
     if outcome?.isNone then saved.restore
     return outcome?
-  catch _ =>
+  catch error =>
     saved.restore
+    stepFails (ns.str "contract route of the joined module") error
     return none
 
 end CertiLean.Tactic.Certify.JoinContractModule

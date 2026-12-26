@@ -117,8 +117,8 @@ def add? (name principal : Name) : MetaM (Option (Name × KernelCost)) := do
       let value ← mkAppM (head ++ `reachedRuns) #[mkConst principal]
       pure (some (value, ← instantiateMVars (← inferType value))))
       fun error => do
-        trace[Meta.debug] "shaped reached: {principal}: {error.toMessageData}"
-        pure none
+        claimFails name error
+        return none
   let some (value, type) := elaborated? | return none
   let reached := s!"holds from every memory reached from the initial memory of the program by \
     emitted closure placements and constructor objects (`EndToEnd.CountedReachedRuns`, by \

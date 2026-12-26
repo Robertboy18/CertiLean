@@ -2,10 +2,11 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Assumption
-import CertiLean.Source.Claim.CallTable
+import CertiLean.Source.Claim.CallFamily
 import CertiLean.Source.Claim.ArrayCall
 import CertiLean.Contract.Rows.Domain
 import CertiLean.Contract.Rows.Inline.Step
+import CertiLean.Simulation.Concrete.Closure.Locks
 
 /-!
 # Claims for calls through a runtime table
@@ -16,14 +17,18 @@ separate theorem after a negative lookup rules out the consuming constructor.
 A table (`Source.Model.CallTable`) gives each of its operations a source step, which may exist on a
 part of the arguments only. `claimDomains` reads those restrictions off the tables that a statement
 names (`claimTables`), for the operations that the code calls, so a new table or operation needs
-no entry here. `rowDomains` reads them off the claim of an inline body that states a step of its
-own. These functions are text: they prove nothing, and no verdict reads them.
+no entry here. `rowDomains` reads them off the claim of an inline body that states a step of its own. These
+functions are text: they prove nothing, and no verdict reads them.
 -/
 
 namespace CertiLeanCertify
 
 open Lean Meta
 open CertiLean.Source.Model (CallTable)
+open CertiLean.Tactic.Header.Inline (payloadPremise scalarPremise?)
+
+/-- The premise of the claims with reads of a byte array (`EndToEnd.ByteArrayTied`). -/
+def bytesPremise : String := payloadPremise "ByteArrayHeld" "every byte array"
 
 /-- A local module uses the same memory invariant as one function on the
 selected table. A table or header that cannot be read stays unclassified, and so does the claim of
@@ -38,11 +43,12 @@ def tableClaim? (env : Environment) (name : Name) (args : Array Expr) (bytes : S
       lean.h does, at every runtime with the data layers and the contracts of the external \
       functions that the body calls{under}")
   if name == `CertiLean.EndToEnd.ScalarTable.IndexedRefines then
-    let layout ← match args[0]?.bind (·.getAppFn.constName?) with
-      | some `CertiLean.Source.Model.ScalarKind.byte => some "byte array"
-      | some `CertiLean.Source.Model.ScalarKind.float => some "binary64 array"
+    let kind ← args[0]?.bind (·.getAppFn.constName?)
+    let layout ← match kind with
+      | `CertiLean.Source.Model.ScalarKind.byte => some "byte array"
+      | `CertiLean.Source.Model.ScalarKind.float => some "binary64 array"
       | _ => none
-    return (#[], s!"EndToEnd.ScalarTable.withIndex with {layout} reads, checked Nat comparisons \
+    return (#[← scalarPremise? kind], s!"EndToEnd.ScalarTable.withIndex with {layout} reads, checked Nat comparisons \
       and arithmetic, under the scalar array tie and the MPZ tie at the caller's word ghost")
   let (head, header) ← if name == `CertiLean.EndToEnd.RuntimeModuleRefines then do
       let head ← match args[0]?.bind (·.getAppFn.constName?) with
@@ -61,13 +67,15 @@ def tableClaim? (env : Environment) (name : Name) (args : Array Expr) (bytes : S
     else pure (name, "")
   let form (premises : Array String) (scope : String) := some (premises, scope ++ header)
   match head with
-  | `CertiLean.EndToEnd.ByteArrayModuleCallRefines => form #[] bytes
+  | `CertiLean.EndToEnd.ByteArrayModuleCallRefines => form #[bytesPremise] bytes
   | `CertiLean.EndToEnd.IPRefines =>
-      form #[] "EndToEnd.ipRuntime with the IPv4 and IPv6 parser and printer contracts, \
+      form #[payloadPremise "IPCall.Held" "every object that can be read as an address or as its text"]
+        "EndToEnd.ipRuntime with the IPv4 and IPv6 parser and printer contracts, \
         under the address and string representations"
   | `CertiLean.EndToEnd.FloatCallRefines =>
-      form #[] "EndToEnd.floatCallRuntime with the contracts of lean_float_array_size, \
-        lean_float_array_fget and lean_float_array_uget on binary64 payloads, under the MPZ tie \
+      form #[← scalarPremise? `CertiLean.Source.Model.ScalarKind.float]
+        "EndToEnd.floatCallRuntime with the contracts of lean_sarray_size, \
+        lean_float_array_size, lean_float_array_fget and lean_float_array_uget on binary64 payloads, under the MPZ tie \
         at every ghost of the route and the scalar array tie"
   | `CertiLean.EndToEnd.ScalarExportRefines =>
       form #[] "EndToEnd.scalarExportRuntime with the contracts of lean_float_to_bits, \
@@ -276,10 +284,17 @@ def stepConditions (step : Expr) (expands : Name → Bool := fun _ => false) :
           texts := texts.push (if open? then s!"({shown})" else s!"{shown}")
         return texts
 
+open CertiLean.Source.Model in
+/-- The Lean constants of the calls at which other threads act (`CallFamily.concurrent`). -/
+def concurrentCalls : List Name :=
+  CallFamily.kinds.flatMap fun kind => (kind.all.filter kind.concurrent).map kind.name
+
 /-- The domains of the source steps of the calls `names` in the tables `tables` (`CallTable`): for
 each operation of a table whose Lean constant is in `names`, the conditions of its source step
 `CallTable.Step` (`stepConditions`), as the text `name: c₁ ∧ … ∧ cₙ (T.Step)` for the table
-`T.table`, with the definition of the step at the end, here `T.Step`; none for an operation with no such condition. A name in two tables is stated once, at
+`T.table`, with the definition of the step at the end, here `T.Step`; none for an operation with no such condition.
+At a call where other threads act the conditions are about the state after their changes before the call, and
+the text says so. A name in two tables is stated once, at
 the first of them: the tables of the reads and of the writes of a byte array have the same step at
 a read (`RuntimeTable.same_step_of_name`). The source model
 has no step of the operation where they fail, so the claim says nothing about the runs that call
@@ -308,21 +323,44 @@ def tableDomains (tables names : Array Name) : MetaM (Array String) := do
         | some (.str rest last) => s!"{rest.getString!}.{last}"
         | _ => s!"{table.getPrefix.getString!}.Step"
       let texts ← stepConditions step
+      let moment := if concurrentCalls.contains name then
+        ", at the state after the changes that other threads make before the call" else ""
       unless texts.isEmpty do
         domains := domains.push
-          s!"{name}: {" ∧ ".intercalate texts.toList} ({origin})"
+          s!"{name}: {" ∧ ".intercalate texts.toList} ({origin}{moment})"
   return domains
 
 /-- `tableDomains` at the table of the `Array`, `String` and `Thunk` calls. -/
 def arrayDomains (names : Array Name) : MetaM (Array String) :=
   tableDomains #[``CertiLean.Source.Model.ArrayOp.table] names
 
+/-- The condition of a claim on the locks of the thread, for code that calls a lock primitive (`Runtime.lockActs`). ISO
+C++ gives such a call a meaning only when the thread keeps the lock protocol, and the memory does not show which locks
+a thread holds. When the certificate has the theorem `locks` (`kept`), the lock calls of the code of the module keep the
+protocol in every run that returns, and what is left is a condition on its caller and on the closures from outside,
+whose lock calls the theorem does not see. What the threads have to do together, and that no lock is destroyed while a
+thread holds it, is a condition in both cases. The source step of a lock call does not ask for any of this. -/
+def lockDomain (kept : Bool) : String :=
+  (if kept then
+    "the lock protocol: in every run that returns, the lock calls of this module keep it (theorem locks) when the \
+      thread holds none of the locks that they take. The theorem does not see the lock calls of a closure from \
+      outside: each that the run applies has to keep the protocol and to leave the locks of the thread as they are"
+  else
+    "the lock protocol: the claim is about runs in which the thread takes no lock that it holds, except a recursive \
+      one, and gives back, or waits with, only locks that it holds, each in the mode in which it took it. No theorem \
+      says that this function keeps it") ++
+  "; threads that wait with one condition variable at the same time use one lock, no thread ends while it holds a \
+    lock, no lock is freed while a thread holds it, and no condition variable is freed while a thread waits with it"
+
 /-- The domains of the calls `names` of a certified function whose refinement theorem is `refines`:
-`tableDomains` at the tables that its statement names (`claimTables`). -/
+`tableDomains` at the tables that its statement names (`claimTables`), and `lockDomain` when one of the calls is a lock
+primitive. -/
 def claimDomains (refines : Name) (names : Array Name) : MetaM (Array String) := do
   let env ← getEnv
   let some info := env.find? refines | return #[]
-  tableDomains (claimTables env info.type) names
+  let domains ← tableDomains (claimTables env info.type) names
+  return if names.any fun name => (CertiLean.Runtime.lockAct? name).isSome then
+    domains.push (lockDomain (env.contains (refines.getPrefix ++ `locks))) else domains
 
 /-- Whether a module of `Tactic.Header.Inline` defines the proposition `name`, such as
 `ScalarArray.Written`: a condition of its steps that a reader of the report cannot look up. -/

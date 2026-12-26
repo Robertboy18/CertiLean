@@ -148,15 +148,15 @@ def comparedLeaf (f : Name) (goal : Expr) : MetaM Expr := do
   -- `normalizedLeaf` is `Eq.trans (Eq.refl r) _` after a rewrite to `r`, or `Eq.refl right`
   let rewritten := if proof.isAppOfArity ``Eq.trans 6 then proof.getArg! 2 else right
   let env ← getEnv
-  let lctx ← getLCtx
-  if (Kernel.isDefEq env lctx left rewritten).toOption != some false then return proof
+  let step := f.str "compared result"
+  if ← kernelEqual step left rewritten (otherwise := true) then return proof
   let expanded ← deltaExpand right (unfoldsInReadback env (env.getModuleIdxFor? f))
   let config : Meta.Simp.Config := { zeta := true, beta := true, iota := true, decide := false }
   let context ← Meta.Simp.mkContext config (simpTheorems := #[← comparisonLemmas])
     (congrTheorems := ← getSimpCongrTheorems)
-  let (result, _) ← simp expanded context (simprocs := #[← Meta.Simp.getSimprocs])
+  let (result, _) ← simp expanded context (simprocs := ← readbackSimprocs)
   let some equation := result.proof? | return proof
-  unless (Kernel.isDefEq env lctx left result.expr).toOption == some true do return proof
+  unless ← kernelEqual step left result.expr do return proof
   return mkApp6 (mkConst ``Eq.trans [level]) type left result.expr right
     (mkApp2 (mkConst ``Eq.refl [level]) type result.expr)
     (mkApp4 (mkConst ``Eq.symm [level]) type right result.expr equation)

@@ -35,7 +35,7 @@ fact along the two arms and every body of the join point; the reuse of the cell 
 
 * `Runtime.OwnedPersistentReady.constructor_of_owned`: the object of an owned local of a run on
   owned locals is a constructor, the premise `constructor` of `countedResetJoinRecursive` at that
-  fact when the discriminant `x` is owned. `Runtime.OwnedLocalsReady.isShared_write` keeps
+  fact when the discriminant `x` is owned. `Runtime.OwnedLocalsReady.write` keeps
   `OwnedLocalsReady` across the write of the `isShared` result, for the premise `kept`.
 * `LocatedEntryRelation.countedMaskedFieldsOwned`: the slow arm `(inc z)*; dec x; jmp j ◾ c` of
   the reset switch, at owned locals that are `OwnedLocalsReady` with borrowed locals that hold
@@ -353,18 +353,6 @@ theorem OwnedPersistentReady.constructor_of_owned {owned borrowed persistent : L
   · rcases cascades with ⟨objectFields, usizeFields, scalarBytes, payload⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ |
       ⟨⟨⟩, _⟩ | ⟨_, ⟨⟩, _⟩
     exact .inr ⟨objectFields, usizeFields, scalarBytes, payload⟩
-
-/-- **The `isShared` result keeps the owned locals ready.** Writing the result of `isShared` to a
-local that is not an owned local keeps `OwnedLocalsReady`: the result is a scalar (`IsShared`), so
-`OwnedLocalsReady.write` applies. -/
-theorem OwnedLocalsReady.isShared_write {owned borrowed : List Lean.FVarId} {state : State}
-    {checkId : Lean.FVarId} {object result : Value}
-    (ready : OwnedLocalsReady owned borrowed state)
-    (fresh : ∀ other ∈ owned, other.name ≠ checkId.name)
-    (shared : IsShared object state state result) :
-    OwnedLocalsReady owned borrowed (state.write checkId result) := by
-  cases shared
-  exact ready.write fresh (fun _ impossible => by cases impossible)
 
 end CertiLean.Runtime
 

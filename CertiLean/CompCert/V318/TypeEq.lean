@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Clight
+module
+public import CertiLean.CompCert.V318.Clight
+
+@[expose] public section
 
 /-!
 # A boolean equality of Clight types

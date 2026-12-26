@@ -3,7 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.CompCert.V318.Clight
+module
+public import CertiLean.CompCert.V318.Clight
+
+@[expose] public section
 
 /-!
 # The number of a positive identifier by its recursor
@@ -37,9 +40,10 @@ theorem rec_eq_recCompiled : @Positive.rec = @Positive.recCompiled := by
   | bit0 rest inductionHypothesis => exact congrArg (bit0 rest) inductionHypothesis
   | bit1 rest inductionHypothesis => exact congrArg (bit1 rest) inductionHypothesis
 
-/-- The natural-number value of a positive identifier, by the recursor: `toNat` (`number_eq_toNat`). -/
+/-- The natural-number value of a positive identifier, by the recursor: `toNat` (`number_eq_toNat`). It names `Nat.mul` and
+`Nat.succ`, which the kernel computes on literals, so an evaluation unfolds no arithmetic instance. -/
 def number (value : Positive) : Nat :=
-  Positive.rec (motive := fun _ => Nat) 1 (fun _ rest => 2 * rest) (fun _ rest => 2 * rest + 1) value
+  Positive.rec (motive := fun _ => Nat) 1 (fun _ rest => Nat.mul 2 rest) (fun _ rest => Nat.succ (Nat.mul 2 rest)) value
 
 /-- `number` is `toNat`. -/
 theorem number_eq_toNat : number = toNat := by

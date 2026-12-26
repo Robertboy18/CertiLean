@@ -1,7 +1,7 @@
 # The declared set: every function of Lean's `Init` and `Std` that CertiLean's corpus run (of
-# 26 November 2026) certifies at level 3 with at least one argument, scalar arguments
+# 26 November 2026) certifies from Lean source to C with at least one argument, scalar arguments
 # and a scalar result (source `level3`, 72 functions); all 61 constants (definitions without
-# arguments) of `Init` and `Std` with a scalar value that the same run certifies at level 3, the
+# arguments) of `Init` and `Std` with a scalar value that the same run certifies from Lean source to C, the
 # rows of arity 0 of its table (source `level3-constant`, the groups `ConstInit`, `ConstUri`,
 # `ConstMeta`, `ConstPrelude`, `ConstIO`, `ConstHttp` and `ConstTime`: `Std.Format.defUnicode`,
 # `System.FilePath.extSeparator`, `Lean.idBeginEscape`, `Lean.idEndEscape`, the
@@ -13,20 +13,20 @@
 # `ByteArray.utf8DecodeChar?.assemble₂` (an `Option Char` result), `Option.isSome` at an
 # `Option UInt32` argument (no function of `Init` or `Std` has an argument of type
 # `Option UInt32`), and `hash64` (a call of the opaque extern `mixHash`). Declared too: the 64
-# functions and constants of `Init` and `Std` that the same run certifies at level 3 with a `Nat`
+# functions and constants of `Init` and `Std` that the same run certifies from Lean source to C with a `Nat`
 # result (its scope `tagged Nat < 2^63`) and scalar arguments or none (source `level3-nat`, the
 # groups `NatInit`, `NatStd`, `NatTime` and `NatConst`): `Bool.toNat`, `Char.toNat`,
 # `Std.Time.Weekday.toNat`, the private `ByteArray.utf8DecodeChar?.FirstByte.utf8ByteSize`, the
 # `ctorIdx` of 41 enumerations and 19 constants; the word of a `Nat` result, the low 32 bits of its
 # tagged word `2 * n + 1`, determines `n` modulo `2 ^ 31` only. Declared too: the 52 constants of
-# `Init` and `Std` that the same run certifies at level 3 with a result type with one value (its
+# `Init` and `Std` that the same run certifies from Lean source to C with a result type with one value (its
 # scope `lean_box(0) of a type with one value`; source `level3-single`, the groups `SingleCat`,
 # `SingleRepr` and `SingleOther`): 29 syntax categories `Lean.Parser.Category.*`, 17 instances
 # `instReprAtom*`, `Unit.unit`, `Std.WP.EStackEnd.mk`, 2 `Inhabited` instances and 2 definitions
 # named `default`; their word is `1`, the low 32 bits of `lean_box(0)`, the same at every value of
 # such a type, so `computes` says only that the call returns. With these the declared set is every
-# one of the 249 functions and constants of `Init` and `Std` that the run certifies at level 3; it
-# is not all of `Init` or `Std`: only those with interfaces in CertiLean's level-3 scope.
+# one of the 249 functions and constants of `Init` and `Std` that the run certifies from Lean source to C; it
+# is not all of `Init` or `Std`: only those with interfaces in CertiLean's Lean source → C scope.
 #
 # The column `absent` names the Lean versions whose library lacks the function: Lean 4.36 has no
 # `ByteArray.utf8DecodeChar?.isInvalidContinuationByte` (absent `4.36`), so its module is left out

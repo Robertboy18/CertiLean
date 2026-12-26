@@ -12,9 +12,10 @@ import CertiLean.Simulation.Concrete.Closure.OwnedApplyCalls
 
 Each example states one theorem about single-threaded (not saturated) counts with the type it had
 before the reference count invariants admitted saturated counts, and proves it by the theorem of
-that name. Where a predicate of that type was broadened since (`State.ShapesOf`,
-`State.CountedHeap`), the example states the old body of the predicate. `OwnedSingleThreaded`
-meets its old body exactly when it holds.
+that name or by the general theorem over a predicate on counts
+(`State.ShapesWith` through `singleThreaded_of_shapes`, `OwnedCounts`). Where a predicate of that type was
+broadened since (`State.ShapesOf`, `State.CountedHeap`), the example states the old body of the
+predicate. `OwnedSingleThreaded` meets its old body exactly when it holds.
 
 The old statements of `Increment.reaches_of` and `Increments.reaches_of`, without
 `RefCount.KeepsKind`, are false since `Reaches` passes saturated holders: an increment by one of a
@@ -43,6 +44,13 @@ end
 
 open CertiLean.CompCert.V318.Concrete.Runtime
 
+/-- The shapes of single-threaded counts carry a heap of single-threaded objects over. -/
+private theorem singleThreaded_of_shapes {state later : State} (single : state.SingleThreadedHeap)
+    (shapes : later.ShapesWith (∃ references, · = .singleThreaded references) state) :
+    later.SingleThreadedHeap := fun address object lookup =>
+  have ⟨_, before, _, kind⟩ := shapes address object lookup
+  kind.mpr (single _ _ before)
+
 example {state : State} {address : Address} {replacement : HeapObject}
     (single : state.SingleThreadedHeap) (references : Nat)
     (counted : replacement.header.references = .singleThreaded references) :
@@ -52,12 +60,12 @@ example {state : State} {address : Address} {replacement : HeapObject}
 example {worklist worklist' : List Value} {state state' : State}
     (step : SynchronousReleaseStep worklist state worklist' state')
     (single : state.SingleThreadedHeap) : state'.SingleThreadedHeap :=
-  step.singleThreadedHeap single
+  singleThreaded_of_shapes single (step.shapesWith fun _ _ => RefCount.decrementNonfinal_singleThreaded)
 
 example {worklist worklist' : List Value} {state state' : State}
     (release : SynchronousRelease worklist state worklist' state')
     (single : state.SingleThreadedHeap) : state'.SingleThreadedHeap :=
-  release.singleThreadedHeap single
+  singleThreaded_of_shapes single (release.shapesWith fun _ _ => RefCount.decrementNonfinal_singleThreaded)
 
 example {value : Value} {count : Nat} {check : Bool} {state later : State}
     (step : Increment value count check false state later) (single : state.SingleThreadedHeap)
@@ -65,11 +73,12 @@ example {value : Value} {count : Nat} {check : Bool} {state later : State}
       state.heap address = some object →
         object.header.references = .singleThreaded references → references + count < 2 ^ 31) :
     later.SingleThreadedHeap :=
-  step.singleThreadedHeap single room
+  singleThreaded_of_shapes single (step.shapesWith fun address object same lookup =>
+    RefCount.increment_singleThreaded (room address object · same lookup))
 
 -- `State.CountedHeap` admits saturated counts now; the old body admits single-threaded ones.
 example {state : State} (single : state.SingleThreadedHeap) : state.CountedHeap :=
-  single.countedHeap
+  single.singleOrStuck.countedHeap
 
 example {state : State} (single : state.SingleThreadedHeap) :
     ∀ address object, state.heap address = some object →
@@ -111,7 +120,7 @@ example {owned owned' : List Lean.FVarId} {state later : State}
     (roots : ∀ address, Value.heap address ∈ owned'.filterMap later.read →
       Reaches state (owned.filterMap state.read) address) :
     OwnedSingleThreaded owned' later :=
-  single.of_shapesOf shapes ready roots
+  OwnedCounts.of_shapesOf (fun _ held => .inr held) single shapes ready roots
 
 example {owned : List Lean.FVarId} {state later : State} {objectId : Lean.FVarId}
     {value : Value} (single : OwnedSingleThreaded (objectId :: owned) state)
@@ -148,7 +157,8 @@ example {arguments owned : List Lean.FVarId} {state : State} {objectFields : Lis
     OwnedSingleThreaded (objectId :: owned)
       ((state.allocateConstructor info objectFields).1.write objectId
         (state.allocateConstructor info objectFields).2) :=
-  single.allocateConstructor bounded values fresh
+  OwnedCounts.allocateConstructor (counts := (∃ references, · = .singleThreaded references))
+    ⟨1, rfl⟩ single bounded values fresh
 
 -- `CallsTakeCounted` with its old body, and tagged-word calls meet it.
 example (call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →

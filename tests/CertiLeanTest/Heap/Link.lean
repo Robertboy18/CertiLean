@@ -77,7 +77,7 @@ theorem ctor_linkReady (ids : ProjectionHeaderClight.Identifiers) :
       HeapBoundary ids (LocalBlock HeapImage.noLocals) shapes 16 allocation ctorState memory ∧
         LinkReady LinkEncoding.spaced (HeapBlocks allocation ctorState) memory := by
   have base :=
-    GeneratedFunctionStateRelation.ofEmptyHeap (ids := ids)
+    GeneratedFunctionStateRelation.ofEmptyHeap (ids := ids) (digits := .witness)
       (source := CertiLean.Runtime.State.empty) rfl rfl (noLocals_allocation Memory.empty)
   obtain ⟨allocation, relation, -⟩ :=
     HeapImage.exists_stateRelation_targetFrom ids image [] _ _ _ base rfl

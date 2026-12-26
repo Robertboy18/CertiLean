@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.Closure.World
+import CertiLean.Tactic.Certify.Answers
 import CertiLean.Tactic.Certify.Declaration
 import CertiLean.Base.Names
+import CertiLean.Tactic.Certify.Route.Callable
 
 /-!
 # The world of a certified module
@@ -17,8 +19,10 @@ of functions that the module does not build (`RouteForeignClosuresAt`). The comm
 this premise is a theorem (`EndToEnd.World.closuresRun`):
 
 * `f.certified.members_refine`: the claim of every function of the module of `f`;
-* `f.certified.world`: the world (`EndToEnd.HeaderWorld`) of the model-callable members of the module
-  (`callable`);
+* `f.certified.world_code`: the C functions of the model-callable members of the module (`callable`)
+  at every code map of its program. The kernel evaluates their checks here, once for all claims
+  below;
+* `f.certified.world`: the world (`EndToEnd.HeaderWorld`) of these members;
 * `f.certified.refines_world`: the claim of `f` over the closures of this world, with no premise on
   closures (`EndToEnd.World.refines_ofModule`);
 * `f.certified.refines_world_reached`, beside `f.certified.refines_reached`: the same at every memory
@@ -26,7 +30,9 @@ this premise is a theorem (`EndToEnd.World.closuresRun`):
   `f.certified.refines_world_reached_complete` beside `f.certified.refines_reached_complete`.
 
 It reads the certificate only: the claim of every member is the proof of `f.certified.refines`
-without its last arguments, which name `f`. The functions of the world are those of the module of
+without its last arguments, which name `f`. Each claim of the world has the leading binders of that
+certificate: the relation of answers of a module with calls of the tables of standard externs
+(`Answers`), and the values of its closed terms with their types. The functions of the world are those of the module of
 the certificate: the ones that `f` reaches by calls, those of the closures that these build, and the
 requested ones. The closures of other functions stay outside. The command works for every function
 with such a certificate when `lean_apply_n` may call a function of its module, and fails otherwise.
@@ -61,17 +67,15 @@ this version. -/
 def boxedVersions (names : List Name) : CoreM (List Name) :=
   (names.map mkBoxedName).filterM fun name => return (← getLocalImpureDecl? name).isSome
 
-/-- The certificates of `f` by the counted route at the recording `recording` (`CountedRoute.build`),
-in one module with the functions `requested` and the boxed versions `boxed`. A boxed version that
-the route rejects is left out, and a message says why: the ones that the reason of a rejection
-names, or all of them when it names none. -/
-def buildWith (f : Name) (recording : Recording) (requested boxed : List Name) :
-    DecisionM Certified := do
+/-- What `build` certifies for a module with the boxed versions `boxed`, for example by the counted
+route (`CountedRoute.build`). A boxed version that `build` rejects is left out, and a message says
+why: the ones that the reason of a rejection names, or all of them when it names none. -/
+def buildWith {α : Type} (build : List Name → DecisionM α) (boxed : List Name) : DecisionM α := do
   let prepared ← getEnv
   let mut kept := boxed
   let mut left : Array MessageData := #[]
   while !kept.isEmpty do
-    match ← ExceptT.lift (CountedRoute.build f recording (requested ++ kept)).run with
+    match ← ExceptT.lift (build kept).run with
     | .ok certified =>
       left.forM (logInfo ·)
       return certified
@@ -80,23 +84,29 @@ def buildWith (f : Name) (recording : Recording) (requested boxed : List Name) :
       let named := kept.filter fun name => (reason.splitOn name.toString).length > 1
       let dropped := if named.isEmpty then kept else named
       left := left.push
-        m!"certilean_world: the closures of {dropped} stay outside the world: {reason}"
+        m!"the closures of {dropped} stay outside the world: {reason}"
       kept := kept.filter (!dropped.contains ·)
-  let certified ← CountedRoute.build f recording requested
+  let certified ← build []
   left.forM (logInfo ·)
   return certified
 
-/-- The certificates of `f` by the counted route alone, in one module with the functions `members`
-of the current file and the boxed versions of `f` and of these functions that the route takes
-(`boxedVersions`, `buildWith`): the recording and the bridge of `certifyDeclaration`, without the
-routes that it tries before. -/
-def certifyCounted (f : Name) (members : List Name := []) : DecisionM Certified := do
+/-- What `build` certifies for `f` in one module with the functions `members` of the current file and
+the boxed versions of `f` and of these functions that it takes (`boxedVersions`, `buildWith`). It
+gets the name of the code of `f`, the recording and the other functions of the module. The recording
+and its bridge are those of `certifyDeclaration`. -/
+def certifyWith {α : Type} (build : Name → Recording → List Name → DecisionM α) (f : Name)
+    (members : List Name := []) : DecisionM α := do
   let env ← getEnv
   let requested := (members.map (codeName env)).eraseDups.filter (· != codeName env f)
   let boxed ← boxedVersions (codeName env f :: requested)
   let (_, recording, _) ← prepareDeclaration f none (members ++ boxed)
-  let f := codeName env f
-  voidParameterCheck f recording (← buildWith f recording requested boxed)
+  buildWith (fun boxed => build (codeName env f) recording (requested ++ boxed)) boxed
+
+/-- The certificates of `f` by the counted route alone, in one module with the functions `members`
+(`certifyWith`), without the routes that `certifyDeclaration` tries before. -/
+def certifyCounted (f : Name) (members : List Name := []) : DecisionM Certified :=
+  certifyWith (fun f recording roots => do
+    voidParameterCheck f recording (← CountedRoute.build f recording roots)) f members
 
 /-- The theorem whose application is the claim of a module that applies closures. -/
 def claimTheorem : Name :=
@@ -118,24 +128,25 @@ def argumentAt (e : Expr) (name : Name) : MetaM Expr := do
 /-- The theorem whose application is the claim at the reached memories of such a module. -/
 def reachedTheorem : Name := ``HeaderRouteClosuresModuleCallRefines.reachedRuns
 
+/-- The value of the Boolean check `check` in the kernel. A check that the kernel does not reduce to
+`true` or `false` is an error: it has a constant that the environment does not have, or it is no
+closed term, and says nothing about the claim that depends on it. -/
+def kernelDecides (check : Expr) : MetaM Bool := do
+  match (← Body.kernelWhnf check).constName? with
+  | some ``Bool.true => return true
+  | some ``Bool.false => return false
+  | _ => throwError "the kernel does not decide the check{indentExpr check}"
+
 /-- Whether the model of `lean_apply_n` may call the C function of the member `inputE` of a module with the
 function table `contextE` for a closure, by the checks of `Closing.ClosureCode.of_check`: the
 kernel's evaluation of `Closing.builtCheck`, and the comparison of the C type of the function with
 the type of the call. A function that takes or returns a scalar has another type.
 A borrowed object parameter can pass this check even though Lean selects the boxed version
 for partial application. Membership does not establish which code pointers the compiler stores. -/
-def callable (contextE inputE : Expr) : MetaM Bool := do
-  let declarationE := mkApp (mkConst ``Closing.Input.declaration) inputE
-  unless ← Body.kernelTrue (mkApp3 (mkConst ``Closing.builtCheck) contextE declarationE
-      (mkApp (mkConst ``Closing.Input.identifier) inputE)) do return false
-  let parametersE ← mkAppM ``Array.toList #[← mkProjection declarationE `params]
-  Body.kernelTrue <| mkApp2 (mkConst ``Source.Claim.typeBeq)
-    (mkApp (mkConst ``ClightSemantics.functionType)
-      (mkApp (mkConst ``Closing.Input.function) inputE))
-    (mkApp (mkConst ``ClosureApplicationRuntimeLayer.calleeFunctionType)
-      (← mkAppM ``List.length #[parametersE]))
+def callable (contextE inputE : Expr) : MetaM Bool :=
+  kernelDecides (mkApp2 (mkConst ``callableCheck) contextE inputE)
 
-/-- Specialize a world member to complete caller placements, keeping the
+/-- Specialize a world member to complete caller placements, keeping the relation of answers, the
 table values and their typing proofs before the code map and nesting depth. -/
 private def programClaim (claim name : Name) (arity : Nat) : MetaM Unit := do
   let proof := mkConst claim
@@ -151,14 +162,22 @@ private def programClaim (claim name : Name) (arity : Nat) : MetaM Unit := do
 /-- A supplemental claim can share a whole checked proof with its second
 recording. Read the body at that name for the constructor arguments, but
 only for a single theorem reference with exactly the same statement. -/
-private def claimBody? (info : ConstantInfo) : MetaM (Option (Name × Expr)) := do
+def claimBody? (info : ConstantInfo) : MetaM (Option (Name × Expr)) := do
   let some body := info.value? (allowOpaque := true) | return none
   if let .const proof [] := body then
     if let some (.thmInfo shared) := (← getEnv).find? proof then
       if shared.type == info.type then return some (proof, shared.value)
   return some (info.name, body)
 
-/-- Adds `members_refine`, `world` and `refines_world` under `ns` from the
+/-- The claims of a certificate at the reached memories, by the end of their names. -/
+def reachedSuffixes : List String := ["_reached", "_reached_complete"]
+
+/-- The claim `claim` over a world, and beside it those at the reached memories that `env` has
+(`claimsFrom`). None of them uses another one. -/
+def withReached (env : Environment) (claim : Name) : List Name :=
+  claim :: (reachedSuffixes.map claim.appendAfter).filter env.contains
+
+/-- Adds `members_refine`, `world_code`, `world` and `refines_world` under `ns` from the
 certificate `refines` of a module that applies closures, and the claims at the reached
 memories. It throws when `f` has no such certificate or `lean_apply_n` may call no function of the
 module (in local mode, returns empty lists for the latter). Returns the callable names and the
@@ -169,13 +188,21 @@ private def claimsFrom (f ns refines : Name) (specialize : Bool) (localOnly := f
   let some info := (← getEnv).find? refines | throwError "certilean_world: {f} has no certificate"
   let some (_, value) ← claimBody? info
     | throwError "certilean_world: {refines} has no proof term"
-  lambdaTelescope value fun binders proof => do
-    let claim ← Meta.instantiateForall info.type binders
-    unless claim.isAppOf ``HeaderRouteClosuresModuleCallRefines && proof.isAppOf claimTheorem do
+  lambdaTelescope value fun given proof => do
+    -- The last two are a base runtime and its premise. In the theorems below they come before the values of the closed
+    -- terms, after the relation of answers.
+    unless proof.isAppOf claimTheorem && given.size ≥ 2 do
+      throwError "certilean_world: {refines} is not the claim of the counted route for a module that \
+        applies closures"
+    let (values, runtime) := (given.pop.pop, given.extract (given.size - 2) given.size)
+    let answers := if Answers.quantified info.type then 1 else 0
+    let binders := values.extract 0 answers ++ runtime ++ values.extract answers values.size
+    let claim ← Meta.instantiateForall info.type values
+    unless claim.isAppOf ``HeaderRouteClosuresModuleCallRefines do
       throwError "certilean_world: {refines} is not the claim of the counted route for a module that \
         applies closures"
     let #[needE, programE, contextE, membersE, staticsE, cellsE, valueE, globalsE, builtE,
-        declarationsE, functionE, declarationE, codeE, externsE, smallTagsE] := claim.getAppArgs
+        declarationsE, functionE, declarationE, codeE, externsE, smallTagsE, _] := claim.getAppArgs
       | throwError "unexpected claim{indentExpr claim}"
     -- The model-callable members, including any compatible borrowed signatures.
     let some (_, inputs) := membersE.listLit? | throwError "unexpected module{indentExpr membersE}"
@@ -183,8 +210,7 @@ private def claimsFrom (f ns refines : Name) (specialize : Bool) (localOnly := f
       let nameE ← mkProjection (mkApp (mkConst ``Closing.Input.declaration) input) `name
       let some name ← Body.decodeName nameE | throwError "no name for the member{indentExpr input}"
       return { (default : Module.Member) with name, input }
-    let names ← members.filterMapM fun { name, input, .. } => do
-      return if ← callable contextE input then some name else none
+    let names ← callableNames contextE membersE members
     if names.isEmpty then
       if localOnly then return ([], [])
       throwError "certilean_world: `lean_apply_n` may call no function of the module of {f}"
@@ -197,11 +223,11 @@ private def claimsFrom (f ns refines : Name) (specialize : Bool) (localOnly := f
       discard <| addTheorem name (← mkForallFVars binders type) (← mkLambdaFVars binders proof) doc
     -- The claim of every member: the proof without the arguments that name `f`.
     let worldType ← inferType (mkConst ``World.ofModule)
-    let baseE := mkApp2 (mkConst ``externBase) externsE (mkApp (mkConst ``routeBase) programE)
+    let baseE := runtime[0]!
     let data := #[needE, baseE, programE,
       ← argumentAt proof `projectionIds, ← argumentAt proof `tied, ← argumentAt proof `silent,
       contextE, membersE, staticsE, cellsE, valueE, globalsE, builtE, declarationsE, externsE,
-      smallTagsE, functionsE]
+      smallTagsE, functionsE, ← argumentAt proof `inPlace]
     let membersRefine := ns ++ `members_refine
     add membersRefine (← ContractModule.binderAt worldType data)
       (mkAppN proof.getAppFn (arguments.extract 0 (arguments.size - memberArguments)))
@@ -213,19 +239,16 @@ private def claimsFrom (f ns refines : Name) (specialize : Bool) (localOnly := f
     let targets ← Module.memberTargets members.toArray functionsE namesNodupE
     let data := data ++ #[atBinders membersRefine, ← mkListLit (mkConst ``Name) (names.map toExpr)]
     let codeType ← ContractModule.binderAt worldType data
-    let codeProof ← CountedRoute.builtCode codeType names members (targets programE)
-    let codeProof ← if specialize then do
-        let name := ns ++ `world_code
-        add name codeType codeProof
-          s!"The model-callable members of the module of `{f}` at every code map of its program."
-        pure (atBinders name)
-      else pure codeProof
-    let data := data.push codeProof
+    let code := ns ++ `world_code
+    add code codeType (← CountedRoute.builtCode codeType names members (targets programE))
+      s!"The C functions of the model-callable members {names} of the module of `{f}` at every code \
+        map of its program (`EndToEnd.Closing.BuiltCode`)."
+    let data := data.push (atBinders code)
     -- The world, and the claim of `f` over it.
     let world := ns ++ `world
     let worldE := mkAppN (mkConst ``World.ofModule) data
     addDefinition world
-      (← mkForallFVars binders (← mkAppM ``HeaderWorld #[needE, programE, externsE]))
+      (← mkForallFVars binders (← mkAppM ``HeaderWorld #[needE, programE, baseE]))
       (← mkLambdaFVars binders worldE)
       s!"The world of the model-callable members {names} of the module of `{f}` \
         (`EndToEnd.World.ofModule`)."
@@ -235,7 +258,7 @@ private def claimsFrom (f ns refines : Name) (specialize : Bool) (localOnly := f
         if e == worldE then some (atBinders world) else none
       add name type proof doc
     let refinesWorld := ns ++ `refines_world
-    addClaim refinesWorld functionE declarationE codeE (atBinders refines)
+    addClaim refinesWorld functionE declarationE codeE (mkAppN (mkConst refines) given)
       s!"The claim `{refines}` over the closures of the functions {names} of the module itself \
         (`{world}`), with no premise on closures (`EndToEnd.World.refines_ofModule`)."
     -- A grafted certificate can lack the original reached claims. Derive the run
@@ -244,11 +267,14 @@ private def claimsFrom (f ns refines : Name) (specialize : Bool) (localOnly := f
       programClaim refinesWorld (ns ++ `program_runs) binders.size
       return (names, [(f, refinesWorld)])
     -- The claims at the reached memories, by the premises of those of `f`.
-    for suffix in ["_reached", "_reached_complete"] do
+    for suffix in reachedSuffixes do
       let some info := (← getEnv).find? (refines.appendAfter suffix) | continue
-      let some (_, value) ← claimBody? info | continue
+      let some (_, value) ← claimBody? info
+        | throwError "certilean_world: {info.name} has no proof term"
       let proof := value.beta binders
-      unless proof.isAppOf reachedTheorem do continue
+      unless proof.isAppOf reachedTheorem do
+        noteOtherForm (refinesWorld.appendAfter suffix) s!"the proof of {refines.appendAfter suffix}" proof
+        continue
       let premiseE ← argumentAt proof `premise
       let claimE := atBinders refinesWorld
       forallTelescope (← inferType claimE) fun atDepth _ => do
@@ -297,11 +323,15 @@ def callerClaim (ns source : Name) (graph : Bool) : Term.TermElabM Unit := do
   let info ← getConstInfo source
   let name := ns ++ (if graph then `graph_runs else `held_runs)
   let arity := world.getNumHeadLambdas
-  forallBoundedTelescope info.type (some (if graph then 0 else arity)) fun outer _ => do
-    let args ← if graph && arity != 0 then do
+  -- A graph claim fixes the values of the tables and keeps the relation of answers and the base runtime.
+  let kept := if !graph then arity else Answers.leading info.type
+  forallBoundedTelescope info.type (some kept) fun outer _ => do
+    let args ← if graph && arity != kept then do
         let some (origin, proof) ← claimBody? info | throwError "missing graph proof"
-        let some held := proof.find? (·.isAppOfArity (origin.getPrefix ++ `refines_built) arity)
-          | throwError "missing table values"
+        let some held := (proof.beta outer).find?
+            (·.isAppOfArity (origin.getPrefix ++ `refines_built) arity)
+          | throwError "the proof of {source} does not use {origin.getPrefix ++ `refines_built}, \
+              which fixes its tables"
         pure held.getAppArgs
       else pure outer
     let module := world.beta args
@@ -327,8 +357,10 @@ def callerClaim (ns source : Name) (graph : Bool) : Term.TermElabM Unit := do
 /-- Instantiate any member of a table-free world on every graph over its empty
 initial heap. A second root can supply the callback, even if the member never
 constructs it. The pointer map resolves symbols in the same checked program. -/
-def graphOfWorld (ns claim name : Name) : Term.TermElabM Bool := do
-  let some world := (← getConstInfo (ns ++ `world)).value? | throwError "missing world"
+def graphOfWorld (ns claim name : Name) : Term.TermElabM Bool := Answers.scopeOf (ns ++ `world) do
+  let info ← getConstInfo (ns ++ `world)
+  let some value := info.value? | throwError "missing world"
+  let world := value.beta (← Answers.argumentsOf info.type).1
   unless world.isAppOf ``World.ofModule do return false
   let members ← argumentAt world `members
   let some (_, input :: _) := members.listLit? | throwError "no module inputs"
@@ -337,14 +369,15 @@ def graphOfWorld (ns claim name : Name) : Term.TermElabM Bool := do
   let empty := mkApp3 (mkConst ``Closing.emptyTables) members
     (mkApp (mkConst ``Concrete.CheckedProgram.input) program) (← argumentAt world `value)
   let found := mkApp (mkConst ``Closing.Input.emptyInitialWorld) input
-  forallBoundedTelescope (← inferType (mkConst claim)) (some 3) fun args _ => do
+  let claimE ← Answers.constE claim
+  forallBoundedTelescope (← inferType claimE) (some 3) fun args _ => do
     let #[other, _, depth] := args | throwError "unexpected world claim"
     let resolved := mkApp3 (mkConst ``codePointerMap) program context other
     let pointers := mkApp3 (mkConst ``codePointers_codePointerMap) program context other
-    let run := mkApp3 (mkConst claim) resolved pointers depth
+    let run := mkApp3 claimE resolved pointers depth
     let graph ← mkAppM ``RouteWarmModuleCallRefinesAt.graphRuns #[run, empty, found]
     let value ← mkLambdaFVars #[other, depth] (← instantiateMVars graph)
-    discard <| addTheorem name (← inferType value) value
+    discard <| Answers.addTheorem name (← inferType value) value
       s!"Every caller graph over the empty initial world with callbacks of `{ns ++ `world}`."
   let .ok _ ← (auditedAxioms [name]).run | throwError "failed graph world audit"
   return true
@@ -362,15 +395,17 @@ def sharedCaller (ns claim : Name) : Term.TermElabM (String × Name) := do
 
 /-- Instantiate any member of the world at a checked static plan. Reuse the proof arguments of
 the ordinary static claim and check them against this same program and its resolved map. -/
-private def staticMember (member name statics : Name) : Term.TermElabM Unit := do
-  let some (_, proof) ← claimBody? (← getConstInfo statics)
-    | throwError "no proof for {statics}"
+private def staticMember (member name statics : Name) : Term.TermElabM Unit := Answers.scopeOf statics do
+  let info ← getConstInfo statics
+  let some (_, value) ← claimBody? info | throwError "no proof for {statics}"
+  let proof := value.beta (← Answers.argumentsOf info.type).1
   unless proof.isAppOf ``HeaderRouteClosuresModuleCallRefines.staticRuns do
     throwError "expected a static claim for a module applying closures"
   let arg := argumentAt proof
   let source ← arg `refines
-  let #[values, typed] := source.getAppArgs | throwError "expected closed terms and their types"
-  let claim := mkApp2 (mkConst member) values typed
+  -- The closed terms and their types come after the relation of answers.
+  let values := source.getAppArgs.toSubarray (if Answers.quantified info.type then 1 else 0)
+  let claim := mkAppN (← Answers.constE member) values.toArray
   forallBoundedTelescope (← inferType claim) (some 3) fun args _ => do
     let #[codes, _, depth] := args | throwError "unexpected world claim"
     let input ← arg `input
@@ -384,10 +419,9 @@ private def staticMember (member name statics : Name) : Term.TermElabM Unit := d
     let chosen := [(`input, input), (`plan, ← arg `plan), (`names, ← arg `names),
       (`members, ← arg `members), (`sound, ← arg `sound), (`coded, coded),
       (`reads, ← arg `reads), (`objects, ← arg `objects), (`refines, run)]
-    let arguments ← StaticInitial.argumentNames rule
-    let application ← mkAppOptM rule (arguments.map (List.lookup · chosen))
+    let application ← StaticInitial.atChosen rule chosen
     let value ← mkLambdaFVars #[codes, depth] (← instantiateMVars application)
-    discard <| addTheorem name (← inferType value) value
+    discard <| Answers.addTheorem name (← inferType value) value
       s!"The calls of `{member}` from the checked statics of `{statics}`."
   let .ok _ ← (auditedAxioms [name]).run | throwError "failed static world audit"
 
@@ -439,13 +473,15 @@ def certifyWorld (f : Name) (recording : Recording) (roots : List Name) :
     DecisionM (List Name × List (Name × Name)) := do
   discard <| voidParameterCheck f recording (← CountedRoute.build f recording roots)
   let result ← inPhase "G (closure world)" (addClaims f true)
-  discard <| auditedAxioms (result.2.map Prod.snd)
+  let env ← getEnv
+  discard <| auditedAxioms (result.2.flatMap fun (_, claim) => withReached env claim)
   return result
 
 /-- `certilean_world f`, for a function whose module applies closures, adds
 `f.certified.members_refine`, the world `f.certified.world` of the functions of the module and
 `f.certified.refines_world`, the claim of `f` over the closures of this world, with no premise on
-closures, also at the reached memories (`addWorld`), and runs `#assert_axioms` on the claim.
+closures, also at the reached memories (`addWorld`), and runs `#assert_axioms` on these claims
+(`withReached`).
 
 After `certilean f` it reads that certificate, which has to be one of the counted route. Without a
 certificate it decides `f` by the counted route alone, in one module with the functions `g, …` of
@@ -467,9 +503,10 @@ elab_rules : command
       else if let .error rejection ← Command.liftTermElabM (certifyCounted f members).run then
         throwError "certilean_world: {rejection.phase}: {rejection.reason}"
       Command.liftTermElabM <| addWorld f
+      let claims := withReached (← getEnv) (refines.appendAfter "_world")
+      Axioms.assertAxioms claims.toArray Axioms.defaultAllowed
     catch error =>
       setEnv saved
       throw error
-    Axioms.assertAxioms #[refines.appendAfter "_world"] Axioms.defaultAllowed
 
 end CertiLean.Tactic.Certify.RouteWorld

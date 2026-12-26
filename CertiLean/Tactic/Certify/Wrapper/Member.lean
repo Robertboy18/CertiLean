@@ -263,7 +263,7 @@ def certifyCountedMember? (hooks : Module.Hooks) (module : Module.Context) (inne
             `BodyProfile.header` at the arities of the declaration of `{h}`, the call table of \
             its function, the object-tag layer `ObjectTagLayer.header`, the shape context \
             `{shapesName}` and the generated callee of `{innerNs ++ `ready}`.")
-      fun error => do trace[Meta.debug] "wrapper: {innerF}: the check: {error.toMessageData}").map
+      fun error => stepFails checkName error).map
         ((witnessE, text, ·))
   let some (witnessE, text, checkHeartbeats) := found | return none
   partialE := mkAppN partialE #[witnessE, mkConst checkName]

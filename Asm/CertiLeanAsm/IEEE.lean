@@ -24,8 +24,8 @@ binary32 alike) and every bit pattern:
 * `isNaN_float64`, `isNaN_float32`: so is CompCert4Lean's NaN test of the float with those bits.
 
 **Operations.** Each of the following theorems says that one of our floating-point operations is
-CompCert4Lean's, as `CertiLean.Cast` uses it. Each holds at every bit pattern, or every pair for the
-binary operations, with NaNs, infinities and signed zeros included, so for all programs:
+CompCert4Lean's, as `CertiLeanAsm.Cast` uses it. Each holds at every bit pattern, or every pair for
+the binary operations, with NaNs, infinities and signed zeros included, so for all programs:
 * `floatNeg`, `singleNeg`, `floatAbs`: negation at both widths and the absolute value of doubles
   (both sides flip or clear the sign bit, NaNs included);
 * `floatAdd`, `floatSub`, `floatMul`, `floatDiv`, `singleAdd`, `singleSub`, `singleMul`,

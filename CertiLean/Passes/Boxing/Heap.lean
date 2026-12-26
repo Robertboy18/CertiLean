@@ -537,10 +537,11 @@ theorem ExplicitPayloadRelation.eraseTargetObject
   | ref hvalue =>
       simp [Payload.synchronousChildren?] at hchildren
       subst targetChildren
-      exact .ref <|
-        hvalue.eraseTargetObject erasedAddress <| by
-          simpa [ownedAddressCount] using hcount
-  | external | reserved =>
+      exact .ref
+        (hvalue.eraseTargetObject erasedAddress hcount)
+  | external =>
+      exact .external
+  | reserved =>
       simp [Payload.synchronousChildren?] at hchildren
 
 /--
@@ -601,11 +602,12 @@ theorem ExplicitPayloadRelation.replaceTargetObject
   | ref hvalue =>
       simp [Payload.synchronousChildren?] at hchildren
       subst targetChildren
-      exact .ref <|
-        hvalue.replaceTargetObject
-          changedAddress replacement <| by
-            simpa [ownedAddressCount] using hcount
-  | external | reserved =>
+      exact .ref
+        (hvalue.replaceTargetObject
+          changedAddress replacement hcount)
+  | external =>
+      exact .external
+  | reserved =>
       simp [Payload.synchronousChildren?] at hchildren
 
 /-- Reference-count-only target updates preserve mapped object relations. -/

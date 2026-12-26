@@ -104,7 +104,7 @@ def claim (inputE readyE linksE linkedE profileE moduleE : Expr) : MetaM (Expr �
 `candidate` in `recording`: the input `f.certified.input` (`callsInputOf`), its program, function,
 declaration and body, the entry facts `f.certified.ready` (`Closing.Input.CalleeEntryReady`, from
 the kernel's evaluation of `Closing.Input.joinCallsEntryCheck` on the input with the evaluation
-whose identifiers are computed from character lists, `Quote.unquoteSourceIdentifiers`), the links
+whose identifiers are given by their digits, `Quote.unquoteSourceIdentifiers`), the links
 `f.certified.links` of the header targets when there are some (`Calls.headerLinks`), and the claim
 `f.certified.refines` (`claim`): `EntryCountedRefines` at headroom 0 at the profile
 `BodyProfile.dispatcher` over the globals of the declaration and the call table of the header
@@ -168,7 +168,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (recording : Rec
         (`Closing.Input.CalleeEntryReady`): it has a body, it is an active function of the \
         emitter context, its parameters are scalars of the rows or objects and its names are \
         distinct, from the kernel's reduction of `Closing.Input.joinCallsEntryCheck` to `true` \
-        on the input with the evaluation's identifiers computed from character lists."
+        on the input with the evaluation's identifiers given by their digits."
   push (← StepCost.since mark "ready" [readyName] readyKernel)
   mark ← Mark.now
   let linksName := ns ++ `links

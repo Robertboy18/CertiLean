@@ -16,11 +16,11 @@ import CertiLean.EndToEnd.Rows.NatArithLeaf
 * `KeepsDecrement.and`, `KeepsRelease.and`, `KeepsErase.and`, `KeepsFree.and`: two premises that
   survive a step of one of these kinds survive it together (as `TieKeeps.and` and the others).
 * `CoveredLeafModule.returning_of_mpzTied`: `CoveredLeafModule.returning_of_imageArguments` at the
-  premise `MpzTied ghost.headed (BlockAllocation.entry .one) ∧ tie`, for a ghost whose headed ghost
-  is framed and a premise `tie` with the keeping laws that holds at the image, from every caller
+  premise `MpzTied ghost.headed (BlockAllocation.entry .one digits) ∧ tie`, for a ghost whose headed ghost
+  is framed, every table of digits `digits` and a premise `tie` with the keeping laws that holds at the image, from every caller
   world.
 * `CoveredLeafModule.coveredEntryRefines`: every signature of a `CoveredLeafModule` at the
-  premise `MpzTied ghost.headed (BlockAllocation.entry .one) ∧ True`, for a ghost whose headed
+  premise `MpzTied ghost.headed (BlockAllocation.entry .one digits) ∧ True`, for a ghost whose headed
   ghost is framed, has the claim of the covered route `CoveredEntryRefines`
   (`CoveredLeafModule.returning_of_mpzTied`).
 
@@ -37,11 +37,12 @@ Clight functions `Closing.moduleFunctions members` maps by declaration name:
   member is named by a modeled extern, the declarations of the members form a `CoveredLeafModule` at
   the extern function map and `MpzTied ghost entry ∧ tie` (`CoveredLeafModule.exists_of_header`).
 * `Closing.Input.leafEntryRefines`: at the same premises, at the ghost `ghost.headed` of the route
-  at `BlockAllocation.entry .one` and the premise `True`, every member has a signature with its
+  at `BlockAllocation.entry .one digits` and the premise `True`, every member has a signature with its
   declaration, function and cost at which `CoveredEntryRefines` holds.
 * `Closing.Input.headerLeafRuntime`, `Closing.Input.leafEntryRefines_selected`: the runtime of
   `input.headerRuntime inline` with the contracts of the Nat arithmetic and of the contract layer
-  at the headed ghost of `MpzGhost.withMalloc (BlockAllocation.entry .one) entryHeap`, at which
+  at the headed ghost of `MpzGhost.withMalloc (BlockAllocation.entry .one digits) entryHeap`, for every
+  table of digits `digits` and every entry heap, at which
   `leafEntryRefines` holds for the extern function map `selectedFunctions selected` of every
   selection of Nat kinds without `.mod` whose slices are in the program, with no premise `data` or
   `ops`.
@@ -113,7 +114,7 @@ theorem KeepsFree.and
 **A module with extern `let`s and big-number leaves whose premise is the tie of a headed ghost
 returns at the top level (compiler IR → C refinement under `tie`, all programs).** For a ghost `ghost` whose
 headed ghost is framed (`framed`) and a module `P` that is a `CoveredLeafModule` at the premise
-`MpzTied ghost.headed (BlockAllocation.entry .one) ∧ tie`, where `tie` keeps the laws of the leaf
+`MpzTied ghost.headed (BlockAllocation.entry .one digits) ∧ tie`, where `tie` keeps the laws of the leaf
 route (`keeps`, `keepsIncrement`, `keepsDecrement`, `keepsRelease`, `keepsErase`, `keepsFree`,
 `keepsStore`, `keepsPreserve`): for a name that `signatures` maps to `signature` and arguments
 placed by a heap image as in `CoveredLeafModule.returning_of_imageArguments`, when `tie` holds at
@@ -128,11 +129,11 @@ theorem CoveredLeafModule.returning_of_mpzTied
     {P : List (Decl .impure)}
     {signatures : Name → Option (CountedSignature certified program runtime)}
     {functions : Name → Option Clight.Function}
-    {ghost : MpzGhost} (framed : ghost.headed.Framed)
+    {ghost : MpzGhost} {digits : DigitTable} (framed : ghost.headed.Framed)
     {tie : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (module : CoveredLeafModule projectionIds primitives P functions
       (fun allocation state memory =>
-        MpzTied ghost.headed (BlockAllocation.entry .one) allocation state memory ∧
+        MpzTied ghost.headed (BlockAllocation.entry .one digits) allocation state memory ∧
           tie allocation state memory) signatures)
     (keeps : TieKeeps projectionIds tie)
     (keepsIncrement : KeepsIncrementZero tie)
@@ -181,7 +182,7 @@ theorem CoveredLeafModule.returning_of_mpzTied
                   (.returning resultValue continuation.callContinuation finalMemory) ∧
                 allocation.Extends finalAllocation ∧
                 finalAllocation.ValueRelation result resultValue :=
-  have both := (framed.keeps projectionIds (BlockAllocation.entry .one)).and keeps
+  have both := (framed.keeps projectionIds (BlockAllocation.entry .one digits)).and keeps
   module.returning_of_imageArguments (above := fun _ _ _ => True)
     (fun _ _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ _ _ => trivial) (fun tied => tied.1.2) both
     (KeepsIncrementZero.and (framed.keepsIncrementZero _) keepsIncrement)
@@ -200,10 +201,10 @@ ghost has the claim of the covered route (`CoveredLeafModule.returning_of_mpzTie
 theorem CoveredLeafModule.coveredEntryRefines
     {P : List (Decl .impure)} {functions : Name → Option Clight.Function}
     {signatures : Name → Option (CountedSignature certified program runtime)}
-    {ghost : MpzGhost} (framed : ghost.headed.Framed)
+    {ghost : MpzGhost} {digits : DigitTable} (framed : ghost.headed.Framed)
     (module : CoveredLeafModule projectionIds primitives P functions
       (fun allocation state memory =>
-        MpzTied ghost.headed (BlockAllocation.entry .one) allocation state memory ∧ True)
+        MpzTied ghost.headed (BlockAllocation.entry .one digits) allocation state memory ∧ True)
       signatures)
     {name : Name} {signature : CountedSignature certified program runtime}
     (signature_eq : signatures name = some signature) :
@@ -348,7 +349,8 @@ theorem leafEntryRefines (input : Input) (inline : input.inlineClosure = true)
     (module : BodyModule (input.headerProgram inline) (moduleFunctions members))
     (externModule : BodyModule (input.headerProgram inline) externFunctions)
     (costs : Name → Nat)
-    {ghost : MpzGhost} [route : ghost.headed.Route (BlockAllocation.entry .one)]
+    {ghost : MpzGhost} {digits : DigitTable}
+    [route : ghost.headed.Route (BlockAllocation.entry .one digits)]
     (ops : ∀ name function, externFunctions name = some function →
       ∃ op : Contract.NatArith, op.Stepped ∧ Source.canonical name = op.source ∧
         ReturnsApply (input.headerProgram inline) runtime ghost.headed op function ∧
@@ -379,7 +381,7 @@ theorem leafEntryRefines (input : Input) (inline : input.inlineClosure = true)
           (members.map Input.declaration) member.declaration.name signature := by
   obtain ⟨_, covered, named⟩ :=
     input.exists_coveredLeafModule inline projections data callProfile module externModule costs
-      (ghost := ghost.headed) (entry := BlockAllocation.entry .one)
+      (ghost := ghost.headed) (entry := BlockAllocation.entry .one digits)
       (tie := fun _ _ _ => True) (fun _ _ _ _ => trivial)
       (fun _ _ _ _ _ _ _ _ _ _ _ _ => trivial) ops callees notExtern nodup distinct
   intro member mem
@@ -389,14 +391,15 @@ theorem leafEntryRefines (input : Input) (inline : input.inlineClosure = true)
 
 /-- The runtime of the leaf route at the inline-closure header: the data runtime layers of
 `input.headerRuntime inline` with the contracts of `Contract.NatArith.family`, then those of the
-contract layer, at the headed ghost of `MpzGhost.withMalloc (BlockAllocation.entry .one) entryHeap`
+contract layer, at the headed ghost of
+`MpzGhost.withMalloc (BlockAllocation.entry .one digits) entryHeap` for the table of digits `digits`
 (the order of `EndToEnd.headerNatArithRuntime`). -/
 noncomputable abbrev headerLeafRuntime (input : Input) (inline : input.inlineClosure = true)
-    (entryHeap : CertiLean.Runtime.Heap) : Concrete.Runtime.Interface :=
+    (digits : DigitTable) (entryHeap : CertiLean.Runtime.Heap) : Concrete.Runtime.Interface :=
   ContractLayer.extend
     (extend (input.headerRuntime inline)
-      (MpzGhost.withMalloc (BlockAllocation.entry .one) entryHeap).headed)
-    (MpzGhost.withMalloc (BlockAllocation.entry .one) entryHeap).headed
+      (MpzGhost.withMalloc (BlockAllocation.entry .one digits) entryHeap).headed)
+    (MpzGhost.withMalloc (BlockAllocation.entry .one digits) entryHeap).headed
 
 /--
 **Every member of a module of inputs whose generated bodies pass the check with `let`s of a
@@ -404,7 +407,7 @@ selection of Nat operations in front has the claim of the covered route, for all
 an input evaluated with the inline-closure header, a list `selected` of Nat kinds without `.mod`
 (`noMod`) whose slices are in `input.program` (`natSliced`, `Slice.ofInput`), the extern function
 map `selectedFunctions selected` and a module `members` that declares none of their operations
-(`undeclared`), at the runtime `input.headerLeafRuntime inline entryHeap` and the premises
+(`undeclared`), at the runtime `input.headerLeafRuntime inline digits entryHeap` and the premises
 `callees`, `notExtern`, `nodup`, `distinct` of `leafEntryRefines`, every member has a counted
 signature with its declaration, its Clight function and its cost at which `CoveredEntryRefines`
 holds. The data rules and the contracts of the runtime are `contractLayer_extend_includes`, the
@@ -416,9 +419,9 @@ theorem leafEntryRefines_selected (input : Input) (inline : input.inlineClosure 
     (projections : Bool) {members : List Input} {selected : List NatArithClight.Kind}
     (noMod : NatArithClight.Kind.mod ∉ selected)
     (natSliced : ∀ kind ∈ selected, Slice input.program kind)
-    (entryHeap : CertiLean.Runtime.Heap)
+    (digits : DigitTable) (entryHeap : CertiLean.Runtime.Heap)
     (callProfile : BodyProfile (input.headerProgram inline)
-      (input.headerLeafRuntime inline entryHeap)
+      (input.headerLeafRuntime inline digits entryHeap)
       Program.GeneratedMainInlineHeader.identifiers.projection input.header
       (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls (members.map Input.declaration))))
     (module : BodyModule (input.headerProgram inline) (moduleFunctions members))
@@ -428,7 +431,7 @@ theorem leafEntryRefines_selected (input : Input) (inline : input.inlineClosure 
       Source.canonical member.declaration.name ≠ (kindOp kind).source)
     (callees : ∀ member ∈ members,
       ∃ callee : GeneratedCallee (input.headerProgram inline)
-          (input.headerLeafRuntime inline entryHeap),
+          (input.headerLeafRuntime inline digits entryHeap),
         callee.declaration = member.declaration ∧
         callee.baseContext = input.resolved.context input.runtime ∧
         moduleFunctions members member.declaration.name = some callee.lowered.function ∧
@@ -445,7 +448,7 @@ theorem leafEntryRefines_selected (input : Input) (inline : input.inlineClosure 
     (distinct : ∀ member ∈ members,
       (member.declaration.params.toList.map (·.fvarId.name)).Nodup) :
     ∀ member ∈ members, ∃ signature : CountedSignature input.programCertificate
-        (input.headerProgram inline) (input.headerLeafRuntime inline entryHeap),
+        (input.headerProgram inline) (input.headerLeafRuntime inline digits entryHeap),
       signature.callee.declaration = member.declaration ∧
         signature.callee.lowered.function = member.function ∧
         signature.cost = costs member.declaration.name ∧
@@ -455,9 +458,10 @@ theorem leafEntryRefines_selected (input : Input) (inline : input.inlineClosure 
   have includes := contractLayer_extend_includes
     (DataRuntimeIncludes.dataRuntime EndToEnd.dispatcherBase (input.headerProgram inline)
       Program.GeneratedMainInlineHeader.identifiers.projection)
-    (MpzGhost.withMalloc (BlockAllocation.entry .one) entryHeap).headed
-  have route := MpzGhost.mallocHeaded_route (BlockAllocation.entry .one) entryHeap
-  input.leafEntryRefines inline projections includes.1 callProfile module externModule costs
+    (MpzGhost.withMalloc (BlockAllocation.entry .one digits) entryHeap).headed
+  have route := MpzGhost.mallocHeaded_route (BlockAllocation.entry .one digits) entryHeap
+  input.leafEntryRefines (digits := digits) inline projections includes.1 callProfile module
+    externModule costs
     (fun name function lookup =>
       (selectedFunctions_ops noMod
         (fun kind mem => input.program_eq_headerProgram inline ▸ natSliced kind mem)

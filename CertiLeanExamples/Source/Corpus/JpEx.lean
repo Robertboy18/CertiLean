@@ -26,7 +26,7 @@ run in the source semantics that returns `boolVal (decide (jpEx 7 = 3))`; the eq
 the `Step` proofs, the guard contributes structural well-formedness and fragment membership only,
 and nothing here is about the emitted C. `certificateJpEx7` is a `Model.Certificate`, with the
 pinned frame, primitives and ABI of `CertiLean.Source.Model`; the statement of
-`certificateJpEx7.topHalf` is an example in `CertiLeanTest.Source.Guard`.
+`certificateJpEx7.topHalf` is an example in `CertiLeanTest.Source.HeapChanges`.
 -/
 
 open Lean Lean.Compiler.LCNF CertiLean CertiLean.Runtime

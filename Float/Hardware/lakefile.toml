@@ -1,0 +1,15 @@
+name = "certiLeanHardware"
+version = "0.1.0"
+packagesDir = "../.lake/packages"
+defaultTargets = ["CertiLeanHardware"]
+
+[[require]]
+name = "certiLeanFloat"
+path = ".."
+
+[[require]]
+name = "floatlibHardware"
+path = "../.lake/packages/floatlib/third_party/HardwareFloat"
+
+[[lean_lib]]
+name = "CertiLeanHardware"

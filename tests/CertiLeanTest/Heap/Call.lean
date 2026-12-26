@@ -48,7 +48,7 @@ theorem someCallRun_counted {headroom finalHeadroom : Nat} (room : 1 + finalHead
       Program.GeneratedMainInlineHeader.identifiers.projection getOr0.certified.function
       (GeneratedValueType · EndToEnd.uint32) headroom finalHeadroom [(objectSource (some 5)).2]
       (objectSource (some 5)).1 (objectSource (some 5)).1 (.scalar (.uint32 5)) :=
-  someCallRun.counted_of_constructors fun address object lookup => by
+  (someCallRun.entryCountedCallRun headroom).counted_of_constructors fun address object lookup => by
     rw [someSource_heap] at lookup
     split at lookup
     · cases lookup

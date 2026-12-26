@@ -472,6 +472,27 @@ variable {program : CheckedProgram} {code : Name → Value} {closures : Bool}
   {allocation : BlockAllocation} {state : CertiLean.Runtime.State} {memory : Memory.State}
   {roots : List CertiLean.Runtime.Value}
 
+/-- The roots are reached at every table of digits: the steps keep the table of the initial
+world. -/
+theorem ClosureRootsReached.withDigits
+    (reached : ClosureRootsReached program code closures allocation state memory roots)
+    (digits : DigitTable) :
+    ClosureRootsReached program code closures (allocation.withDigits digits) state memory
+      roots := by
+  induction reached with
+  | reached reached => exact .reached (reached.withDigits digits)
+  | scalar _ scalar reached => exact .scalar reached scalar
+  | sub _ fewer reached => exact .sub reached fewer
+  | construct _ readiness arity lengths related objects allocated reached =>
+      have step := ClosureRootsReached.construct reached readiness arity lengths related objects
+        allocated
+      exact step
+  | place _ withClosures arityFit numFixedFit codePointer lengths related objects allocated set
+      reached =>
+      have step := ClosureRootsReached.place reached withClosures arityFit numFixedFit codePointer
+        lengths related objects allocated set
+      exact step
+
 /-- **Roots are reached.** The world, source state and memory of every `ClosureRootsReached` are
 reached by emitted closure placements and constructor objects (`ClosureEntryReached`), by the
 same steps. For every program and code map. -/

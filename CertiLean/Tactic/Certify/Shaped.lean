@@ -71,11 +71,12 @@ adds
 
 On the module route, the arms may call the other definitions that the body reaches
 (`Module.members?`): the search of `candidate?` and of the arms has one call target per callee,
-`Module.shapedMembers` adds the callees' inputs, readiness and `CalleeBodyReady` theorems over the
-program of the inline-closure header, `f.certified.shaped_check` is for the module of the callees
-and their call table, and `f.certified.refines` is `ShapedModuleCallRefines` over the declarations
-of the callees (`Closing.Input.shapedModuleCallRefines_of_validateShaped`). `f` is not a member of
-that module, so no callee may call `f`.
+`Module.shapedMembers` adds the callees' `CalleeBodyReady` theorems over the program of the
+inline-closure header, from their inputs and readiness (`Context.module?`),
+`f.certified.shaped_check` is for the module of the callees and their call table, and
+`f.certified.refines` is `ShapedModuleCallRefines` over the declarations of the callees
+(`Closing.Input.shapedModuleCallRefines_of_validateShaped`). `f` is not a member of that module, so
+no callee may call `f`.
 
 Without other callees, the arms may call the functions of `lean.h` with a header row that the C
 file defines (`Candidate.headerCalls`): the search has one call target per such function,
@@ -282,7 +283,10 @@ def objectFieldsOwn (typeName : Name) (constructors : List CtorInfo) :
   let mut entries : Array (CtorInfo × List (Nat × Bool)) := #[]
   for info in constructors do
     let some (.ctorInfo constructor) := (← getEnv).find? info.name | return none
-    let some layout ← (try some <$> getCtorLayout info.name catch _ => pure none) | return none
+    let layout? ← try some <$> getCtorLayout info.name catch error =>
+      stepFails (info.name.str "layout") error
+      pure none
+    let some layout := layout? | return none
     let ownTypes ← forallTelescopeReducing constructor.type fun binders _ =>
       (binders.extract constructor.numParams binders.size).mapM fun field => do
         let head := (← whnf (← inferType field)).getAppFn
@@ -1003,8 +1007,9 @@ def constructorsCover (typeName : Name) (claimE layouts : Expr) :
 discriminant when its object `cases` is on a parameter (`Candidate.claimed` is empty), and the
 parameters of `Candidate.others`, each once, with its inductive type and the layouts of all the
 constructors of that type in the order of their tags (`typeConstructors?`, `Module.layoutsE`);
-`none` when one of them has no such constructors or is of a type that the runtime represents in
-its own way (`Lean.Compiler.LCNF.isRuntimeBuiltinType`). -/
+`none` when one of them has no such constructors, is of a type that the runtime represents in
+its own way (`Lean.Compiler.LCNF.isRuntimeBuiltinType`), or has the tree shape (`Candidate.trees`), which no
+type context covers (`TypeContext.Covers`). -/
 def typedParameters? (candidate : Candidate) : MetaM (Option (List (FVarId × Name × Expr))) := do
   let mut entries := candidate.others.map fun (localId, typeName, _) => (localId, typeName)
   if candidate.claimed.isEmpty then
@@ -1014,7 +1019,7 @@ def typedParameters? (candidate : Candidate) : MetaM (Option (List (FVarId × Na
   let mut typed : Array (FVarId × Name × Expr) := #[]
   for (localId, typeName) in entries do
     if typed.any (·.1 == localId) then continue
-    if isRuntimeBuiltinType typeName then return none
+    if isRuntimeBuiltinType typeName || candidate.trees.any (·.1 == localId) then return none
     let some constructors ← typeConstructors? typeName | return none
     typed := typed.push (localId, typeName, ← Module.layoutsE constructors)
   return some typed.toList
@@ -1106,7 +1111,7 @@ def typedClaim? (hooks : Module.Hooks) (f ns refinesName : Name) (refinesType de
     return some
       (typedName, typesName, theorems ++ #[(coversName, covers), (typedName, heartbeats)]))
     fun error => do
-      trace[Meta.debug] "shaped: {f}: the typed claim: {error.toMessageData}"
+      claimFails (ns ++ `typed) error
       return none
 
 /-- The shaped route for `f` (see the module documentation): `some` with the theorems it adds, or
@@ -1717,7 +1722,7 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
             `{context.readyName}`."
         return some (witnessE, text, heartbeats))
         fun error => do
-          trace[Meta.debug] "shaped: {context.f}: the check: {error.toMessageData}"
+          stepFails checkName error
           return none
     let unchecked ← attempt false
     let some (witnessE, text, check) ← if unchecked.isSome then pure unchecked else attempt true
@@ -1798,7 +1803,7 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
           #[(checkName, check), (context.refinesName, refines)] ++
           ((typed?.map (·.2.2)).getD #[]) })
     fun error => do
-      trace[Meta.debug] "shaped: {context.f}: {error.toMessageData}"
+      stepFails ((context.ns?.getD (certileanNamespace (← getEnv) context.f)).str "shaped route") error
       return none
 
 end CertiLean.Tactic.Certify.Shaped

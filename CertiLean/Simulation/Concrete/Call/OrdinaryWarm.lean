@@ -185,14 +185,16 @@ include setupKeeps storeKeeps
 omit storeKeeps in
 /--
 **The ordinary call of a module member from one source fact to another.** At the premises of
-`ordinaryCallLetOn`, with the fact `invariant` at the `let` and the fact `nextInvariant` at its
-continuation `next`: when every evaluation of the `let`'s value from a source state of
+`ordinaryCallLetOn`, but for arguments that have a setup (`setups`: variables, or erased arguments
+too when `lean_box` is resolved), with the fact `invariant` at the `let` and the fact
+`nextInvariant` at its continuation `next`: when every evaluation of the `let`'s value from a source state of
 `invariant`, followed by the write of the destination, ends in a source state of `nextInvariant`
 (`letSteps`), and the store of the call's result keeps `good` at the states of `nextInvariant`
 (`storeNext`), every recursive simulation of `next` at `nextInvariant` and the entry premise
 `good` extends to the `let` at `invariant`: `presentCallLetStep_of_lowering` at
 `pre := good ∧ invariant`, `post := good` and `afterStore := good`, through `intro_entryPremise`
-and `elim_entryPremise`. `ordinaryCallLetOn` is its instance `nextInvariant := invariant`.
+and `elim_entryPremise`. `ordinaryCallLetOn` is its instance `nextInvariant := invariant` at
+variables.
 -/
 theorem ordinaryCallLetStepOn
     {nextInvariant : Option (CertiLean.Runtime.State → Prop)}
@@ -222,8 +224,9 @@ theorem ordinaryCallLetStepOn
     (notTail : Direct.isTailCall directContext (.let declaration next) = false)
     (parameterTypes :
       CallParameterTypes.checkModule directContext P call.name call.arguments.toList = true)
-    (variables :
-      ∀ argument ∈ nonvoidEntries call.parameters call.arguments.toList, argument ≠ .erased)
+    (setups :
+      CallArgumentsSetups primitives program runtime projectionIds directContext targetLocals
+        (nonvoidEntries call.parameters call.arguments.toList) call.parameterTypes)
     (declared : ∃ d ∈ P, d.name = call.name)
     (mask :
       ∀ d ∈ P, d.name = call.name →
@@ -262,9 +265,7 @@ theorem ordinaryCallLetStepOn
         call.toPresentLetTarget
         (CallsRefineWith.presentCallsOn refined call.toPresentLetTarget found internal declared
           mask callPre)
-        notTail (CallParameterTypes.of_checkModule parameterTypes)
-        (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
-          variables)
+        notTail (CallParameterTypes.of_checkModule parameterTypes) setups
         (by
           intro _ _ destination _ _ _ emission _ lowering fresh
           exact ⟨_, _, call.lowering_setup destination emission lowering fresh⟩)
@@ -326,7 +327,8 @@ theorem ordinaryCallLetOn
       lowered functionContinuation executionContinuation targetLocals rootAllocation
       sourceJoins sourceResult resultRelation (.let declaration next) clightTail root [good] :=
   ordinaryCallLetStepOn setupKeeps storeKeeps refined call found internal notTail parameterTypes
-    variables declared mask resultType callPre (fun _ _ _ holds step => preserves.holds holds step)
+    (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes variables)
+    declared mask resultType callPre (fun _ _ _ holds step => preserves.holds holds step)
     nextRecursive
 
 /--

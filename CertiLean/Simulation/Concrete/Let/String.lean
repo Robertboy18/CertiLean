@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Let.LiteralCall
-import CertiLean.Simulation.Concrete.Layers
+import CertiLean.Simulation.Concrete.Layers.StringAllocation
 
 /-!
 # Concrete string literals
@@ -33,12 +33,12 @@ open CertiLean.EmitC
 
 /-- Source/target result of one exact generated string call. -/
 structure StringLiteralOutcome
-    (base : Runtime.Interface)
+    (runtime : Runtime.Interface)
     (program : CheckedProgram)
     (projectionIds : ProjectionHeaderClight.Identifiers)
     (locals :
       ClightSemantics.LocalEnvironment
-        (clightModel program (LiteralRuntimeLayer.extend base)))
+        (clightModel program runtime))
     (allocation : BlockAllocation)
     (sourceState evaluatedState : Runtime.State)
     (initialMemory : Memory.State)
@@ -48,9 +48,9 @@ structure StringLiteralOutcome
   finalMemory : Memory.State
   resultValue : Value
   externalCall :
-    (LiteralRuntimeLayer.extend base).externalCall
+    runtime.externalCall
       (LiteralCallExecution.stringExternal LP64ClightContext.context)
-      [pointerValue, byteValue, lengthValue] initialMemory base.emptyTrace
+      [pointerValue, byteValue, lengthValue] initialMemory runtime.emptyTrace
       resultValue finalMemory
   allocationExtension :
     allocation.Extends allocation.extend
@@ -70,15 +70,15 @@ namespace StringLiteralOutcome
 
 /--
 Execute `lean_mk_string_unchecked` from exact generated argument values and a
-world-related source state.
+world-related source state, at a runtime that has its calls (`strings`).
 -/
 theorem execute
-    {base : Runtime.Interface}
+    {runtime : Runtime.Interface}
     {program : CheckedProgram}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {locals :
       ClightSemantics.LocalEnvironment
-        (clightModel program (LiteralRuntimeLayer.extend base))}
+        (clightModel program runtime)}
     {allocation : BlockAllocation}
     {sourceState evaluatedState : Runtime.State}
     {initialMemory : Memory.State}
@@ -92,24 +92,23 @@ theorem execute
       LiteralStringArgumentMemory initialMemory pointerValue text)
     (argumentValues :
       StringArgumentValues text byteValue lengthValue)
+    (fits : stringDataOffset + (text.utf8ByteSize + 1) < UInt64.size)
+    (strings : Includes StringRuntimeLayer.Call runtime)
     (evaluation :
       Runtime.LiteralEvaluation RuntimeLimits.lean64 (.str text)
         sourceState evaluatedState sourceValue) :
     Nonempty
-      (StringLiteralOutcome base program projectionIds locals allocation
+      (StringLiteralOutcome runtime program projectionIds locals allocation
         sourceState evaluatedState initialMemory pointerValue byteValue
         lengthValue text sourceValue) := by
   cases evaluation
-  obtain ⟨finalMemory, transition⟩ :=
-    ObjectAllocationMemory.exists_transition initialMemory
+  obtain ⟨finalMemory, transition, call⟩ := strings.string argumentMemory argumentValues fits
   have paired :=
     relation.allocateString text transition
   exact ⟨{
     finalMemory := finalMemory
     resultValue := .pointer initialMemory.nextBlock Offset.zero
-    externalCall :=
-      LiteralRuntimeLayer.string_external
-        argumentMemory argumentValues transition
+    externalCall := call
     allocationExtension := allocation.extend_extends
     preservation := transition.preservesExistingBlocks
     finalRelation := paired.1
@@ -148,7 +147,7 @@ Execute the string runtime from the exact generated Clight arguments and the
 complete program memory containing their registered byte string.
 -/
 theorem executeGeneratedArgument
-    {base : Runtime.Interface}
+    {runtime : Runtime.Interface}
     {program : CheckedProgram}
     {runtimeHeader : Program.HeaderBoundary}
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -172,10 +171,10 @@ theorem executeGeneratedArgument
         LP64ClightContext.context runtimeHeader}
     {locals :
       ClightSemantics.LocalEnvironment
-        (clightModel program (LiteralRuntimeLayer.extend base))}
+        (clightModel program runtime)}
     {temps :
       ClightSemantics.TempEnvironment
-        (clightModel program (LiteralRuntimeLayer.extend base))}
+        (clightModel program runtime)}
     {allocation : BlockAllocation}
     {sourceState evaluatedState : Runtime.State}
     {initialMemory : Memory.State}
@@ -191,7 +190,7 @@ theorem executeGeneratedArgument
         header destination text registration fresh)
     (argument :
       LiteralCallExecution.StringArgumentExecution
-        (clightModel program (LiteralRuntimeLayer.extend base))
+        (clightModel program runtime)
         LP64ClightContext.context locals temps initialMemory text
         registration.identifier)
     (baseline :
@@ -202,20 +201,25 @@ theorem executeGeneratedArgument
       ToClight.stringGlobal LP64ClightContext.context
           registration.identifier text ∈
         program.input.definitions)
+    (strings : Includes StringRuntimeLayer.Call runtime)
     (evaluation :
       Runtime.LiteralEvaluation RuntimeLimits.lean64 (.str text)
         sourceState evaluatedState sourceValue) :
     Nonempty
-      (StringLiteralOutcome base program projectionIds locals allocation
+      (StringLiteralOutcome runtime program projectionIds locals allocation
         sourceState evaluatedState initialMemory argument.pointerValue
         argument.byteValue argument.lengthValue text sourceValue) :=
   execute relation
     (literalStringArgumentMemory_of_address
-      program (LiteralRuntimeLayer.extend base) LP64ClightContext.context
+      program runtime LP64ClightContext.context
       baseline namesNodup member argument.localAbsent argument.pointer)
     (LiteralCallExecution.StringArgumentExecution.valuesOfLowering
       compatibility lowering argument)
-    evaluation
+    (by
+      have size := Simulation.StringLiteralLowering.byteFit compatibility lowering
+      simp only [stringDataOffset, UInt64.size]
+      omega)
+    strings evaluation
 
 end StringLiteralOutcome
 
@@ -251,7 +255,7 @@ and successor allocation (`allocation.extend`) are those of the string runtime
 outcome `runtimeOutcome`.
 -/
 structure StringLiteralAssignmentExecution
-    (base : Runtime.Interface)
+    (runtime : Runtime.Interface)
     (program : CheckedProgram)
     {runtimeHeader : Program.HeaderBoundary}
     (header :
@@ -261,10 +265,10 @@ structure StringLiteralAssignmentExecution
     (caller : Clight.Function)
     (locals :
       ClightSemantics.LocalEnvironment
-        (clightModel program (LiteralRuntimeLayer.extend base)))
+        (clightModel program runtime))
     (temps :
       ClightSemantics.TempEnvironment
-        (clightModel program (LiteralRuntimeLayer.extend base)))
+        (clightModel program runtime))
     (allocation : BlockAllocation)
     (sourceState evaluatedState : Runtime.State)
     (initialMemory : Memory.State)
@@ -284,7 +288,7 @@ structure StringLiteralAssignmentExecution
         (RuntimeHeaderClight.objectPointerType
           LP64ClightContext.context))
     (sourceValue : Runtime.Value) : Type
-    extends LiteralCallAssignment program (LiteralRuntimeLayer.extend base)
+    extends LiteralCallAssignment program runtime
       projectionIds caller locals temps allocation evaluatedState
       initialMemory destination fresh
       (LiteralCallLowering.stringFunctionExpression header)
@@ -294,18 +298,18 @@ structure StringLiteralAssignmentExecution
           text.utf8ByteSize,
         emittedNatLiteralClightExpr LP64ClightContext.context
           text.length]
-      base.emptyTrace sourceValue where
+      runtime.emptyTrace sourceValue where
   target :
     LiteralCallExecution.ResolvedStringTarget
-      (clightModel program (LiteralRuntimeLayer.extend base))
+      (clightModel program runtime)
       locals temps initialMemory LP64ClightContext.context header
   argument :
     LiteralCallExecution.StringArgumentExecution
-      (clightModel program (LiteralRuntimeLayer.extend base))
+      (clightModel program runtime)
       LP64ClightContext.context locals temps initialMemory text
       registration.identifier
   runtimeOutcome :
-    StringLiteralOutcome base program projectionIds locals allocation
+    StringLiteralOutcome runtime program projectionIds locals allocation
       sourceState evaluatedState initialMemory argument.pointerValue
       argument.byteValue argument.lengthValue text sourceValue
   resultValue_eq :
@@ -322,7 +326,7 @@ The exact generated call and local assignment preserve the successor
 world-indexed source relation and initialized complete-program memory.
 -/
 theorem execute
-    {base : Runtime.Interface}
+    {runtime : Runtime.Interface}
     {program : CheckedProgram}
     {runtimeHeader : Program.HeaderBoundary}
     {header :
@@ -332,10 +336,10 @@ theorem execute
     {caller : Clight.Function}
     {locals :
       ClightSemantics.LocalEnvironment
-        (clightModel program (LiteralRuntimeLayer.extend base))}
+        (clightModel program runtime)}
     {temps :
       ClightSemantics.TempEnvironment
-        (clightModel program (LiteralRuntimeLayer.extend base))}
+        (clightModel program runtime)}
     {allocation : BlockAllocation}
     {sourceState evaluatedState : Runtime.State}
     {initialMemory : Memory.State}
@@ -360,7 +364,7 @@ theorem execute
         locals allocation sourceState initialMemory)
     (frame :
       Global.ProgramLocalFrameBaseline program
-        (LiteralRuntimeLayer.extend base) locals initialMemory)
+        runtime locals initialMemory)
     (compatibility :
       NatLiteralTargetCompatibility directContext
         LP64ClightContext.context)
@@ -369,11 +373,11 @@ theorem execute
         header destination text registration fresh)
     (target :
       LiteralCallExecution.ResolvedStringTarget
-        (clightModel program (LiteralRuntimeLayer.extend base))
+        (clightModel program runtime)
         locals temps initialMemory LP64ClightContext.context header)
     (argument :
       LiteralCallExecution.StringArgumentExecution
-        (clightModel program (LiteralRuntimeLayer.extend base))
+        (clightModel program runtime)
         LP64ClightContext.context locals temps initialMemory text
         registration.identifier)
     (namesNodup :
@@ -382,6 +386,7 @@ theorem execute
       ToClight.stringGlobal LP64ClightContext.context
           registration.identifier text ∈
         program.input.definitions)
+    (strings : Includes StringRuntimeLayer.Call runtime)
     (evaluation :
       Runtime.LiteralEvaluation RuntimeLimits.lean64 (.str text)
         sourceState evaluatedState sourceValue)
@@ -398,20 +403,20 @@ theorem execute
           (destinationBlock,
             destination.generatedLocal.binding.type)) :
     Nonempty
-      (StringLiteralAssignmentExecution base program header
+      (StringLiteralAssignmentExecution runtime program header
         projectionIds caller locals temps allocation sourceState
         evaluatedState initialMemory destination text registration fresh
         sourceValue) := by
   obtain ⟨runtimeOutcome⟩ :=
     StringLiteralOutcome.executeGeneratedArgument relation compatibility
       lowering argument frame.toProgramMemoryBaseline namesNodup member
-      evaluation
+      strings evaluation
   have sourceValueObject : Runtime.Value.IsObject sourceValue := by
     cases evaluation
     trivial
   have findFunction :
       (clightModel program
-        (LiteralRuntimeLayer.extend base)).findFunction
+        runtime).findFunction
           target.target.functionValue =
         some
           (.external
@@ -430,7 +435,7 @@ theorem execute
       LiteralCallExecution.stringFundef_eq_external]
   have call :
       ClightSemantics.CallResolution
-        (clightModel program (LiteralRuntimeLayer.extend base))
+        (clightModel program runtime)
         locals temps initialMemory
         (LiteralCallLowering.stringFunctionExpression header)
         [LiteralStringLowering.clightExpr LP64ClightContext.context
@@ -518,7 +523,7 @@ Source, lowering, concrete call, and target-assignment witness for
 one string emitted through `lean_mk_string_unchecked`.
 -/
 structure StringLetExecution
-    (base : Runtime.Interface)
+    (runtime : Runtime.Interface)
     (program : CheckedProgram)
     (primitives : Runtime.Primitives)
     {runtimeHeader : Program.HeaderBoundary}
@@ -529,10 +534,10 @@ structure StringLetExecution
     (caller : Clight.Function)
     (locals :
       ClightSemantics.LocalEnvironment
-        (clightModel program (LiteralRuntimeLayer.extend base)))
+        (clightModel program runtime))
     (temps :
       ClightSemantics.TempEnvironment
-        (clightModel program (LiteralRuntimeLayer.extend base)))
+        (clightModel program runtime))
     (allocation : BlockAllocation)
     (sourceState evaluatedState : Runtime.State)
     (sourceValue : Runtime.Value)
@@ -568,9 +573,9 @@ structure StringLetExecution
       locals allocation sourceState initialMemory
   initialFrame :
     Global.ProgramLocalFrameBaseline program
-      (LiteralRuntimeLayer.extend base) locals initialMemory
+      runtime locals initialMemory
   targetExecution :
-    StringLiteralAssignmentExecution base program header projectionIds
+    StringLiteralAssignmentExecution runtime program header projectionIds
       caller locals temps allocation sourceState evaluatedState
       initialMemory destination value registration fresh sourceValue
 
@@ -582,7 +587,7 @@ prefix, the source evaluation (which allocates the string object and changes no
 local), and the concrete call and assignment.
 -/
 def toObjectLiteral
-    {base : Runtime.Interface}
+    {runtime : Runtime.Interface}
     {program : CheckedProgram}
     {primitives : Runtime.Primitives}
     {runtimeHeader : Program.HeaderBoundary}
@@ -593,10 +598,10 @@ def toObjectLiteral
     {caller : Clight.Function}
     {locals :
       ClightSemantics.LocalEnvironment
-        (clightModel program (LiteralRuntimeLayer.extend base))}
+        (clightModel program runtime)}
     {temps :
       ClightSemantics.TempEnvironment
-        (clightModel program (LiteralRuntimeLayer.extend base))}
+        (clightModel program runtime)}
     {allocation : BlockAllocation}
     {sourceState evaluatedState : Runtime.State}
     {sourceValue : Runtime.Value}
@@ -617,11 +622,11 @@ def toObjectLiteral
         (RuntimeHeaderClight.objectPointerType
           LP64ClightContext.context)}
     (execution :
-      StringLetExecution base program primitives header
+      StringLetExecution runtime program primitives header
         projectionIds caller locals temps allocation sourceState
         evaluatedState sourceValue initialMemory destination value
         registration fresh) :
-    ObjectLiteralLetExecution program (LiteralRuntimeLayer.extend base)
+    ObjectLiteralLetExecution program runtime
       projectionIds locals temps allocation sourceState evaluatedState
       sourceValue initialMemory destination fresh :=
   { execution.targetExecution.toLiteralCallAssignment with
@@ -658,7 +663,7 @@ Assemble the string-literal edge from its checked lowering and
 complete-program runtime evidence.
 -/
 theorem stringLetExecution
-    {base : Runtime.Interface}
+    {runtime : Runtime.Interface}
     {program : CheckedProgram}
     {primitives : Runtime.Primitives}
     {runtimeHeader : Program.HeaderBoundary}
@@ -669,10 +674,10 @@ theorem stringLetExecution
     {caller : Clight.Function}
     {locals :
       ClightSemantics.LocalEnvironment
-        (clightModel program (LiteralRuntimeLayer.extend base))}
+        (clightModel program runtime)}
     {temps :
       ClightSemantics.TempEnvironment
-        (clightModel program (LiteralRuntimeLayer.extend base))}
+        (clightModel program runtime)}
     {allocation : BlockAllocation}
     {sourceState evaluatedState : Runtime.State}
     {sourceValue : Runtime.Value}
@@ -712,14 +717,14 @@ theorem stringLetExecution
         locals allocation sourceState initialMemory)
     (frame :
       Global.ProgramLocalFrameBaseline program
-        (LiteralRuntimeLayer.extend base) locals initialMemory)
+        runtime locals initialMemory)
     (target :
       LiteralCallExecution.ResolvedStringTarget
-        (clightModel program (LiteralRuntimeLayer.extend base))
+        (clightModel program runtime)
         locals temps initialMemory LP64ClightContext.context header)
     (argument :
       LiteralCallExecution.StringArgumentExecution
-        (clightModel program (LiteralRuntimeLayer.extend base))
+        (clightModel program runtime)
         LP64ClightContext.context locals temps initialMemory
         value registration.identifier)
     (namesNodup :
@@ -728,6 +733,7 @@ theorem stringLetExecution
       ToClight.stringGlobal LP64ClightContext.context
           registration.identifier value ∈
         program.input.definitions)
+    (strings : Includes StringRuntimeLayer.Call runtime)
     (destinationBlock : Block)
     (destinationLookup :
       locals destination.generatedLocal.binding.identifier =
@@ -735,7 +741,7 @@ theorem stringLetExecution
           (destinationBlock,
             destination.generatedLocal.binding.type)) :
     Nonempty
-      (StringLetExecution base program primitives header
+      (StringLetExecution runtime program primitives header
         projectionIds caller locals temps allocation sourceState
         evaluatedState sourceValue initialMemory destination value
         registration fresh) := by
@@ -749,7 +755,7 @@ theorem stringLetExecution
     letObjectDestinationType destination objectType
   obtain ⟨targetExecution⟩ :=
     StringLiteralAssignmentExecution.execute relation frame compatibility
-      lowering target argument namesNodup member concrete
+      lowering target argument namesNodup member strings concrete
       destination.generatedLocal.kind destinationType destinationBlock
       destinationLookup
   exact ⟨{
@@ -788,7 +794,7 @@ All source, lowering, concrete target-execution, and recursive-entry witnesses
 for one non-tail string-literal let.
 -/
 structure StringLetEdge
-    (base : Runtime.Interface)
+    (runtime : Runtime.Interface)
     (program : CheckedProgram)
     (primitives : Runtime.Primitives)
     {runtimeHeader : Program.HeaderBoundary}
@@ -801,14 +807,14 @@ structure StringLetEdge
     (functionStringTable : ToClight.StringTable)
     (functionContinuation :
       ClightSemantics.Continuation
-        (clightModel program (LiteralRuntimeLayer.extend base)))
+        (clightModel program runtime))
     (loweringState : ToClight.State)
     (targetLocals :
       ClightSemantics.LocalEnvironment
-        (clightModel program (LiteralRuntimeLayer.extend base)))
+        (clightModel program runtime))
     (targetTemps :
       ClightSemantics.TempEnvironment
-        (clightModel program (LiteralRuntimeLayer.extend base)))
+        (clightModel program runtime))
     (allocation : BlockAllocation)
     (initialMemory : Memory.State)
     (sourceJoins : JoinEnv)
@@ -836,13 +842,13 @@ structure StringLetEdge
   evaluatedState : Runtime.State
   sourceValue : Runtime.Value
   execution :
-    StringLetExecution base program primitives header
+    StringLetExecution runtime program primitives header
       projectionIds function targetLocals targetTemps
       allocation sourceState evaluatedState sourceValue initialMemory destination
       value registration fresh
   child :
     FramedLocatedEntryRelation program
-      (LiteralRuntimeLayer.extend base) projectionIds directContext function
+      runtime projectionIds directContext function
       functionStringTable functionContinuation fresh.finalState targetLocals
       (targetTemps.set fresh.identifier execution.targetExecution.resultValue)
       execution.targetExecution.laterAllocation
@@ -857,7 +863,7 @@ Construct the complete string-literal edge from an exact framed located entry,
 the complete-program string boundary, and the resolved concrete runtime call.
 -/
 theorem ofLocatedEntry
-    {base : Runtime.Interface}
+    {runtime : Runtime.Interface}
     {program : CheckedProgram}
     {primitives : Runtime.Primitives}
     {runtimeHeader : Program.HeaderBoundary}
@@ -870,14 +876,14 @@ theorem ofLocatedEntry
     {functionStringTable : ToClight.StringTable}
     {functionContinuation :
       ClightSemantics.Continuation
-        (clightModel program (LiteralRuntimeLayer.extend base))}
+        (clightModel program runtime)}
     {loweringState : ToClight.State}
     {targetLocals :
       ClightSemantics.LocalEnvironment
-        (clightModel program (LiteralRuntimeLayer.extend base))}
+        (clightModel program runtime)}
     {targetTemps :
       ClightSemantics.TempEnvironment
-        (clightModel program (LiteralRuntimeLayer.extend base))}
+        (clightModel program runtime)}
     {allocation : BlockAllocation}
     {initialMemory : Memory.State}
     {sourceJoins : JoinEnv}
@@ -889,7 +895,7 @@ theorem ofLocatedEntry
     {clightTail : List Clight.Statement}
     (located :
       FramedLocatedEntryRelation program
-        (LiteralRuntimeLayer.extend base) projectionIds directContext
+        runtime projectionIds directContext
         function functionStringTable functionContinuation loweringState
         targetLocals targetTemps allocation initialMemory sourceJoins sourceState
         (.let declaration next) clightTail)
@@ -910,17 +916,18 @@ theorem ofLocatedEntry
         LP64ClightContext.context functionStringTable)
     (stringAddress :
       LiteralStringAddressAvailable
-        (clightModel program (LiteralRuntimeLayer.extend base))
+        (clightModel program runtime)
         LP64ClightContext.context function functionStringTable)
     (target :
       LiteralCallExecution.ResolvedStringTarget
-        (clightModel program (LiteralRuntimeLayer.extend base))
+        (clightModel program runtime)
         targetLocals targetTemps initialMemory LP64ClightContext.context
         header)
     (namesNodup :
-      (program.input.definitions.map Prod.fst).Nodup) :
+      (program.input.definitions.map Prod.fst).Nodup)
+    (strings : Includes StringRuntimeLayer.Call runtime) :
     Nonempty
-      (StringLetEdge base program primitives header
+      (StringLetEdge runtime program primitives header
         projectionIds directContext function functionStringTable
         functionContinuation loweringState targetLocals
         targetTemps allocation initialMemory sourceJoins sourceState declaration
@@ -957,12 +964,12 @@ theorem ofLocatedEntry
     ⟨stringBlock, stringLocalAbsent, stringPointer⟩
   have byteCast :=
     emittedNatLiteralSizeCast_of_lt program
-      (LiteralRuntimeLayer.extend base) initialMemory value.utf8ByteSize
+      runtime initialMemory value.utf8ByteSize
       (Simulation.StringLiteralLowering.byteFit
         compatibility lowering)
   have lengthCast :=
     emittedNatLiteralSizeCast_of_lt program
-      (LiteralRuntimeLayer.extend base) initialMemory value.length
+      runtime initialMemory value.length
       (Simulation.StringLiteralLowering.lengthFit
         compatibility lowering)
   rcases
@@ -974,7 +981,7 @@ theorem ofLocatedEntry
       stringLetExecution compatibility lowering valueShape
         valueStep literalRefinement objectType
         located.located.entry.invariant.state located.frame target argument
-        namesNodup programStringMember destinationBlock destinationLookup with
+        namesNodup programStringMember strings destinationBlock destinationLookup with
     ⟨execution⟩
   exact ⟨{
     destination

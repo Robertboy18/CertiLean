@@ -19,9 +19,9 @@ by a heap image whose boxed scalars are below `2 ^ 32` and whose arguments have 
 check assumes, some world carries the `HeapBoundary` of the image and `ScalarHeapReady` at the
 placed memory, and every closed call of the callee is matched by the call of its generated
 function on the entries of the C arguments at the parameters that are not void, which returns a
-related value. It is
-`CoveredModule.scalarJoinsReturning_of_imageArguments` with its premise `ready` from
-`checkScalarJoins_sound`, for all programs.
+related value. It is the case `resetCalls = false`, `arms = false`, `boxes = false` of
+`CoveredModule.scalarJoinsReturning_of_checkedWithAt`
+(`checkScalarCasesWith_of_scalarJoins`), for all programs.
 `CoveredModule.scalarJoinsReturning_of_checkedWithAt`,
 `Closing.Input.coveredScalarJoinsModuleRefinesWithAt`: the same for a body that passes
 `checkScalarCasesOnAt boxes … resetCalls`, whose reset blocks may hold calls when
@@ -221,9 +221,9 @@ are below `2 ^ 32` and whose arguments have the shapes the check assumes: some w
 `HeapBoundary` of the image and `ScalarHeapReady` at the source state of the image and the placed
 memory, and every closed call of the callee is matched by the call of its generated function on the
 entries of the C arguments at the parameters that are not void, which returns a related value. It is
-`CoveredModule.scalarJoinsReturning_of_imageArguments` with its premise `ready` from
-`checkScalarJoins_sound` and its entry fact from `JoinsFact.of_imageArguments` and
-`JoinsFact.scalarJoinsFact`.
+`CoveredModule.scalarJoinsReturning_of_checkedWithAt` at `resetCalls = false`, `arms = false` and
+`boxes = false`, since a body that passes `checkScalarJoins` passes `checkScalarCasesWith`
+(`checkScalarCasesWith_of_scalarJoins`).
 -/
 theorem CoveredModule.scalarJoinsReturning_of_checked
     {P : List (Decl .impure)} {ids : DataRuntimeHeaderClight.Identifiers}

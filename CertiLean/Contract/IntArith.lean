@@ -56,8 +56,8 @@ The source steps of the `Int` arithmetic are `Source.Model.Prim.intArith`, over 
 more reference exactly when the runtime call retains it (`retained?_iff_effect`). The certify claims
 of the bodies that call `Int.neg`, `Int.add`, `Int.sub` or `Int.mul` assume the contracts of
 `lean_int_big_neg`, `lean_int_big_add`, `lean_int_big_sub`, `lean_int_big_mul` and
-`lean_big_int64_to_int` (`EndToEnd.IntArithCallRefines`); no route calls those of the division and
-remainder yet.
+`lean_big_int64_to_int` (`EndToEnd.IntArithCallRefines`). Division and remainder
+use their respective contracts in `Contract.Rows.Int`.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

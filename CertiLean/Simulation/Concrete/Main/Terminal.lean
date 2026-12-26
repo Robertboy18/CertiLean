@@ -48,9 +48,9 @@ execution `Clight1.MkOkExecution.BodyExecution` of the source-stage
 `Memory.LocalAllocationInvariant.ne_of_mem_blocksOfLocals` gives the
 distinctness of a block not valid in the invariant's memory from every
 block `blocks_of_env` frees; `ConstructorAllocationMemory.constructorHeaderRelation`
-(SC/Main/Init.lean) gives the header of the fresh cell.
+(Main/Init.lean) gives the header of the fresh cell.
 
-`Config.lp64_initializerBody` (SC/Main/Init.lean) takes these resources as
+`Config.lp64_initializerBody` (Main/Init.lean) takes these resources as
 the `terminal` field of the initializer's remainder.
 -/
 namespace CertiLean.CompCert.V318.Concrete.Memory

@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Contract.Exact.Scalar
 import CertiLean.Runtime.Header.OfNatHeap
 import CertiLean.Contract.Rows.Inline.ToNat
 
@@ -249,7 +250,7 @@ theorem nat_returned_of {kind : Source.ScalarKind} {names : OfNatClight.Identifi
         ⟨nodup, body, by exact unbox_not_mem⟩ (arguments _ _)
         (preserved.outside _) run (.next (.setTemp (scalarValue_value scalarCasts)
           (.next (.return (value?_set ..) returnCast fun _ _ => rfl)))))))
-    · have run := registry.external Contract.unboxEntry_mem_registry (memory := bodyMemory)
+    · have run := registry.exact Contract.unboxEntry_mem_registry (memory := bodyMemory)
         ⟨taggedWord n, rfl, rfl, rfl⟩
       rw [shifted] at run
       obtain ⟨_, scalarCasts, returnCast⟩ := converted bodyMemory
@@ -276,8 +277,8 @@ theorem nat_returned_of {kind : Source.ScalarKind} {names : OfNatClight.Identifi
     obtain ⟨_, run⟩ := OfNatClight.clight1_ofNat_big_steps entered
       (fun _ => read.evaluation) rfl rfl test.evaluation test.findFunction
       (layer.call (.heap (by decide))) rfl rfl helper.evaluation helper.findFunction
-      (contracts.call (.entry (List.mem_singleton_self _) rfl rfl (bigNat_rule
-        (passed bodyMemory (Memory.functionEntry_preservesExistingBlocks program runtime entered)))))
+      (contracts.exact (List.mem_singleton_self _) (bigNat_rule
+        (passed bodyMemory (Memory.functionEntry_preservesExistingBlocks program runtime entered))))
       promote returnCast freeLocals
     exact ⟨_, final, preserved, rfl, fun _ _ _ _ _ => ⟨_, run _ _ _ _ _⟩⟩
 
@@ -295,30 +296,29 @@ theorem nat_returned {kind : Source.ScalarKind}
     (fun _ => ⟨setting.within.callee (.tail _ (.tail _ (.head _))),
       by cases kind <;> decide +kernel, setting.contracts⟩) passed
 
-/-- The body of `lean_intN_of_nat` and `lean_intN_of_int` on an object `x` of the integer `i`: the
-word of `i`. The inner call of the scalar branch returns the 64-bit word of `i` when `x` is
-tagged. -/
-theorem signed_returned {kind : Source.ScalarKind} {inner : OfNatClight.Inner}
-    {callee : Clight.Function} (nodup : (program.input.definitions.map Prod.fst).Nodup)
+/-- Run the branch selected by the representation. Only a tagged argument
+requires the inner scalar helper to have a definition in the program. -/
+private theorem signed_branches {kind : Source.ScalarKind} {inner : OfNatClight.Inner}
+    (nodup : (program.input.definitions.map Prod.fst).Nodup)
     (layer : IsScalarRuntimeLayer.Includes runtime)
     (isScalarMember : isScalar ∈ program.input.definitions)
-    (innerMember : (inner.function, .function (.internal callee)) ∈ program.input.definitions)
-    (innerType : functionType callee = inner.type pointer)
-    (innerAbsent : inner.function ∉ [(names kind).argument, (names kind).intResult])
     (bigMember : code.big kind ∈ program.input.definitions)
     (contracts : ContractLayer.IncludesOf [bigIntTo kind] runtime ghost) {i : Int} {x : Value}
-    (innerValue : ∀ (var : Reader) (temps : TempEnvironment (clightModel program runtime)) m,
-      ∃ u, value? program runtime var (temps.set (names kind).unboxTemporary
-          (.long (UInt64.ofNat (residue i)))) m
-          (inner.value (clightKind kind) (.tempVariable (names kind).unboxTemporary inner.result)) =
-            some u ∧
-        (clightModel program runtime).cast u
-          (inner.value (clightKind kind)
-            (.tempVariable (names kind).unboxTemporary inner.result)).typeOf
-          (clightKind kind).signedType m = some (signedValue kind i))
-    (shape : (∃ w, x = .long w ∧ w % 2 = 1 ∧ ∀ m : Memory.State,
-        Returned program runtime callee [x] m
-          fun _ v => v = .long (UInt64.ofNat (residue i))) ∨
+    (shape : (∃ w, x = .long w ∧ w % 2 = 1 ∧ ∃ callee,
+      (inner.function, .function (.internal callee)) ∈ program.input.definitions ∧
+      functionType callee = inner.type pointer ∧
+      inner.function ∉ [(names kind).argument, (names kind).intResult] ∧
+      (∀ (var : Reader) (temps : TempEnvironment (clightModel program runtime)) m,
+        ∃ u, value? program runtime var (temps.set (names kind).unboxTemporary
+            (.long (UInt64.ofNat (residue i)))) m
+            (inner.value (clightKind kind) (.tempVariable (names kind).unboxTemporary inner.result)) =
+              some u ∧
+          (clightModel program runtime).cast u
+            (inner.value (clightKind kind)
+              (.tempVariable (names kind).unboxTemporary inner.result)).typeOf
+            (clightKind kind).signedType m = some (signedValue kind i)) ∧
+      ∀ m : Memory.State, Returned program runtime callee [x] m
+        fun _ v => v = .long (UInt64.ofNat (residue i))) ∨
       ∃ block, x = .pointer block Offset.zero ∧
         ∀ later : Memory.State, memory.PreservesExistingBlocks later →
           ghost.intOf later x = some i) :
@@ -369,7 +369,9 @@ theorem signed_returned {kind : Source.ScalarKind} {inner : OfNatClight.Inner}
       (clightKind kind) pointer (names kind) inner) (names kind).isScalar AdaptedHeader.isScalar
       [pointer] ScalarClight.uint8Type Clight.defaultCallingConvention :=
     ⟨nodup, isScalarMember, by cases kind <;> (show _ ∉ [_, _]; decide +kernel)⟩
-  rcases shape with ⟨w, rfl, odd, returns⟩ | ⟨block, rfl, reads⟩
+  rcases shape with
+    ⟨w, rfl, odd, callee, innerMember, innerType, innerAbsent, innerValue, returns⟩ |
+    ⟨block, rfl, reads⟩
   · obtain ⟨v, after, preserved, rfl, run⟩ := returns bodyMemory
     refine .sequence (.sequence (.sequence (.next (.external isScalarTarget (arguments _ _)
       (.refl _ _) (layer.call (.tagged odd)) (.next ?_)))))
@@ -392,10 +394,60 @@ theorem signed_returned {kind : Source.ScalarKind} {inner : OfNatClight.Inner}
       (value?_set ..) rfl ?_
     exact .sequence (.sequence (.next (.external
       ⟨nodup, bigMember, by cases kind <;> (show _ ∉ [_, _]; decide +kernel)⟩ (arguments _ _)
-      (.refl _ _) (contracts.call (.entry (List.mem_singleton_self _) rfl rfl
-        (Contract.BigWord.bigIntTo_rule (reads bodyMemory entered)))) (.next (ends
+      (.refl _ _) (contracts.exact (List.mem_singleton_self _)
+        (Contract.BigWord.bigIntTo_rule (reads bodyMemory entered))) (.next (ends
           (u := signedValue kind i)
           (value?_set ..) (assignCast _))))))
+
+/-- The body of `lean_intN_of_nat` and `lean_intN_of_int` on an object `x` of the integer `i`: the
+word of `i`. The inner call of the scalar branch returns the 64-bit word of `i` when `x` is
+tagged. -/
+theorem signed_returned {kind : Source.ScalarKind} {inner : OfNatClight.Inner}
+    {callee : Clight.Function} (nodup : (program.input.definitions.map Prod.fst).Nodup)
+    (layer : IsScalarRuntimeLayer.Includes runtime)
+    (isScalarMember : isScalar ∈ program.input.definitions)
+    (innerMember : (inner.function, .function (.internal callee)) ∈ program.input.definitions)
+    (innerType : functionType callee = inner.type pointer)
+    (innerAbsent : inner.function ∉ [(names kind).argument, (names kind).intResult])
+    (bigMember : code.big kind ∈ program.input.definitions)
+    (contracts : ContractLayer.IncludesOf [bigIntTo kind] runtime ghost) {i : Int} {x : Value}
+    (innerValue : ∀ (var : Reader) (temps : TempEnvironment (clightModel program runtime)) m,
+      ∃ u, value? program runtime var (temps.set (names kind).unboxTemporary
+          (.long (UInt64.ofNat (residue i)))) m
+          (inner.value (clightKind kind) (.tempVariable (names kind).unboxTemporary inner.result)) =
+            some u ∧
+        (clightModel program runtime).cast u
+          (inner.value (clightKind kind)
+            (.tempVariable (names kind).unboxTemporary inner.result)).typeOf
+          (clightKind kind).signedType m = some (signedValue kind i))
+    (shape : (∃ w, x = .long w ∧ w % 2 = 1 ∧ ∀ m : Memory.State,
+        Returned program runtime callee [x] m
+          fun _ v => v = .long (UInt64.ofNat (residue i))) ∨
+      ∃ block, x = .pointer block Offset.zero ∧
+        ∀ later : Memory.State, memory.PreservesExistingBlocks later →
+          ghost.intOf later x = some i) :
+    Returned program runtime
+      (OfNatClight.clight1IntOfNatFunction (clightKind kind) pointer (names kind) inner) [x] memory
+      (fun _ v => v = resultValue kind (residue i)) := by
+  refine signed_branches nodup layer isScalarMember bigMember contracts (shape.imp ?_ id)
+  rintro ⟨w, same, odd, returns⟩
+  exact ⟨w, same, odd, callee, innerMember, innerType, innerAbsent, innerValue, returns⟩
+
+/-- A cached MPZ object takes the big-number branch in either signed conversion.
+The unused scalar helper may be an external declaration, as in the LP64 header. -/
+theorem signed_mpz_returned {kind : Source.ScalarKind} {inner : OfNatClight.Inner}
+    (nodup : (program.input.definitions.map Prod.fst).Nodup)
+    (layer : IsScalarRuntimeLayer.Includes runtime)
+    (isScalarMember : isScalar ∈ program.input.definitions)
+    (bigMember : code.big kind ∈ program.input.definitions)
+    (contracts : ContractLayer.IncludesOf [bigIntTo kind] runtime ghost)
+    {i : Int} {block : Block}
+    (reads : ∀ later : Memory.State, memory.PreservesExistingBlocks later →
+      ghost.intOf later (.pointer block Offset.zero) = some i) :
+    Returned program runtime
+      (OfNatClight.clight1IntOfNatFunction (clightKind kind) pointer (names kind) inner)
+      [.pointer block Offset.zero] memory (fun _ v => v = resultValue kind (residue i)) :=
+  signed_branches nodup layer isScalarMember bigMember contracts (.inr ⟨block, rfl, reads⟩)
 
 /-- The value that the scalar branch of `lean_intN_of_nat` and `lean_intN_of_int` assigns. -/
 theorem inner_value (kind : Source.ScalarKind) (i : Int) (inner : OfNatClight.Inner)

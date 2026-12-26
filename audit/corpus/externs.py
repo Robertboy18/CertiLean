@@ -7,22 +7,28 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from census import Row, report_row
+from census import STATUSES, Row, conditions, report_row, stated_assumptions
 
 
 @dataclass(frozen=True)
 class Report:
     """What a certify report says of one function: its census row, the premises of each claim by
-    theorem name (None when certify does not classify the claim), the roles of each claim by theorem
-    name, the claim that the row reads, the assumptions of all its claims, and the texts of its
-    scopes and domains, with those of its nested claims and what each claim assumes about the runs of
-    closures."""
+    theorem name, with the runs of initializers that it assumes (`census.conditions`, None when certify
+    does not classify the claim), the roles of each claim by theorem name, the claim that the row reads,
+    the assumptions of all its claims, and the texts of its scopes and domains, with those of its nested
+    claims and what each claim assumes about the runs of closures."""
     row: Row
     claims: dict
     roles: dict
     reported: str
     assumptions: frozenset
     texts: dict
+
+
+def asked(claim):
+    """The conditions of a claim of a report as a set (`census.conditions`), None when it is not classified."""
+    found = conditions(claim)
+    return None if found is None else frozenset(found)
 
 
 def report(module, entry):
@@ -40,21 +46,20 @@ def report(module, entry):
               if field + "Claim" in entry]
     for role, claim in nested + [(claim["role"], claim) for claim in entry.get("listedClaims", [])]:
         name = claim["theorem"]
-        unknown = claim.get("claim") == "unclassified"
-        claims[name] = None if unknown else frozenset(claim["premises"])
+        claims[name] = asked(claim)
         roles.setdefault(name, set()).add(role)
         texts.update({f"{role} {name} {field}": text for field, text in claim.items()
-                      if field.lower().endswith("scope")})
+                      if field.lower().endswith("scope") or field == "domains"})
     # What each claim assumes about the runs of the functions of closures is for a reader to judge.
     texts.update({f"closures run of {claim['theorem']}": (claim["arguments"], claim["built"])
                   for claim in entry.get("closuresRun", [])})
-    # The premises of the entry are those of the claim at the reached memories or under a stated
-    # assumption when there is one, which the report lists after the principal claim it comes from.
-    reported = next((name for name in theorems[1:2] if name.startswith(theorems[0] + "_")
-                     and name.endswith(("_reached", "_assumed"))), theorems[0])
-    unknown = entry.get("claim") == "unclassified"
-    claims[reported] = None if unknown else frozenset(entry.get("premises", []))
-    return Report(row, claims, roles, reported, frozenset(entry.get("assumptions", [])), texts)
+    # A report made before it named the claim of its verdict has the premises of the claim at the reached memories or
+    # under a stated assumption when there is one, which it lists after the principal claim it comes from.
+    reported = entry.get("reported") or next(
+        (name for name in theorems[1:2] if name.startswith(theorems[0] + "_")
+         and name.endswith(("_reached", "_assumed"))), theorems[0])
+    claims[reported] = asked(entry)
+    return Report(row, claims, roles, reported, stated_assumptions(entry), texts)
 
 
 def reports(directory, names):
@@ -88,11 +93,11 @@ def summary(rows, targets):
         externs = {n for c, n in row.callees if c == "externCall" and (not targets or n in targets)}
         counts["affected"] += bool(externs)
         calls.update(externs)
-    return (counts["done"], counts["premise"] + counts["assumed"], counts["left"],
-            counts["affected"]), calls
+    conditional = counts["premise"] + counts["initializers"] + counts["assumed"]
+    return (counts["done"], conditional, counts["left"], counts["affected"]), calls
 
 
-ORDER = {"left": 0, "premise": 1, "assumed": 2, "done": 3}
+ORDER = {status: rank for rank, status in enumerate(reversed(STATUSES))}
 
 
 def new_assumptions(a, b, allowed):

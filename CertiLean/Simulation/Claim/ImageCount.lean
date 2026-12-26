@@ -93,7 +93,7 @@ theorem Image.Holds.markPersistentMemoryRun {projectionIds : ProjectionHeaderCli
     | scalar => exact holds
     | persistent => exact holds
     | mark _ _ _ _ _ _ _ store | closure _ _ _ _ _ store | array _ _ _ _ _ store
-    | atom _ _ _ _ _ store => exact store_count store n i v fit holds
+    | atom _ _ _ _ _ store | task _ _ _ _ _ store => exact store_count store n i v fit holds
 
 /-- A value held by `MemRep.image E` whose images fit at every depth stays held after a store at
 the count word of any block (`Image.Holds.store_count`). -/

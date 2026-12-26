@@ -99,9 +99,10 @@ noncomputable abbrev runtime (entry : BlockAllocation) (entryHeap : CertiLean.Ru
 memory of the program of `raise` a caller builds the cell `[1]` with one emitted allocation. The
 call of the C function `raise` on `2` and this cell runs back to the caller, from every caller
 frame, and returns the same cell, with `2` in place of `1`. No hypothesis is left. -/
-theorem raise_run :
+theorem raise_run (digits : DigitTable) :
     ∃ (state : State) (address : CertiLean.Runtime.Address) (allocation : BlockAllocation)
       (memory : Memory.State) (targets : List Value),
+      allocation.digits = digits ∧
       InitialLayout raise.certified.program [.tagged 2, single 1] state
         [.tagged 2, .heap address] ∧
       ClosureEntryReached raise.certified.program (fun _ => .undefined) allocation state memory ∧
@@ -122,8 +123,10 @@ theorem raise_run :
     · refine .ctor _ _ (by unfold CertiLean.CtorReady; decide) rfl fun tree member => ?_
       simp only [List.mem_cons, List.not_mem_nil, or_false] at member
       rcases member with rfl | rfl <;> exact .tagged _ (by decide)
-  obtain ⟨state, args, allocation, memory, targets, entry, layout, reached, -, related, -, bound,
-    runs⟩ := raise.certified.refines_trees (fun _ => .undefined) [.tagged 2, single 1] rfl builds
+  obtain ⟨state, args, allocation, memory, targets, entry, table, layout, reached, -, related, -,
+    bound, runs⟩ :=
+    raise.certified.refines_trees _ (.base (provided := .none) (fun _ => rfl) _)
+      (fun _ => .undefined) [.tagged 2, single 1] rfl builds digits
   obtain ⟨_, _, start, objects, _, _, laid⟩ := id layout
   have lookup : state.heap (GroundStatics.initialSourceOf start.sourceNext objects).next =
       some (.initialConstructor cons [.tagged 1, .tagged 0]) := by
@@ -133,7 +136,7 @@ theorem raise_run :
   obtain rfl : _ = args := congrArg Prod.snd laid
   obtain ⟨_, bodyState, bound', execution, left⟩ := raise_exec lookup
   cases bound.symm.trans bound'
-  refine ⟨state, _, allocation, memory, targets, layout, reached.entry, related, ?_⟩
+  refine ⟨state, _, allocation, memory, targets, table, layout, reached.entry, related, ?_⟩
   intro caller locals temps continuation temporary
   exact left ▸ runs _ _ execution caller locals temps continuation temporary
 

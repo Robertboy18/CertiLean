@@ -9,9 +9,9 @@ import CertiLean.EndToEnd.DefinedHeader
 import CertiLeanTest.Certify.Evaluation
 
 /-!
-# Tests for the `UIntN.ofBitVec` unit against the LP64 header
+# Tests for a `UIntN.ofBitVec` unit with a `lean_dec` of its own
 
-`OfNatClight.ofBitVecUnit` lists the definitions that a unit calling `lean_uintN_of_nat_mk` needs:
+`OfNatClight.ofBitVecUnit` lists definitions with which a unit can call `lean_uintN_of_nat_mk`:
 
 * the adapted `lean_is_scalar`;
 * the five bodies of `lean_uintN_of_nat`;
@@ -33,8 +33,8 @@ These tests cover the one example `identity` and the LP64 configuration.
 
 Scope: the OfBitVec development models lean.h:2254's sequence (the borrowed conversion, then
 `lean_dec`, then the scalar) and restricts itself to tagged inputs below `2^63`, with no claim for
-the heap-backed decrement case. The last tests check, by the interpreter, which definitions the
-lowering (`ToClight.headerDefinitions`) adds for a unit that declares `lean_uint8_of_nat_mk`.
+the heap-backed decrement case. The lowering adds no such `lean_dec`: `CertiLeanTest.Header.OfBitVec`
+checks the definitions that it adds for a unit that declares `lean_uint8_of_nat_mk`.
 -/
 
 namespace CertiLeanTest.Header.OfBitVecUnit
@@ -96,47 +96,5 @@ example {definition : Clight.Ident × Clight.GlobDef}
           function.parameters.map Prod.snd = arguments ∧ function.returnType = result ∧
           function.callingConvention = convention :=
   identityValid.mem_definedProgram Config.lp64Facts identityChecks.defined member
-
-/-- A unit that declares `lean_uint8_of_nat_mk`, the C function of `UInt8.ofBitVec`, and defines
-no function. -/
-def mkItems : List Surface.ExternalItem :=
-  [.functionDeclaration
-    { linkage := .external, result := .uint8, name := "lean_uint8_of_nat_mk",
-      parameters := [{ type := .leanObject, name := some "a" }] }]
-
--- The lowering of `mkItems` defines `lean_uint8_of_nat_mk` and the internal `lean_dec` its body
--- calls (`ToClight.ofBitVecSymbols`), the conversion `lean_uint8_of_nat` its body calls
--- (`ToClight.ofNatBodies`), and the adapted `lean_is_scalar` (`ToClight.ofNatIsScalarNames`).
-#guard ToClight.ofBitVecSymbols mkItems == ["lean_uint8_of_nat_mk", "lean_dec"]
-#guard (ToClight.ofNatBodies mkItems).map (·.symbol) == ["lean_uint8_of_nat"]
-#guard ToClight.ofNatIsScalarNames mkItems == [NatCompareClight.isScalarName]
-#guard ["lean_uint8_of_nat_mk", "lean_dec", "lean_uint8_of_nat",
-    NatCompareClight.isScalarName].all (ToClight.definedFunctionNames mkItems).contains
-
--- A unit that defines `lean_dec` itself gets the body of `lean_uint8_of_nat_mk` only.
-#guard ToClight.ofBitVecSymbols
-    (mkItems ++ [.functionDefinition
-      { linkage := .plain, result := .void, name := "lean_dec", parameters := [], body := [] }]) ==
-  ["lean_uint8_of_nat_mk"]
-
--- In the LP64 context, `ToClight.ofBitVecUnitDefinitions` builds two definitions: the body of
--- `lean_uint8_of_nat_mk`, then the internal `lean_dec` at the identifier of the last definition
--- of `OfNatClight.ofBitVecUnit`.
-#guard match ToClight.ofBitVecUnitDefinitions Config.lp64.context mkItems,
-    OfNatClight.ofBitVecUnit Config.lp64.context with
-  | .ok definitions, .ok unit =>
-      definitions.length == 2 &&
-        definitions.getLast?.map (·.1) == unit.getLast?.map (·.1) &&
-        definitions.all (·.2.isInternal)
-  | _, _ => false
-
--- `ToClight.headerDefinitions` of `mkItems` adds them after the adapted `lean_is_scalar` (an
--- external function, `AdaptedHeader.isScalarFundef`) and the body of `lean_uint8_of_nat`: four
--- definitions in all, the last three internal functions.
-#guard match ToClight.headerDefinitions Config.lp64.context mkItems with
-  | .ok definitions =>
-      definitions.length == 4 && !(definitions.take 1).any (·.2.isInternal) &&
-        (definitions.drop 1).all (·.2.isInternal)
-  | .error _ => false
 
 end CertiLeanTest.Header.OfBitVecUnit

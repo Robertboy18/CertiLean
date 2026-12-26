@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Counted.Header
+import CertiLean.Tactic.Certify.Counted.Images
 import CertiLean.Tactic.Certify.Counted.Numbers
 import CertiLean.Tactic.Certify.Route.LayoutPaths
 import CertiLean.Tactic.Certify.Route.TagEntry
@@ -81,7 +82,7 @@ private def checkedEntry? (name : Name) (doc : String) (make : TermElabM Expr) :
     let .ok axioms ← (auditedAxioms [name]).run | return none
     return some (cost, axioms, ← declarationSize [name]))
     fun error => do
-      trace[CertiLean.kernel] "no entry claim {name}: {error.toMessageData}"
+      claimFails name error
       return none
 
 /-- Use the root proof before the argument table conversion. -/
@@ -125,21 +126,28 @@ at the same reached entry, independently of the counted retry. -/
 def numberReplay? (ns : Name) : TermElabM (Option (KernelCost × Array Name × Nat)) := do
   let env ← getEnv
   let some old := env.find? (ns ++ `refines_reached_assumed) | return none
-  unless old.type.isAppOfArity ``CountedReachedRuns 9 do return none
+  unless old.type.isAppOfArity ``CountedReachedRuns 9 do
+    noteOtherForm (ns ++ `refines_numbers) (toString old.name) old.type
+      [``CountedStaticReachedRuns, ``ClosureWrapperRootsUnder, ``AccumulatorWrapperRootsUnder]
+    return none
   let some value := (env.find? (ns ++ `refines)).bind (·.value? true) | return none
   checkedEntry? (ns ++ `refines_numbers)
     "The reached heap supplies release facts for every dropped argument on the original runtime."
     (numberReplay old.type value)
 
 /-- Recheck an inline comparison for arbitrary argument layouts. Retain
-the original reached runtime and every argument index. -/
+the original reached runtime and every argument index. A proof by another rule than the two of the shaped route has no
+such comparison, and one by these rules with other arguments is recorded (`noteOtherForm`). -/
 private def comparisonTags? (ns : Name) (original : Expr) :
     TermElabM (Option (KernelCost × Array Name × Nat)) := do
   let env ← getEnv
   let some proof := (env.find? (ns ++ `refines)).bind (·.value? true) | return none
-  let (rule, a) := proof.getAppFnArgs
-  unless a.size == 17 && (rule == ``Closing.Input.CalleeEntryReady.headerContractShapedCallRefines_linked ||
-      rule == ``Closing.Input.CalleeEntryReady.headerContractShapedCallRefines_member) do return none
+  unless proof.isAppOf ``Closing.Input.CalleeEntryReady.headerContractShapedCallRefines_linked ||
+      proof.isAppOf ``Closing.Input.CalleeEntryReady.headerContractShapedCallRefines_member do return none
+  let a := proof.getAppArgs
+  unless a.size == 17 do
+    noteOtherForm (ns ++ `refines_tags) s!"the proof of {ns ++ `refines}" proof
+    return none
   let some shapes := (env.find? (ns ++ `shapes)).bind (·.value? true) | return none
   let some body := (env.find? (ns ++ `body_ready)).bind (·.value? true) | return none
   if (shapes.find? fun e => e.isAppOfArity ``ObjectShape.treeAt 2 ||
@@ -150,7 +158,9 @@ private def comparisonTags? (ns : Name) (original : Expr) :
   let t := original.getAppArgs
   let all ← try Body.kernelTrue (mkApp2 (mkConst ``EntrySwitch.treeParams)
       (mkConst (ns ++ `shapes)) t[6]!)
-    catch _ => return none
+    catch error =>
+      claimFails (ns ++ `refines_header) error
+      return none
   let name := if all then `refines_tags else `refines_header
   let doc := if all then "The first switch supplies its tag. Other arguments need readable tags."
     else "The entry switch supplies the only required tag on the original header runtime."
@@ -175,17 +185,29 @@ private def comparisonTags? (ns : Name) (original : Expr) :
     mkExpectedTypeHint runs (mkAppN original.getAppFn (t.set! 8 pre))
 
 /-- Replay a typed reached claim only when the original program used the
-inline data runtime and the counted retry supplied a module certificate. -/
+inline data runtime and the counted retry supplied a module certificate for the same source model
+(`plainCounted?` without a bound on the tags, `ordinaryCounted?`). Without such a certificate the comparison at the
+entry is checked at every layout (`comparisonTags?`), as for a body with a default arm, whose counted claim bounds the
+tags. A claim, a proof or a runtime of an unknown form is recorded (`noteOtherForm`). -/
 def headerReplay? (ns : Name) : TermElabM (Option (KernelCost × Array Name × Nat)) := do
   let env ← getEnv
+  let name := ns ++ `refines_header
   let some old := env.find? (ns ++ `typed_reached_assumed) | return none
-  unless old.type.isAppOfArity ``CountedReachedRuns 9 do return none
-  if !env.contains (ns ++ `refines_counted) then return ← comparisonTags? ns old.type
+  unless old.type.isAppOfArity ``CountedReachedRuns 9 do
+    noteOtherForm name (toString old.name) old.type
+    return none
+  let some counted := env.find? (ns ++ `refines_counted) | return ← comparisonTags? ns old.type
+  let some claim ← plainCounted? name counted | return ← comparisonTags? ns old.type
+  if claim[7]!.isConstOf ``Bool.true then return ← comparisonTags? ns old.type
+  let value := (counted.value? true).getD (mkConst counted.name)
+  if (ordinaryCounted? value).isNone then
+    noteOtherForm name s!"the proof of {counted.name}" value
+    return ← comparisonTags? ns old.type
   let runtime := old.type.getAppArgs[1]!.getLambdaBody
   unless runtime.isAppOf ``Closing.Input.headerRuntime || runtime.isAppOf ``ContractLayer.extend do
+    noteOtherForm name s!"the runtime of {old.name}" runtime [``dispatcher]
     return none
-  let some value := (env.find? (ns ++ `refines_counted)).bind (·.value? true) | return none
-  checkedEntry? (ns ++ `refines_header)
+  checkedEntry? name
     "Every typed terminating source call on the original header runtime at reached memories."
     (headerReplay env old.type value)
 
@@ -221,19 +243,29 @@ def layoutPaths? (original name : Name) :
     "Every fitting initial layout supplies the paths read by the checked switches."
     (layoutProof original value)
 
-/-- Keep the original runtime, declaration and C function. Only the
-parameter shapes change. The kernel checks the validator at the new shapes. -/
+/-- The claim `i` of the shape checker without its premise on the shapes of the arguments, for the same runtime,
+declaration and C function. The `cases` at the entry of the body gives the shape of its discriminant, and the kernel
+checks the validator again at every layout. With `defaults` the body may have a default arm, and the discriminant is a
+constructor or a boxed word below `2 ^ 32`. -/
+def withoutShapes (i : ConstantInfo) (defaults := false) : TermElabM Expr := do
+  let some value := i.value? true | throwError "{i.name} has no proof"
+  if !defaults && i.type.isAppOfArity ``ShapedModuleCallRefines 9 then return ← wrapperProof value
+  unless i.type.isAppOfArity ``ShapedCallRefines 8 || defaults && i.type.isAppOfArity ``CountedShapedCallRefines 8 do
+    throwError "{i.name} is no claim of the shape checker for one body"
+  switchProof i value defaults
+
+/-- Add the claim `original` of the shape checker without its premise on the shapes (`withoutShapes`) as `name`, or as
+`refines_tag` for a body with a default arm. -/
 def selectedSwitch? (original name : Name) :
     TermElabM (Option (KernelCost × Array Name × Nat)) := do
   let some i := (← getEnv).find? original | return none
   let wrapper := i.type.isAppOfArity ``ShapedModuleCallRefines 9
   let counted := i.type.isAppOfArity ``CountedShapedCallRefines 8
   unless counted || wrapper || i.type.isAppOfArity ``ShapedCallRefines 8 do return none
-  let some value := i.value? true | return none
   unless counted do
     let selected ← checkedEntry? name
       "The source switch supplies the discriminant layout for this call on typed arguments."
-      (if wrapper then wrapperProof value else switchProof i value)
+      (withoutShapes i)
     if selected.isSome || wrapper then return selected
   let old := if counted then `typed_reached_assumed else `typed_assumed
   unless (← getEnv).contains (original.getPrefix ++ old) do return none
@@ -241,7 +273,7 @@ def selectedSwitch? (original name : Name) :
   -- condition while checking independence of every constructor layout.
   checkedEntry? (original.getPrefix ++ `refines_tag)
     "The discriminant may be any constructor or a boxed word below 2^32."
-    (switchProof i value true)
+    (withoutShapes i true)
 
 /-- Reuse the underlying proof with constant objects, before the
 representation corollary. Keep the original runtime and all call indices. -/
@@ -260,7 +292,9 @@ existing array claim. The new type contains no representation premise. -/
 def arrayImage? (original name : Name) :
     TermElabM (Option (KernelCost × Array Name × Nat)) := do
   let some i := (← getEnv).find? original | return none
-  unless i.type.isAppOfArity ``ArgumentsArrayRuns 8 do return none
+  unless i.type.isAppOfArity ``ArgumentsArrayRuns 8 do
+    noteOtherForm name (toString original) i.type
+    return none
   let some (cost, used, size) ← checkedEntry? name
     "Calls from finite argument graphs placed in any caller memory by the allocation rules."
     (mkAppM ``ArgumentsArrayRuns.graph #[mkConst original]) | return none

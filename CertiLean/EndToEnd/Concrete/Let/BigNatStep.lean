@@ -13,9 +13,9 @@ import CertiLean.ToClight.StringNames
 # Recursive natural-literal steps over all three emitter routes
 
 A `let` of a natural literal at least `UInt64.size` with an object-represented destination is
-emitted as a call of `lean_cstr_to_nat` on the decimal string of the literal. Over the concrete
-`lean_cstr_to_nat` layer `CstrToNatRuntimeLayer.extend base` of every base interface, such a `let`
-extends a recursive generated-body simulation of its continuation to the `let`
+emitted as a call of `lean_cstr_to_nat` on the decimal string of the literal. At every runtime that
+has such a call on the digits of the literal (`CstrToNatCall`), the `let` extends a recursive
+generated-body simulation of its continuation to the `let`
 (`LocatedRecursiveWith.decimalNaturalLet`), for every program, root frame, invariant, result relation
 and Clight tail. The step is the cstr-natural edge (`CstrNaturalLetEdge.ofDecimalLocatedEntry`), which
 reads the string global of the literal: it needs the complete-program frame of the initialized
@@ -27,7 +27,7 @@ generated local shadows (`LiteralFunctionNames.cstrToNatGeneratedNameSeparation`
 Every entry of the final string table of a complete-program certificate has its string global in
 the assembled program (`Program.Certificate.finalStringGlobal_mem`), which gives the string-global
 obligation of every function whose string table lies in the final one. The string-address
-obligation follows from an initial memory of the program and the `__stringlit_N` names of the
+obligation follows from an initial memory of the program and the `__stringlit_` names of the
 table's identifiers (`ErasedLetProgramEnvironment.literalStringAddressAvailable`). Every identifier
 of the final string table has such a name (`ToClight.lowerTranslationUnit_stringNames`), so
 `LocatedRecursiveWith.decimalNaturalLetOfFinal` needs only the containment of the function's table in
@@ -48,31 +48,31 @@ theorem cstrToNatGeneratedNameSeparation :
   generatedNameSeparation LiteralHeaderClight.cstrToNatName (by decide)
 
 /--
-The identifier names `__stringlit_N` of generated string globals are separated from the generated
+The names of generated string globals (`ToClight.stringSymbol`) are separated from the generated
 local-name families: binder names begin with `v`, the other local names with `_` and a letter.
 -/
-theorem stringGlobalNameSeparation (index : Nat) :
-    GeneratedFunctionNameSeparation ("__stringlit_" ++ toString index) where
+theorem stringGlobalNameSeparation (value : String) :
+    GeneratedFunctionNameSeparation (ToClight.stringSymbol value) where
   binder_ne := by
     intro name equality
     have firstCharacter :=
       congrArg (fun value : String => value.toList.head?) equality
-    simp [Direct.binderName, Mangle.name] at firstCharacter
+    simp [ToClight.stringSymbol, Direct.binderName_eq, Mangle.name] at firstCharacter
   argumentArray_ne := by
     intro equality
     have secondCharacter :=
       congrArg (fun value : String => value.toList.tail.head?) equality
-    simp at secondCharacter
+    simp [ToClight.stringSymbol] at secondCharacter
   temporary_ne := by
     intro temporary equality
     have secondCharacter :=
       congrArg (fun value : String => value.toList.tail.head?) equality
-    simp at secondCharacter
+    simp [ToClight.stringSymbol] at secondCharacter
   boxedArguments_ne := by
     intro equality
     have secondCharacter :=
       congrArg (fun value : String => value.toList.tail.head?) equality
-    simp at secondCharacter
+    simp [ToClight.stringSymbol] at secondCharacter
 
 end CertiLean.EmitC.LiteralFunctionNames
 
@@ -158,6 +158,9 @@ theorem Certificate.finalStringGlobal_mem
         value identifier member with inherited | generated
     · simp at inherited
     · exact generated
+  refine certificate.links.mem_of_isFinal ?_
+    ((Concrete.Global.stringGlobal_byteGlobal context identifier value).isFinal
+      (by simp [Concrete.Global.generatedStringBytes]))
   have assembled := certificate.assemble_eq
   unfold assemble at assembled
   cases helpersResult : helperDefinitions context with
@@ -217,19 +220,20 @@ namespace FramedLocatedEntryRelation
 /--
 A `let` of a natural literal at least `UInt64.size` with an object-represented destination, from
 a framed located entry of the `let` (at the root `none`) followed by the Clight statements
-`clightTail` over the concrete `lean_cstr_to_nat` layer, a typed source state and a source
+`clightTail`, a typed source state and a source
 execution of the `let`, has a recursive generated-body simulation followed by `clightTail` under
 `resultRelation` and `executionContinuation` when its continuation `next` has one after the step
 (`nextSimulation`). `nextSimulation` receives the cstr-natural edge (`CstrNaturalLetEdge`: the
 destination local, the registered decimal string, the fresh temporary, the source evaluation, the
 concrete call and assignment and the framed located entry of `next`), the typed written source
 state and the execution of `next`. `target` resolves `lean_cstr_to_nat` at the entry;
+`calls` is the call of the runtime on the digits of the literal;
 `stringGlobal` and `stringAddress` give the string globals of the function's string table and
 their addresses; `literalRefinement` states that every literal step of the primitive set is a step
 of the concrete literal relation.
 -/
 theorem decimalNaturalLetSimulation
-    {base : Runtime.Interface}
+    {runtime : Runtime.Interface}
     {program : CheckedProgram}
     {primitives : Runtime.Primitives}
     {runtimeHeader : Program.HeaderBoundary}
@@ -241,18 +245,18 @@ theorem decimalNaturalLetSimulation
     {lowered : ToClight.LoweredFunction}
     {functionContinuation executionContinuation :
       ClightSemantics.Continuation
-        (clightModel program (CstrToNatRuntimeLayer.extend base))}
+        (clightModel program runtime)}
     {targetLocals :
       ClightSemantics.LocalEnvironment
-        (clightModel program (CstrToNatRuntimeLayer.extend base))}
+        (clightModel program runtime)}
     {resultRelation :
       ExecResult (Runtime.model primitives) →
         ClightSemantics.State
-          (clightModel program (CstrToNatRuntimeLayer.extend base)) → Prop}
+          (clightModel program runtime) → Prop}
     {loweringState : ToClight.State}
     {targetTemps :
       ClightSemantics.TempEnvironment
-        (clightModel program (CstrToNatRuntimeLayer.extend base))}
+        (clightModel program runtime)}
     {allocation : BlockAllocation}
     {targetMemory : Memory.State}
     {sourceJoins : JoinEnv}
@@ -269,7 +273,7 @@ theorem decimalNaturalLetSimulation
         LP64ClightContext.context lowered.stringTable)
     (stringAddress :
       LiteralStringAddressAvailable
-        (clightModel program (CstrToNatRuntimeLayer.extend base))
+        (clightModel program runtime)
         LP64ClightContext.context lowered.function lowered.stringTable)
     (namesNodup :
       (program.input.definitions.map Prod.fst).Nodup)
@@ -278,16 +282,18 @@ theorem decimalNaturalLetSimulation
     {literal : Nat}
     (valueShape : declaration.value = .lit (.nat literal))
     (range : ¬ literal < UInt64.size)
+    (calls : ∀ pointer, LiteralStringArgumentMemory targetMemory pointer (toString literal) →
+        CstrToNatCall runtime targetMemory pointer literal fun _ => True)
     (objectType : Direct.isObjectType declaration.type = true)
     (located :
       FramedLocatedEntryRelation program
-        (CstrToNatRuntimeLayer.extend base) projectionIds directContext
+        runtime projectionIds directContext
         lowered.function lowered.stringTable functionContinuation loweringState
         targetLocals targetTemps allocation targetMemory sourceJoins sourceState
         (.let declaration next) clightTail)
     (target :
       LiteralCallExecution.ResolvedCstrTarget
-        (clightModel program (CstrToNatRuntimeLayer.extend base))
+        (clightModel program runtime)
         targetLocals targetTemps targetMemory LP64ClightContext.context
         header)
     (sourceTyped : SourceStateTyped directContext sourceState)
@@ -296,7 +302,7 @@ theorem decimalNaturalLetSimulation
         sourceResult)
     (nextSimulation :
       ∀ edge :
-        CstrNaturalLetEdge base program primitives header projectionIds
+        CstrNaturalLetEdge runtime program primitives header projectionIds
           directContext lowered.function lowered.stringTable functionContinuation
           loweringState targetLocals targetTemps allocation targetMemory sourceJoins
           sourceState declaration next literal clightTail,
@@ -308,7 +314,7 @@ theorem decimalNaturalLetSimulation
         Nonempty
           (RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation directContext
             LP64ClightContext.context edge.fresh.finalState
-            (Clight1FunctionEntry program (CstrToNatRuntimeLayer.extend base))
+            (Clight1FunctionEntry program runtime)
             lowered.function executionContinuation targetLocals
             (targetTemps.set edge.fresh.identifier
               edge.execution.targetExecution.resultValue)
@@ -318,7 +324,7 @@ theorem decimalNaturalLetSimulation
     Nonempty
       (RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation directContext
         LP64ClightContext.context loweringState
-        (Clight1FunctionEntry program (CstrToNatRuntimeLayer.extend base))
+        (Clight1FunctionEntry program runtime)
         lowered.function executionContinuation targetLocals targetTemps targetMemory
         sourceJoins sourceState (.let declaration next) sourceResult clightTail) := by
   have notTail :
@@ -326,10 +332,10 @@ theorem decimalNaturalLetSimulation
     isTailCall_let_literal valueShape
   obtain ⟨_, _, valueStep, _⟩ :=
     (Exec.let_iff _ _ _ _ _ _).mp sourceExecution
-  obtain ⟨edge⟩ :=
+  obtain ⟨edge, -⟩ :=
     CstrNaturalLetEdge.ofDecimalLocatedEntry located range valueShape valueStep
       literalRefinement objectType notTail compatibility stringGlobal
-      stringAddress target namesNodup
+      stringAddress target namesNodup calls
   exact
     literalCallLetSimulation literalRefinement valueShape (by rw [valueShape]; exact objectType)
       edge.destination
@@ -451,8 +457,7 @@ theorem literalStringGlobalAvailable
 
 /--
 The string-address obligation of a function of an erased-let environment: every entry of its
-string table whose identifier is the resolved name `__stringlit_N` of some index `N` (`named`), and
-whose string global is in the program (`stringGlobal`), evaluates to the address of the global's
+string table whose identifier is the resolved name of its literal (`named`), and whose string global is in the program (`stringGlobal`), evaluates to the address of the global's
 block at every function-entry local environment, when the program has an initial memory
 (`initialized`). No local of the function has that identifier
 (`LiteralFunctionNames.stringGlobalNameSeparation`).
@@ -471,18 +476,15 @@ theorem literalStringAddressAvailable
     (named :
       ∀ {value : String} {identifier : Clight.Ident},
         (value, identifier) ∈ functionStringTable.entries →
-          ∃ index : Nat,
-            LP64ClightContext.context.identifier
-                ("__stringlit_" ++ toString index) = some identifier) :
+          LP64ClightContext.context.identifier (ToClight.stringSymbol value) = some identifier) :
     LiteralStringAddressAvailable (clightModel program runtime)
       LP64ClightContext.context function functionStringTable := by
   intro locals temps memory value identifier member allocation
-  obtain ⟨index, identifier_eq⟩ := named member
   have localAbsent : locals identifier = none :=
     allocation.elim (·.localAbsent
       (environment.functionNames.runtimeIdentifierAbsent
-        ("__stringlit_" ++ toString index) identifier
-        (LiteralFunctionNames.stringGlobalNameSeparation index) identifier_eq))
+        (ToClight.stringSymbol value) identifier
+        (LiteralFunctionNames.stringGlobalNameSeparation value) (named member)))
   obtain ⟨block, symbol, -, -⟩ :=
     Global.initialMemory_generatedStringReadback program.input
       LP64ClightContext.context initialMemory identifier value
@@ -510,7 +512,7 @@ variable
         runtimeBoundary LP64ClightContext.context runtimeHeader main}
     {frame : Option RootFrame}
     {invariant : Option (Runtime.State → Prop)}
-    {base : Runtime.Interface}
+    {runtime : Runtime.Interface}
     {program : CheckedProgram}
     {primitives : Runtime.Primitives}
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -519,21 +521,21 @@ variable
     {lowered : ToClight.LoweredFunction}
     {functionContinuation executionContinuation :
       ClightSemantics.Continuation
-        (clightModel program (CstrToNatRuntimeLayer.extend base))}
+        (clightModel program runtime)}
     {targetLocals :
       ClightSemantics.LocalEnvironment
-        (clightModel program (CstrToNatRuntimeLayer.extend base))}
+        (clightModel program runtime)}
     {rootAllocation : BlockAllocation}
     {sourceJoins : JoinEnv}
     {sourceResult : ExecResult (Runtime.model primitives)}
     {resultRelation :
       ExecResult (Runtime.model primitives) →
         ClightSemantics.State
-          (clightModel program (CstrToNatRuntimeLayer.extend base)) → Prop}
+          (clightModel program runtime) → Prop}
     {clightTail : List Clight.Statement}
     (environment :
       ErasedLetProgramEnvironment certified program
-        (CstrToNatRuntimeLayer.extend base) functionDeclaration directContext
+        runtime functionDeclaration directContext
         lowered.function)
     (header :
       LiteralHeaderClight.ExternalBoundaryCertificate
@@ -545,8 +547,8 @@ include environment header literalRefinement
 
 /--
 A `let` of a natural literal at least `UInt64.size` with an object-represented destination extends a
-recursive simulation `LocatedRecursiveWith` of its continuation code over the concrete
-`lean_cstr_to_nat` layer `CstrToNatRuntimeLayer.extend base`, at every root frame, invariant, result
+recursive simulation `LocatedRecursiveWith` of its continuation code, at every runtime that has a
+call of `lean_cstr_to_nat` on the digits of the literal (`calls`), root frame, invariant, result
 relation and Clight tail, under the entry premise `FrameReady` (the complete-program frame of the
 initialized globals), to the `let`, under the same execution continuation, when the `let` preserves
 the invariant (`preserves`, `LetPreservesWith`, `True` at `none`). The step is the cstr-natural
@@ -555,7 +557,7 @@ program from the runtime header `header` (`ErasedLetProgramEnvironment.cstrResol
 `stringGlobal` and `stringAddress` give the string globals of the function's string table
 (`ErasedLetProgramEnvironment.literalStringGlobalAvailable` gives them when the table is in the
 final one) and their addresses (`ErasedLetProgramEnvironment.literalStringAddressAvailable` gives
-them from an initial memory and the `__stringlit_N` names), and `literalRefinement` that every
+them from an initial memory and the names of the literals), and `literalRefinement` that every
 literal step of the primitive set is a step of the concrete literal relation. The definition names
 are distinct by the certificate (`ErasedLetProgramEnvironment.namesNodup`). The call preserves every
 existing block, the assignment writes the destination local, whose block is not reserved, and the
@@ -568,26 +570,28 @@ theorem decimalNaturalLet
         LP64ClightContext.context lowered.stringTable)
     (stringAddress :
       LiteralStringAddressAvailable
-        (clightModel program (CstrToNatRuntimeLayer.extend base))
+        (clightModel program runtime)
         LP64ClightContext.context lowered.function lowered.stringTable)
     {declaration : LetDecl .impure}
     {next : Code .impure}
     {literal : Nat}
     (valueShape : declaration.value = .lit (.nat literal))
     (range : ¬ literal < UInt64.size)
+    (calls : ∀ memory pointer, LiteralStringArgumentMemory memory pointer (toString literal) →
+        CstrToNatCall runtime memory pointer literal fun _ => True)
     (objectType : Direct.isObjectType declaration.type = true)
     (preserves : LetPreservesWith invariant primitives declaration)
     (nextRecursive :
-      LocatedRecursiveWith frame invariant program (CstrToNatRuntimeLayer.extend base)
+      LocatedRecursiveWith frame invariant program runtime
         primitives projectionIds directContext lowered functionContinuation
         executionContinuation targetLocals rootAllocation sourceJoins sourceResult
         resultRelation next clightTail none
-        [FrameReady program (CstrToNatRuntimeLayer.extend base) targetLocals]) :
-    LocatedRecursiveWith frame invariant program (CstrToNatRuntimeLayer.extend base)
+        [FrameReady program runtime targetLocals]) :
+    LocatedRecursiveWith frame invariant program runtime
       primitives projectionIds directContext lowered functionContinuation
       executionContinuation targetLocals rootAllocation sourceJoins sourceResult
       resultRelation (.let declaration next) clightTail none
-      [FrameReady program (CstrToNatRuntimeLayer.extend base) targetLocals] :=
+      [FrameReady program runtime targetLocals] :=
   introWith fun premises located held sourceTyped holds rootExtension preserved
       sourceExecution => by
     obtain ⟨baseline⟩ := held _ (List.mem_singleton.mpr rfl)
@@ -595,7 +599,7 @@ theorem decimalNaturalLet
       FramedLocatedEntryRelation.decimalNaturalLetSimulation literalRefinement
         (programNatLiteralTargetCompatibilityAtDeclaration certified
           environment.directContext_eq rfl)
-        stringGlobal stringAddress environment.namesNodup valueShape range objectType
+        stringGlobal stringAddress environment.namesNodup valueShape range (calls _) objectType
         ⟨located, baseline⟩ (environment.cstrResolvedTarget header located) sourceTyped
         sourceExecution
         fun edge childTyped nextExecution =>
@@ -618,7 +622,7 @@ theorem decimalNaturalLet
 function's string table in the final string table of the certificate (`finalMember`). The string
 globals come from `ErasedLetProgramEnvironment.literalStringGlobalAvailable`, and the addresses
 from `ErasedLetProgramEnvironment.literalStringAddressAvailable` at the initial memory of the entry
-premise `FrameReady`, since every identifier of the final table is a resolved name `__stringlit_N`
+premise `FrameReady`, since every identifier of the final table is the resolved name of its literal
 (`ToClight.lowerTranslationUnit_stringNames`).
 -/
 theorem decimalNaturalLetOfFinal
@@ -630,19 +634,21 @@ theorem decimalNaturalLetOfFinal
     {literal : Nat}
     (valueShape : declaration.value = .lit (.nat literal))
     (range : ¬ literal < UInt64.size)
+    (calls : ∀ memory pointer, LiteralStringArgumentMemory memory pointer (toString literal) →
+        CstrToNatCall runtime memory pointer literal fun _ => True)
     (objectType : Direct.isObjectType declaration.type = true)
     (preserves : LetPreservesWith invariant primitives declaration)
     (nextRecursive :
-      LocatedRecursiveWith frame invariant program (CstrToNatRuntimeLayer.extend base)
+      LocatedRecursiveWith frame invariant program runtime
         primitives projectionIds directContext lowered functionContinuation
         executionContinuation targetLocals rootAllocation sourceJoins sourceResult
         resultRelation next clightTail none
-        [FrameReady program (CstrToNatRuntimeLayer.extend base) targetLocals]) :
-    LocatedRecursiveWith frame invariant program (CstrToNatRuntimeLayer.extend base)
+        [FrameReady program runtime targetLocals]) :
+    LocatedRecursiveWith frame invariant program runtime
       primitives projectionIds directContext lowered functionContinuation
       executionContinuation targetLocals rootAllocation sourceJoins sourceResult
       resultRelation (.let declaration next) clightTail none
-      [FrameReady program (CstrToNatRuntimeLayer.extend base) targetLocals] :=
+      [FrameReady program runtime targetLocals] :=
   introWith fun premises located held sourceTyped holds rootExtension preserved
       sourceExecution => by
     obtain ⟨baseline⟩ := held _ (List.mem_singleton.mpr rfl)
@@ -656,7 +662,7 @@ theorem decimalNaturalLetOfFinal
             fun member =>
               ToClight.lowerTranslationUnit_stringNames certified.clight.lower_eq
                 (finalMember _ member))
-          valueShape range objectType preserves nextRecursive).elimWith
+          valueShape range calls objectType preserves nextRecursive).elimWith
         premises located held sourceTyped holds rootExtension preserved sourceExecution
 
 end DecimalNaturalLet
@@ -754,7 +760,8 @@ theorem naturalLetFramed
 Values below `UInt32.size` use the unsigned wrapper. From `UInt32.size` up to but not
 including `UInt64.size`, the step needs the checked word boundary and its allocator. At and
 above `UInt64.size`, the step uses the registered decimal string and resolves the external
-call from `literalHeader.external`; it needs no separate literal-header certificate. -/
+call from `literalHeader.external`; it needs no separate literal-header certificate, but the call
+of the runtime on the digits (`calls`). -/
 theorem natLiteralLetOfWordBoundary
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -768,7 +775,7 @@ theorem natLiteralLetOfWordBoundary
         runtimeBoundary LP64ClightContext.context runtimeHeader main}
     {frame : Option RootFrame}
     {invariant : Option (Runtime.State → Prop)}
-    {base : Runtime.Interface}
+    {runtime : Runtime.Interface}
     {program : CheckedProgram}
     {primitives : Runtime.Primitives}
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -777,21 +784,21 @@ theorem natLiteralLetOfWordBoundary
     {lowered : ToClight.LoweredFunction}
     {functionContinuation executionContinuation :
       ClightSemantics.Continuation
-        (clightModel program (CstrToNatRuntimeLayer.extend base))}
+        (clightModel program runtime)}
     {targetLocals :
       ClightSemantics.LocalEnvironment
-        (clightModel program (CstrToNatRuntimeLayer.extend base))}
+        (clightModel program runtime)}
     {rootAllocation : BlockAllocation}
     {sourceJoins : JoinEnv}
     {sourceResult : ExecResult (Runtime.model primitives)}
     {resultRelation :
       ExecResult (Runtime.model primitives) →
         ClightSemantics.State
-          (clightModel program (CstrToNatRuntimeLayer.extend base)) → Prop}
+          (clightModel program runtime) → Prop}
     {clightTail : List Clight.Statement}
     (environment :
       ErasedLetProgramEnvironment certified program
-        (CstrToNatRuntimeLayer.extend base) functionDeclaration directContext
+        runtime functionDeclaration directContext
         lowered.function)
     (literalHeader :
       Clight1.LiteralRuntimeHeader.BoundaryCertificate
@@ -806,21 +813,24 @@ theorem natLiteralLetOfWordBoundary
     {literal : Nat}
     (wordBoundary : ¬ literal < UInt32.size → literal < UInt64.size → WordProgramBoundary program)
     (allocator : ¬ literal < UInt32.size → literal < UInt64.size →
-      Includes WordNatRuntimeLayer.Call (CstrToNatRuntimeLayer.extend base))
+      Includes WordNatRuntimeLayer.Call runtime)
+    (calls : ¬ literal < UInt64.size → ∀ memory pointer,
+      LiteralStringArgumentMemory memory pointer (toString literal) →
+        CstrToNatCall runtime memory pointer literal fun _ => True)
     (valueShape : declaration.value = .lit (.nat literal))
     (objectType : Direct.isObjectType declaration.type = true)
     (preserves : LetPreservesWith invariant primitives declaration)
     (nextRecursive :
-      LocatedRecursiveWith frame invariant program (CstrToNatRuntimeLayer.extend base)
+      LocatedRecursiveWith frame invariant program runtime
         primitives projectionIds directContext lowered functionContinuation
         executionContinuation targetLocals rootAllocation sourceJoins sourceResult
         resultRelation next clightTail none
-        [FrameReady program (CstrToNatRuntimeLayer.extend base) targetLocals]) :
-    LocatedRecursiveWith frame invariant program (CstrToNatRuntimeLayer.extend base)
+        [FrameReady program runtime targetLocals]) :
+    LocatedRecursiveWith frame invariant program runtime
       primitives projectionIds directContext lowered functionContinuation
       executionContinuation targetLocals rootAllocation sourceJoins sourceResult
       resultRelation (.let declaration next) clightTail none
-      [FrameReady program (CstrToNatRuntimeLayer.extend base) targetLocals] := by
+      [FrameReady program runtime targetLocals] := by
   by_cases range : literal < UInt32.size
   · exact naturalLetFramed environment literalHeader literalRefinement valueShape range
       objectType preserves nextRecursive
@@ -828,7 +838,7 @@ theorem natLiteralLetOfWordBoundary
     · exact wordNaturalLet environment (wordBoundary range fits) (allocator range fits) literalRefinement valueShape
         range fits objectType preserves nextRecursive
     · exact decimalNaturalLetOfFinal environment literalHeader.external literalRefinement
-        finalMember valueShape fits objectType preserves nextRecursive
+        finalMember valueShape fits (calls fits) objectType preserves nextRecursive
 
 end LocatedRecursiveWith
 

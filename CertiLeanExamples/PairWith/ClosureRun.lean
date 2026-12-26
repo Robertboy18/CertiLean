@@ -151,8 +151,8 @@ The closure `pap pair x` of `pairWith`, for `x = .tagged payload` below the smal
 a code map `code` that sends `pair` to a pointer, from the empty source state
 `Runtime.State.empty` and every memory `memory`, in the dispatcher runtime of `checked`: the two
 helper calls of `closure_applyOneCall` run as external calls, and in the extension of the entry
-world `BlockAllocation.entry memory.nextBlock` the source state with the closure allocated at address 0
-is related to the final memory by `GeneratedFunctionStateRelation` (for the empty local
+world `BlockAllocation.entry memory.nextBlock digits`, for every table of digits, the source state
+with the closure allocated at address 0 is related to the final memory by `GeneratedFunctionStateRelation` (for the empty local
 environment and every `ids` and `composites`) and by `EmbeddedClosureHeapRelation`, the final
 memory preserves every block of `memory`, and the returned pointer represents the source result
 `.heap 0`.
@@ -161,7 +161,7 @@ theorem closure_stateRelation
     {code : Name → Value} {functionBlock : Block} {functionOffset : Offset}
     (codePointer : code ``pair = .pointer functionBlock functionOffset)
     (ids : ProjectionHeaderClight.Identifiers) (composites : CompositeEnvironment)
-    (memory : Memory.State) {payload : Nat}
+    (memory : Memory.State) {digits : DigitTable} {payload : Nat}
     (fits : payload < CertiLean.Runtime.smallNatBound CertiLean.RuntimeLimits.lean64) :
     ∃ allocatedMemory finalMemory,
       (dispatcher checked).externalCall
@@ -173,18 +173,19 @@ theorem closure_stateRelation
           [.long (taggedWord payload)] allocatedMemory finalMemory ∧
         GeneratedFunctionStateRelation ids composites
           (ClightSemantics.emptyLocalEnvironment (clightModel checked (dispatcher checked)))
-          (BlockAllocation.entry memory.nextBlock).extend
+          (BlockAllocation.entry memory.nextBlock digits).extend
           (CertiLean.Runtime.State.empty.allocateClosure ``pair 2 [.tagged payload]).1
           finalMemory ∧
-        EmbeddedClosureHeapRelation (BlockAllocation.entry memory.nextBlock).extend.embedding code
+        EmbeddedClosureHeapRelation
+          (BlockAllocation.entry memory.nextBlock digits).extend.embedding code
           (CertiLean.Runtime.State.empty.allocateClosure ``pair 2 [.tagged payload]).1.heap
           finalMemory ∧
         memory.PreservesExistingBlocks finalMemory ∧
-        (BlockAllocation.entry memory.nextBlock).extend.ValueRelation
+        (BlockAllocation.entry memory.nextBlock digits).extend.ValueRelation
           (CertiLean.Runtime.State.empty.allocateClosure ``pair 2 [.tagged payload]).2
           (.pointer memory.nextBlock Offset.zero) := by
   have emptyClosures :
-      EmbeddedClosureHeapRelation (BlockAllocation.entry memory.nextBlock).embedding code
+      EmbeddedClosureHeapRelation (BlockAllocation.entry memory.nextBlock digits).embedding code
         CertiLean.Runtime.State.empty.heap memory := by
     intro address object function arity fixedArgs lookup
     exact absurd lookup (by simp [CertiLean.Runtime.State.empty, CertiLean.Runtime.Heap.empty])

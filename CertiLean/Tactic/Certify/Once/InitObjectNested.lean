@@ -142,9 +142,7 @@ def Once.objectLevel (scope : Name) (evaluation : Evaluation) (index : Nat)
   let readyE := mkConst (scope ++ `ready)
   kernel := add kernel <| ← addTheorem (scope ++ `ready)
     (mkApp (mkConst ``Closing.Input.LineCalleeReady) inputE)
-    (mkAppN (mkConst ``Closing.Input.of_lineCalleeCheck_of_evaluation_eq)
-      #[inputE, bits, bitsEq,
-        mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)])
+    (Module.lineReadyProof inputE (some (bits, bitsEq)))
     s!"The facts of the line callee route at `{scope ++ `input}`, by the kernel's check."
   let .code code := definition.declaration.value | throwError "{c} has no body"
   let codeE := mkApp (mkConst ``Closing.Input.code) inputE
@@ -284,11 +282,7 @@ prints the reason) or half of the heartbeats are spent; the attempt runs with ha
 left. -/
 def Once.addObjectNestedClaim (configName : Name) (evaluation : Evaluation)
     (recordE evaluationE validE checksE : Expr) (ns f : Name) : Elab.Term.TermElabM KernelCost := do
-  let context ← readThe Core.Context
-  let now ← IO.getNumHeartbeats
-  let used := now - context.initHeartbeats
-  if context.maxHeartbeats != 0 && 2 * used > context.maxHeartbeats then return {}
-  let bounded := boundedHeartbeats now (· / 2)
+  let (bounded, enough) ← halfOfRest
   let indexOf (c : Name) : MetaM Nat := do
     let some index := evaluation.definitions.findIdx? (·.declaration.name == c)
       | throwError "no C definition of {c}"
@@ -315,6 +309,7 @@ def Once.addObjectNestedClaim (configName : Name) (evaluation : Evaluation)
     for leaf in leaves do
       unless (Once.headObjectNames evaluation.functions (← codeOf leaf.name)).isEmpty do
         throwError "the initializer of {leaf.name} reads an object once cell"
+    enough
     let (bits, bitsEq) ← Quote.unquoteSourceIdentifiers (← getConstInfo (ns ++ `evaluation)).value!
     let inline := configName == ``Config.lp64InlineClosure
     let scopeOf (c : Name) : Name :=
@@ -550,7 +545,7 @@ def Once.addObjectNestedClaim (configName : Name) (evaluation : Evaluation)
         (Once.refinesObjectNestedDoc ns f (cells.map (·.name)) (leaves.map (·.name)))
       return add (add kernel cellKernel) claimKernel
   attemptOr (withTheReader Core.Context bounded attempt) fun e => do
-    trace[CertiLean.kernel] "no {ns ++ `refines_initial_nested}: {e.toMessageData}"
+    claimFails (ns ++ `refines_initial_nested) e
     return {}
 
 end CertiLean.Tactic.Certify

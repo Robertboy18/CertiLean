@@ -236,9 +236,13 @@ theorem _root_.CertiLean.Runtime.HeapObject.SupportIn.of_synchronousChildren
   | ref value =>
       simp only [Payload.synchronousChildren?, Option.some.injEq] at hchildren
       subst hchildren
-      simp only [HeapObject.rename, Payload.rename, h value (by simp) r₁ r₂ hr]
-  | scalarArray | string | mpz => rfl
-  | promise | task | external | structArray | reserved => cases hchildren
+      have hvalue : value.map (Value.rename r₁) = value.map (Value.rename r₂) := by
+        cases value with
+        | none => rfl
+        | some v => exact congrArg some (h v (by simp) r₁ r₂ hr)
+      simp only [HeapObject.rename, Payload.rename, hvalue]
+  | scalarArray | string | mpz | external => rfl
+  | promise | task | structArray | reserved => cases hchildren
 
 /-- The kept addresses of a move of the last allocation into `cell`: present in the counted
 state, other than `cell`. -/

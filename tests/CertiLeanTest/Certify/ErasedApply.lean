@@ -99,7 +99,7 @@ certilean findProof
 example := (findProof.certified.refines :
   EndToEnd.HeaderRouteClosuresModuleCallRefines
     { drops := true, closures := true, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ _ _ _ _ _ _ _)
+    _ _ _ _ _ _ _ _ _ _ _ _ (asked := []))
 
 /-- Keep a separate ordinary call before the application of the closure. -/
 @[noinline] def applyAt {α : Sort u} (f : α → Nat) (a : α) := f a
@@ -115,12 +115,25 @@ certilean atProof
 example := (atProof.certified.refines :
   EndToEnd.HeaderRouteClosuresModuleCallRefines
     { drops := false, closures := true, tags := false, scalars := false, arrays := false }
-    _ _ _ _ _ _ _ _ _ _ _ _)
+    _ _ _ _ _ _ _ _ _ _ _ _ (asked := []))
 
-/-- An external call cannot use the ordinary call setup rule. -/
-example (info : EmitC.Direct.FunctionInfo) (name : String)
-    (mode : info.callMode = .standardExtern name) :
-    CompCert.V318.Concrete.Runtime.RouteWitness.ordinary info [.erased] = false := by
-  simp [CompCert.V318.Concrete.Runtime.RouteWitness.ordinary, mode]
+open Lean.Compiler.LCNF CompCert.V318.Concrete.Runtime in
+/-- An external call cannot use the ordinary call setup rule, with the header of `lean_box` or
+without it. -/
+example {program runtime projectionIds runtimeHeader primitives functions}
+    (profile : RouteProfile program runtime projectionIds runtimeHeader primitives)
+    (module : BodyModule program functions) (P : List (Decl .impure))
+    (callee : JoinedCallee program runtime) (index : Nat) (declaration : LetDecl .impure)
+    (next : Code .impure) {name : Lean.Name} {arguments : Array (Arg .impure)}
+    {info : EmitC.Direct.FunctionInfo} (value : declaration.value = .fap name arguments)
+    (found : EmitC.Direct.requireFunction callee.directContext name = .ok info)
+    (external : info.callMode ≠ .ordinary) :
+    RouteWitness.memberCheck profile module P callee (.call index .leaf) declaration next =
+      false := by
+  refine Bool.eq_false_iff.mpr fun checked => ?_
+  unfold RouteWitness.memberCheck BodyModule.checkPresentCallUsing at checked
+  simp only [value, found] at checked
+  repeat' split at checked
+  all_goals simp_all
 
 end CertiLean.Tactic.ErasedApplyTests

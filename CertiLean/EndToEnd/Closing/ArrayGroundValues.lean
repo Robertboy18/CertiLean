@@ -133,6 +133,18 @@ def GroundValueInitialWorld (program : CheckedProgram) (declarations : List (Dec
       GroundValueAt program declarations strings memory address allocation objects entry) ∧
     ∀ source, source < allocation.sourceNext → ∃ entry ∈ pointers, address entry.1 = source
 
+/-- The initial world with statics is one at every table of digits. -/
+theorem GroundValueInitialWorld.withDigits {program : CheckedProgram}
+    {declarations : List (Decl .impure)} {pointers : List (Name × Clight.Ident)}
+    {strings : List (Name × String)} {memory : Memory.State} {address : Name → SourceAddress}
+    {allocation : BlockAllocation} {objects : SourceAddress → CertiLean.Runtime.HeapObject}
+    (world : GroundValueInitialWorld program declarations pointers strings memory address
+      allocation objects) (digits : DigitTable) :
+    GroundValueInitialWorld program declarations pointers strings memory address
+      (allocation.withDigits digits) objects :=
+  ⟨world.1, world.2.1, world.2.2.1, world.2.2.2.1, world.2.2.2.2.1.withDigits digits,
+    world.2.2.2.2.2⟩
+
 /-- In the world `GroundValueInitialWorld` no object below the frontier has the payload `payload`
 when neither a ground string object nor a constructor object of a constructor static has it: each
 object below the frontier is the object of a static, a ground string or a constructor object. -/

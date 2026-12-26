@@ -76,7 +76,8 @@ theorem pairWith_decode {code : Lean.Name → Value} {functionBlock : Block}
       ApplyExclusiveCall finalMemory (.pointer memory.nextBlock Offset.zero)
         [.long (taggedWord 0)] (code ``pair) calleeArguments fixedCount := by
   obtain ⟨_, finalMemory, -, -, relation, closures, -, closureRelated⟩ :=
-    closure_stateRelation codePointer ids composites memory (payload := 1) (by decide)
+    closure_stateRelation codePointer ids composites memory (digits := .witness) (payload := 1)
+      (by decide)
   obtain ⟨_, _, _, _, -, applyCall, -, rfl, -, -⟩ :=
     decode_exclusiveApplyClosure pairApplication relation.runtime.sourceWellFormed closures
       (.cons closureRelated (.cons ⟨.tagged 0 (by decide), trivial⟩ .nil))
@@ -130,7 +131,8 @@ theorem pairWith_release {code : Lean.Name → Value} {functionBlock : Block}
         EmbeddedClosureHeapRelation (BlockAllocation.entry memory.nextBlock).extend.embedding code
           (closureAllocation.1.eraseObject 0).heap exitMemory := by
   obtain ⟨_, finalMemory, -, -, relation, closures, -, closureRelated⟩ :=
-    closure_stateRelation codePointer ids composites memory (payload := 1) (by decide)
+    closure_stateRelation codePointer ids composites memory (digits := .witness) (payload := 1)
+      (by decide)
   have lookup := CertiLean.Runtime.State.allocateClosure_lookup
     CertiLean.Runtime.State.empty ``pair 2 [.tagged 1]
   have block_eq := (EmbeddedValueRelation.heap_iff.mp closureRelated).2
@@ -175,7 +177,8 @@ theorem pairWith_fixedIncrements {code : Lean.Name → Value} {functionBlock : B
         CountsReady 0 (BlockAllocation.entry memory.nextBlock).extend closureAllocation.1
           callMemory := by
   obtain ⟨_, finalMemory, -, -, relation, closures, -, -⟩ :=
-    closure_stateRelation codePointer ids composites memory (payload := 1) (by decide)
+    closure_stateRelation codePointer ids composites memory (digits := .witness) (payload := 1)
+      (by decide)
   obtain ⟨callMemory, increments, incremented, counts, -, -⟩ :=
     exists_fixedIncrements relation.runtime (closures.countsReady closuresOnly)
       (.cons (.taggedChecked 1 1 _) (.nil _)) (.cons ⟨.tagged 1 (by decide), trivial⟩ .nil)
@@ -217,7 +220,8 @@ theorem pairWith_sharedDecode {code : Lean.Name → Value} {functionBlock : Bloc
       laterMemory.load .int32 memory.nextBlock 0 = some (.int count) ∧ count ≠ 1 ∧
         laterMemory.load .int64 memory.nextBlock 8 = some (code ``pair) := by
   obtain ⟨_, finalMemory, -, -, relation, closures, -, closureRelated⟩ :=
-    closure_stateRelation codePointer ids composites memory (payload := 1) (by decide)
+    closure_stateRelation codePointer ids composites memory (digits := .witness) (payload := 1)
+      (by decide)
   have lookup := CertiLean.Runtime.State.allocateClosure_lookup
     CertiLean.Runtime.State.empty ``pair 2 [.tagged 1]
   have block := closures 0 _ ``pair 2 [.tagged 1] lookup rfl
@@ -268,7 +272,8 @@ theorem pairWith_sharedRelease {code : Lean.Name → Value} {functionBlock : Blo
           (sharedState.replaceObject 0 (sharedClosure.withReferences (.singleThreaded 1))).heap
           finalMemory := by
   obtain ⟨_, constructedMemory, -, -, relation, closures, -, closureRelated⟩ :=
-    closure_stateRelation codePointer ids composites memory (payload := 1) (by decide)
+    closure_stateRelation codePointer ids composites memory (digits := .witness) (payload := 1)
+      (by decide)
   have lookup := CertiLean.Runtime.State.allocateClosure_lookup
     CertiLean.Runtime.State.empty ``pair 2 [.tagged 1]
   have block := closures 0 _ ``pair 2 [.tagged 1] lookup rfl

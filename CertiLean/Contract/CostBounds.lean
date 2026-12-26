@@ -1,5 +1,8 @@
 /- Released under Apache 2.0 license as described in the file LICENSE. -/
-import Lean
+module
+public import Lean
+
+@[expose] public section
 
 /-! # Checked iteration for reference-count bounds across calls -/
 

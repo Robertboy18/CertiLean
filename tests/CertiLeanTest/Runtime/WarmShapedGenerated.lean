@@ -167,7 +167,7 @@ theorem pickI_initial :
       (fun entry entryHeap => MpzTied (MpzGhost.withWord entry entryHeap) entry)
       pickI.certified.input.program shapesI cellsI valueI pickI.certified.input.function
       pickI.certified.input.declaration pickI.certified.input.code := by
-  refine HeaderContractWarmShapedCallRefines.cellInitialRuns (input := pickI.certified.input)
+  refine HeaderContractWarmShapedCallRefines.cellInitialRuns (digits := .witness) (input := pickI.certified.input)
     mpzTied_emptySourceAt (chunk := fun _ => .int64) ?fits ?checked ?distinct ?targets
     (pickI_warm valueI valueI_typed)
   case fits =>
@@ -316,7 +316,7 @@ theorem pickI_nil_returns :
   have related := Source.Claim.argumentsRelation_immediates (BlockAllocation.entry memory.nextBlock)
     [.tagged 0] (by simp [Source.Claim.Immediate.Fits]; decide)
   obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, -, -, -, -, valueRelated, -⟩ :=
-    runs [.tagged 0] entryState bodyState (.tagged 1) pickI_typed (pickI_shaped _) bound execution
+    runs .witness [.tagged 0] entryState bodyState (.tagged 1) pickI_typed (pickI_shaped _) bound execution
       [.long (taggedWord 0)] caller callerLocals callerTemps continuation temporary related
       (argumentsCasted_of_calleeParametersReady ready pickI_typed related)
   exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, valueRelated⟩

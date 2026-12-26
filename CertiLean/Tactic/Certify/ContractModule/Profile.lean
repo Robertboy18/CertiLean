@@ -58,34 +58,6 @@ open CertiLean.EndToEnd
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete.Runtime
 
-/-- Select contract targets and return the checked `ofBitVec` nodes alongside
-their slices. The conversion needs the internal `lean_dec` and its `ofNat` target. -/
-def selectionWithWords (words : Bool) (evaluation : Evaluation) (inputE programE namesNodupE : Expr)
-    (header : Bool) (natArith : Bool := false) (natToInt? : Option Calls.NatToIntNode := none) :
-    MetaM (List Calls.OfBitVecNode × List Calls.ContractNode × List Calls.OfNatNode ×
-      List Calls.OfIntNode × Expr × Expr × Expr × Expr) := do
-  let (intSelectedE, intSlicedE) ← Calls.natToIntSelection programE natToInt?
-  let nodes ← Calls.contractNodes evaluation inputE header
-  let ofNatNodes ← Calls.ofNatNodes evaluation inputE header
-  let ofIntNodes ← Calls.ofIntNodes evaluation inputE header
-  let (selectedE, idsE, slicesE) ← Calls.contractSelection nodes programE namesNodupE
-    (ofNat := !ofNatNodes.isEmpty || !ofIntNodes.isEmpty || natArith || natToInt?.isSome)
-  let (ofNatSelectedE, ofNatIdsE, ofNatSlicesE) ←
-    Calls.ofNatSelection ofNatNodes programE namesNodupE
-  let (ofIntSelectedE, ofIntIdsE, scalarToInt64E, ofIntSlicesE) ←
-    Calls.ofIntSelection ofIntNodes programE namesNodupE
-  let words ← if words && !ofNatNodes.isEmpty then
-      Calls.ofBitVecNodes evaluation inputE header ofNatNodes
-    else pure []
-  let (ofBitVecSelectedE, ofBitVecIdsE, ofBitVecMkE, decIdsE, ofBitVecSlicesE) ←
-    Calls.ofBitVecSelection words programE namesNodupE
-  let selectionE := mkAppN (mkConst ``Closing.ContractSelection.mk)
-    #[selectedE, idsE, ofNatSelectedE, ofNatIdsE, ofIntSelectedE, ofIntIdsE, scalarToInt64E,
-      ofBitVecSelectedE, ofBitVecIdsE, ofBitVecMkE, decIdsE]
-  let slicedE := mkAppN (mkConst ``Closing.ContractSelection.Slices.mk)
-    #[selectionE, programE, slicesE, ofNatSlicesE, ofIntSlicesE, ofBitVecSlicesE]
-  return (words, nodes, ofNatNodes, ofIntNodes, selectionE, slicedE, intSelectedE, intSlicedE)
-
 /-- The selection of the contract route over the input `inputE` of the evaluation `evaluation`,
 with the inline-closure header if `header`: the comparison, `ofNat` and `ofInt` nodes of the
 lowered file (`Calls.contractNodes`, `Calls.ofNatNodes`, `Calls.ofIntNodes`), the selection
@@ -99,8 +71,24 @@ def selection (evaluation : Evaluation) (inputE programE namesNodupE : Expr)
     (header : Bool) (natArith : Bool := false) (natToInt? : Option Calls.NatToIntNode := none) :
     MetaM (List Calls.ContractNode × List Calls.OfNatNode ×
       List Calls.OfIntNode × Expr × Expr × Expr × Expr) := do
-  return (← selectionWithWords false evaluation inputE programE namesNodupE header
-    natArith natToInt?).2
+  let (intSelectedE, intSlicedE) ← Calls.natToIntSelection programE natToInt?
+  let nodes ← Calls.contractNodes evaluation inputE header
+  let ofNatNodes ← Calls.ofNatNodes evaluation inputE header
+  let ofIntNodes ← Calls.ofIntNodes evaluation inputE header
+  let (selectedE, idsE, slicesE) ← Calls.contractSelection nodes programE namesNodupE
+    (ofNat := !ofNatNodes.isEmpty || !ofIntNodes.isEmpty || natArith || natToInt?.isSome)
+  let (ofNatSelectedE, ofNatIdsE, ofNatSlicesE) ←
+    Calls.ofNatSelection ofNatNodes programE namesNodupE
+  let (ofIntSelectedE, ofIntIdsE, scalarToInt64E, ofIntSlicesE) ←
+    Calls.ofIntSelection ofIntNodes programE namesNodupE
+  let (ofBitVecSelectedE, ofBitVecIdsE, ofBitVecMkE, decIdsE, ofBitVecSlicesE) ←
+    Calls.noOfBitVecSelection programE
+  let selectionE := mkAppN (mkConst ``Closing.ContractSelection.mk)
+    #[selectedE, idsE, ofNatSelectedE, ofNatIdsE, ofIntSelectedE, ofIntIdsE, scalarToInt64E,
+      ofBitVecSelectedE, ofBitVecIdsE, ofBitVecMkE, decIdsE]
+  let slicedE := mkAppN (mkConst ``Closing.ContractSelection.Slices.mk)
+    #[selectionE, programE, slicesE, ofNatSlicesE, ofIntSlicesE, ofBitVecSlicesE]
+  return (nodes, ofNatNodes, ofIntNodes, selectionE, slicedE, intSelectedE, intSlicedE)
 
 /-- The claim of the route and the theorem that states it: at the inline-closure header
 (`header`), `EndToEnd.HeaderContractModuleCallRefines` and
@@ -505,17 +493,43 @@ def binderAt (type : Expr) (arguments : Array Expr) : MetaM Expr := do
     | throwError "unexpected statement {type}"
   return binder
 
-/-- The once reads of closed terms of the bodies of the members `members` of a module in the
-evaluation `evaluation` of the recording `recording`: the first read of each closed term over the
-bodies in order (`Once.onceReadsWithin`). -/
+/-- First use of each once cell in member order. The indices in the witness refer to this
+order. For a cut with a separate cell budget, stop at the first excess cell and refuse the
+whole table, since a partial table could miss reads on one arm of a branch. -/
+private def bodyReads (evaluation : Evaluation) (members : List Nat)
+    (budget : Option Nat := none) : List Once.Read := Id.run do
+  let mut seen : NameSet := {}
+  let mut reverse := []
+  for index in members do
+    let some definition := evaluation.definitions[index]? | continue
+    let .code code := definition.declaration.value | continue
+    for read in Once.codeReads evaluation.functions code do
+      if seen.contains read.name then continue
+      if let some limit := budget then
+        if seen.size ≥ limit then return []
+      seen := seen.insert read.name
+      reverse := read :: reverse
+  return reverse.reverse
+
+/-- First read of each closed term in member order for the same recording sizes as
+`Once.onceReadsWithin`. -/
 def moduleReads (recording : Recording) (evaluation : Evaluation) (members : List Nat) :
     List Once.Read :=
-  (members.filterMap fun i => match evaluation.definitions[i]? with
-    | some definition => match definition.declaration.value with
-      | .code code => some (Once.onceReadsWithin recording evaluation.functions code)
-      | .extern _ => none
-    | none => none).flatten.foldl
-    (fun reads read => if reads.any (·.name == read.name) then reads else reads ++ [read]) []
+  if recording.declarationNames.size ≤ Once.maxLinkedDeclarations then
+    bodyReads evaluation members
+  else []
+
+/-- Once cells for the counted route. In a cut recording, the initializer bodies are absent.
+The witness needs just the member bodies and their distinct cells. Count those against the linked
+limit when the file is larger, leaving statics to the separate static table. The recording and
+its kernel checks still include every declaration. -/
+def countedReads (recording : Recording) (evaluation : Evaluation) (members : List Nat) :
+    List Once.Read :=
+  if recording.isCut && recording.declarationNames.size > Once.maxLinkedDeclarations then
+    if members.length < Once.maxLinkedDeclarations then
+      bodyReads evaluation members (some (Once.maxLinkedDeclarations - members.length))
+    else []
+  else moduleReads recording evaluation members
 
 /-- The text of the holes that the witness `witness` leaves in the body of the definition `name`
 of the evaluation `evaluation` (`BodyWitness.holes`): the head node of each (`codeText`) and,

@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLeanTest.Certify.StringCall.Basic
 import CertiLeanTest.Certify.StringCall.Positions
+import CertiLeanTest.Certify.StringCall.Characters
 import CertiLeanTest.Certify.StringCall.Arithmetic
 import CertiLeanTest.Certify.StringCall.Cursor
 import CertiLeanTest.Certify.StringCall.Memcmp
@@ -107,7 +108,7 @@ the verdict of each call, including the earlier rejection of `String.append`.
 namespace CertiLeanTest.Certify.StringCall
 
 /--
-info: "#[] | EndToEnd.dispatcher with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ArrayCall.ReadTie caller (with the string and thunk ties if ArrayCall.StringsDefined program)"
+info: "#[] | EndToEnd.dispatcher with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ArrayCall.ReadTie caller (with the string and thunk ties if ArrayCall.StringsDefined program); in a model that permits every outcome of each number contract"
 -/
 #guard_msgs in
 #eval show Lean.CoreM String from do

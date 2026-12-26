@@ -16,17 +16,17 @@ whose `m_rc` is 0; otherwise it stores `m_rc = 0`, reads the header word at byte
 object fields of the object in field order, so that the last field is on top: for a constructor
 (`m_tag < 244`) the `m_other` fields from byte 8, for a closure (`LeanClosure`, 245) the
 `m_num_fixed` fixed arguments from byte 24, for an array (`LeanArray`, 246) the `m_size` elements
-from byte 24, and nothing for a scalar array, a string or a big number (`LeanScalarArray`,
-`LeanString`, `LeanMPZ`, 248 to 250). The source model's walk is `MarkPersistentRun`
-(`Runtime/Literal.lean`).
+from byte 24, for a finished task (`LeanTask`, 252) its value at byte 8, and nothing for a scalar
+array, a string or a big number (`LeanScalarArray`, `LeanString`, `LeanMPZ`, 248 to 250). The source
+model's walk is `MarkPersistentRun` (`Runtime/Literal.lean`).
 
 * `pushTrailingFields`, `pushClosureChildren` and `pushArrayChildren`: the pushes of the closure
   and array cases; `AtomTag word`: `word` has one of the tags 248 to 250.
 * `MarkPersistentMemoryStep input` and `MarkPersistentMemoryRun input`: one step and a finite run
   of this walk on a memory, where the store rules apply only to blocks that are not blocks of a
   global symbol of `input`. No rule covers a word that is neither a tagged scalar nor a pointer to
-  offset 0 of a block, or a counted object of another kind (a thunk, task, promise, reference,
-  external object or array of structures).
+  offset 0 of a block, or a counted object of another kind (a thunk, a task without a value, a
+  promise, a reference, an external object or an array of structures).
 * `ObjectWorklistRelation blocks`: source and target worklists related pointwise by
   `ValueRelation blocks`, with `append`, `reverse`, `length_eq` and `exists_of_getElem?`.
 * `ConstructorReach heap value`: every object reachable from `value` through object fields in
@@ -104,7 +104,10 @@ One step of the walk of `lean_mark_persistent` on the worklist (top first) and t
   are read before the store, which does not change them;
 * `closure`, `array` and `atom`: the same for a block whose header word has the tag `LeanClosure`
   (245), `LeanArray` (246) or one of `AtomTag` (248 to 250), where the pushed worklist is
-  `pushClosureChildren`, `pushArrayChildren` or the worklist itself, read after the store.
+  `pushClosureChildren`, `pushArrayChildren` or the worklist itself, read after the store;
+* `task`: the same for a block whose header word has the tag `LeanTask` (252). The walk pushes the
+  result of `lean_task_get`, which is the word `m_value` at byte 8 when it is not null. When it is
+  null, `lean_task_get` waits for another thread, and there is no step.
 -/
 inductive MarkPersistentMemoryStep (input : Clight.ProgramInput) :
     List Value → Memory.State → List Value → Memory.State → Prop where
@@ -155,6 +158,16 @@ inductive MarkPersistentMemoryStep (input : Clight.ProgramInput) :
       (atomTag : AtomTag word)
       (store : memory.store .int32 block 0 (.int 0) = some marked) :
       MarkPersistentMemoryStep input (.pointer block Offset.zero :: rest) memory rest marked
+  | task {block : Block} {rest : List Value} {child : Value} {memory marked : Memory.State}
+      {count word : UInt32}
+      (counted : memory.load .int32 block 0 = some (.int count)) (nonzero : count ≠ 0)
+      (heap : ∀ identifier, (Global.ofProgram input).findSymbol identifier ≠ some block)
+      (header : memory.load .int32 block 4 = some (.int word))
+      (taskTag : (Memory.extractBitfield .i32 .unsigned 24 8 word).toNat = 252)
+      (store : memory.store .int32 block 0 (.int 0) = some marked)
+      (value : marked.load .int64 block 8 = some child) (finished : child ≠ .long 0) :
+      MarkPersistentMemoryStep input (.pointer block Offset.zero :: rest) memory (child :: rest)
+        marked
 
 /-- A finite run of steps of the walk of `lean_mark_persistent` (`MarkPersistentMemoryStep`).
 `lean_mark_persistent(value)` from `memory` returns in `marked` when
@@ -509,7 +522,8 @@ theorem MarkPersistentMemoryStep.deterministic {input : Clight.ProgramInput}
       cases right with
       | persistent => exact ⟨rfl, rfl⟩
       | mark counted nonzero | closure counted nonzero | array counted nonzero
-      | atom counted nonzero => exact (counted_ne uncounted counted nonzero).elim
+      | atom counted nonzero | task counted nonzero =>
+          exact (counted_ne uncounted counted nonzero).elim
   | mark counted nonzero _ header tag fieldCount fieldReads store =>
       cases right with
       | persistent uncounted => exact (counted_ne uncounted counted nonzero).elim
@@ -522,7 +536,8 @@ theorem MarkPersistentMemoryStep.deterministic {input : Clight.ProgramInput}
                   (fieldReads' index _ (List.getElem?_eq_getElem right)))
           subst children
           exact ⟨rfl, Option.some.inj (store.symm.trans store')⟩
-      | closure _ _ _ header' tag' | array _ _ _ header' tag' | atom _ _ _ header' tag' =>
+      | closure _ _ _ header' tag' | array _ _ _ header' tag' | atom _ _ _ header' tag'
+      | task _ _ _ header' tag' =>
           cases sameWord header header'
           omega
   | closure counted nonzero _ header tag store push =>
@@ -531,7 +546,8 @@ theorem MarkPersistentMemoryStep.deterministic {input : Clight.ProgramInput}
       | closure _ _ _ _ _ store' push' =>
           cases Option.some.inj (store.symm.trans store')
           exact ⟨Option.some.inj (push.symm.trans push'), rfl⟩
-      | mark _ _ _ header' tag' | array _ _ _ header' tag' | atom _ _ _ header' tag' =>
+      | mark _ _ _ header' tag' | array _ _ _ header' tag' | atom _ _ _ header' tag'
+      | task _ _ _ header' tag' =>
           cases sameWord header header'
           omega
   | array counted nonzero _ header tag store push =>
@@ -540,14 +556,27 @@ theorem MarkPersistentMemoryStep.deterministic {input : Clight.ProgramInput}
       | array _ _ _ _ _ store' push' =>
           cases Option.some.inj (store.symm.trans store')
           exact ⟨Option.some.inj (push.symm.trans push'), rfl⟩
-      | mark _ _ _ header' tag' | closure _ _ _ header' tag' | atom _ _ _ header' tag' =>
+      | mark _ _ _ header' tag' | closure _ _ _ header' tag' | atom _ _ _ header' tag'
+      | task _ _ _ header' tag' =>
           cases sameWord header header'
           omega
   | atom counted nonzero _ header tag store =>
       cases right with
       | persistent uncounted => exact (counted_ne uncounted counted nonzero).elim
       | atom _ _ _ _ _ store' => exact ⟨rfl, Option.some.inj (store.symm.trans store')⟩
-      | mark _ _ _ header' tag' | closure _ _ _ header' tag' | array _ _ _ header' tag' =>
+      | mark _ _ _ header' tag' | closure _ _ _ header' tag' | array _ _ _ header' tag'
+      | task _ _ _ header' tag' =>
+          cases sameWord header header'
+          omega
+  | task counted nonzero _ header tag store value =>
+      cases right with
+      | persistent uncounted => exact (counted_ne uncounted counted nonzero).elim
+      | task _ _ _ _ _ store' value' =>
+          cases Option.some.inj (store.symm.trans store')
+          cases Option.some.inj (value.symm.trans value')
+          exact ⟨rfl, rfl⟩
+      | mark _ _ _ header' tag' | closure _ _ _ header' tag' | array _ _ _ header' tag'
+      | atom _ _ _ header' tag' =>
           cases sameWord header header'
           omega
 

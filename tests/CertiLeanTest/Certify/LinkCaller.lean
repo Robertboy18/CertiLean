@@ -179,18 +179,8 @@ theorem tagDeclaration_lookup :
 
 /-- The emitted function of `callTag`, the first definition of `callerEvaluation`, as an input of
 the closing route (`callTagInput_name`). -/
-def callTagInput : Closing.Input where
-  recording := callerRecording
-  evaluation := callerEvaluation
-  inlineClosure := false
-  valid := callerValid
-  checks := callerChecks.defined
-  filtered := false
-  kept _ := callerChecks.withoutDefined_eq
-  clight1 := Bool.noConfusion
-  definable := callerChecks.definesOnly _ _
-  index := 0
-  index_lt := by decide +kernel
+noncomputable def callTagInput : Closing.Input :=
+  .ofChecks callerRecording callerEvaluation false callerValid callerChecks 0 (by decide +kernel)
 
 /-- `callTagInput` is the function that the pipeline emits from the declaration of `callTag`. -/
 theorem callTagInput_name : callTagInput.declaration.name = ``callTag := by

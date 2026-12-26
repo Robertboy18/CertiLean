@@ -12,7 +12,8 @@ import CertiLeanCertify.Extern
 A claim about a header function holds of every program, of every choice of different local names of the C function, and
 for some functions on 64-bit targets only, which the field `headerRow` of the report states. The report has no further
 premise from these (`unlistedPremises`). This test certifies every function with `@[extern]` that has a header row,
-as the command does, and reads all the claims that the report lists for it.
+as the command does, and reads all the claims that the report lists for it. The claim that the report puts first has no
+premise: a row whose tie has a condition on the memory of the caller is also certified on the constructed caller graphs.
 -/
 
 namespace CertiLeanTest.Certify.HeaderPremises
@@ -27,14 +28,16 @@ run_meta do
     { fileName := "HeaderPremises", fileMap := default, options := certified.callerHeaps.set {} true }
   let mut roles : Std.TreeMap String Nat := {}
   let mut platforms : Nat := 0
+  let mut conditional : Array Name := #[]
   for (function, _) in env.constants do
     unless (getExternNameFor env `c function).isSome && (Compiler.getImplementedBy? env function).isNone do continue
     let some row ← headerRow? function | continue
     let some (.certified certified, some after) ← headerVerdict? context env (some env) function
       | throwError "{function} has a header row and no certificate"
     let added := addedTheorems env after
-    let listed ← withEnv after do
-      return certificateRoles after function certified (← reportedClaim function certified.refines added) added (some row.row)
+    let claim ← withEnv after do reportedClaim function certified.refines added
+    unless claim.premises? == some #[] do conditional := conditional.push function
+    let listed := certificateRoles after function certified claim added (some row.row)
     let row := row.ofClaims after listed
     for (role, claim) in listed do
       let some info := after.find? claim | throwError "{claim} is no theorem"
@@ -44,6 +47,7 @@ run_meta do
         unless row.platform do throwError "the header row does not state the platform of {claim}"
         platforms := platforms + 1
       roles := roles.insert role (roles.getD role 0 + 1)
+  unless conditional.isEmpty do throwError "the claims of {conditional} have premises"
   -- Each kind of claim is among those read, and so are claims for 64-bit targets.
   for role in ["computes", "total", "refines", "headerRow", "refines_graph"] do
     unless roles.contains role do throwError "no claim has the role {role}: {roles.toList}"

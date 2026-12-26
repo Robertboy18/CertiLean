@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.RefCount
+module
+public import CertiLean.Runtime.RefCount
+
+@[expose] public section
 
 /-!
 # Closures

@@ -15,7 +15,7 @@ The closure simulations (`ClosureCountedRecursive`, `Closure/ApplicationLet.lean
 `ClosureBodyReady` and `ClosureOwnedBodyReady` branch only on `UInt8` discriminants. This module
 adds a `cases` on a local of object type, which the emitter lowers to
 `if (lean_obj_tag(x) == cidx) ... else ...` or to `switch (lean_obj_tag(x)) { ... }`; its step is
-`LocatedEntryRelation.countedObjectTagRecursive` (`Heap/CountedObjTag.lean`) at the closure heap
+`LocatedEntryRelation.countedObjectTagRecursive` (`Heap/Counted/ObjTag.lean`) at the closure heap
 relation, which survives the `lean_obj_tag` call
 (`EmbeddedClosureHeapRelation.keepsPreserveTarget`):
 
@@ -43,30 +43,18 @@ relation, which survives the `lean_obj_tag` call
 * the source facts of these cases and the steps that keep them (`TaggedApart`, `KindedBounded`,
   the decrements and increments of `ObjectTagDiscriminant`, `ClosureCountedRecursive.strengthen`)
   are in `Closure/ObjTagFacts.lean`;
-* `ClosureCasesReadyOn.write_fact`: the fact of `ClosureCasesReadyOn.closureCountedRecursiveAt`
-  survives the write of a local that is none of the locals it reads, with a value that names no
-  heap object;
 * `ClosureCasesReadyOn.closureCountedRecursiveAt`: the simulation of such a code at further entry
   premises `extra` and every result relation, from a simulation of the bodies of
   `ClosureOwnedBodyReady` (`leaf`) and of every `return` (`returns`), at a self tail call of the
   restart (`restarts`) and, at a contract call `let`, of the contract calls (`contractCalls`,
   which holds at the empty map `contracts := fun _ => none`);
-* `ClosureCasesReadyWith.closureCountedRecursive`: its closure simulation at headroom 0 and the
-  fact `OwnedLocalsReady owned borrowed · closures ∧ CountsFit 0` with a constructor value in
-  each local of `tagged`, values of `shared` that are `SharedValues` and, when `applies` is `true`,
-  the constructor objects of `tagged` apart from the owned locals (`TaggedApart`), at the entry
-  locals of the emitted function, at every `closures` that is `false` when `shared` is not empty
-  (an owned local then reaches constructors only, so a shared release keeps its counts);
-  `ClosureCasesReady.closureCountedRecursive` is the same at `applies := false`, without the last
-  conjunct;
 * `ClosureCasesReadyOn.closureCountedRecursiveOn`: the same simulation at further entry premises
   `extra` (`ClosureCountedRecursiveWith`), which the closure applications of the certificate keep
   (`CountedApplicationsRefineWith`) and every step of the body keeps (`KeepsPreserveTarget`,
   `KeepsDecrement`, `KeepsRelease`, `KeepsErase`, `KeepsFree`, `KeepsIncrementZero`,
   `KeepsLetAssign`), with `KindedBounded kinded` in the fact and, when `kinded` is not empty, a
   premise of `extra` that gives `OtherHeaders` (`ClosureCountedRecursiveWith.objectTagOthers`);
-  `ClosureCasesReadyWith.closureCountedRecursiveWith` is it at `kinded := []`, and
-  `ClosureCasesReadyWith.closureCountedRecursive` is that at `extra := []`;
+  `ClosureCasesReadyWith.closureCountedRecursiveWith` is it at `kinded := []`;
   `ClosureCasesReadyOn.closureCountedRecursiveOn` holds at every map `contracts`, whose contract
   calls are primitive calls, since a closed call of a name that no declaration of `P` has is one
   (`Source.closedCall_prim_of_undeclared`), that refine over `contracts` (`contractsRefine`);
@@ -381,79 +369,6 @@ private theorem runPathPrefix
             · exact (holds.2.2.2.1 allowed).write outside fun address member => by
                 rwa [CertiLean.Runtime.State.filterMap_read_write fresh] at member)
           letAssigns (nextRecursive returnsReady.letDecl_next sharedClosures)
-
-/-- Source facts of a closure body, kept separately from its temporary borrow links. -/
-private def prefixFacts (applies closures : Bool) (kinded : List FVarId)
-    (spines : List (FVarId × List Nat)) (tagged shared owned borrowed : List FVarId)
-    (source : Runtime.State) : Prop :=
-  (CertiLean.Runtime.OwnedLocalsReady owned borrowed source closures ∧ CountsFit 0 source) ∧
-    (∀ x ∈ tagged, ∀ value, source.read x = some value → ObjectTagDiscriminant source value) ∧
-    CertiLean.Runtime.SharedValues (shared.filterMap source.read) source ∧
-    (applies = true → TaggedApart owned tagged source) ∧ KindedBounded kinded source ∧
-    LiveSpines spines owned borrowed source
-
-omit closed refined entries applications in
-/-- Simulate each path step with the extra reachability facts. At the end the ordinary
-continuation needs only the owned and borrowed lists. -/
-private theorem runPrefix
-    {callee : GeneratedCallee program runtime}
-    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
-    {owned borrowed tagged shared kinded finalOwned finalBorrowed : List FVarId}
-    {body final : Code .impure}
-    {applies closures : Bool} {spines : List (FVarId × List Nat)}
-    {links : List (FVarId × FVarId)}
-    (path :
-        BorrowPrefix runtimeHeader program runtime projectionIds primitives callee applies kinded spines
-          tagged shared finalOwned finalBorrowed final owned borrowed links body)
-    {returnType : Expr}
-    (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType body)
-    (sharedClosures : closures = true → shared = [])
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {result : Runtime.Value}
-    {bodyState : Runtime.State}
-    {relation :
-      ClightSemantics.Continuation (clightModel program runtime) →
-        ExecResult (Runtime.model { primitives with call := R }) →
-          ClightSemantics.State (clightModel program runtime) → Prop}
-    {extra : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
-    (applicationsWith :
-      CountedApplicationsRefineWith runtime projectionIds code primitives.applyClosure 0 extra)
-    (preserves : ∀ premise ∈ extra, KeepsPreserveTarget premise)
-    (decrements : ∀ premise ∈ extra, KeepsDecrement premise)
-    (releases : ∀ premise ∈ extra, KeepsRelease premise)
-    (erases : ∀ premise ∈ extra, KeepsErase premise)
-    (frees : ∀ premise ∈ extra, KeepsFree premise)
-    (increments : ∀ premise ∈ extra, KeepsIncrementZero premise)
-    (letAssigns : ∀ premise ∈ extra, KeepsLetAssign premise)
-    (finish : ∀ {closures : Bool},
-      ReturnTypeReadiness.CodeReady callee.directContext returnType final →
-      (closures = true → shared = []) →
-    ClosureCountedRecursiveWith program runtime { primitives with call := R } projectionIds
-      callee.directContext callee.lowered functionContinuation executionContinuation targetLocals
-      rootAllocation reserved rootMemory sourceJoins (.returned result bodyState)
-      (FramedResultRelation reserved rootMemory returnType
-        (relation executionContinuation.callContinuation))
-      code 0
-      (prefixFacts applies closures kinded spines tagged shared finalOwned finalBorrowed)
-      extra final) :
-    ClosureCountedRecursiveWith program runtime { primitives with call := R } projectionIds
-      callee.directContext callee.lowered functionContinuation executionContinuation targetLocals
-      rootAllocation reserved rootMemory sourceJoins (.returned result bodyState)
-      (FramedResultRelation reserved rootMemory returnType
-        (relation executionContinuation.callContinuation))
-      code 0
-      (fun source => prefixFacts applies closures kinded spines tagged shared owned borrowed
-        source ∧ BorrowedFrom links source)
-      extra body :=
-  runPathPrefix (wide := false) checkedProgramInput resultsObjects baseContext_eq path returnsReady
-    sharedClosures applicationsWith preserves decrements releases erases frees increments letAssigns
-    (relation := relation) (executionContinuation := executionContinuation) finish
 
 omit closed refined entries applications in
 /-- Simulate the loop with either strict spines or a reached frame of field
@@ -1257,7 +1172,7 @@ the entry locals `targetLocals` of `callee.lowered.function` (`allocated`, so no
 tagged shared` whose returns have the representation of `returnType` has a
 `ClosureCountedRecursiveWith` simulation over the primitives with calls `R` at the result relation
 `relation` of the call continuation framed at `returnType`, at `code`, headroom 0, the fact of
-`ClosureCasesReadyWith.closureCountedRecursive` with the bound of the locals of `kinded`
+`ClosureCasesReadyWith.closureCountedRecursiveWith` with the bound of the locals of `kinded`
 (`KindedBounded`) and the further entry premises `extra`, at every `closures` that is `false` when
 `shared` is not empty (`sharedClosures`), when the closure applications of the certificate keep the
 members of `extra` (`applicationsWith`, the contract `CountedApplicationsRefineWith` at `extra`) and
@@ -1266,15 +1181,14 @@ every member of `extra` survives target-only activity that preserves every exist
 object (`erases`), the free of a block that no live source object embeds into (`frees`), a source
 increment and its target effect (`increments`) and a `let` run as a call with the assignment of a
 local block (`letAssigns`), and some member of `extra` gives `OtherHeaders` when `kinded` is not
-empty (`others`), when, if `tails` is `false`, the bodies of `ClosureOwnedBodyReady` at the Nat
-call map `contracts` have such a simulation at the fact of
+empty (`others`), when, if `tails` is `false`, the bodies of `ClosureOwnedBodyReady` at the Nat call
+map `contracts` have such a simulation at the fact of
 `ClosureOwnedBodyReady.closureCountedRecursiveWith` and the further entry premises `extra` (`leaf`)
 and every `return` of a local with the representation of `returnType` has one at every fact
 (`returns`). No premise reads the calls of `R`: only `leaf` does. By induction on the certificate:
-`leaf` at the weaker fact (with
-`OwnedLocalsReady.closures_true`); `returns` at a `return`; for a `cases`
-`ClosureCountedRecursiveWith.objectTag` over the arms, whose callee `lean_obj_tag` returns the tag
-of a constructor value (`ObjectTagCalleeRuns.of_shape`); for a decrement of a shared local
+`leaf` at the weaker fact (with `OwnedLocalsReady.closures_true`); `returns` at a `return`; for a
+`cases` `ClosureCountedRecursiveWith.objectTag` over the arms, whose callee `lean_obj_tag` returns
+the tag of a constructor value (`ObjectTagCalleeRuns.of_shape`); for a decrement of a shared local
 `ClosureCountedRecursiveWith.decCall`, whose decrement is not final
 (`DecrementReady.of_sharedValues`) and keeps the fact (`SharedValues.decrement`,
 `CountsFit.decrement`, `ObjectTagDiscriminant.of_constructors`, `TaggedApart.decrementShared`), at
@@ -1282,13 +1196,13 @@ of a constructor value (`ObjectTagCalleeRuns.of_shape`); for a decrement of a sh
 `ClosureCountedRecursiveWith.closureApplicationLet`, whose application keeps the owned locals ready
 (`OwnedLocalsReady.applyClosure`) and the tagged locals apart (`TaggedApart.applyClosure`), so each
 of them still holds a constructor value, with the code after it at `closures := true` and the counts
-in their range by the C relation (`CountsFit.of_countsReady`); for a closure application in front of a `cases` on its result the same,
-with the fact that the result is a constructor value (`ApplicationsReturnConstructors`), then
-`ClosureCountedRecursiveWith.objectTag` over the arms; for an increment
-`ClosureCountedRecursiveWith.incZero`, whose increment keeps the fact at the new owned copies
-(`OwnedLocalsReady.increment`, `CountsFit.incrementZero`,
-`ObjectTagDiscriminant.increment`, `SharedValues.increment`, `TaggedApart.increment`); for a
-decrement of an owned local `ClosureCountedRecursiveWith.decCall` at the owned locals ready
+in their range by the C relation (`CountsFit.of_countsReady`); for a closure application in front of
+a `cases` on its result the same, with the fact that the result is a constructor value
+(`ApplicationsReturnConstructors`), then `ClosureCountedRecursiveWith.objectTag` over the arms; for
+an increment `ClosureCountedRecursiveWith.incZero`, whose increment keeps the fact at the new owned
+copies (`OwnedLocalsReady.increment`, `CountsFit.incrementZero`, `ObjectTagDiscriminant.increment`,
+`SharedValues.increment`, `TaggedApart.increment`); for a decrement of an owned local
+`ClosureCountedRecursiveWith.decCall` at the owned locals ready
 (`DecrementReady.of_ownedLocalsReady`), which leaves the other owned locals ready
 (`OwnedLocalsReady.release`), keeps the constructor values of `tagged`
 (`ObjectTagDiscriminant.decrementOwned`) and keeps them apart from the owned locals
@@ -1304,34 +1218,32 @@ the fact as the decrement of an owned local does (`OwnedLocalsReady.release`, `C
 `ClosureCountedRecursiveWith.objectTagOthers` over the arms, whose discriminant is one of any kind
 (`ObjectHeaderDiscriminant.of_kinded`); for a `cases` on a live local of `spines`
 `ClosureCountedRecursiveWith.objectTag` over the arms, whose discriminant is a constructor value
-(`LiveSpines.objectTag`). Every step keeps `KindedBounded`: it keeps the values of the
-locals (`KindedBounded.of_reads`) or writes a local outside `kinded` (`KindedBounded.write`). For
-`let y := unbox x` `LocatedEntryRelation.countedUnboxLetRecursiveWith`, whose write of a scalar
-keeps the fact (`ClosureCasesReadyOn.write_fact`); for a scalar literal
+(`LiveSpines.objectTag`). Every step keeps `KindedBounded`: it keeps the values of the locals
+(`KindedBounded.of_reads`) or writes a local outside `kinded` (`KindedBounded.write`). For `let y :=
+unbox x` `LocatedEntryRelation.countedUnboxLetRecursiveWith`, whose write of a scalar keeps the fact
+(`ClosureCasesReadyOn.write_paths`); for a scalar literal
 `LocatedEntryRelation.scalarLiteralLetSimulation`, whose assignment of the destination local keeps
 the counts (`CountsReady.assignLocation`), the closure blocks
 (`EmbeddedClosureHeapRelation.transportAssign`) and the members of `extra` (`letAssigns`), and whose
-write keeps the fact (`ClosureCasesReadyOn.write_fact`); for a `cases` on a `uint8` local
-`LocatedEntryRelation.scalarIfSimulation` or `LocatedEntryRelation.scalarSwitchSimulation` over
-the arms on the same state; for a self tail call
-`JoinedCallee.selfTailLetWith` at the restart of the call at `_start` at the entry premises of
-the conclusion (`restarts`, `SelfTailRestartWith`), which only `tails = true` asks for; for a
-contract call `let`, which only a function of `contracts` asks for,
-`LocatedEntryRelation.countedCallLetRecursiveWith_of_lowering`, whose calls of `R` outside `P` are
-calls of the contract primitives (`contractCalls`, first part) that keep the state and return no
+write keeps the fact (`ClosureCasesReadyOn.write_paths`); for a `cases` on a `uint8` local
+`LocatedEntryRelation.scalarIfSimulation` or `LocatedEntryRelation.scalarSwitchSimulation` over the
+arms on the same state; for a self tail call `JoinedCallee.selfTailLetWith` at the restart of the
+call at `_start` at the entry premises of the conclusion (`restarts`, `SelfTailRestartWith`), which
+only `tails = true` asks for; for a contract call `let`, which only a function of `contracts` asks
+for, `LocatedEntryRelation.countedCallLetRecursiveWith_of_lowering`, whose calls of `R` outside `P`
+are calls of the contract primitives (`contractCalls`, first part) that keep the state and return no
 heap reference (`ContractLet.pure`), so the write keeps the fact
-(`ClosureCasesReadyOn.write_fact`), and whose typed calls of the contract primitives run their C
-functions from the worlds of `CountsReady 0` and the closure blocks with `extra`
-(`contractCalls`, second part), which the final relation of the caller's frame and the store of
-the result keep (`EmbeddedClosureHeapRelation.transportAssign`, `letAssigns`). Every step
-keeps `LiveSpines spines` (`LiveSpines.of_reads`, `LiveSpines.of_constructors`, `LiveSpines.write`,
-`LiveSpines.projection`, `LiveSpines.increment`, `LiveSpines.release`,
-`LiveSpines.applyClosure_erased`). For a call `let` of a function of `contracts` whose result is
-held across the code after it, `ClosureBigCasesReadyOn.natLetRecursiveWith` at the weaker fact of
-the owned locals at `closures := true`, the counts and `tagged`, whose calls of `R` are calls of the
-primitives (`contractCalls`, first part) and so closed calls, and whose bodies after the closure
-applications are `leaf`. For fewer tagged locals, the simulation of the code at them, from the
-same fact restricted to them.
+(`ClosureCasesReadyOn.write_paths`), and whose typed calls of the contract primitives run their C
+functions from the worlds of `CountsReady 0` and the closure blocks with `extra` (`contractCalls`,
+second part), which the final relation of the caller's frame and the store of the result keep
+(`EmbeddedClosureHeapRelation.transportAssign`, `letAssigns`). Every step keeps `LiveSpines spines`
+(`LiveSpines.of_constructors`, `LiveSpines.write`, `LiveSpines.projection`, `LiveSpines.increment`,
+`LiveSpines.release`). For a call `let` of a function of `contracts` whose result is held across the
+code after it, `ClosureBigCasesReadyOn.natLetRecursiveWith` at the weaker fact of the owned locals
+at `closures := true`, the counts and `tagged`, whose calls of `R` are calls of the primitives
+(`contractCalls`, first part) and so closed calls, and whose bodies after the closure applications
+are `leaf`. For fewer tagged locals, the simulation of the code at them, from the same fact
+restricted to them.
 -/
 theorem
     _root_.CertiLean.CompCert.V318.Concrete.Runtime.ClosureCasesReadyOn.closureCountedRecursiveExits
@@ -1781,141 +1693,6 @@ theorem
     reservedValid rootAvoids rootBelow localsUnreserved located counts
     ⟨holds.1, holds.2.1, holds.2.2.1, holds.2.2.2, KindedBounded.nil,
       fun _ _ member => nomatch member⟩
-
-/--
-**The simulation of object `cases` and closure applications in front of closure applications.** It
-is `ClosureCasesReadyWith.closureCountedRecursiveWith` at `extra := []`, with `applications` as
-both application contracts: under the premises of `ClosureOwnedBodyReady.closureCountedRecursive`,
-at the entry locals `targetLocals` of `callee.lowered.function` (`allocated`, so no local shadows
-`lean_obj_tag`), every body certified by
-`ClosureCasesReadyWith … paps applies owned borrowed tagged shared` whose returns have the
-representation of `returnType` has a `ClosureCountedRecursive` simulation over the primitives with
-calls `R`, at `code`, headroom 0 and the fact that `owned` and `borrowed` are `OwnedLocalsReady` at
-`closures`, the counts are in their range, each local of `tagged` holds a constructor value, the
-values of `shared` are `SharedValues` and, when `applies` is `true`, the owned locals do not reach
-the objects of `tagged` (`TaggedApart`), at every `closures` that is `false` when `shared` is not
-empty (`sharedClosures`).
--/
-theorem
-    _root_.CertiLean.CompCert.V318.Concrete.Runtime.ClosureCasesReadyWith.closureCountedRecursive
-    {callee : GeneratedCallee program runtime}
-    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
-    {paps : List Name}
-    (codePointers :
-      ∀ {f : Name}, f ∈ paps → ∀ {info : Direct.FunctionInfo}
-        (source :
-          PartialApplicationSourceFunction callee.directContext LP64ClightContext.context f info)
-        block, (clightModel program runtime).findSymbol source.identifier = some block →
-          code f = .pointer block Offset.zero)
-    {owned borrowed : List FVarId}
-
-    {tagged shared : List FVarId}
-    {applies closures : Bool}
-    {body : Code .impure}
-    (ready :
-      ClosureCasesReadyWith certified program runtime projectionIds P primitives functions callee
-        paps applies owned borrowed tagged shared body)
-    {returnType : Expr}
-    (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType body)
-    (sharedClosures : closures = true → shared = [])
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    (allocated :
-      ClightSemantics.FunctionEntry1LocalAllocation (clightModel program runtime)
-        callee.lowered.function targetLocals)
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {result : Runtime.Value}
-    {bodyState : Runtime.State} :
-    ClosureCountedRecursive program runtime { primitives with call := R } projectionIds
-      callee.directContext callee.lowered functionContinuation executionContinuation targetLocals
-      rootAllocation reserved rootMemory sourceJoins (.returned result bodyState)
-      (FramedResultRelation reserved rootMemory returnType
-        (CountedResultRelation program runtime { primitives with call := R } projectionIds
-          executionContinuation.callContinuation targetLocals rootAllocation 0))
-      code 0
-      (fun source =>
-        (CertiLean.Runtime.OwnedLocalsReady owned borrowed source closures ∧
-            CountsFit 0 source) ∧
-          (∀ x ∈ tagged, ∀ value, source.read x = some value →
-            ObjectTagDiscriminant source value) ∧
-          CertiLean.Runtime.SharedValues (shared.filterMap source.read) source ∧
-          (applies = true → TaggedApart owned tagged source))
-      body :=
-  ready.closureCountedRecursiveWith checkedProgramInput closed refined entries applications
-    resultsObjects baseContext_eq codePointers returnsReady sharedClosures allocated (extra := [])
-    (applicationsWith := applications) (preserves := fun _ member => nomatch member)
-    (decrements := fun _ member => nomatch member) (releases := fun _ member => nomatch member)
-    (erases := fun _ member => nomatch member) (frees := fun _ member => nomatch member)
-    (increments := fun _ member => nomatch member) (letAssigns := fun _ member => nomatch member)
-
-/--
-**The simulation of object `cases` in front of closure applications.** It is
-`ClosureCasesReadyWith.closureCountedRecursive` at `applies := false`, whose last conjunct of the
-fact every state meets: under the premises of `ClosureOwnedBodyReady.closureCountedRecursive`, at
-the entry locals `targetLocals` of `callee.lowered.function` (`allocated`), every body certified by
-`ClosureCasesReady … paps owned borrowed tagged shared` whose returns have the representation
-of `returnType` has a `ClosureCountedRecursive` simulation over the primitives with calls `R`, at
-`code`, headroom 0 and the fact that `owned` and `borrowed` are `OwnedLocalsReady` at `closures`,
-the counts are in their range, each local of `tagged` holds a constructor value and the values
-of `shared` are `SharedValues`, at every `closures` that is `false` when `shared` is not empty
-(`sharedClosures`).
--/
-theorem closureCountedRecursive
-    {callee : GeneratedCallee program runtime}
-    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
-    {paps : List Name}
-    (codePointers :
-      ∀ {f : Name}, f ∈ paps → ∀ {info : Direct.FunctionInfo}
-        (source :
-          PartialApplicationSourceFunction callee.directContext LP64ClightContext.context f info)
-        block, (clightModel program runtime).findSymbol source.identifier = some block →
-          code f = .pointer block Offset.zero)
-    {owned borrowed : List FVarId}
-
-    {tagged shared : List FVarId}
-    {closures : Bool}
-    {body : Code .impure}
-    (ready :
-      ClosureCasesReady certified program runtime projectionIds P primitives functions callee
-        paps owned borrowed tagged shared body)
-    {returnType : Expr}
-    (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType body)
-    (sharedClosures : closures = true → shared = [])
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    (allocated :
-      ClightSemantics.FunctionEntry1LocalAllocation (clightModel program runtime)
-        callee.lowered.function targetLocals)
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {result : Runtime.Value}
-    {bodyState : Runtime.State} :
-    ClosureCountedRecursive program runtime { primitives with call := R } projectionIds
-      callee.directContext callee.lowered functionContinuation executionContinuation targetLocals
-      rootAllocation reserved rootMemory sourceJoins (.returned result bodyState)
-      (FramedResultRelation reserved rootMemory returnType
-        (CountedResultRelation program runtime { primitives with call := R } projectionIds
-          executionContinuation.callContinuation targetLocals rootAllocation 0))
-      code 0
-      (fun source =>
-        (CertiLean.Runtime.OwnedLocalsReady owned borrowed source closures ∧
-            CountsFit 0 source) ∧
-          (∀ x ∈ tagged, ∀ value, source.read x = some value →
-            ObjectTagDiscriminant source value) ∧
-          CertiLean.Runtime.SharedValues (shared.filterMap source.read) source)
-      body :=
-  LocatedEntryRelation.ClosureCountedRecursive.strengthen
-    (ClosureCasesReadyWith.closureCountedRecursive checkedProgramInput closed refined entries
-      applications resultsObjects baseContext_eq codePointers ready returnsReady sharedClosures
-      allocated)
-    fun _ holds => ⟨holds.1, holds.2.1, holds.2.2, nofun⟩
 
 end
 

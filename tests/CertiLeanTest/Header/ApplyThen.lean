@@ -424,7 +424,7 @@ theorem applyThenPair_steps :
         (ClosureApplicationRuntimeLayer.Call applyThenPair.certified.input.program
           (dispatcher applyThenPair.certified.input.program))).stateRelation_of_initialization
       (function := ``natId) (arity := 1) (fixedArgs := []) (targets := [])
-      (GeneratedFunctionStateRelation.ofEmptyHeap (ids := dispatcherIds)
+      (GeneratedFunctionStateRelation.ofEmptyHeap (ids := dispatcherIds) (digits := .witness)
         (composites := applyThenPair.certified.input.program.composites)
         (locals := ClightSemantics.emptyLocalEnvironment
           (clightModel applyThenPair.certified.input.program

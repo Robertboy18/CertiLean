@@ -16,7 +16,7 @@ again for every static it reaches.
 
 `shapeTable items` decodes every item of `items` once (`StaticShape`, one level of
 `groundValue?`) and replaces each address of an object field by the position of its static
-(`staticPosition?`, which the kernel finds in one leaf of `staticPositions items`).
+(`staticPosition?`, which the kernel finds in one leaf of `staticIndex items`).
 `shapeValue? (shapeTable items) fuel position` follows positions only.
 `groundValue?_eq_shapeValue?` proves, for all items, fuel and names, that it is the value
 `groundValue?` reads: a literal of `shapeTable items`, proved once, serves every read of the same
@@ -87,74 +87,173 @@ theorem findGlobalDefinition?_eq_bind (items : List Surface.ExternalItem) (name 
           rw [ih]
           cases staticPosition? rest name <;> simp [globalDefinitionAt?]
 
-/-- The UTF-8 bytes of `name`, the last byte first: the key by which `staticPosition?` compares
-names. -/
-def nameKey (name : String) : List UInt8 :=
-  name.toByteArray.data.toList.reverse
+/-- The global definition at the position that `staticPosition?` finds for a name has that name. -/
+theorem globalDefinitionAt?_of_staticPosition? :
+    ∀ {items : List Surface.ExternalItem} {name : String} {position : Nat},
+      staticPosition? items name = some position →
+        ∃ definition, globalDefinitionAt? items position = some definition ∧
+          definition.name = name := by
+  intro items
+  induction items with
+  | nil => intro name position found; cases found
+  | cons item rest ih =>
+    intro name position found
+    cases item with
+    | globalDefinition definition =>
+      simp only [staticPosition?] at found
+      split at found
+      · rename_i bytes_eq
+        cases found
+        exact ⟨definition, rfl, String.toByteArray_inj.mp
+          (ByteArray.ext (Array.toList_inj.mp (List.reverse_inj.mp bytes_eq)))⟩
+      · obtain ⟨before, foundRest, rfl⟩ := Option.map_eq_some_iff.mp found
+        exact ih foundRest
+    | _ =>
+      obtain ⟨before, foundRest, rfl⟩ := Option.map_eq_some_iff.mp found
+      exact ih foundRest
 
-/-- All the bytes of a key folded into one number. Every byte counts: the statics of a module
-share the ends of their names (`_value`), so the last bytes alone would put them in one leaf. -/
-def nameKeyIndex (key : List UInt8) : Nat :=
-  key.foldl (fun n b => 31 * n + b.toNat) 0
-
-/-- The keys of the names of the global definitions of `items` with their positions, counted
-from `start`, in the order of `items`. -/
-def staticKeys (start : Nat) : List Surface.ExternalItem → List (List UInt8 × Nat)
+/-- The global definitions of `items` by the numbers of their names, each with its position, counted from `start`, in
+the order of `items`. -/
+noncomputable def staticEntries (start : Nat) :
+    List Surface.ExternalItem → List (Nat × Nat × Surface.GlobalDefinition)
   | [] => []
   | .globalDefinition definition :: rest =>
-      (nameKey definition.name, start) :: staticKeys (start + 1) rest
-  | _ :: rest => staticKeys (start + 1) rest
+      (Utf8.nameNumber definition.name, start, definition) :: staticEntries (start + 1) rest
+  | _ :: rest => staticEntries (start + 1) rest
 
-/-- The first key of `staticKeys start items` that is the key of `name` gives the position
-`staticPosition?` finds, counted from `start`. -/
-theorem lookup_staticKeys (start : Nat) (items : List Surface.ExternalItem) (name : String) :
-    (staticKeys start items).lookup (nameKey name) =
-      (staticPosition? items name).map (start + ·) := by
+/-- The first entry of `staticEntries start items` for the number of `name` has the position that `staticPosition?`
+finds, counted from `start`, and the definition there. -/
+theorem lookup_staticEntries (start : Nat) (items : List Surface.ExternalItem) (name : String) :
+    (staticEntries start items).lookup (Utf8.nameNumber name) =
+      (staticPosition? items name).bind fun position =>
+        (globalDefinitionAt? items position).map (start + position, ·) := by
   induction items generalizing start with
   | nil => rfl
   | cons item rest ih =>
+      have later : (staticEntries (start + 1) rest).lookup (Utf8.nameNumber name) =
+          ((staticPosition? rest name).map (· + 1)).bind fun position =>
+            (globalDefinitionAt? (item :: rest) position).map (start + position, ·) := by
+        rw [ih, Option.bind_map]
+        refine congrArg _ (funext fun position => ?_)
+        rw [Function.comp_apply, show start + (position + 1) = start + 1 + position by omega]
+        rfl
       cases item with
       | globalDefinition definition =>
-          by_cases same : definition.name.toByteArray.data.toList.reverse =
-              name.toByteArray.data.toList.reverse
-          · have equal : (nameKey name == nameKey definition.name) = true :=
-              beq_iff_eq.mpr (by unfold nameKey; exact same.symm)
-            simp only [staticKeys, List.lookup, equal, staticPosition?, ite_eq_left same]
+          by_cases same : definition.name = name
+          · subst same
+            simp only [staticEntries, List.lookup, beq_self_eq_true, staticPosition?, ↓reduceIte]
             rfl
-          · have differ : (nameKey name == nameKey definition.name) = false :=
-              beq_eq_false_iff_ne.mpr fun equal => same (by unfold nameKey at equal; exact equal.symm)
-            simp only [staticKeys, List.lookup, differ, staticPosition?, ite_eq_right same, ih,
-              Option.map_map]
-            cases staticPosition? rest name with
-            | none => rfl
-            | some position => exact congrArg some (by simp only [Function.comp_apply]; omega)
+          · have bytesDiffer : ¬ definition.name.toByteArray.data.toList.reverse =
+                name.toByteArray.data.toList.reverse := fun equal =>
+              same (String.toByteArray_inj.mp
+                (ByteArray.ext (Array.toList_inj.mp (List.reverse_inj.mp equal))))
+            have differ : (Utf8.nameNumber name == Utf8.nameNumber definition.name) = false :=
+              beq_eq_false_iff_ne.mpr fun equal => same (Utf8.nameNumber_inj.mp equal).symm
+            simp only [staticEntries, List.lookup, differ, staticPosition?, ite_eq_right bytesDiffer]
+            exact later
       | _ =>
-          simp only [staticKeys, staticPosition?, ih, Option.map_map]
-          cases staticPosition? rest name with
-          | none => rfl
-          | some position => exact congrArg some (by simp only [Function.comp_apply]; omega)
+          simp only [staticEntries, staticPosition?]
+          exact later
 
-/-- The positions of the global definitions of `items` by the keys of their names, in a `KeyTrie`
-by `nameKeyIndex`, of the depth `KeyTrie.depthFor` of the number of items, so that a leaf holds a
-few definitions at every size. -/
-def staticPositions (items : List Surface.ExternalItem) : KeyTrie (List UInt8) Nat :=
-  .ofList nameKeyIndex (KeyTrie.depthFor items.length) (staticKeys 0 items)
+/-- The global definitions of `items` with their positions in one index by the numbers of their names. The depth is
+`KeyTrie.depthFor` of the number of items, so that a leaf holds a few definitions at every size. The remainder modulo a
+prime depends on all bytes of a name: the statics of a module share the beginnings and the ends of their names. -/
+noncomputable def staticIndex (items : List Surface.ExternalItem) :
+    KeyTrie Nat (Nat × Surface.GlobalDefinition) :=
+  .ofList (· % 65521) (KeyTrie.depthFor items.length) (staticEntries 0 items)
 
-/-- The lookup of the key of `name` in its leaf of `staticPositions items` is
-`staticPosition? items name` (`KeyTrie.lookup_bucket_ofList`). -/
-theorem lookup_staticPositions (items : List Surface.ExternalItem) (name : String) :
-    ((staticPositions items).bucket (nameKeyIndex (nameKey name))).lookup (nameKey name) =
-      staticPosition? items name := by
-  rw [staticPositions, KeyTrie.lookup_bucket_ofList, lookup_staticKeys]
-  cases staticPosition? items name <;> simp
+/-- The first global definition named `name` with its position among `items`, found in one leaf of
+`staticIndex items`. -/
+noncomputable def staticOf? (items : List Surface.ExternalItem) (name : String) :
+    Option (Nat × Surface.GlobalDefinition) :=
+  ((staticIndex items).bucket (Utf8.nameNumber name % 65521)).lookup (Utf8.nameNumber name)
 
-/-- The position of the global definition named `name`, found in its leaf of
-`staticPositions items`: `staticPosition? items name` (`lookup_staticPositions`). -/
-def staticPositionOf? (items : List Surface.ExternalItem) (name : String) : Option Nat :=
-  ((staticPositions items).bucket (nameKeyIndex (nameKey name))).lookup (nameKey name)
+/-- `staticOf?` is the position that `staticPosition?` finds, with the definition there. -/
+theorem staticOf?_eq (items : List Surface.ExternalItem) (name : String) :
+    staticOf? items name = (staticPosition? items name).bind fun position =>
+      (globalDefinitionAt? items position).map (position, ·) := by
+  have found := lookup_staticEntries 0 items name
+  simp only [Nat.zero_add] at found
+  exact (KeyTrie.lookup_bucket_ofList (· % 65521) _ _ (Utf8.nameNumber name)).trans found
+
+/-- The position of the global definition named `name`, found in one leaf of `staticIndex items`:
+`staticPosition? items name` (`staticPositionOf?_eq`). -/
+noncomputable def staticPositionOf? (items : List Surface.ExternalItem) (name : String) : Option Nat :=
+  (staticOf? items name).map (·.1)
+
+/-- The index gives the position that a scan of the items gives. -/
+theorem staticPositionOf?_eq (items : List Surface.ExternalItem) (name : String) :
+    staticPositionOf? items name = staticPosition? items name := by
+  rw [staticPositionOf?, staticOf?_eq]
+  cases found : staticPosition? items name with
+  | none => rfl
+  | some position =>
+      obtain ⟨definition, there, -⟩ := globalDefinitionAt?_of_staticPosition? found
+      rw [Option.bind_some, there]
+      rfl
+
+/-- The global definition named `name`, found in one leaf of `staticIndex items`: `findGlobalDefinition? items name`
+(`staticDefinitionOf?_eq`). No lookup by its position is needed. -/
+noncomputable def staticDefinitionOf? (items : List Surface.ExternalItem) (name : String) :
+    Option Surface.GlobalDefinition :=
+  (staticOf? items name).map (·.2)
+
+/-- The index gives the definition that a scan of the items gives. -/
+theorem staticDefinitionOf?_eq (items : List Surface.ExternalItem) (name : String) :
+    staticDefinitionOf? items name = findGlobalDefinition? items name := by
+  rw [staticDefinitionOf?, staticOf?_eq, findGlobalDefinition?_eq_bind]
+  cases staticPosition? items name with
+  | none => rfl
+  | some position => cases there : globalDefinitionAt? items position <;> simp [there]
+
+/-- The first global with this name. Compiled code can compare Lean strings
+in place while scanning the item list. Non-globals still occupy positions. -/
+def staticPositionByName? (items : List Surface.ExternalItem) (name : String) : Option Nat :=
+  items.findIdx? fun
+    | .globalDefinition definition => definition.name == name
+    | _ => false
+
+/-- Comparing strings preserves the reversed UTF-8 key and the position
+of the first match, including when a name occurs more than once. -/
+@[csimp] theorem staticPosition?_eq_byName :
+    staticPosition? = staticPositionByName? := by
+  funext items name
+  unfold staticPositionByName?
+  induction items with
+  | nil => rfl
+  | cons item items ih =>
+    rw [List.findIdx?_cons]
+    cases item with
+    | globalDefinition definition =>
+      have same : definition.name.toByteArray.data.toList.reverse =
+          name.toByteArray.data.toList.reverse ↔ definition.name = name :=
+        ⟨fun eq => String.toByteArray_inj.mp
+          (ByteArray.ext (Array.toList_inj.mp (List.reverse_inj.mp eq))), by rintro rfl; rfl⟩
+      simp only [staticPosition?, same, beq_iff_eq, ih]
+    | _ => simp only [staticPosition?, ih]; rfl
+
+/-- Sharing the trie benefits kernel reduction. A compiled call would
+rebuild it at each lookup, so use the identical string scan there too. -/
+@[csimp] theorem staticPositionOf?_eq_byName :
+    staticPositionOf? = staticPositionByName? := by
+  funext items name
+  rw [staticPositionOf?_eq, staticPosition?_eq_byName]
+
+/-- The definition at the position that `staticPositionByName?` finds. Compiled code runs it for
+`staticDefinitionOf?`. -/
+def staticDefinitionByName? (items : List Surface.ExternalItem) (name : String) :
+    Option Surface.GlobalDefinition :=
+  (staticPositionByName? items name).bind (globalDefinitionAt? items)
+
+/-- Compiled code finds the same definition by a scan. -/
+@[csimp] theorem staticDefinitionOf?_eq_byName :
+    staticDefinitionOf? = staticDefinitionByName? := by
+  funext items name
+  rw [staticDefinitionOf?_eq, findGlobalDefinition?_eq_bind, staticPosition?_eq_byName]
+  rfl
 
 /-- An object field word of `items` as a `ShapeWord`: odd numbers are boxed scalars, addresses the
-position of their static, looked up in one leaf of `staticPositions items`, so that decoding all
+position of their static, looked up in one leaf of `staticIndex items`, so that decoding all
 the statics of `items` is not quadratic in their number. The compiled code runs
 `ShapeWord.ofWordByScan` in place of it. -/
 def ShapeWord.ofWord (items : List Surface.ExternalItem) : GroundWord → ShapeWord
@@ -166,7 +265,7 @@ def ShapeWord.ofWord (items : List Surface.ExternalItem) : GroundWord → ShapeW
 
 /-- `ShapeWord.ofWord` with the position found by `staticPosition?`, which the compiled code runs
 in place of it (`ShapeWord.ofWord_eq_ofWordByScan`, `@[csimp]`): compiled code would build
-`staticPositions items` again for every word. -/
+`staticIndex items` again for every word. -/
 def ShapeWord.ofWordByScan (items : List Surface.ExternalItem) : GroundWord → ShapeWord
   | .number word => if word % 2 = 1 then .boxed (word / 2) else .invalid
   | .address name =>
@@ -174,12 +273,11 @@ def ShapeWord.ofWordByScan (items : List Surface.ExternalItem) : GroundWord → 
       | some position => .static position
       | none => .invalid
 
-/-- `ShapeWord.ofWord` is `ShapeWord.ofWordByScan` (`lookup_staticPositions`). -/
+/-- `ShapeWord.ofWord` is `ShapeWord.ofWordByScan` (`staticPositionOf?_eq`). -/
 @[csimp] theorem ShapeWord.ofWord_eq_ofWordByScan :
     @ShapeWord.ofWord = @ShapeWord.ofWordByScan := by
   funext items word
-  cases word <;> simp only [ShapeWord.ofWord, ShapeWord.ofWordByScan, staticPositionOf?,
-    lookup_staticPositions]
+  cases word <;> simp only [ShapeWord.ofWord, ShapeWord.ofWordByScan, staticPositionOf?_eq]
 
 /-- The value of a `ShapeWord`, with `valueOf` for the statics. -/
 def ShapeWord.value? (valueOf : Nat → Option GroundValue) : ShapeWord → Option GroundValue
@@ -303,8 +401,7 @@ theorem groundValue?_eq_shapeValue? (items : List Surface.ExternalItem) (fuel : 
             simp only [GroundValue.ofField?, ShapeWord.ofWord]
             split <;> rfl
         | address target =>
-            simp only [GroundValue.ofField?, ShapeWord.ofWord, staticPositionOf?,
-              lookup_staticPositions, ih]
+            simp only [GroundValue.ofField?, ShapeWord.ofWord, staticPositionOf?_eq, ih]
             cases staticPosition? items target <;> rfl
       rw [groundValue?, findGlobalDefinition?_eq_bind]
       cases position_eq : staticPosition? items name with
@@ -392,11 +489,10 @@ theorem groundValue?_eq_shapeValue? (items : List Surface.ExternalItem) (fuel : 
               | _ => rfl
 
 /-- The position among `items` of the static that the pointer global `name` points to, as
-`pointerGroundValue?` reads it: both definitions found in their leaves of `staticPositions items`
-(`staticPositionOf?`), so that the positions of all the targets of a batch are not quadratic in
-their number. -/
+`pointerGroundValue?` reads it: both definitions found in their leaves of `staticIndex items`, so that
+the positions of all the targets of a batch are not quadratic in their number. -/
 def pointerPosition? (items : List Surface.ExternalItem) (name : String) : Option Nat :=
-  match (staticPositionOf? items name).bind (globalDefinitionAt? items) with
+  match staticDefinitionOf? items name with
   | none => none
   | some definition =>
       match definition.type, definition.initializer with
@@ -413,7 +509,7 @@ theorem pointerGroundValue?_eq_shapeValue? (items : List Surface.ExternalItem) (
     pointerGroundValue? items fuel name =
       (pointerPosition? items name).bind (shapeValue? (shapeTable items) fuel) := by
   unfold pointerGroundValue? pointerPosition?
-  rw [staticPositionOf?, lookup_staticPositions, ← findGlobalDefinition?_eq_bind]
+  rw [staticDefinitionOf?_eq]
   cases findGlobalDefinition? items name with
   | none => rfl
   | some definition =>
@@ -429,7 +525,7 @@ theorem pointerGroundValue?_eq_shapeValue? (items : List Surface.ExternalItem) (
       generalize constantWord objectSizeOf value = word
       rcases word with _ | (_ | target) <;> try rfl
       have read := groundValue?_eq_shapeValue? items fuel target
-      rw [← lookup_staticPositions, ← staticPositionOf?] at read
+      rw [← staticPositionOf?_eq] at read
       exact read
 
 end CertiLean.EmitC.ToClight

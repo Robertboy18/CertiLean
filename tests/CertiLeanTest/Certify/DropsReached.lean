@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLeanTest.Certify.ContractModule
+import CertiLeanTest.Certify.ContractModule.SelfCalls
 import CertiLeanTest.Certify.CountedCaller
 import CertiLeanTest.Certify.DropsScalar
 
@@ -18,7 +18,7 @@ objects (`EndToEnd.ClosureEntryReached`), where the memory invariant is derived 
 restriction of the construction histories, with the premise `countedBigArguments` of the claim on
 its arguments, or with no premise on them when the body drops and passes to a call of the module no
 parameter (`bigArgumentsTyped` at no source type, `EndToEnd.CountedReachedRuns.of_repsNil`). The example states
-it for `sumTo` of `CertiLeanTest.Certify.ContractModule`
+it for `sumTo` of `CertiLeanTest.Certify.ContractModule.SelfCalls`
 (`EndToEnd.Closing.Input.CountedDropsNatArithModuleCallRefines`), whose body drops and passes no
 parameter, so with no premise on its arguments. When the body drops or passes parameters of source
 type `Nat` or `Int` only, the premise is `Runtime.SourceReps` at the source types of the parameters

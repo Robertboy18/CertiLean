@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Tactic.Certify.ArrayPersistent.PushFrame
 import CertiLean.Contract.Certify.ArrayCall
+import CertiLean.Contract.Exact.Array
 
 /-!
 # The persistent push primitive
@@ -91,7 +92,7 @@ theorem Step.call (includes : ContractLayer.IncludesOf [arrayPushCopyEntry] runt
     obtain ⟨_, rfl⟩ := EmbeddedValueRelation.heap_iff.mp pointer
     obtain ⟨n, next, run, ext, frame, _, post, value⟩ :=
       (before.image relation).push relation before.counts valid all object word fits
-    have external := includes.call (.entry (List.mem_singleton_self _) rfl rfl run)
+    have external := includes.exact (List.mem_singleton_self _) run
     exact ⟨_, n, next, _, .cons (.externalFunction external) (.single .returnState), ext,
       frame.preservesReservedBlocks valid, post.relation,
       ⟨post.counts, post.kinds, before.kept.push relation ext frame⟩, value,

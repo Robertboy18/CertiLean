@@ -146,6 +146,6 @@ certilean appTail
 example := (appTail.certified.refines :
   EndToEnd.HeaderRouteClosuresModuleCallRefines
     { drops := true, closures := true, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ _ _ _ _ _ _ _)
+    _ _ _ _ _ _ _ _ _ _ _ _ (asked := []))
 
 end CertiLean.Tactic.SplitterCasesTests

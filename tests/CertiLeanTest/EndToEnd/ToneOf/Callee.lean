@@ -45,7 +45,7 @@ open CertiLean.EmitC.Simulation
 
 /-- `header` is the runtime header built for `clightContext`; its literal boundary
 (`Clight1.LiteralRuntimeHeader.certificate_of_build` at `header_eq`) is an example in
-`CertiLeanTest.EndToEnd.HeaderForms`. -/
+`CertiLeanTest.EndToEnd.HeaderClaims`. -/
 theorem header_eq : Clight1.RuntimeHeader.build clightContext [] = .ok header :=
   eq_okValue _ _
 

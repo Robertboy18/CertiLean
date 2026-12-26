@@ -26,7 +26,6 @@ in one recording always request the same conversions, even when their bodies
 call different arithmetic operations. The separate `Int.ofNat` slice depends
 on the bodies and is checked for each module. -/
 structure ProgramSelection where
-  wordNodes : List Calls.OfBitVecNode
   nodes : List Calls.ContractNode
   ofNatNodes : List Calls.OfNatNode
   ofIntNodes : List Calls.OfIntNode
@@ -51,8 +50,9 @@ structure Table where
   cellsE : Expr
   /-- The proof that `Nat.mod` is no selected kind. -/
   noModE : Expr
-  /-- The conversion with the header shared by the counted callers. -/
-  mixed? : Option Calls.OfBitVecNode
+  /-- The selection of the `ofBitVec` conversions that the function map has besides
+  (`Closing.withConversions`), and their program facts (`Calls.ofBitVecSelection`). -/
+  conversions? : Option (Expr × Expr)
   /-- The contract selection. -/
   selectionE : Expr
   /-- Its slices. -/
@@ -78,12 +78,14 @@ structure Table where
 
 /-- Build the module's tables. Initializers may reuse the reader's selection
 and slice proofs over the same program. The kernel checks every reference to
-the reader's program against this module's program. -/
-def tableWithSelection (request : Request) (plan : Plan) (shared : Option ProgramSelection) :
-    TermElabM (Table × ProgramSelection) := do
+the reader's program against this module's program. With `conversions`, the function map also has
+the `ofBitVec` conversions that the lowered file defines (`Closing.withConversions`), which only
+the claims over every function map of the counted route take. -/
+def tableWithSelection (request : Request) (plan : Plan) (shared : Option ProgramSelection)
+    (conversions : Bool := false) : TermElabM (Table × ProgramSelection) := do
   let { hooks, context, header, headers, linksE, .. } := request
   let { ns, inputE, programE, members, membersE, namesNodupE, callsNatToInt, natAbs, natArith,
-        natArithNodes, natSelectedE, intArith, intArithNodes, arithSelectedE, natCalls, absExternal, tails,
+        natArithNodes, natSelectedE, intArith, intArithNodes, arithSelectedE, absExternal, tails,
         statics, reads, once, tables, dropsTables, .. } := plan
   -- The members whose readiness is the one of the callee route (`Closing.Input.CalleeReady`), not
   -- of the line route (`Closing.Input.LineCalleeReady`): their entry facts and body facts.
@@ -125,16 +127,19 @@ def tableWithSelection (request : Request) (plan : Plan) (shared : Option Progra
   let natToInt? ← if callsNatToInt && (!header || plan.counted) then
       Calls.natToIntNode? context.evaluation inputE programE namesNodupE header
     else pure none
-  let (wordNodes, nodes, ofNatNodes, ofIntNodes, selectionE, slicedE, intSelectedE, intSlicedE) ←
+  let (nodes, ofNatNodes, ofIntNodes, selectionE, slicedE, intSelectedE, intSlicedE) ←
     match shared with
     | none =>
-      selectionWithWords true context.evaluation inputE programE namesNodupE header
-        (natArith || intArith) natToInt?
+      selection context.evaluation inputE programE namesNodupE header (natArith || intArith)
+        natToInt?
     | some s => do
       let (selected, sliced) ← Calls.natToIntSelection programE natToInt?
-      pure (s.wordNodes, s.nodes, s.ofNatNodes, s.ofIntNodes, s.selectionE, s.slicedE, selected, sliced)
-  -- The conversion and every counted caller share one checked header.
-  let mixed? := if natCalls && natArith && !intArith && !natAbs then wordNodes.head? else none
+      pure (s.nodes, s.ofNatNodes, s.ofIntNodes, s.selectionE, s.slicedE, selected, sliced)
+  let wordNodes ← if conversions then
+      Calls.ofBitVecNodes context.evaluation inputE ofNatNodes
+    else pure []
+  let conversions? ← if wordNodes.isEmpty then pure none else
+    some <$> Calls.ofBitVecSelection wordNodes inputE programE namesNodupE
   -- With the calls of `Int.natAbs` at `dropsTables` (`natAbsTables`):
   -- the lowered `lean_nat_abs` with its program facts (`Calls.natAbsNode?`, at the slices of the
   -- comparisons of the selection, the third argument of `Closing.ContractSelection.Slices.mk`),
@@ -212,6 +217,10 @@ def tableWithSelection (request : Request) (plan : Plan) (shared : Option Progra
         #[inputE, membersE, linksE, selectionE, intSelectedE, Calls.natToIntIdsE, natSelectedE]
     else mkAppN (mkConst ``Closing.Input.contractModuleFunctions)
       #[inputE, membersE, linksE, selectionE, intSelectedE, Calls.natToIntIdsE]
+  let functionsE := match conversions? with
+    | some (selectedE, _) =>
+        mkApp4 (mkConst ``Closing.withConversions) functionsE selectedE staticsE cellsE
+    | none => functionsE
   -- The call table over a program: one target per member, then the header targets, then the
   -- targets of the comparisons and of the `ofNat` and `ofInt` functions.
   -- With self calls in tail position (`tails`) no member target.
@@ -244,9 +253,9 @@ def tableWithSelection (request : Request) (plan : Plan) (shared : Option Progra
   let otherNames := targetNames.extract (if tails then 0 else members.size) targetNames.size
   let result : Table := {
     calleeMembers, entryReadyOf, calleeBodyOf, noPointers, staticsName, staticsE, cellsE, noModE,
-    mixed?, selectionE, slicedE, intSelectedE, intSlicedE, natAbsNode?, natAbsTables, functionsE,
-    otherTargets, targets, targetNames, otherNames }
-  return (result, ⟨wordNodes, nodes, ofNatNodes, ofIntNodes, selectionE, slicedE⟩)
+    conversions?, selectionE, slicedE, intSelectedE, intSlicedE, natAbsNode?, natAbsTables,
+    functionsE, otherTargets, targets, targetNames, otherNames }
+  return (result, ⟨nodes, ofNatNodes, ofIntNodes, selectionE, slicedE⟩)
 
 /-- The table of the module for `plan`. -/
 def table (request : Request) (plan : Plan) : TermElabM Table := do

@@ -49,40 +49,6 @@ open CertiLean.Tactic.Header.NatArithRun (withCounts_keeps withCounts_grows)
 variable {program : CheckedProgram} {runtime : Runtime.Interface} {ids : Identifiers}
 
 /--
-The premise `admits` of `clightCallRunAt` at the memory-reading invariant `MpzTied ghost entry`,
-for every ghost `ghost` of the route at `entry` (`MpzGhost.Route`): from a memory related to the
-source state where the tie holds, every memory that preserves its blocks has an admitted call of
-`lean_big_size_t_to_int` on the word of every `n` in `[2 ^ 31, 2 ^ 63)`. The blocks of the entry
-world are blocks of the world, which the relation makes valid, so the ghost is satisfiable there
-(`MpzGhost.Route.satisfiable`) and its fresh MPZ object of the word (`Contract.Allocates`) is the
-outcome of the contract.
--/
-theorem admits_route {ghost : MpzGhost} {entry : BlockAllocation} [route : ghost.Route entry]
-    {projectionIds : ProjectionHeaderClight.Identifiers} {state : CertiLean.Runtime.State}
-    {n : Nat} (large : 2 ^ 31 ≤ n) (small : n < Source.Model.bound)
-    {reserved : Block → Prop} {allocation : BlockAllocation} {memory laterMemory : Memory.State}
-    (relation : AllocationStateRelation projectionIds reserved allocation state memory)
-    (tied : MpzTied ghost entry allocation state memory)
-    (preserved : memory.PreservesExistingBlocks laterMemory) :
-    ∃ bigResult bigMemory,
-      BigSizeToInt ghost [.long (UInt64.ofNat n)] laterMemory bigResult bigMemory := by
-  have boundEq : Source.Model.bound = 2 ^ 63 := rfl
-  have word : (UInt64.ofNat n).toNat = n := by
-    rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
-  have valid : ∀ ⦃address : SourceAddress⦄, address < entry.sourceNext →
-      laterMemory.validBlock (entry.embedding address) := by
-    intro address below
-    rw [← tied.1.toBlock_eq below]
-    refine preserved.validBlock ?_
-    unfold Memory.State.validBlock
-    rw [relation.targetNext_eq]
-    exact allocation.embedding.maps_below (Nat.lt_of_lt_of_le below tied.1.sourceBound)
-  obtain ⟨result, finalMemory, resultEq, allocated, fresh, kept, count, writable⟩ :=
-    (route.satisfiable valid).allocates ((UInt64.ofNat n).toNat : Int)
-  exact ⟨result, finalMemory, _, rfl, by rw [word]; exact large, by rw [word]; omega, resultEq,
-    allocated, fresh, kept, count, writable⟩
-
-/--
 **A call of `Int.ofNat` refines its source step under the counts of the heap.** For identifiers
 `ids` under the slice of `program`, every ghost `ghost` of the route at `entry`
 (`MpzGhost.Route`), and a runtime that includes the adapted `lean_is_scalar` and the contracts of

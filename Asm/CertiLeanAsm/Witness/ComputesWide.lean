@@ -10,7 +10,7 @@ import CertiLeanExamples.Examples
 /-!
 # The assembly of a call of `second` or `mask` computes the low 32 bits of the Lean definition
 
-`computes_witness` (`CertiLean.Entry`) with `(row := usize)` or `(row := uint64)` adds, at a
+`computes_witness` (`CertiLeanAsm.Entry`) with `(row := usize)` or `(row := uint64)` adds, at a
 function of `CertiLean.EndToEnd.Examples` with a 64-bit result, every premise of
 `computes_usize` or `computes_uint64`, each checked by the kernel, and `computes`: at every
 external-call model, the only behaviour of the x86-64 assembly `tp` that CompCert4Lean compiles

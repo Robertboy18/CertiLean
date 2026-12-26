@@ -32,7 +32,7 @@ program and every state:
   keeps `Entry` for the others.
 * `LeafCovered tokens state`: `Entry` at the state itself for `tokens`, `ChildrenPresent` and
   `State.LeafCascade`. `CoveredFact frame owned state` gives it for the values of the owned locals
-  and the frame (`CoveredFact.leafCovered`).
+  and the frame, since `State.CascadeHeap` gives `State.LeafCascade`.
 * `Source.Model.Prim.leafCovered`: every step of `Prim` from a `LeafCovered` state, in which every
   single-threaded count of a heap argument has room for one more reference, gives a `LeafCovered`
   state with the result in front of the tokens, or it is `Int.ofNat` returning its one argument
@@ -51,14 +51,14 @@ program and every state:
   `Int.ofNat` returning its consumed argument.
 * `LeafCovered.decrement`: a `dec` with no known object count of the first owned local keeps
   `LeafCovered` for the others (the covered `dec` step at big-number leaves is in
-  `Heap/CoveredLeaf.lean`).
+  `Heap/Covered/Leaf.lean`).
 * `ReleaseReady.of_leafCascade` and `DecrementReadyAt.of_leafCascade`: in a heap of
   `State.LeafCascade` with present children, the worklist of an owned local of
   `OwnedLocalsCovered` is `ReleaseReady` with big numbers (`Payload.Leaf.cascades`), and at a
   world and memory that a headed ghost ties to the heap the local is `DecrementReadyAt` with big
   numbers: the instances at `Payload.Leaf` of `DecrementReadyAt.of_kindHeap`, the last reference
   of an owned local in a heap of any payload kind that the cascade frees at the flags `closures`,
-  `bigs` and `scalars` (strings and scalar arrays at `scalars = true`).
+  `bigs` and `scalars` (strings, scalar arrays, files and locks at `scalars = true`).
 
 Not proved here: the target side of the steps of `Prim`.
 -/
@@ -305,13 +305,6 @@ namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 open Lean
 
-/-- The covered fact gives `LeafCovered` for the values of the owned locals and the frame. -/
-theorem CoveredFact.leafCovered {frame : List CertiLean.Runtime.Value}
-    {owned : List Lean.FVarId} {state : CertiLean.Runtime.State}
-    (holds : CoveredFact frame owned state) :
-    CertiLean.Runtime.LeafCovered (owned.filterMap state.read ++ frame) state :=
-  ⟨holds.1, holds.2.1, holds.2.2.leafCascade⟩
-
 /-- The worklist of the object of an owned local of `OwnedLocalsCovered` is `ReleaseReady` with big
 numbers (`bigs = true`) in a heap whose objects have present synchronous children
 (`Source.Ownership.Invariant.ChildrenPresent`) and are `HeapObject.LeafKind`
@@ -334,9 +327,9 @@ target memory `memory`, in a heap whose objects have present synchronous childre
 `State.KindHeap kind`, at every payload kind `kind` whose payloads the release cascade frees at
 these flags (`cascades`), when the big numbers have their headers at `bigs = true` (`headers`):
 `DecrementReady.of_kindHeap` at these flags, at the world and memory (`DecrementReady.readyAt`).
-At `scalars = true` the kind may hold strings and scalar arrays
-(`Payload.ScalarOf`), so the last reference of a string or a scalar array is ready. It holds for
-every frame, list of owned locals, state, world and memory. -/
+At `scalars = true` the kind may hold strings, scalar arrays, files and locks (`Payload.ScalarOf`),
+so the last reference of such an object is ready. It holds for every frame, list of owned locals,
+state, world and memory. -/
 theorem DecrementReadyAt.of_kindHeap {frame : List CertiLean.Runtime.Value}
     {owned : List FVarId} {objectId : FVarId} {source : CertiLean.Runtime.State}
     {kind : CertiLean.Runtime.Payload → Prop} {closures bigs scalars : Bool}

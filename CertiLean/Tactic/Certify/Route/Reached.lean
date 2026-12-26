@@ -61,22 +61,15 @@ theorem RouteTie.withoutScalars {need : RouteConfig} {code : Lean.Name → Value
     RouteTie { need with scalars := false } code strings ghost entry allocation state memory :=
   { tied with scalarHeap := nofun }
 
-/-- **The tie at a later world is the tie of an entry at that world.** The claims of the counted
-route take their ghost from the world and the heap at the call (`MpzGhost.withMalloc`). When the
-tie holds at a world for a headed ghost of an earlier entry, it holds there for the ghost of this
-world with this world as the entry: every big number has its header by the old tie and its value
-by `MpzGhost.withMalloc_ties`, and no other part of the tie reads the ghost or the entry. So a
-call under such a claim may follow another one. -/
+/-- **The tie at a later world is the tie of an entry at that world**, at every ghost: no other part of the
+tie than the order of the worlds reads the entry. The claims of the counted route take their ghost from
+the table of digits of the world at the call (`MpzGhost.withMalloc`), and a later world of the same
+execution has the same table. So a call under such a claim may follow another one. -/
 theorem RouteTie.reenter {need : RouteConfig} {code : Lean.Name → Value} {strings : Prop}
     {ghost : MpzGhost} {entry allocation : BlockAllocation} {state : CertiLean.Runtime.State}
-    {memory : Memory.State}
-    (tied : RouteTie need code strings ghost.headed entry allocation state memory) :
-    RouteTie need code strings (MpzGhost.withMalloc allocation state.heap).headed allocation
-      allocation state memory :=
-  { tied with
-    mpz := ⟨.refl allocation, fun _ _ _ below lookup payload => by
-      simp only [MpzGhost.headed, tied.mpz.2.mpzHeader below lookup payload, ↓reduceIte,
-        MpzGhost.withMalloc_ties allocation state.heap memory below lookup payload]⟩ }
+    {memory : Memory.State} (tied : RouteTie need code strings ghost entry allocation state memory) :
+    RouteTie need code strings ghost allocation allocation state memory :=
+  { tied with mpz := ⟨.refl allocation, tied.mpz.2⟩ }
 
 end CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -121,7 +114,7 @@ theorem GroundValueInitialWorld.routeTie {declarations : List (Lean.Compiler.LCN
     { mpz := ⟨.refl _, fun _ _ _ _ found payload => by
         obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, rfl⟩⟩ := held found <;> cases payload⟩
       released := fun _ => .of_releasedHeap (fun _ _ found => by
-        obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, rfl⟩⟩ := held found <;> exact .inl rfl) _ _
+        obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, rfl⟩⟩ := held found <;> exact .of_count?_eq_none rfl) _ _
       scalarHeaders := fun _ => world.payloadHeaders _
       closureHeap := fun _ => ready.2.2
       others := fun _ source object found other valid => by
@@ -164,17 +157,89 @@ theorem GroundValueInitialWorld.routeTie {declarations : List (Lean.Compiler.LCN
       stringAreas := fun _ _ _ _ found counted => by
         obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, rfl⟩⟩ := held found <;> exact absurd rfl (counted rfl)
       arrayWrites := fun _ _ _ found _ => by
-        obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, rfl⟩⟩ := held found <;> exact nofun }
+        obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, rfl⟩⟩ := held found <;> exact nofun
+      externals := fun _ _ _ found _ => by
+        obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, rfl⟩⟩ := held found <;> exact nofun
+      cellWrites := fun _ _ _ found _ => by
+        obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, rfl⟩⟩ := held found <;> exact nofun
+      tasks := fun _ _ _ found _ => by
+        obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, rfl⟩⟩ := held found <;> trivial }
 
-/-- **The tie is kept along reached memories.** When each world, source state and memory of
-`initial` meets the caller conditions (`ready`) and the tie of a counted body at some headed ghost
-with the frame law and some entry world (`started`), everything reached from there by placed
-closures at the code map `code`, constructor objects, stores into their scalar areas and stores into
-the reserved blocks (`ReachedFrom`) meets the tie at its own headed ghost with itself as the entry
-world (`RouteTie.reenter`), at every `need` and `strings`. With `scalars` the scalar areas must hold
-the scalar fields of the source state (`filled`); of a start this is not asked. No count is assumed:
-an object of the start may be uncounted or shared as the tie allows. -/
-theorem ReachedFrom.routeTie
+/-- Reaching a new memory preserves the starting number reader and any property of it
+and the digit table. The reader may depend on the particular start. Allocating a fresh
+block extends the address map and preserves the digit table. -/
+theorem ReachedFrom.routeTieWith (allowed : DigitTable → MpzGhost → Prop)
+    {initial : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (reached : ReachedFrom initial code reserved allocation state memory)
+    (filled : need.scalars = true → ScalarHeapReady allocation state memory)
+    (ready : ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+      {memory : Memory.State}, initial allocation state memory →
+        ClosureCallerReady projectionIds code allocation state memory reserved ∧
+          ∀ block, reserved block → memory.validBlock block)
+    (started : ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+      {memory : Memory.State}, initial allocation state memory →
+        ∃ (reader : MpzGhost) (entry : BlockAllocation), allowed allocation.digits reader ∧
+          reader.Framed ∧ RouteTie { need with scalars := false } code strings
+            reader entry allocation state memory) :
+    ∃ reader : MpzGhost, allowed allocation.digits reader ∧ reader.Framed ∧
+      RouteTie need code strings reader allocation allocation state memory := by
+  suffices ∃ (reader : MpzGhost) (entry : BlockAllocation), allowed allocation.digits reader ∧
+      reader.Framed ∧ RouteTie { need with scalars := false } code strings
+        reader entry allocation state memory by
+    obtain ⟨reader, _, accepted, framed, tied⟩ := this
+    exact ⟨reader, accepted, framed, { tied.reenter with scalarHeap := filled }⟩
+  clear filled
+  induction reached with
+  | start start => exact started start
+  | @place allocation state memory _ _ function arity fixedArgs _ _ _ reached arityFit numFixedFit
+      codePointer lengths related objects allocated set tied =>
+      have relation := (reached.ready ready).1.1
+      obtain ⟨reader, entry, accepted, framed, tied⟩ := tied
+      obtain ⟨_, preservation, _⟩ :=
+        ClosureRuntimeLayer.closureInitialization_memory codePointer lengths related objects
+          allocated set
+      have closures := ((ReachedFrom.place reached arityFit numFixedFit codePointer lengths related
+        objects allocated set).ready ready).1.2.2
+      exact ⟨reader, entry, accepted, framed,
+        (RouteTie.step framed (projectionIds := projectionIds)).closure relation rfl
+          allocation.extend_extends preservation.frontierMonotone
+          (fun _ _ found => preservation.agrees _ (relation.heapBlockValid found))
+          ⟨function, arity, fixedArgs, rfl, Nat.lt_trans numFixedFit arityFit,
+            closures _ _ _ _ _ (CertiLean.Runtime.Heap.insert_self _ _ _) rfl⟩ tied⟩
+  | @construct allocation state memory allocatedMemory info fields targets reached readiness arity
+      lengths related objects allocated tied =>
+      have relation := (reached.ready ready).1.1
+      obtain ⟨reader, entry, accepted, framed, tied⟩ := tied
+      have preservation : memory.PreservesExistingBlocks
+          (Runtime.storeObjectFields memory.nextBlock 0 targets allocatedMemory) :=
+        preservesExistingBlocks_storeObjectFields (by simp [Memory.State.validBlock]) 0 targets
+          allocatedMemory allocated.preservesExistingBlocks
+      exact ⟨reader, entry, accepted, framed,
+        RouteTie.keepsAllocation framed relation rfl allocation.extend_extends
+          preservation.frontierMonotone
+          (fun _ _ found => preservation.agrees _ (relation.heapBlockValid found))
+          { released := fun _ => .of_cascades (.inl ⟨_, _, _, rfl⟩)
+            scalarHeap := nofun } tied⟩
+  | @setScalar allocation _ _ _ _ reached step tied =>
+      obtain ⟨reader, entry, accepted, framed, tied⟩ := tied
+      exact ⟨reader, entry, accepted, framed,
+        step.keeps
+          (RouteTie.keeps framed (projectionIds := projectionIds) rfl).replaceStore
+          (reached.ready ready).1.1 tied⟩
+  | @store allocation _ _ _ reached frontier agrees tied =>
+      have relation := (reached.ready ready).1.1
+      obtain ⟨reader, entry, accepted, framed, tied⟩ := tied
+      exact ⟨reader, entry, accepted, framed,
+        (RouteTie.step framed (projectionIds := projectionIds)).jump relation rfl (.refl _)
+          (Nat.le_of_eq (congrArg _ frontier.symm))
+          (fun address _ found => agrees _
+            (relation.avoidsReserved address (relation.heapAddressBelow found))) tied⟩
+
+/-- From any framed starting representation, a chosen reader gives the full tie precisely
+when it reads the mapped integers of the reached heap. This covers the abstract heap reader
+at every memory and identifies the exact check for a concrete digit reader. -/
+theorem ReachedFrom.routeTieAt (reader : MpzGhost)
     {initial : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     (reached : ReachedFrom initial code reserved allocation state memory)
@@ -188,68 +253,50 @@ theorem ReachedFrom.routeTie
         ∃ (framed : MpzGhost) (entry : BlockAllocation), framed.Framed ∧
           RouteTie { need with scalars := false } code strings framed.headed entry allocation state
             memory) :
-    RouteTie need code strings (MpzGhost.withMalloc allocation state.heap).headed allocation
-      allocation state memory := by
-  suffices ∃ (framed : MpzGhost) (entry : BlockAllocation), framed.Framed ∧
-      RouteTie { need with scalars := false } code strings framed.headed entry allocation state
-        memory by
-    obtain ⟨_, _, _, tied⟩ := this
-    exact { tied.reenter with scalarHeap := filled }
-  clear filled
-  induction reached with
-  | start start => exact started start
-  | @place allocation state memory _ _ function arity fixedArgs _ _ _ reached arityFit numFixedFit
-      codePointer lengths related objects allocated set tied =>
-      have relation := (reached.ready ready).1.1
-      obtain ⟨ghost, entry, framed, tied⟩ := tied
-      obtain ⟨_, preservation, _⟩ :=
-        ClosureRuntimeLayer.closureInitialization_memory codePointer lengths related objects
-          allocated set
-      have closures := ((ReachedFrom.place reached arityFit numFixedFit codePointer lengths related
-        objects allocated set).ready ready).1.2.2
-      exact ⟨ghost, entry, framed,
-        (RouteTie.step framed.headed (projectionIds := projectionIds)).closure relation rfl
-          allocation.extend_extends preservation.frontierMonotone
-          (fun _ _ found => preservation.agrees _ (relation.heapBlockValid found))
-          ⟨function, arity, fixedArgs, rfl, Nat.lt_trans numFixedFit arityFit,
-            closures _ _ _ _ _ (CertiLean.Runtime.Heap.insert_self _ _ _) rfl⟩ tied⟩
-  | @construct allocation state memory allocatedMemory info fields targets reached readiness arity
-      lengths related objects allocated tied =>
-      have relation := (reached.ready ready).1.1
-      obtain ⟨ghost, entry, framed, tied⟩ := tied
-      have preservation : memory.PreservesExistingBlocks
-          (Runtime.storeObjectFields memory.nextBlock 0 targets allocatedMemory) :=
-        preservesExistingBlocks_storeObjectFields (by simp [Memory.State.validBlock]) 0 targets
-          allocatedMemory allocated.preservesExistingBlocks
-      exact ⟨ghost, entry, framed,
-        RouteTie.keepsAllocation framed.headed relation rfl allocation.extend_extends
-          preservation.frontierMonotone
-          (fun _ _ found => preservation.agrees _ (relation.heapBlockValid found))
-          { released := fun _ => .inr (.inr ⟨1, rfl, .inl ⟨_, _, _, rfl⟩⟩)
-            scalarHeap := nofun } tied⟩
-  | setScalar reached step tied =>
-      obtain ⟨ghost, entry, framed, tied⟩ := tied
-      exact ⟨ghost, entry, framed,
-        step.keeps
-          (RouteTie.keeps framed.headed (projectionIds := projectionIds) rfl).replaceStore
-          (reached.ready ready).1.1 tied⟩
-  | store reached frontier agrees tied =>
-      have relation := (reached.ready ready).1.1
-      obtain ⟨ghost, entry, framed, tied⟩ := tied
-      exact ⟨ghost, entry, framed,
-        (RouteTie.step framed.headed (projectionIds := projectionIds)).jump relation rfl (.refl _)
-          (Nat.le_of_eq (congrArg _ frontier.symm))
-          (fun address _ found => agrees _
-            (relation.avoidsReserved address (relation.heapAddressBelow found))) tied⟩
+    RouteTie need code strings reader allocation allocation state memory ↔
+      reader.Ties allocation state.heap memory := by
+  constructor
+  · exact fun tied => tied.mpz.2
+  · intro reads
+    obtain ⟨_, _, _, tied⟩ := reached.routeTieWith (fun _ _ => True) filled ready fun start => by
+      obtain ⟨_, entry, framed, tied⟩ := started start
+      exact ⟨_, entry, trivial, framed.headed, tied⟩
+    exact { tied with mpz := ⟨.refl allocation, reads⟩ }
 
-/-- **The tie holds at every initial memory with statics** (`StaticStart`), at every `need`, code map
+/-- **The tie is kept along reached memories.** When each world, source state and memory of
+`initial` meets the caller conditions (`ready`) and the tie of a counted body at the ghost of its own table of
+digits with some entry world (`started`), everything reached from there by placed
+closures at the code map `code`, constructor objects, stores into their scalar areas and stores into
+the reserved blocks (`ReachedFrom`) meets the tie at the ghost of its table with itself as the entry
+world (`RouteTie.reenter`), at every `need` and `strings`. A reached world has the table of its start.
+With `scalars` the scalar areas must hold the scalar fields of the source state (`filled`); of a start this
+is not asked. No count is assumed: an object of the start may be uncounted or shared as the tie allows. -/
+theorem ReachedFrom.routeTie
+    {initial : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (reached : ReachedFrom initial code reserved allocation state memory)
+    (filled : need.scalars = true → ScalarHeapReady allocation state memory)
+    (ready : ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+      {memory : Memory.State}, initial allocation state memory →
+        ClosureCallerReady projectionIds code allocation state memory reserved ∧
+          ∀ block, reserved block → memory.validBlock block)
+    (started : ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+      {memory : Memory.State}, initial allocation state memory →
+        ∃ entry : BlockAllocation, RouteTie { need with scalars := false } code strings
+          allocation.digits.ghost entry allocation state memory) :
+    RouteTie need code strings allocation.digits.ghost allocation allocation state memory := by
+  obtain ⟨_, rfl, _, tied⟩ := reached.routeTieWith (fun table reader => table.ghost = reader)
+    filled ready fun start => by
+      obtain ⟨entry, tied⟩ := started start
+      exact ⟨_, entry, rfl, DigitTable.ghost_framed _, tied⟩
+  exact tied
+
+/-- **The tie holds at every initial memory with statics** (`StaticStart`), at every `need`, code map, ghost
 and `strings`, with the world itself as the entry world. -/
 theorem StaticStart.routeTie (start : StaticStart program reserved allocation state memory) :
-    ∃ (framed : MpzGhost) (entry : BlockAllocation), framed.Framed ∧
-      RouteTie need code strings framed.headed entry allocation state memory :=
+    RouteTie need code strings ghost allocation allocation state memory :=
   let ⟨_, _, _, _, _, _, world, _, same⟩ := start
-  ⟨MpzGhost.withMalloc allocation CertiLean.Runtime.Heap.empty, _,
-    MpzGhost.withMalloc_framed allocation CertiLean.Runtime.Heap.empty, same ▸ world.routeTie⟩
+  same ▸ world.routeTie
 
 /-- **The tie holds at every reached memory.** In every world, source state and memory reached from
 an initial memory with statics by placed closures at the code map `code`, constructor objects,
@@ -261,7 +308,8 @@ theorem ClosureStaticReached.routeTie
     (filled : need.scalars = true → ScalarHeapReady allocation state memory) :
     RouteTie need code strings ghost allocation allocation state memory := by
   have tied := ReachedFrom.routeTie (need := need) (strings := strings) reached filled
-    (fun start => (ClosureStaticReached.ready (.start start) dispatcherIds)) StaticStart.routeTie
+    (fun start => (ClosureStaticReached.ready (.start start) dispatcherIds))
+    fun start => ⟨_, start.routeTie⟩
   exact { tied with mpz := reached.mpzTied ghost }
 
 /-- The tie holds at every memory reached from an initial memory without statics. -/

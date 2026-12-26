@@ -48,9 +48,11 @@ certilean_before_passes toNatL
 #guard_msgs (drop warning, all) in
 certilean toNatL
 example := (toNatL.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+  ∀ gives, CertiLean.EndToEnd.HeaderRouteModuleCallRefines
     { drops := true, closures := false, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ true)
+    _ _ _ _ _ (.tables gives) false
+    (asked := CertiLean.CompCert.V318.Concrete.Runtime.Contract.registry ++
+      CertiLean.CompCert.V318.Concrete.Runtime.Contract.layerRegistry))
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in

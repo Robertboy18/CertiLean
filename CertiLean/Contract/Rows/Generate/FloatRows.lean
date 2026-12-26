@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Rows.Generate.Signed
+module
+public import CertiLean.Runtime.Rows.Generate.Signed
+
+@[expose] public meta section
 
 /-!
 # The rows of the `double` and `float` functions of `lean.h`, generated from one table

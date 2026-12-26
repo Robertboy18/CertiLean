@@ -25,6 +25,10 @@ declares. `kernel_eval` reduces
 `evaluate` in the kernel on the recordings of the tests; `certilean` does
 the same on the recording of each declaration it certifies.
 
+`evaluate` reads only the lowering context of `cfg`, so `Config.lp64` and
+`Config.lp64InlineClosure`, which have the same one, have the same evaluation
+(`evaluate_of_context`): the kernel evaluates the pipeline once for both.
+
 `evaluate_valid` turns `evaluate cfg r = .ok e` into `Evaluation.Valid cfg r e`,
 the equations and checks of all stages. `Evaluation.Checks` collects the
 remaining checks of `e`: the rendering of the typed sections, which uses
@@ -165,10 +169,10 @@ def evaluateFunctions (context : ToClight.Context) (baseContext : Direct.Context
 
 /--
 Run the stages of the pipeline after resolution on the function section
-`resolved` of `r`, whose function table is `functions`; see the module
-docstring.
+`resolved` of `r`, whose function table is `functions`, with the lowering context `context`; see the
+module docstring.
 -/
-def evaluateSection (cfg : Config) (r : Recording) (functions : Resolve.FunctionTable)
+def evaluateSection (context : ToClight.Context) (r : Recording) (functions : Resolve.FunctionTable)
     (resolved : Resolve.FunctionSection) : Except Evaluation.Error Evaluation :=
   match FunctionSectionReadiness.check resolved r.runtime with
   | none => .error .notReady
@@ -179,7 +183,7 @@ def evaluateSection (cfg : Config) (r : Recording) (functions : Resolve.Function
           match PartialApplicationCallableReadiness.check resolved r.runtime unit with
           | .error error => .error (.callable error)
           | .ok _ =>
-              match ToClight.lowerTranslationUnit cfg.context unit with
+              match ToClight.lowerTranslationUnit context unit with
               | .error error => .error (.lowering error)
               | .ok _ =>
                   match Initialization.initializationAndMainText r.moduleName
@@ -193,15 +197,15 @@ def evaluateSection (cfg : Config) (r : Recording) (functions : Resolve.Function
                           match PartialApplicationCallableReadiness.check resolved
                               r.runtime
                               (sections.withFunctionSection unit
-                                cfg.context.target.charSignedness) with
+                                context.target.charSignedness) with
                           | .error error => .error (.fileCallable error)
                           | .ok _ =>
-                              match ToClight.lowerTranslationUnit cfg.context
+                              match ToClight.lowerTranslationUnit context
                                   (sections.withFunctionSection unit
-                                    cfg.context.target.charSignedness) with
+                                    context.target.charSignedness) with
                               | .error error => .error (.fileLowering error)
                               | .ok lowered =>
-                                  match evaluateFunctions cfg.context
+                                  match evaluateFunctions context
                                       (resolved.context r.runtime)
                                       r.internalized.declarations.toList {} with
                                   | .error error => .error error
@@ -217,7 +221,19 @@ def evaluate (cfg : Config) (r : Recording) : Except Evaluation.Error Evaluation
         r.otherModuleDeclarations with
   | .error error => .error (.resolve error)
   | .ok functions =>
-      evaluateSection cfg r functions (r.functionSection functions functions_eq)
+      evaluateSection cfg.context r functions (r.functionSection functions functions_eq)
+
+/-- `evaluate` reads only the lowering context of its configuration. -/
+theorem evaluate_congr {cfg other : Config} (same : cfg.context = other.context) (r : Recording) :
+    evaluate cfg r = evaluate other r := by
+  unfold evaluate
+  rw [same]
+
+/-- An evaluation under `other` is one under every configuration with the same lowering context. -/
+theorem evaluate_of_context {cfg other : Config} {r : Recording} {e : Evaluation}
+    (same : cfg.context = other.context) (evaluated : evaluate other r = .ok e) :
+    evaluate cfg r = .ok e :=
+  (evaluate_congr same r).trans evaluated
 
 /--
 The facts of the stages after resolution of one evaluation `e` of `r` under
@@ -321,7 +337,7 @@ theorem evaluateFunctions_valid {context : ToClight.Context} {baseContext : Dire
 /-- A successful run of the stages after resolution satisfies `Evaluation.Stages`. -/
 theorem evaluateSection_stages {cfg : Config} {r : Recording}
     {functions : Resolve.FunctionTable} {resolved : Resolve.FunctionSection} {e : Evaluation}
-    (evaluated : evaluateSection cfg r functions resolved = .ok e) :
+    (evaluated : evaluateSection cfg.context r functions resolved = .ok e) :
     e.functions = functions ∧ e.Stages cfg r resolved := by
   unfold evaluateSection at evaluated
   rcases ready : FunctionSectionReadiness.check resolved r.runtime with _ | certificate
@@ -488,11 +504,9 @@ its program is `Program.assembled` of the prelude and `e.lowered`.
 -/
 def programCertificate (valid : e.Valid cfg r) (facts : cfg.Facts) (checks : e.Checks facts r) :
     Program.Certificate r.moduleName r.declarationNames (e.output r)
-      valid.section r.runtime cfg.context facts.header cfg.main where
-  clight := valid.clightFile checks.render_eq
-  strings := strings e
-  program := Program.assembled facts.helpers facts.header e.lowered (strings e) cfg.main
-  assemble_eq := by
+      valid.section r.runtime cfg.context facts.header cfg.main :=
+  .ofUnit (valid.clightFile checks.render_eq) (strings e)
+    (Program.assembled facts.helpers facts.header e.lowered (strings e) cfg.main) <| by
     refine Program.assemble_eq_ok facts.helpers_eq ?_ checks.resolved
     have nodup := Program.nodup_of_prelude facts.prelude_nodup
       ((((Program.withoutRepeatedDeclarations_sublist facts.header.definitions

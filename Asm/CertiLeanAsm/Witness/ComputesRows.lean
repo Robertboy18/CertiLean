@@ -10,7 +10,7 @@ import CertiLean.Tactic.Certify.Certify
 /-!
 # The assembly of a call of a function with a result of at most 32 bits computes the Lean definition
 
-`computes_witness` (`CertiLean.Entry`) takes the result row from the type of the call and checks
+`computes_witness` (`CertiLeanAsm.Entry`) takes the result row from the type of the call and checks
 that `f.certified.returnsValue` states the result scalar of that row. At a function certified by
 `certilean` below whose result row is `uint8` or `uint16` it adds every
 premise of `computes`, with the word the zero-extension to 32 bits, and at a `Char` result, the row

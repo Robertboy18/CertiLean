@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Contract.Byte.ArrayGrow
-import CertiLean.Simulation.Concrete.Data.Release
+import CertiLean.Contract.Scalar.Empty
 
 /-!
 # Empty byte buffers and the header of a copied buffer
@@ -44,18 +44,7 @@ attribute [contract_row "lean_mk_empty_byte_array" ByteWrite.empty ByteArray.emp
 theorem ByteWrite.Buffer.special {m : Memory.State} {b : Block} {c : Nat} {rc : Int32}
     (buf : Buffer m b c rc) (owned : rc ≠ 0) : SpecialHeader .scalarArray m b := by
   obtain ⟨bytes, word⟩ := buf.tag
-  unfold header at word
-  have tag := dereference_headerField (position := 24) (width := 8) word (by decide) (by decide)
-  have width := dereference_headerField (position := 16) (width := 8) word (by decide) (by decide)
-  rw [extractBitfield_setHeaderTagOther _ _ _ (by decide)] at tag
-  rw [extractBitfield_otherByte_setHeaderTagOther _ _ _ (by decide)] at width
-  have size := buf.allocation owned
-  rw [Offset.ofInt_natCast] at size
-  refine ⟨tag, ⟨_, size, ?_⟩, ⟨1, _, width, buf.capacity, ?_⟩⟩
-  · rw [UInt64.toNat_ofNat_of_lt' buf.fits]
-    exact buf.free owned
-  · rw [size, show ((1 : UInt32) &&& 0x7f).toUInt64 = 1 by decide, UInt64.one_mul,
-      UInt64.ofNat_add]
-    rfl
+  exact ScalarReserve.special .byte (bytes := bytes) word buf.capacity buf.fits
+    (buf.allocation owned) (buf.free owned)
 
 end CertiLean.CompCert.V318.Concrete.Runtime.Contract

@@ -95,6 +95,6 @@ certilean step
 
 /-- `refines` of `step` is the claim of the counted route: `prependMap` in its module calls
 itself. -/
-example := (step.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _)
+example := (step.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ (asked := []))
 
 end CertiLeanTest.Heap.CoveredWrapper

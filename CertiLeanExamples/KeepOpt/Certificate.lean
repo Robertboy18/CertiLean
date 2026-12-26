@@ -29,7 +29,7 @@ recorded in `CertiLeanExamples.KeepOpt.Source`:
   boundaries obtained from it
   (`InlineRuntimeHeaderClight.boxCertificate_of_build` and
   `literalCertificate_of_build` at `header_eq`, an example in
-  `CertiLeanTest.EndToEnd.HeaderForms`) and its external declarations of
+  `CertiLeanTest.EndToEnd.HeaderClaims`) and its external declarations of
   `lean_inc`, `lean_inc_ref`, `lean_inc_n` and `lean_inc_ref_n`
   (`ownershipHeader`); `keepOpt` calls `lean_inc`;
 * `programCertificate`, the `Program.Certificate` of the whole file, whose

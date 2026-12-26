@@ -1,0 +1,83 @@
+# The ordinary answers among the errors that certify goes on without, for scripts/dropped.py: `pattern: reason`, one line for each
+# kind. The pattern is a regular expression for the start of the error, with names as NAME and numbers as #. In a line
+# `steps @ pattern: reason` the regular expression `steps` says at which steps the error is an ordinary answer.
+
+# A route does not take the body of the function, and another route or claim follows.
+R \(record\): NAME calls no function of another module that certify links: the retry with linked functions has nothing to link
+R \(record\): certify links no function of another module that NAME calls: the linked file would be too large, or a function has no body to link; the text has the reason for each
+R \(record\): no route closes the claim of NAME at this recording: the retry with more linked functions gives no certificate
+([GS] \(\w+\): )?(callee: )?(the array route: )?the (body validator|search with node checks under NAME) leaves # holes?: a body that this route does not take; the text names the first open node
+S \(selection\): callee: the validator route takes the bodies of the fragment: a body outside the fragment of the validator
+(S \(selection\): )?the counted route: the counted route has no refinement for the calls of: two tables of calls that one certificate cannot have together
+(G \(residual\): callee: )?the self tail module route does not take the module of NAME: a self call in tail position beside a node that this route does not take
+(S \(selection\): callee: the contract route: |counted: |counted read: |warm module: )?the witness .* has holes: a node without a rule in this route
+the counted route of one declaration has no profile at the inline-closure header: a function without calls there; the other routes take it
+I \(instantiation\): contract module: the route does not take the bodies of the module at the inline-closure header: a body outside the contract route
+the member NAME is (not of the line route|of neither the line nor the validator route|neither of the join route): a called function outside the route; the line before it has the check that failed
+no line route after partial applications: the same, for the third form of the check
+I \(instantiation\): counted: the kernel rejects the counted validator on the bodies: a body outside the counted route at the inline-closure header
+counted: the call of NAME in NAME fails the call check: a call whose arguments the counted route does not take
+counted: NAME (passes|releases|applies) its parameter NAME, which is not of a constructor type: a parameter whose type has no constructors, as a map up to equality of its elements; the closure route releases only values of a type with constructors and closures
+counted: the discriminant of the head case block is not tagged: a match on a value whose tag the closure route has not collected, as in an arm of another match; the other routes take the function
+tails: NAME is not of the line route at the inline-closure header: a self tail call outside the fragment of the line route
+the call route rejects NAME: : a closed term or a body outside the call route
+a switch of the loop on a forwarded object has a default arm or a tag of # or more: the claim on the paths of a loop needs an arm for each tag, all below 256
+Tactic `rfl` failed: equality lhs .* is not definitionally equal to rhs: the C computes the returned value with another operation than the source, and certify finds no proof that the two are equal, so the call route gives no claim and the report has the reason at `total`
+S \(selection\): no fragment accepts the body of NAME: a body outside the fragments of the direct routes
+S \(selection\): no last pass certifies NAME: the decision before stays; the report has the reason of each pass
+S \(selection\): the counted route has no call target for: the function calls one without a contract
+G \(residual\): the projection and runtime calls did not validate: a call outside the route of projections
+unresolved call in NAME with the (IP address conversions|integer conversions, the trailing-zero count and the hash functions): the table of these functions does not have every call of the function
+array: the program defines the C function of an operation of the `Array` table: the contract module route takes only modules that read arrays
+(counted read|warm module): the members read no static and no once cell: the route for modules that read a constant has nothing to do
+S \(selection\): joinShaped: the body of NAME calls \[.*\], for which the call table of the join route with object `cases` on parameters has no target: a call that this route does not know
+S \(selection\): no candidate of the contract module route at the conversions: the pass with the number conversions has nothing to decide
+S \(selection\): no evaluation under NAME; the contract module route fails: : the pass with the number conversions starts from an evaluation at the dispatcher, which this function does not have, and the contract module route does not take the body
+the lowered file defines no comparison wrapper and no `lean_uintN_of_nat`: the program has none of the calls that the contract route is for
+array: a `let` of a body of the module that the body drops calls an operation of the `Array` table: a dropped value that the route would have to release
+the initializer of NAME applies a closure: the claim from the first memory takes initializers without a closure call
+
+# A stronger claim that does not hold for the function, or that needs a fact that its module does not have.
+once: the Computes theorems of NAME hold at the runtime interfaces: the total theorem is not built from theorems at two runtimes
+the pointer global of the closed term NAME points to no static object: the constant is a scalar or is made by an initializer
+the initial memory does not hold the constant NAME: the constant is made by an initializer, so the claim from the initial memory needs that initializer
+the initializer of NAME: the counted route has no call target for: the initializer calls a function without a contract
+the initializer of NAME: a function of its module deletes an object: the claim on filled cells is for initializers without `del`
+the kernel does not evaluate the run of the initializers in the source to its end: the run is too long for the limit of one kernel check, and the report names the initializers
+the claim after the initializers assumes that they terminate in the source: the claim needs their run in the source, and the kernel did not evaluate it to its end
+NAME is no claim of the shape checker for one body: the claim without the shapes of the arguments is for one body, and this one is for a module of several functions or keeps the premise on the counts
+NAME takes the runs of #\[.*\] as a hypothesis: a claim with this premise does not take the place of the certificate, and the report lists the premise
+the initializer of NAME reads (an|no) (object )?once cell: this form of the claim is for initializers of the other kind
+the body of NAME reads no ground static: this form of the claim is for a closed term that reads a constant of the program
+NAME is at the contracts of the functions that the initializer calls: this form of the claim is for initializers without such a call, and the form with the evaluated initializers follows
+the body of NAME is not built from constructors only: this form of the claim is for a constant without a call
+the contract module route does not take the initializer of NAME: an initializer outside the contract route
+(the forwarded value|the publication of a sequence of objects) requires a different header: the published value is of a function certified at another header
+(the (initializer does not call one helper|helper does not read one (cell|static)) alone|unsupported inner initializer): the claim on a published constant is for an initializer that forwards the value of one other constant
+\S+ has parameters: this form of the claim is for a closed term
+the evaluation has no value: the closed term is not evaluated, since its body calls a function without a contract
+no Lean meaning of NAME: (the code of NAME reads NAME, which only the compiler has|NAME has no C definition|NAME is not a declaration|the result type of \S+ depends on a parameter): the initializer reads a version constant or calls code that is not a Lean term again, so no theorem gives its value
+no Lean meaning of NAME: the term of NAME does not check: incorrect number of universe levels: the compiled code has no universe levels, so a polymorphic constant in it is no Lean term again, and no theorem gives the value
+the ground statics of NAME are heap-valued or scalar: this form of the claim is for constants that can be tagged scalars; the others have a claim of their own form
+the static NAME of NAME is no box of a UInt# UInt# or UInt# value: this form of the claim is for constants whose value is a tagged scalar, as the box of a small unsigned number is; the claim after the initializers covers the others
+the claim does not come from the self tail module route: the claim at the tag of the argument is for that route and for a body that begins with a switch
+no definition of NAME: the recording leaves out this initializer, since one with all initializers is too large
+NAME has the premises #\[: the claim exists and has a premise, so it does not take the place of the one before
+the proof of NAME does not use NAME, which fixes its tables: a function with once cells, whose values no table gives before the initializers have run
+
+# The theorem `total` of a function that builds an object: its C functions call only each other and the allocation.
+\(kernel\) declaration type mismatch, NAME has type some ⋯ = some ⋯ but it is expected to have type \S+ \S+ "lean_box_uint#" = some ⋯: the C file does not declare `lean_box_uint32`, so no `UInt32` is boxed
+
+# The theorem `total` from the claims of the counted route (`addTotal`). The kernel compares the source with the Lean
+# definition by evaluation, and then once more with the right side rewritten first.
+the evaluation of the two sides ends in different values: the two are not equal by evaluation alone, and the proof after the rewriting follows
+more than # steps on one path: the body takes more decisions than the proof by evaluation follows
+a value depends on a decision: the proof by evaluation splits only on decisions on which no value depends
+
+# A limit. The report names the claim in `notAdded`, and a larger limit can give it.
+not tried: fewer heartbeats are left than the claim is estimated to need
+
+# The kernel evaluates a check to `false`: the function does not have the property that the claim needs. At other steps the
+# check always holds, and `false` is a fault.
+callee\..*\.ready|(again\.)?body_ready|closed C names|refines_(selected|initial_cells)|(again\.)?source run of the initializers|decision.*|routes .* @ (I \(instantiation\): )?the kernel evaluates a check to `false`: the function does not have the property that the claim needs
+\(kernel\) application type mismatch NAME .*argument has type ∀ \(v : NAME → NAME\) \(s : NAME\), (some ⋯ = some ⋯|⋯ = ⋯|⋯) but function has type NAME: the kernel reduces the source run of an initializer to something else than one new object, so its publication is not of this form

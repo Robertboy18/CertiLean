@@ -10,4 +10,4 @@ for f in 'BPQ':
  Path(f+'.lean.test').write_text(s)
 s=Path('Goals.lean').read_text().replace('import Init','import CertiLean.Tactic.Decide').replace('Json.','CheckedJson.').replace('by decide +kernel','by certified_decide +fast')
 Path('ShadowFast.lean').write_text(s)
-Path('Shadow.lean').write_text(s.replace(' +fast',''))
+Path('Shadow.lean').write_text(s.replace('by certified_decide +fast','by certified_decide (share := 0)'))

@@ -4,8 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Impure.Ready
-import CertiLean.EmitC.Header.Constants
+module
+public import CertiLean.Impure.Ready
+public import CertiLean.EmitC.Header.Constants
+
+@[expose] public section
 
 /-!
 # Constructor limits of `lean_alloc_ctor`

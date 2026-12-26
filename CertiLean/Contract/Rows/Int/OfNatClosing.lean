@@ -145,10 +145,7 @@ theorem CalleeEntryReady.countedNatArithCallRefines_withInt (ready : input.Calle
     (dataRuntimeIncludes_dispatcher input.program).isScalar.lift _
   have contracts : ContractLayer.IncludesOf Contract.NatArith.family.entries
       (natArithRuntime input.program entry entryHeap) (MpzGhost.withWord entry entryHeap) :=
-    ⟨fun call => by
-      cases call with
-      | entry member external_eq trace_eq rule =>
-          exact Or.inl (Or.inr (.entry member external_eq trace_eq rule))⟩
+    (ContractLayer.includesOf_union _ _ _).lift _
   exact ready.countedCallRunAt_withInt body links linked lifted sliced intSliced
     (NatArithRun.callsRefineAt_selected_withCounts (lifted.lift _)
       (ContractLayer.includes_extend _ _) contracts natSliced fun d member kind _ =>

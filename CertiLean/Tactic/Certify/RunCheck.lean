@@ -444,8 +444,8 @@ structure TargetData where
   calls : Array (Name × Nat)
   /-- The members other than `f` (`Module.addMembers`), each with its impure body. -/
   members : Array (Module.Member × Code .impure)
-  /-- The declarations of the module, `f`'s first. -/
-  declarations : List Expr
+  /-- The list of the declarations of the module, `f`'s first. -/
+  declarationsE : Expr
   /-- The program and the runtime interface of the inline-closure header. -/
   programE : Expr
   runtimeE : Expr
@@ -511,8 +511,7 @@ partial def addTarget (hooks : Module.Hooks) (data : TargetData)
     | throwError "run check: unexpected statement {lookupType}"
   value := mkApp value
     (mkApp2 (mkConst ``Closing.Input.function_mem) member.input (← mkEqRefl lookupRight))
-  let declarationType ← inferType data.declarations.head!
-  value := mkApp value (← Calls.memProof declarationType data.declarations (position + 1))
+  value := mkApp value (← Module.memOf data.declarationsE (position + 1))
   value := mkApp value (← mkDecideProof (← premiseType value))
   let primitiveType ← premiseType value
   value := mkApp value (← forallTelescope primitiveType fun binders conclusion => do
@@ -607,7 +606,7 @@ def certify? (hooks : Module.Hooks) (context : Context) (cases : Bool := false) 
     let runCallsE ← match sites? with
       | some (_, _, sites) => do
         let data : TargetData :=
-          { ns, calls := costs, members, declarations, programE, runtimeE, targetType,
+          { ns, calls := costs, members, declarationsE, programE, runtimeE, targetType,
             named := [(`certified, certificateE), (`profile, profileE), (`release, releaseE),
               (`decHeader, decHeaderE), (`globals, globalsE), (`P, declarationsE)] }
         let cache ← IO.mkRef #[]
@@ -705,6 +704,8 @@ def certify? (hooks : Module.Hooks) (context : Context) (cases : Bool := false) 
                   theorems := #[(inlineName, inlineHeartbeats)] ++ memberHeartbeats ++
                     (← targetCosts.get) ++
                     #[(runName, runHeartbeats), (context.refinesName, refinesHeartbeats)] })
-    fun _ => return none
+    fun error => do
+      stepFails ((certileanNamespace (← getEnv) context.f).str "run check route") error
+      return none
 
 end CertiLean.Tactic.Certify.RunCheck

@@ -14,7 +14,8 @@ Scope: `Closing.Input.leafEntryRefines_selected` at the recorded input of `dropO
 (`Heap.CheckedDecRun`), one example.
 
 * `dropOption_leafEntryRefines`: at the inline-closure header of `dropOption`, the empty selection
-  of Nat operations, the runtime `Closing.Input.headerLeafRuntime` at every entry heap and the
+  of Nat operations, the runtime `Closing.Input.headerLeafRuntime` at every table of digits and
+  every entry heap, and the
   profile `BodyProfile.headerContractAt` at the data rules of `contractLayer_extend_includes`, the
   module of that one input has a counted signature of `dropOption` with its declaration, its
   Clight function and cost 0 at which `CoveredEntryRefines` holds. Its body, a `dec` of the owned
@@ -33,15 +34,15 @@ open CertiLean.EndToEnd
 open CertiLeanTest.Heap.CheckedDecRun
 
 /-- **`dropOption` has the claim of the covered route at the runtime of the leaf route (one
-example).** For every entry heap, at `Closing.Input.headerLeafRuntime` of the recorded input of
+example).** For every table of digits and every entry heap, at `Closing.Input.headerLeafRuntime` of the recorded input of
 `dropOption`, the module of that one input has a counted signature of `dropOption` with its
 declaration, its Clight function and cost 0 at which `CoveredEntryRefines` holds
 (`Closing.Input.leafEntryRefines_selected` at the empty selection). -/
-theorem dropOption_leafEntryRefines (entryHeap : CertiLean.Runtime.Heap) :
+theorem dropOption_leafEntryRefines (digits : DigitTable) (entryHeap : CertiLean.Runtime.Heap) :
     ∃ signature : CountedSignature dropOption.certified.input.programCertificate
         (dropOption.certified.input.headerProgram dropOption.certified.inline_closure)
         (dropOption.certified.input.headerLeafRuntime dropOption.certified.inline_closure
-          entryHeap),
+          digits entryHeap),
       signature.callee.declaration = dropOption.certified.input.declaration ∧
         signature.callee.lowered.function = dropOption.certified.input.function ∧
         signature.cost = 0 ∧
@@ -53,7 +54,7 @@ theorem dropOption_leafEntryRefines (entryHeap : CertiLean.Runtime.Heap) :
   have nodup : ([dropOption.certified.input].map (·.declaration.name)).Nodup := by decide +kernel
   exact Closing.Input.leafEntryRefines_selected dropOption.certified.input
     dropOption.certified.inline_closure true (members := [dropOption.certified.input]) (selected := [])
-    (by decide) (fun _ mem => nomatch mem) entryHeap
+    (by decide) (fun _ mem => nomatch mem) digits entryHeap
     (BodyProfile.headerContractAt dropOption.certified.input dropOption.certified.inline_closure
       (GlobalInfo.ofDecls [dropOption.certified.input.declaration]) rfl
       (Tactic.Header.NatArithRun.contractLayer_extend_includes

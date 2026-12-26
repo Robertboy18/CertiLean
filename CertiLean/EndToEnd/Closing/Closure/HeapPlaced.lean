@@ -87,6 +87,15 @@ def ClosureCallerReady (projectionIds : ProjectionHeaderClight.Identifiers) (cod
         EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory)
       allocation state memory
 
+/-- The caller conditions do not read the table of digits of the world. -/
+theorem ClosureCallerReady.withDigits {projectionIds : ProjectionHeaderClight.Identifiers}
+    {code : Name → Value} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+    {memory : Memory.State} {reserved : Block → Prop}
+    (ready : ClosureCallerReady projectionIds code allocation state memory reserved)
+    (digits : DigitTable) :
+    ClosureCallerReady projectionIds code (allocation.withDigits digits) state memory reserved :=
+  ⟨ready.1.withDigits digits, ready.2⟩
+
 /-- The caller conditions at the reserved blocks `reserved` hold at every smaller set `smaller`:
 the reserved set enters them only through `AllocationStateRelation.avoidsReserved`. -/
 theorem ClosureCallerReady.mono {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -447,6 +456,23 @@ inductive ClosureEntryReached (program : CheckedProgram) (code : Name → Value)
       (reached : ClosureEntryReached program code allocation state memory)
       (step : ScalarFieldStore allocation state memory later laterMemory) :
       ClosureEntryReached program code allocation later laterMemory
+
+/-- A memory is reached at every table of digits: the steps keep the table of the initial world. -/
+theorem ClosureEntryReached.withDigits {program : CheckedProgram} {code : Name → Value}
+    {allocation : BlockAllocation} {state : CertiLean.Runtime.State} {memory : Memory.State}
+    (reached : ClosureEntryReached program code allocation state memory) (digits : DigitTable) :
+    ClosureEntryReached program code (allocation.withDigits digits) state memory := by
+  induction reached with
+  | initial initialized world => exact .initial initialized (world.withDigits digits)
+  | place _ arityFit numFixedFit codePointer lengths related objects allocated set reached =>
+      have step := ClosureEntryReached.place reached arityFit numFixedFit codePointer lengths
+        related objects allocated set
+      exact step
+  | construct _ readiness arity lengths related objects allocated reached =>
+      have step := ClosureEntryReached.construct reached readiness arity lengths related objects
+        allocated
+      exact step
+  | setScalar _ step reached => exact .setScalar reached (step.withDigits digits)
 
 /-- **Every reached memory meets the caller conditions.** Every world, source state and memory
 reached from the initial memory by emitted closure placements and constructor objects

@@ -341,7 +341,8 @@ theorem EmbeddedConstructorScalarHeapRelation.scalarProjectionLoad_satisfiable
     embedding := {
       toBlock := fun _ => .one
       maps_below := fun below => absurd below (Nat.not_lt_zero _)
-      injective_below := fun below => absurd below (Nat.not_lt_zero _) } }
+      injective_below := fun below => absurd below (Nat.not_lt_zero _) }
+    digits := .witness }
   obtain ⟨finalMemory, transition⟩ :=
     ConstructorAllocationMemory.exists_transition memory info.cidx info.size info.usize
       info.ssize
@@ -379,7 +380,8 @@ theorem EmbeddedConstructorScalarHeapRelation.usizeProjectionLoad_satisfiable
     embedding := {
       toBlock := fun _ => .one
       maps_below := fun below => absurd below (Nat.not_lt_zero _)
-      injective_below := fun below => absurd below (Nat.not_lt_zero _) } }
+      injective_below := fun below => absurd below (Nat.not_lt_zero _) }
+    digits := .witness }
   obtain ⟨headerMemory, transition⟩ :=
     ConstructorAllocationMemory.exists_transition memory info.cidx info.size info.usize
       info.ssize

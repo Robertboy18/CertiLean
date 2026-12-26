@@ -95,8 +95,9 @@ structure BodyProfile.Agree
   arity : p₁.partialApplications.map PSigma.fst = p₂.partialApplications.map PSigma.fst
   /-- The callees of the `Array` table are the same, or neither profile has them. -/
   arrayCallees : p₁.arrayCallees = p₂.arrayCallees
-  /-- Both or neither have the calls of the table of the exported `Nat` runtime functions. -/
-  natCalls : p₁.natCalls.isSome = p₂.natCalls.isSome
+  /-- The calls of the table of the exported `Nat` runtime functions are looked up in the same
+  listing, or neither profile has them. -/
+  natCalls : p₁.natCalls = p₂.natCalls
   /-- The modules of the result types of the calls are the same, or neither profile has them. -/
   rowResults : p₁.rowResults.map PSigma.fst = p₂.rowResults.map PSigma.fst
   /-- Both or neither have the exclusivity certificate of the header. -/
@@ -105,12 +106,14 @@ structure BodyProfile.Agree
   setTagHeader : p₁.setTagHeader.isSome = p₂.setTagHeader.isSome
   /-- Both or neither have the header certificate of `lean_dec`. -/
   decrementHeader : p₁.decrementHeader.isSome = p₂.decrementHeader.isSome
-  /-- Both or neither have the calls of the exact quotients. -/
-  exactCalls : p₁.exactCalls.isSome = p₂.exactCalls.isSome
+  /-- The calls of the exact quotients are looked up in the same listing, or neither profile has
+  them. -/
+  exactCalls : p₁.exactCalls = p₂.exactCalls
   /-- The exact data of the presented primitive target agree. -/
   presentedPrimitive : p₁.presentedPrimitive.map (·.data) = p₂.presentedPrimitive.map (·.data)
-  /-- The runtime tables whose calls a body may have are the same, or neither profile has them. -/
-  tableCalls : p₁.tableCalls.map Prod.fst = p₂.tableCalls.map Prod.fst
+  /-- The runtime tables whose calls a body may have and the listing of their C names are the same,
+  or neither profile has them. -/
+  tableCalls : p₁.tableCalls = p₂.tableCalls
 
 variable {p₁ : BodyProfile program runtime₁ projectionIds₁ runtimeHeader₁ primitives₁}
   {p₂ : BodyProfile program runtime₂ projectionIds₂ runtimeHeader₂ primitives₂}
@@ -176,7 +179,6 @@ theorem BodyModule.checkCall_congr (agree : p₁.Agree p₂) (module : BodyModul
     (declaration : LetDecl .impure) (next : Code .impure) :
     module.checkCall p₁ P callee₁ index declaration next =
       module.checkCall p₂ P callee₂ index declaration next := by
-  letI := identifierEq
   simp only [BodyModule.checkCall, BodyModule.checkCallAt, BodyModule.checkCallUsing, directContext, function,
     CallTarget.checkExtern_congr agree]
 
@@ -221,7 +223,6 @@ theorem BodyModule.checkGroundRead_congr (module : BodyModule program functions)
     (function : callee₁.lowered.function = callee₂.lowered.function)
     (declaration : LetDecl .impure) :
     module.checkGroundRead callee₁ declaration = module.checkGroundRead callee₂ declaration := by
-  letI := identifierEq
   simp only [BodyModule.checkGroundRead, directContext, function]
 
 /-- `BodyModule.checkStaticRead` takes the same value at callees with the same emitter context
@@ -252,29 +253,26 @@ theorem ArrayCallees.checkCall_congr (callees : ArrayCallees program)
     (declaration : LetDecl .impure) (next : Code .impure) :
     callees.checkCall callee₁ P declaration next =
       callees.checkCall callee₂ P declaration next := by
-  letI := identifierEq
   simp only [ArrayCallees.checkCall, checkExternCall, directContext, function]
 
 /-- `NatCallOp.checkCall` takes the same value at callees with the same emitter context and
 lowered function. -/
-theorem _root_.CertiLean.Source.Model.NatCallOp.checkCall_congr
+theorem _root_.CertiLean.Source.Model.NatCallOp.checkCall_congr (listing : Listing program)
     (directContext : callee₁.directContext = callee₂.directContext)
     (function : callee₁.lowered.function = callee₂.lowered.function) (P : List (Decl .impure))
     (declaration : LetDecl .impure) (next : Code .impure) :
-    Source.Model.NatCallOp.checkCall program callee₁ P declaration next =
-      Source.Model.NatCallOp.checkCall program callee₂ P declaration next := by
-  letI := identifierEq
+    Source.Model.NatCallOp.checkCall listing callee₁ P declaration next =
+      Source.Model.NatCallOp.checkCall listing callee₂ P declaration next := by
   simp only [Source.Model.NatCallOp.checkCall, checkExternCall, directContext, function]
 
 /-- `ExactOp.checkCall` takes the same value at callees with the same emitter context and lowered
 function. -/
-theorem _root_.CertiLean.Source.Model.ExactOp.checkCall_congr
+theorem _root_.CertiLean.Source.Model.ExactOp.checkCall_congr (listing : Listing program)
     (directContext : callee₁.directContext = callee₂.directContext)
     (function : callee₁.lowered.function = callee₂.lowered.function) (P : List (Decl .impure))
     (declaration : LetDecl .impure) (next : Code .impure) :
-    Source.Model.ExactOp.checkCall program callee₁ P declaration next =
-      Source.Model.ExactOp.checkCall program callee₂ P declaration next := by
-  letI := identifierEq
+    Source.Model.ExactOp.checkCall listing callee₁ P declaration next =
+      Source.Model.ExactOp.checkCall listing callee₂ P declaration next := by
   simp only [Source.Model.ExactOp.checkCall, checkExternCall, directContext, function]
 
 /-- The exact primitive target check reads the emitter context and lowered function. -/
@@ -283,18 +281,16 @@ theorem PresentedPrimitiveTargetData.checkCall_congr (data : PresentedPrimitiveT
     (function : callee₁.lowered.function = callee₂.lowered.function) (P : List (Decl .impure))
     (declaration : LetDecl .impure) (next : Code .impure) :
     data.checkCall callee₁ P declaration next = data.checkCall callee₂ P declaration next := by
-  letI := identifierEq
   simp only [PresentedPrimitiveTargetData.checkCall, checkExternCall, directContext, function]
 
 /-- `ByteArrayOp.checkCall` takes the same value at callees with the same emitter context and
 lowered function. -/
-theorem _root_.CertiLean.Source.Model.ByteArrayOp.checkCall_congr
+theorem _root_.CertiLean.Source.Model.ByteArrayOp.checkCall_congr (listing : Listing program)
     (directContext : callee₁.directContext = callee₂.directContext)
     (function : callee₁.lowered.function = callee₂.lowered.function) (P : List (Decl .impure))
     (declaration : LetDecl .impure) (next : Code .impure) :
-    Source.Model.ByteArrayOp.checkCall program callee₁ P declaration next =
-      Source.Model.ByteArrayOp.checkCall program callee₂ P declaration next := by
-  letI := identifierEq
+    Source.Model.ByteArrayOp.checkCall listing callee₁ P declaration next =
+      Source.Model.ByteArrayOp.checkCall listing callee₂ P declaration next := by
   simp only [Source.Model.ByteArrayOp.checkCall, Source.Model.RuntimeTable.checkCall, Source.Model.CallFamily.checkCall,
     checkExternCall, directContext, function]
 
@@ -303,23 +299,24 @@ and the lowered function. -/
 theorem checkFamilyCall_congr
     (directContext : callee₁.directContext = callee₂.directContext)
     (function : callee₁.lowered.function = callee₂.lowered.function)
-    (selected : Option (List Source.Model.CallFamily)) (P : List (Decl .impure))
+    (selected : Option (List Source.Model.CallFamily × Listing program)) (P : List (Decl .impure))
     (declaration : LetDecl .impure) (next : Code .impure) :
     checkFamilyCall selected callee₁ P declaration next =
       checkFamilyCall selected callee₂ P declaration next := by
-  letI := identifierEq
   simp only [checkFamilyCall, Source.Model.CallFamily.checkCall, checkExternCall,
     directContext, function]
 
+/-- `checkRuntimeCall` depends on the callee only through the emitter context and the lowered
+function. -/
 theorem checkRuntimeCall_congr
     (directContext : callee₁.directContext = callee₂.directContext)
     (function : callee₁.lowered.function = callee₂.lowered.function)
-    (selected : Option (List Source.Model.RuntimeTable)) (P : List (Decl .impure))
+    (selected : Option (List Source.Model.RuntimeTable × Listing program))
+    (P : List (Decl .impure))
     (declaration : LetDecl .impure) (next : Code .impure) :
     checkRuntimeCall selected callee₁ P declaration next =
-      checkRuntimeCall selected callee₂ P declaration next := by
-  exact checkFamilyCall_congr directContext function (selected.map (List.map Source.Model.CallFamily.fixed))
-    P declaration next
+      checkRuntimeCall selected callee₂ P declaration next :=
+  checkFamilyCall_congr directContext function _ P declaration next
 
 /-- `BodyProfile.checkArrayCall` takes the same value at agreeing profiles and at callees with
 the same emitter context and lowered function. -/
@@ -330,9 +327,10 @@ theorem BodyProfile.checkArrayCall_congr (agree : p₁.Agree p₂)
     p₁.checkArrayCall callee₁ P declaration next =
       p₂.checkArrayCall callee₂ P declaration next := by
   unfold BodyProfile.checkArrayCall
-  rw [agree.arrayCallees, agree.externCalls, agree.natCalls, agree.exactCalls, agree.tableCalls,
-    Source.Model.NatCallOp.checkCall_congr directContext function P declaration next,
-    Source.Model.ExactOp.checkCall_congr directContext function P declaration next,
+  simp only [agree.arrayCallees, agree.externCalls, agree.natCalls, agree.exactCalls,
+    agree.tableCalls,
+    Source.Model.NatCallOp.checkCall_congr _ directContext function P declaration next,
+    Source.Model.ExactOp.checkCall_congr _ directContext function P declaration next,
     checkFamilyCall_congr directContext function _ P declaration next]
   cases p₂.arrayCallees with
   | none => rfl

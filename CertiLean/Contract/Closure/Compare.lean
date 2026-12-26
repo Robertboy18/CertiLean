@@ -222,7 +222,8 @@ theorem CalleeEntryReady.closurePrimitivesRefineAt (ready : input.CalleeEntryRea
       (input.contractFunctionsTied links selection false intIds) Source.Model.prims.call := by
   have keeps : ∀ premise ∈ MpzTied ghost entry :: extra, KeepsPreserveTarget premise :=
     List.forall_mem_cons.mpr ⟨framed.keepsPreserveTarget entry, preserves⟩
-  exact ready.countedPrimitivesRefineAt_of links linked isScalar sliced
+  exact ready.countedPrimitivesRefineAt_of links linked (isScalar.lift _)
+    (ContractLayer.includes_extend _ _) sliced
     (fun _ _ _ _ _ relation held preserved =>
       (MpzTied.of_preservesExistingBlocks framed relation (held.2 _ (List.Mem.head _))
         (BlockAllocation.Extends.refl _) preserved).2)

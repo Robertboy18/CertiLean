@@ -13,7 +13,7 @@ import CertiLean.Simulation.Concrete.Body.RunValidate
 The call check of a call table for the covered checks, at any emitter context and generated
 function, so that bodies emitted by every callee form (a `GeneratedCallee`, and a `JoinedCallee`,
 whose body has join points) can call the members of their module. `BodyModule.coveredCall`
-(`Body/CoveredCall.lean`) is this check at the generated function of a `GeneratedCallee`:
+(`Body/Covered/Call.lean`) is this check at the generated function of a `GeneratedCallee`:
 
 * `BodyModule.coveredCallAt profile module P directContext caller costs`: a call `let y := f xs`
   in the generated function `caller` under the emitter context `directContext` is accepted when `f`

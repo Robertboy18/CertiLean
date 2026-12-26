@@ -372,7 +372,8 @@ def certifyApplied (hooks : Module.Hooks) (context : Context) (increments : Nat)
     (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)) guardedType
   let tail ← mkListLit inputType (members.toList.tail.map (·.1.input))
   let valueE := mkApp2 (mkConst ``DeclValue.code) (mkConst ``Purity.impure) context.codeE
-  let claim := mkAppN claim #[← mkDecideProof notExternType, ← mkDecideProof nodupType, guarded]
+  let notExtern ← Module.notExterns notExternType (members.toList.map fun (member, _) => (member.input, member.ready))
+  let claim := mkAppN claim #[notExtern, ← mkDecideProof nodupType, guarded]
   let claim ← match derived? with
     | none => pure claim
     | some (built, _) => do

@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EndToEnd.Closing.Route.Names
 import CertiLean.Tactic.Certify.Verdict.State
 import CertiLean.Tactic.Certify.Verdict.Ready
 import CertiLean.Tactic.Certify.Call.Route
@@ -49,7 +50,9 @@ def selection (evaluated : Evaluated) (selected? : Option (Except Rejection Body
             (joinData := joinDataHeader) (applies := applies))
         match ← (ExceptT.lift attempt : DecisionM (Except Rejection BodySelection)) with
         | .ok joinSelection => pure (.ok joinSelection)
-        | .error _ => pure (.error rejection)
+        | .error second =>
+          noteDropped ((certileanNamespace (← getEnv) f).str "join route at the filtered input") second.summary
+          pure (.error rejection)
       else pure (.error rejection)
     | some selection => pure selection
     | none =>
@@ -92,7 +95,9 @@ def selection (evaluated : Evaluated) (selected? : Option (Except Rejection Body
         else tryCatchThe Rejection (Except.ok <$> attempt) fun callsRejection =>
           pure (Except.error callsRejection)
       let callsRejection ← match calls with
-        | .ok claimed => return .inl claimed
+        | .ok claimed =>
+          noteDropped ((certileanNamespace (← getEnv) f).str "selection before the call route") rejection.summary
+          return .inl claimed
         | .error callsRejection => pure callsRejection
       if holeRejection?.isSome then
         before.restore
@@ -109,8 +114,11 @@ def selection (evaluated : Evaluated) (selected? : Option (Except Rejection Body
         before.restore
         let attempt : TermElabM (Except Rejection BodySelection) :=
           ExceptT.run (selectBody spent f recording object evaluation true (applies := applies))
-        let .ok lineSelection ← (ExceptT.lift attempt : DecisionM (Except Rejection BodySelection))
-          | throwThe Rejection callsRejection
+        let lineSelection ← match ← (ExceptT.lift attempt : DecisionM (Except Rejection BodySelection)) with
+          | .ok lineSelection => pure lineSelection
+          | .error why =>
+            noteDropped ((certileanNamespace (← getEnv) f).str "selection after the call route") why.summary
+            throwThe Rejection callsRejection
         callsFailure.set (some callsRejection)
         -- `certifyCalls` extends the reason of S by the call route's, or starts with `calls: `.
         callsReason? := some <|
@@ -121,6 +129,36 @@ def selection (evaluated : Evaluated) (selected? : Option (Except Rejection Body
             | none => callsRejection.reason
         pure lineSelection
   return .inr (selection, callsReason?)
+
+/-- Replace the two name checks of a readiness proof by their indexed versions.
+The last argument of a readiness rule checks the input with a chosen evaluation.
+Abstract the input first so the equality for the original formula is checked
+symbolically. A rule without these two tests keeps its original proof. -/
+private def indexReadiness (proof : Expr) : MetaM Expr := do
+  let .app rule truth := proof | return proof
+  let .forallE _ premise _ _ ← inferType rule | return proof
+  let some (_, check, rhs) := premise.eq? | return proof
+  unless rhs.isConstOf ``Bool.true do return proof
+  let args := check.getAppArgs
+  let some i := args.findIdx? (·.isAppOf ``Closing.Input.withEvaluation) | return proof
+  withLocalDeclD `input (mkConst ``Closing.Input) fun input => do
+    let atInput := mkAppN check.getAppFn (args.set! i input)
+    let some body ← unfoldDefinition? atInput | return proof
+    withLocalDeclD `names (mkConst ``Bool) fun names =>
+      withLocalDeclD `locals (mkConst ``Bool) fun locals => do
+        let variableTest := mkApp (mkConst ``Closing.Input.namesCheck) input
+        let localTest := mkApp (mkConst ``Closing.Input.localNamesCheck) input
+        let formula := body.replace fun part =>
+          if part == variableTest then some names
+          else if part == localTest then some locals
+          else none
+        if formula == body then return proof
+        let original ← if args.size == 1 then pure check.getAppFn
+          else mkLambdaFVars #[input] atInput
+        let test ← mkLambdaFVars #[input, names, locals] formula
+        let same ← mkLambdaFVars #[input] (← mkEqRefl atInput)
+        return mkApp rule (mkApp5 (mkConst ``Closing.Input.of_indexedNames)
+          original test same args[i]! truth)
 
 /-- The constants `input` and `ready` under `f.certified` for the selected body: the claims of the covered
 route with reset blocks when the kernel rejects the readiness of a join route that it may replace, else the
@@ -174,25 +212,33 @@ def ready (evaluated : Evaluated) (selection : BodySelection) (progress : Progre
   let readyName := ns ++ `ready
   -- The shape context of the join route with object `cases` on parameters.
   if joinShaped then Verdict.joinShapedShapes f ns flags.joinShaped? flags.joinFields
+  -- This check concerns just one declaration. Reuse its checked evaluation
+  -- directly, avoiding a second proof of the identifier conversion for every
+  -- other declaration in a large linked program.
   let (readyType, readyValue, readyDoc, parts) := Verdict.readyClaim f ns selection object
-    joinShapedCalls inputE evaluationBits evaluationBits_eq
-  let readyAttempt : TermElabM (Except String KernelCost) := do
+    joinShapedCalls inputE evaluationE (← mkEqRefl evaluationE)
+  let readyAttempt : TermElabM (Except Exception KernelCost) := do
     try
-      .ok <$> addTheorem readyName readyType readyValue readyDoc
-    catch error => return .error (← error.toMessageData.toString)
+      .ok <$> addTheorem readyName readyType (← indexReadiness readyValue) readyDoc
+    catch error => return .error error
   let kernel ← match ← readyAttempt with
     | .ok kernel => pure kernel
-    | .error kernelError =>
+    | .error error =>
+        let kernelError ← error.toMessageData.toString
+        let timedOut := timedOut error
         -- The covered route with reset blocks, in the environment before the input.
         if let some budget := if joinShaped then flags.coveredJoins? else none then
           inputState.restore
           return .inl <| ← CoveredJoinsRoute.certify spent f evaluation budget (flags.joinShaped?.getD [])
             recordE evaluationE (mkConst validName) (mkConst checksName) evaluationBits
             evaluationBits_eq kernelHeartbeats
-            { phase := "S (selection)", reason := s!"joinShaped: {kernelError}" }
-        let parts ← falseReadinessParts parts inputE
+            { phase := "S (selection)", reason := s!"joinShaped: {kernelError}", timedOut }
+        -- The kernel evaluates the parts without a limit, so not after the check stopped at one.
+        let parts ← if timedOut then pure [] else falseReadinessParts parts inputE
         if parts.isEmpty then
-          reject "S (selection)" s!"the kernel rejects the readiness check: {kernelError}"
+          let ends := if timedOut then "does not finish" else "rejects"
+          throwThe Rejection { phase := "S (selection)", timedOut
+                               reason := s!"the kernel {ends} the readiness check: {kernelError}" }
         else
           reject "S (selection)" s!"{fragmentText}: {"; ".intercalate parts}"
   kernelHeartbeats := kernelHeartbeats.push ("ready", kernel.heartbeats)

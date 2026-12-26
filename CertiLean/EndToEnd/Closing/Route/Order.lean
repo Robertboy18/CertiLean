@@ -102,25 +102,9 @@ variable {need : RouteConfig} {strings : Prop} {ghost : MpzGhost} {entry : Block
     {value : Name → SourceValue} {reserved : Block → Prop} {start allocation : BlockAllocation}
     {state final : CertiLean.Runtime.State} {memory : Memory.State}
 
-/-- Startup may use a dedicated runtime for the first cell. All later calls use
-the reader's ordinary runtime, with the very memory left by that first call. -/
-def Started (program : CheckedProgram) (first runtime : Runtime.Interface)
-    (inits : List (Name × Clight.Ident)) (value : Name → SourceValue)
-    (order : InitializerOrder) (memory last : Memory.State) : Prop :=
-  match order with
-  | .fill u r => ∃ m, InitializersCalled program first inits value [u.cell] memory m ∧
-      r.Called program runtime inits value m last
-  | o => o.Called program runtime inits value memory last
-
-/-- A common runtime gives the ordinary chain of calls. -/
-theorem Started.uniform {last : Memory.State}
-    (h : Started program runtime runtime inits value order memory last) :
-    order.Called program runtime inits value memory last := by
-  cases order <;> exact h
-
 /-- One initializer has a C execution for every source return at this world. -/
-def FirstCell (need : RouteConfig) (strings : Prop) (ghost : MpzGhost)
-    (entry start : BlockAllocation) (program : CheckedProgram) (first : Runtime.Interface)
+def FirstCell (need : RouteConfig) (codes : Name → Value) (strings : Prop) (ghost : MpzGhost)
+    (entry start : BlockAllocation) (program : CheckedProgram) (runtime : Runtime.Interface)
     (ids : ProjectionHeaderClight.Identifiers)
     (inits : List (Name × Clight.Ident)) (members : List Closing.Input)
     (pointers : List (Name × Clight.Ident))
@@ -131,49 +115,8 @@ def FirstCell (need : RouteConfig) (strings : Prop) (ghost : MpzGhost)
     (((Source.Model.routePrims u.externs u.smallTags).withWarmCells
       (Closing.tablesStored u.pointers u.cells value)).closeCalls u.calls)) .empty
       (Source.Model.enter state) u.code (.returned (value u.cell.1) last) →
-    CellStep need noCode strings ghost entry start program first ids inits members pointers
+    CellStep need codes strings ghost entry start program runtime ids inits members pointers
       value filled u state (Source.Model.leave state last) reserved allocation memory
-
-/-- The first initializer's source execution need only have a matching C call
-at the actual initial world. Later calls are uniform in the preceding results. -/
-def Begins (need : RouteConfig) (strings : Prop) (ghost : MpzGhost)
-    (entry start : BlockAllocation) (program : CheckedProgram) (first runtime : Runtime.Interface)
-    (ids : ProjectionHeaderClight.Identifiers) (decls : List (Decl .impure))
-    (inits : List (Name × Clight.Ident)) (members : List Closing.Input)
-    (pointers : List (Name × Clight.Ident))
-    (filled : List (Name × Expr × Clight.Ident × Clight.Ident))
-    (value : Name → SourceValue) (reserved : Block → Prop) (allocation : BlockAllocation)
-    (state : CertiLean.Runtime.State) (memory : Memory.State) (order : InitializerOrder) : Prop :=
-  match order with
-  | .fill u r =>
-      FirstCell need strings ghost entry start program first ids inits members pointers
-        filled value reserved allocation state memory u ∧
-      r.Ready (WithCounts 0 (RouteTie need noCode strings ghost.headed entry))
-        program runtime ids decls inits members pointers (filled ++ [u.cell])
-  | o => o.Ready (WithCounts 0 (RouteTie need noCode strings ghost.headed entry))
-      program runtime ids decls inits members pointers filled
-
-/-- Uniform calls give a valid first call too. The heap relation supplies the
-marking rule at every world reachable from the start. -/
-theorem Ready.begins (all : need.MarksAll)
-    (globals : ∀ id block, (Global.ofProgram program.input).findSymbol id =
-      some block → block.toNat < start.targetNext.toNat)
-    (ready : Ready (WithCounts 0 (RouteTie need noCode strings ghost.headed entry))
-      program runtime ids decls inits members pointers filled order) :
-    Begins need strings ghost entry start program runtime runtime ids decls inits members
-      pointers filled value reserved allocation state memory order := by
-  cases order with
-  | done | assign => exact ready
-  | fill u r =>
-    obtain ⟨first, rest⟩ := ready
-    refine ⟨?_, rest⟩
-    intro last source extension old held valid tables typed
-    obtain ⟨i, fn, target, middle, world, traces, named, defined, returns, grown, kept,
-        initial, related, resultTyped, stays⟩ :=
-      first.run (start := start) source old held valid tables typed
-    exact ⟨i, fn, target, middle, world, traces, named, defined, returns, grown, kept,
-      initial, related, resultTyped, RouteTie.markReady initial all (extension.trans grown)
-        stays globals _, stays⟩
 
 /-- A source-state-indexed certificate for each initializer, with exactly the tables
 already published at that step. The code pointers remain fixed throughout startup. -/
@@ -195,10 +138,26 @@ def Stages (need : RouteConfig) (codes : Name → Value) (strings : Prop) (ghost
         Stages need codes strings ghost entry start program runtime ids inits members value
           pointers (filled ++ [u.cell]) r mid t
 
+/-- Startup may use a dedicated runtime for the first cell. All later calls use
+the reader's ordinary runtime, with the very memory left by that first call. -/
+def Started (program : CheckedProgram) (first runtime : Runtime.Interface)
+    (inits : List (Name × Clight.Ident)) (value : Name → SourceValue)
+    (order : InitializerOrder) (memory last : Memory.State) : Prop :=
+  match order with
+  | .fill u r => ∃ m, InitializersCalled program first inits value [u.cell] memory m ∧
+      r.Called program runtime inits value m last
+  | o => o.Called program runtime inits value memory last
+
+/-- A common runtime gives the ordinary chain of calls. -/
+theorem Started.uniform {last : Memory.State}
+    (h : Started program runtime runtime inits value order memory last) :
+    order.Called program runtime inits value memory last := by
+  cases order <;> exact h
+
 /-- The first lazy initializer may have a certificate only at the initial
 world, as when it uses a decimal literal from a known program global. -/
-def Launch (need : RouteConfig) (codes : Name → Value) (strings : Prop) (ghost : MpzGhost)
-    (entry start : BlockAllocation) (program : CheckedProgram) (boot runtime : Runtime.Interface)
+def LaunchWith (need : RouteConfig) (codes : Name → Value) (strings : Prop) (ghost : MpzGhost)
+    (entry start : BlockAllocation) (program : CheckedProgram) (first runtime : Runtime.Interface)
     (ids : ProjectionHeaderClight.Identifiers) (inits : List (Name × Clight.Ident))
     (members : List Closing.Input) (value : Name → SourceValue)
     (pointers : List (Name × Clight.Ident))
@@ -207,24 +166,53 @@ def Launch (need : RouteConfig) (codes : Name → Value) (strings : Prop) (ghost
     (allocation : BlockAllocation) (memory : Memory.State) : Prop :=
   match order with
   | .fill u r =>
-      ∃ mid, CellLaunch need codes strings ghost entry start program boot ids inits members
+      ∃ mid, CellLaunch need codes strings ghost entry start program first ids inits members
         pointers value reserved allocation memory filled [u] state mid ∧
         Stages need codes strings ghost entry start program runtime ids inits members value
           pointers (filled ++ [u.cell]) r mid final
   | o => Stages need codes strings ghost entry start program runtime ids inits members value
       pointers filled o state final
 
+/-- Use the same runtime for the initial cell and all later calls. -/
+def Launch (need : RouteConfig) (codes : Name → Value) (strings : Prop) (ghost : MpzGhost)
+    (entry start : BlockAllocation) (program : CheckedProgram) (runtime : Runtime.Interface)
+    (ids : ProjectionHeaderClight.Identifiers) (inits : List (Name × Clight.Ident))
+    (members : List Closing.Input) (value : Name → SourceValue)
+    (pointers : List (Name × Clight.Ident))
+    (filled : List (Name × Expr × Clight.Ident × Clight.Ident)) (order : InitializerOrder)
+    (state final : CertiLean.Runtime.State) (reserved : Block → Prop)
+    (allocation : BlockAllocation) (memory : Memory.State) : Prop :=
+  LaunchWith need codes strings ghost entry start program runtime runtime ids inits members
+    value pointers filled order state final reserved allocation memory
+
 /-- A uniform sequence may launch at the supplied world. -/
 theorem Stages.launch {codes : Name → Value}
     (steps : Stages need codes strings ghost entry start program runtime ids inits members
       value pointers filled order state final) :
-    Launch need codes strings ghost entry start program runtime runtime ids inits members
+    Launch need codes strings ghost entry start program runtime ids inits members
       value pointers filled order state final reserved allocation memory := by
   cases order with
   | fill u r =>
     obtain ⟨mid, head, tail⟩ := steps
     exact ⟨mid, head.launch, tail⟩
   | _ => exact steps
+
+/-- The first call at the current world and the stages of the later calls launch the sequence, at
+every code map. -/
+theorem FirstCell.launch {codes : Name → Value} {u : CellUnit}
+    {rest : InitializerOrder} {last marked : CertiLean.Runtime.State}
+    (first : FirstCell need codes strings ghost entry start program runtime ids inits members pointers
+      filled value reserved allocation state memory u)
+    (source : Exec (CertiLean.Runtime.model
+      (((Source.Model.routePrims u.externs u.smallTags).withWarmCells
+        (Closing.tablesStored u.pointers u.cells value)).closeCalls u.calls)) .empty
+        (Source.Model.enter state) u.code (.returned (value u.cell.1) last))
+    (mark : CertiLean.Runtime.MarkCell (value u.cell.1) (Source.Model.leave state last) marked)
+    (later : Stages need codes strings ghost entry start program runtime ids inits members value
+      pointers (filled ++ [u.cell]) rest marked final) :
+    Launch need codes strings ghost entry start program runtime ids inits members value
+      pointers filled (.fill u rest) state final reserved allocation memory :=
+  ⟨marked, ⟨_, _, mark, first _ source, rfl⟩, later⟩
 
 /-- Closure-free initializer certificates provide the stages for every source run. -/
 theorem Ready.stages (all : need.MarksAll)
@@ -248,30 +236,11 @@ theorem Ready.stages (all : need.MarksAll)
       exact ⟨marked, one.stages all (declarations := decls) ⟨first, trivial⟩ globals,
         ih tail rest⟩
 
-/-- The first-step interface used for decimal globals specializes just the
-first call. Every later step sees the extended tables. -/
-theorem Begins.launch {boot : Runtime.Interface} (all : need.MarksAll)
-    (globals : ∀ id block, (Global.ofProgram program.input).findSymbol id =
-      some block → block.toNat < start.targetNext.toNat)
-    (runs : InitializersRun value order.units state final)
-    (ready : Begins need strings ghost entry start program boot runtime ids decls inits members
-      pointers filled value reserved allocation state memory order) :
-    Launch need noCode strings ghost entry start program boot runtime ids inits members
-      value pointers filled order state final reserved allocation memory := by
-  cases order with
-  | fill u r =>
-    simp only [units] at runs
-    obtain ⟨first, rest⟩ := ready
-    cases runs with
-    | @cons _ _ _ _ marked _ source mark tail =>
-      exact ⟨marked, ⟨_, _, mark, first _ source, rfl⟩, rest.stages all globals tail⟩
-  | _ => exact Ready.stages (decls := decls) all globals runs ready
-
 /-- Run the dependency order at a fixed code map, keeping the direct slots
 writable and later lazy cells cold until each one's turn. -/
-theorem runStages {codes : Name → Value} {boot : Runtime.Interface}
+theorem runStagesWith {codes : Name → Value} {boot : Runtime.Interface}
     (framed : ghost.Framed)
-    (stages : Launch need codes strings ghost entry start program boot runtime ids inits members
+    (stages : LaunchWith need codes strings ghost entry start program boot runtime ids inits members
       value pointers filled order state final reserved allocation memory)
     (unique : ((pointers ++ order.assignments.map CellUnit.pointer).map Prod.snd).Nodup)
     (types : ∀ unit ∈ order.assignments, ∀ member ∈ members, ∀ info,
@@ -428,6 +397,103 @@ theorem runStages {codes : Name → Value} {boot : Runtime.Interface}
     rw [List.append_assoc] at tables result
     exact ⟨out, last, ⟨m, called, calls.uniform⟩, held', good, tables, result⟩
 
+/-- When the first runtime is the ordinary one, the result is a single chain of calls. -/
+theorem runStages {codes : Name → Value}
+    (framed : ghost.Framed)
+    (stages : Launch need codes strings ghost entry start program runtime ids inits members
+      value pointers filled order state final reserved allocation memory)
+    (unique : ((pointers ++ order.assignments.map CellUnit.pointer).map Prod.snd).Nodup)
+    (types : ∀ unit ∈ order.assignments, ∀ member ∈ members, ∀ info,
+      Direct.requireFunction member.directContext unit.cell.1 = .ok info →
+        info.signature.type = unit.cell.2.1)
+    (distinct : ((filled ++ order.cells.map (·.cell)).flatMap fun c => [c.2.2.1, c.2.2.2]).Nodup)
+    (apart : ∀ p ∈ pointers ++ order.assignments.map CellUnit.pointer,
+      ∀ c ∈ filled ++ order.cells.map (·.cell), p.2 ≠ c.2.2.1 ∧ p.2 ≠ c.2.2.2)
+    (typed : ∀ c ∈ filled, GeneratedValueType (value c.1) c.2.1)
+    (extension : start.Extends allocation)
+    (old : ∀ address, address < start.sourceNext → state.Persistent (.heap address))
+    (held : TieHeld ids reserved 0 (RouteTie need codes strings ghost.headed entry)
+      allocation state memory)
+    (valid : ∀ block, reserved block → memory.validBlock block)
+    (placed : ∀ member ∈ members, (StaticValues.mk pointers value).PlacedAt member.directContext
+      program.input reserved allocation memory)
+    (warm : (cellTable filled value).ColdOrWarm program.input (fun n => some (value n))
+      reserved allocation memory)
+    (slots : ConstantSlots program.input reserved order.assignments value memory)
+    (cold : ∀ unit ∈ order.cells, GeneratedValueType (value unit.cell.1) unit.cell.2.1 →
+      (cellTable [unit.cell] value).ColdOrWarm program.input (fun _ => none) reserved allocation
+        memory) :
+    ∃ world last,
+      Called program runtime inits value order memory last ∧
+      TieHeld ids reserved 0 (RouteTie need codes strings ghost.headed entry) world final last ∧
+      (∀ block, reserved block → last.validBlock block) ∧
+      Closing.TablesWarm members program.input (pointers ++ order.assignments.map CellUnit.pointer)
+        (filled ++ order.cells.map (·.cell)) value reserved world last ∧
+      ∀ c ∈ filled ++ order.cells.map (·.cell), GeneratedValueType (value c.1) c.2.1 := by
+  obtain ⟨world, last, called, rest⟩ := runStagesWith (boot := runtime) framed stages unique types
+    distinct apart typed extension old held valid placed warm slots cold
+  exact ⟨world, last, called.uniform, rest⟩
+
+/-- The first initializer's source execution need only have a matching C call
+at the actual initial world. Later calls are uniform in the preceding results. -/
+def Begins (need : RouteConfig) (strings : Prop) (ghost : MpzGhost)
+    (entry start : BlockAllocation) (program : CheckedProgram) (first runtime : Runtime.Interface)
+    (ids : ProjectionHeaderClight.Identifiers) (decls : List (Decl .impure))
+    (inits : List (Name × Clight.Ident)) (members : List Closing.Input)
+    (pointers : List (Name × Clight.Ident))
+    (filled : List (Name × Expr × Clight.Ident × Clight.Ident))
+    (value : Name → SourceValue) (reserved : Block → Prop) (allocation : BlockAllocation)
+    (state : CertiLean.Runtime.State) (memory : Memory.State) (order : InitializerOrder) : Prop :=
+  match order with
+  | .fill u r =>
+      FirstCell need noCode strings ghost entry start program first ids inits members pointers
+        filled value reserved allocation state memory u ∧
+      r.Ready (WithCounts 0 (RouteTie need noCode strings ghost.headed entry))
+        program runtime ids decls inits members pointers (filled ++ [u.cell])
+  | o => o.Ready (WithCounts 0 (RouteTie need noCode strings ghost.headed entry))
+      program runtime ids decls inits members pointers filled
+
+/-- Uniform calls give a valid first call too. The heap relation supplies the
+marking rule at every world reachable from the start. -/
+theorem Ready.begins (all : need.MarksAll)
+    (globals : ∀ id block, (Global.ofProgram program.input).findSymbol id =
+      some block → block.toNat < start.targetNext.toNat)
+    (ready : Ready (WithCounts 0 (RouteTie need noCode strings ghost.headed entry))
+      program runtime ids decls inits members pointers filled order) :
+    Begins need strings ghost entry start program runtime runtime ids decls inits members
+      pointers filled value reserved allocation state memory order := by
+  cases order with
+  | done | assign => exact ready
+  | fill u r =>
+    obtain ⟨first, rest⟩ := ready
+    refine ⟨?_, rest⟩
+    intro last source extension old held valid tables typed
+    obtain ⟨i, fn, target, middle, world, traces, named, defined, returns, grown, kept,
+        initial, related, resultTyped, stays⟩ :=
+      first.run (start := start) source old held valid tables typed
+    exact ⟨i, fn, target, middle, world, traces, named, defined, returns, grown, kept,
+      initial, related, resultTyped, RouteTie.markReady initial all (extension.trans grown)
+        stays globals _, stays⟩
+
+/-- The first-step interface used for decimal globals specializes just the
+first call. Every later step sees the extended tables. -/
+theorem Begins.launch {boot : Runtime.Interface} (all : need.MarksAll)
+    (globals : ∀ id block, (Global.ofProgram program.input).findSymbol id =
+      some block → block.toNat < start.targetNext.toNat)
+    (runs : InitializersRun value order.units state final)
+    (ready : Begins need strings ghost entry start program boot runtime ids decls inits members
+      pointers filled value reserved allocation state memory order) :
+    LaunchWith need noCode strings ghost entry start program boot runtime ids inits members
+      value pointers filled order state final reserved allocation memory := by
+  cases order with
+  | fill u r =>
+    simp only [units] at runs
+    obtain ⟨first, rest⟩ := ready
+    cases runs with
+    | @cons _ _ _ _ marked _ source mark tail =>
+      exact ⟨marked, ⟨_, _, mark, first _ source, rfl⟩, rest.stages all globals tail⟩
+  | _ => exact Ready.stages (decls := decls) all globals runs ready
+
 /-- Run the first initializer at the initial heap, then run the dependency
 order with the enlarged tables. This keeps all earlier static objects live. -/
 theorem runFrom {boot : Runtime.Interface}
@@ -465,7 +531,7 @@ theorem runFrom {boot : Runtime.Interface}
       Closing.TablesWarm members program.input (pointers ++ order.assignments.map CellUnit.pointer)
         (filled ++ order.cells.map (·.cell)) value reserved world last ∧
       ∀ c ∈ filled ++ order.cells.map (·.cell), GeneratedValueType (value c.1) c.2.1 := by
-  exact runStages framed (ready.launch all globals runs) unique types distinct apart typed
+  exact runStagesWith framed (ready.launch all globals runs) unique types distinct apart typed
     extension old held valid placed warm slots cold
 
 /-- Calls in either order preserve the source objects of the initial world, the heap
@@ -505,11 +571,9 @@ theorem run
       (∀ block, reserved block → last.validBlock block) ∧
       Closing.TablesWarm members program.input (pointers ++ order.assignments.map CellUnit.pointer)
         (filled ++ order.cells.map (·.cell)) value reserved world last ∧
-      ∀ c ∈ filled ++ order.cells.map (·.cell), GeneratedValueType (value c.1) c.2.1 := by
-  obtain ⟨world, last, called, rest⟩ :=
-    runFrom framed all runs (Ready.begins all globals ready) globals unique types distinct
-      apart typed extension old held valid placed warm slots cold
-  exact ⟨world, last, called.uniform, rest⟩
+      ∀ c ∈ filled ++ order.cells.map (·.cell), GeneratedValueType (value c.1) c.2.1 :=
+  runStages framed (ready.stages all globals runs).launch unique types distinct apart typed
+    extension old held valid placed warm slots cold
 
 end
 

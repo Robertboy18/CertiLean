@@ -10,7 +10,7 @@ import CertiLean.EndToEnd.Closing.Covered.Jumps
 
 The covered route with reset blocks (`CoveredJoinsRoute`) takes, last, a body whose join points are
 declared by `.jp` and reached by jumps: `checkShapedJumpsOnAt` at `resetCalls = true` and
-`resetEntry = true` (Body/CoveredJumpsReset.lean), for a call-free body at `scalarReads = true`,
+`resetEntry = true` (Body/Covered/JumpsReset.lean), for a call-free body at `scalarReads = true`,
 whose claim is `Closing.Input.coveredJumpsEntryRefines` (EndToEnd/Closing/Covered/Jumps.lean), and
 for a body that calls the other members of its module at `scalarReads = false`, whose claim is
 `Closing.Input.coveredJumpsMembersRefines` (EndToEnd/Closing/Covered/JumpsMembers.lean). That check

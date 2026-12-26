@@ -4,8 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Route.Externs
-import CertiLean.Tactic.Certify.Route.IntArith
+import CertiLean.Tactic.Certify.Route.Selected
 import CertiLean.EndToEnd.Rows.NatAbsCall
+import CertiLean.EndToEnd.Closing.OfBitVec
 
 /-!
 # The function map of a module on the counted route
@@ -21,11 +22,16 @@ with its proof and changes no claim.
 * `RouteFunctions.restrict`: a part of such a map is one, such as the map without the names of the
   closed terms (`RouteFunctions.withoutTables`); `RouteFunctions.or`: two of them together are one.
 * `CalleeEntryReady.routeFunctions`: the map of a module with the comparisons of the registry, the
-  conversions and the Nat and the `Int` arithmetic of `lean.h` is one.
+  conversions and the Nat and the `Int` arithmetic of `lean.h` is one, over base runtimes with the
+  contracts of the functions in it (`selectedContracts`). A map without such functions asks for none.
 * `TableKeeps.natAbsCallsRefineAt`: the calls of `Int.natAbs` refine under the counts and every tie
   with the laws of the tables that survives a decrement. `CalleeEntryReady.routeFunctions_natAbs`:
-  the map with `lean_nat_abs` is one (`Closing.Input.natAbsIntFunctions`), at `externs = true`,
+  the map with `lean_nat_abs` is one (`Closing.Input.natAbsIntFunctions`), at `externs = .tables gives`,
   where the runtime has the contract of the slow path of `lean_int_to_nat`.
+* `RouteFunctions.ofBitVec`: the map of the `ofBitVec` conversions is one, at runtimes with the
+  reference counts, since the C functions release their argument by the external `lean_dec`.
+  `RouteFunctions.withConversions`: a map of a module joined with them is one
+  (`Closing.withConversions`).
 
 All results hold for every program, module, ghost of the route and entry memory.
 -/
@@ -94,7 +100,6 @@ open CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
 open CertiLean.Tactic.Header
-open CertiLean.Tactic.Certify.ArrayCall (arrayEntries)
 
 /-- **What a claim of the counted route asks of the function map `functions` of a module `P`** over
 the base runtimes `base`: with calls of the tables of standard externs no operation of a table has a
@@ -112,8 +117,7 @@ structure RouteFunctions (need : RouteConfig) (externs : Bool) (program : Checke
         (WithCounts 0 (RouteTie need codes (RouteStrings program)
           (MpzGhost.withMalloc entry entryHeap).headed entry))
         program
-        (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-          (MpzGhost.withMalloc entry entryHeap).headed)
+        (base (MpzGhost.withMalloc entry entryHeap).headed)
         projectionIds P functions Source.Model.prims.call
 
 namespace RouteFunctions
@@ -157,13 +161,14 @@ theorem or (map : RouteFunctions need externs program base projectionIds P funct
 
 /-- **The map of `lean_nat_abs` is a map of the route**, in every program with its facts `targets`,
 over base runtimes with the adapted `lean_is_scalar`, the reference counts, the contracts of the
-`Int` arithmetic and that of the slow path of `lean_int_to_nat` (`contracts`), for a module that
-declares no name whose canonical name is `Int.natAbs`. -/
+registry (`layer`) and of the `Int` arithmetic and that of the slow path of `lean_int_to_nat`
+(`contracts`), for a module that declares no name whose canonical name is `Int.natAbs`. -/
 theorem natAbs {ids : NatAbsClight.Identifiers} {boxIds : InitializationHeaderClight.Identifiers}
     {compareIds : NatCompareClight.Identifiers}
     (targets : NatAbs.Targets program ids boxIds compareIds)
     (isScalar : ∀ ghost, IsScalarRuntimeLayer.Includes (base ghost))
     (refCounts : ∀ ghost, RefCountRuntimeLayer.Includes (base ghost))
+    (layer : ∀ ghost, ContractLayer.Includes (base ghost) ghost)
     (contracts :
       ∀ ghost, ContractLayer.IncludesOf Contract.NatAbs.family.entries (base ghost) ghost)
     (intContracts :
@@ -180,12 +185,37 @@ theorem natAbs {ids : NatAbsClight.Identifiers} {boxIds : InitializationHeaderCl
       (entry := entry) (projectionIds := projectionIds)
       (MpzGhost.withMalloc_framed entry entryHeap).headed
     (RouteTie.tableKeeps (MpzGhost.withMalloc_framed entry entryHeap)).natAbsCallsRefineAt
-      step.decrement targets ((isScalar _).lift _) ((refCounts _).lift _)
-      ((ContractLayer.includesOf_union
-        (Contract.layerRegistry ++ arrayEntries ++ Contract.NatArith.family.entries) _ _).mono
-          fun _ found => List.mem_append_left _ (List.mem_append_left _
-            (Contract.mem_layerRegistry_of_mem_registry found)))
-      ((contracts _).lift _) ((intContracts _).lift _) undeclared
+      step.decrement targets (isScalar _) (refCounts _) (layer _) (contracts _) (intContracts _)
+      undeclared
+
+/-- **The map of the `ofBitVec` conversions is a map of the route**, in every program with the facts of
+the selected kinds at the external `lean_dec` of the header (`Contract.OfBitVec.externalDec`), over
+base runtimes with the adapted `lean_is_scalar`, the reference counts and the contracts of the
+registry (`layer`), for a module that declares no name whose canonical name is an `ofBitVec`
+conversion. -/
+theorem ofBitVec {selected : Source.ScalarKind → Bool}
+    {ids : Source.ScalarKind → OfNatClight.Identifiers}
+    {mk : Source.ScalarKind → OfNatClight.MkIdentifiers}
+    (slices : ∀ kind, selected kind = true →
+      Contract.OfBitVec.MkSlice program kind (ids kind) (mk kind) Contract.OfBitVec.externalDec)
+    (isScalar : ∀ ghost, IsScalarRuntimeLayer.Includes (base ghost))
+    (refCounts : ∀ ghost, RefCountRuntimeLayer.Includes (base ghost))
+    (layer : ∀ ghost, ContractLayer.Includes (base ghost) ghost)
+    (undeclared : ∀ d ∈ P, ∀ kind : Source.ScalarKind,
+      Source.canonical d.name ≠ kind.ofBitVecName) :
+    RouteFunctions need externs program base projectionIds P
+      (Contract.OfBitVec.ofBitVecFunctions selected ids mk) where
+  outside _ name listed := by
+    have other : ∀ name ∈ CertiLean.Runtime.Primitives.tableNames,
+        (Contract.OfBitVec.ofBitVecSource? name).isNone = true := by decide +kernel
+    simp only [Contract.OfBitVec.ofBitVecFunctions, Option.isNone_iff_eq_none.1 (other name listed),
+      Option.filter_none, Option.map_none]
+  refines codes entry entryHeap :=
+    Contract.OfBitVec.callsRefineAt_external slices (refCounts _) (isScalar _) (layer _)
+      (fun _ _ _ _ _ _ relation held extension preserved =>
+        (RouteTie.tableKeeps (MpzGhost.withMalloc_framed entry entryHeap)).withCounts_keeps
+          relation held extension preserved)
+      undeclared
 
 end RouteFunctions
 
@@ -223,16 +253,14 @@ theorem contractModuleTableFunctionsNatInt_unmapped (members : List Input)
 /-- **The function map of a module with the comparisons of the registry, the conversions and the Nat
 and the `Int` arithmetic is a map of the route**, for all tables of closed terms: every selection of
 contracts, of `Int.ofNat` and of kinds has its slices in the program, over base runtimes with the
-adapted `lean_is_scalar` and the contracts of the `Int` arithmetic, and with calls of the tables of
-standard externs neither the input nor a member declares one (`tables`). It is
-`CalleeEntryReady.natIntArithPrimitivesRefineAtTable` at the tie of the route. -/
+adapted `lean_is_scalar` and the contracts of the functions in the map (`selectedContracts`), and
+with calls of the tables of standard externs neither the input nor a member declares one (`tables`).
+It is `CalleeEntryReady.selectedPrimitivesRefineAt` at the tie of the route. -/
 theorem CalleeEntryReady.routeFunctions (ready : input.CalleeEntryReady) {members : List Input}
     (links : List (Name × Clight.Function))
     (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2)
     {base : MpzGhost → Runtime.Interface}
     (isScalar : ∀ ghost, IsScalarRuntimeLayer.Includes (base ghost))
-    (intContracts :
-      ∀ ghost, ContractLayer.IncludesOf Contract.IntArith.family.entries (base ghost) ghost)
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {selection : ContractSelection} (sliced : selection.Slices input.program)
     {intSelected : Bool} {intIds : NatToIntClight.Identifiers}
@@ -241,9 +269,11 @@ theorem CalleeEntryReady.routeFunctions (ready : input.CalleeEntryReady) {member
     (natSliced : ∀ kind ∈ natSelected, NatArithRun.Slice input.program kind)
     {arithSelected : List IntArithClight.Kind}
     (arithSliced : ∀ kind ∈ arithSelected, IntArithRun.SliceCore input.program kind)
-    {need : RouteConfig} {externs : Bool}
+    (contracts : ∀ ghost, ContractLayer.IncludesOf
+      (selectedContracts selection intSelected natSelected arithSelected) (base ghost) ghost)
+    {need : RouteConfig} {gives : Source.Model.ForeignAnswers} {externs : Bool}
     {excluded : List Name}
-    (tables : externs = true → ExternsReady need input.program base (input :: members) excluded)
+    (tables : externs = true → ExternsUnit gives need base input members excluded)
     (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
     (pointers : List (Name × Clight.Ident))
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) :
@@ -254,28 +284,20 @@ theorem CalleeEntryReady.routeFunctions (ready : input.CalleeEntryReady) {member
   refine RouteFunctions.restrict ⟨fun on _ listed => ?_, fun codes entry entryHeap => ?_⟩
     fun _ _ => eq_some_of_withoutTables
   · exact contractModuleTableFunctionsNatInt_tableNames linked (tables on).outside listed
-  · have union := ContractLayer.includesOf_union
-      (Contract.layerRegistry ++ arrayEntries ++ Contract.NatArith.family.entries)
-      (base (MpzGhost.withMalloc entry entryHeap).headed)
-      (MpzGhost.withMalloc entry entryHeap).headed
-    exact ready.natIntArithPrimitivesRefineAtTable links linked ((isScalar _).lift _) sliced
-      intSliced natSliced arithSliced notExtern
-      (union.mono fun _ found => List.mem_append_left _ (List.mem_append_left _ found))
-      (union.mono fun _ found => List.mem_append_right _ found) ((intContracts _).lift _)
+  · exact ready.selectedPrimitivesRefineAt links linked (isScalar _) sliced intSliced natSliced
+      arithSliced notExtern (contracts _)
       (RouteTie.tableKeeps (MpzGhost.withMalloc_framed entry entryHeap))
 
 /-- **The function map of a module with `lean_nat_abs` is a map of the route**:
 `CalleeEntryReady.routeFunctions` joined with `RouteFunctions.natAbs` at the program facts `targets`
 of `lean_nat_abs`, over base runtimes that also have the reference counts (`refCounts`). They have
-the contracts of the tables of standard externs (`tables`), and with them the one of the slow path
-of `lean_int_to_nat` (`routeTableEntries`). -/
+the contracts of the tables of standard externs (`tables`), and with them those of the registry, of
+the `Int` arithmetic and of the slow path of `lean_int_to_nat` (`routeTableEntries`). -/
 theorem CalleeEntryReady.routeFunctions_natAbs (ready : input.CalleeEntryReady)
     {members : List Input} (links : List (Name × Clight.Function))
     (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2)
     {base : MpzGhost → Runtime.Interface}
     (isScalar : ∀ ghost, IsScalarRuntimeLayer.Includes (base ghost))
-    (intContracts :
-      ∀ ghost, ContractLayer.IncludesOf Contract.IntArith.family.entries (base ghost) ghost)
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {selection : ContractSelection} (sliced : selection.Slices input.program)
     {intSelected : Bool} {intIds : NatToIntClight.Identifiers}
@@ -284,8 +306,10 @@ theorem CalleeEntryReady.routeFunctions_natAbs (ready : input.CalleeEntryReady)
     (natSliced : ∀ kind ∈ natSelected, NatArithRun.Slice input.program kind)
     {arithSelected : List IntArithClight.Kind}
     (arithSliced : ∀ kind ∈ arithSelected, IntArithRun.SliceCore input.program kind)
-    {need : RouteConfig} {excluded : List Name}
-    (tables : ExternsReady need input.program base (input :: members) excluded)
+    (contracts : ∀ ghost, ContractLayer.IncludesOf
+      (selectedContracts selection intSelected natSelected arithSelected) (base ghost) ghost)
+    {need : RouteConfig} {gives : Source.Model.ForeignAnswers} {excluded : List Name}
+    (tables : ExternsUnit gives need base input members excluded)
     (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
     (refCounts : ∀ ghost, RefCountRuntimeLayer.Includes (base ghost))
     {ids : NatAbsClight.Identifiers} {boxIds : InitializationHeaderClight.Identifiers}
@@ -294,15 +318,43 @@ theorem CalleeEntryReady.routeFunctions_natAbs (ready : input.CalleeEntryReady)
     RouteFunctions need true input.program base projectionIds (members.map Input.declaration)
       (input.natAbsIntFunctions members links selection intSelected intIds natSelected arithSelected
         ids) :=
-  (ready.routeFunctions links linked isScalar intContracts sliced intSliced natSliced arithSliced
+  (ready.routeFunctions links linked isScalar sliced intSliced natSliced arithSliced contracts
     (fun _ => tables) notExtern [] []).or
       (.natAbs targets isScalar refCounts
-        (fun ghost => (tables.contracts ghost).mono fun _ found =>
-          natAbs_mem_routeTableEntries found)
-        intContracts (canonical_ne_of_members notExtern (f := ``Int.natAbs) (by decide +kernel)))
+        (fun ghost => (tables.arrays ghost).mono fun _ => List.mem_append_left _)
+        (fun ghost => (tables.contracts ghost).mono fun _ => natAbs_mem_routeTableEntries)
+        (fun ghost => (tables.contracts ghost).mono fun _ => intArith_mem_routeTableEntries)
+        (canonical_ne_of_members notExtern (f := ``Int.natAbs) (by decide +kernel)))
 
 end Input
 
 end Closing
+
+/-- **A function map of a module joined with its `ofBitVec` conversions is a map of the route**, for
+every selection of kinds with their facts in the program (`slices`), over base runtimes with the
+adapted `lean_is_scalar`, the reference counts and the contracts of the registry (`layer`), for
+members that declare no extern. -/
+theorem RouteFunctions.withConversions {need : RouteConfig} {externs : Bool}
+    {program : CheckedProgram} {base : MpzGhost → Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {members : List Closing.Input}
+    {functions : Name → Option Clight.Function}
+    (map : RouteFunctions need externs program base projectionIds
+      (members.map Closing.Input.declaration) functions)
+    {selected : Source.ScalarKind → Bool}
+    (slices : ∀ kind, selected kind = true → Contract.OfBitVec.MkSlice program kind
+      (Contract.OfBitVec.lp64Identifiers kind) (Contract.OfBitVec.lp64MkIdentifiers kind)
+      Contract.OfBitVec.externalDec)
+    (isScalar : ∀ ghost, IsScalarRuntimeLayer.Includes (base ghost))
+    (refCounts : ∀ ghost, RefCountRuntimeLayer.Includes (base ghost))
+    (layer : ∀ ghost, ContractLayer.Includes (base ghost) ghost)
+    (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
+    (pointers : List (Name × Clight.Ident))
+    (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) :
+    RouteFunctions need externs program base projectionIds (members.map Closing.Input.declaration)
+      (Closing.withConversions functions selected pointers cells) :=
+  (map.or (.ofBitVec slices isScalar refCounts layer fun declaration member _ =>
+    Closing.Input.canonical_ne_of_members notExtern
+      (Source.Model.ofBitVecNames_facts _ (Source.ScalarKind.ofBitVecName_mem rfl)).1
+      declaration member)).withoutTables pointers cells
 
 end CertiLean.EndToEnd

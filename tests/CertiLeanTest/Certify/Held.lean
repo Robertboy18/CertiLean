@@ -24,12 +24,12 @@ theorem statics : ∃ codes reserved allocation memory,
     kinds.certified.static_plan.Built kinds.certified.input.program
       kinds.certified.input.programCertificate.surfaceUnit.items codes reserved allocation
       kinds.certified.static_plan.state memory := by
-  obtain ⟨_, _, built⟩ := (kinds.certified.refines_initial_statics _
+  obtain ⟨_, _, built⟩ := (kinds.certified.refines_initial_statics _ (.least _ _ _) _
     (codePointers_codePointerMap _ _ fun _ => .undefined)).1
   exact ⟨_, _, _, _, built.heapHeld .all True, built⟩
 
 open FilledCells in
-example := (insert.certified.refines_built_cells :
+example := fun base runtime => (insert.certified.refines_built_cells base runtime :
   StaticFilledRuns _ _ _ _ insert.certified.initializer_plan _ _ insert.certified.once_units _ _ _ _
     (AfterCells.builtMemory _ _ _ _ _))
 
@@ -40,7 +40,7 @@ example := fun value reserved world state memory
       certified.module_statics certified.cells value reserved world state memory) codes
     arguments caller entry result final =>
   BuiltRuns.afterCells (arguments := arguments) (state := caller) (entryState := entry)
-    (result := result) (bodyState := final) (certified.refines_built value start.1 codes)
+    (result := result) (bodyState := final) (certified.refines_built _ (.least _ _ _) value start.1 codes)
     (Closing.tablesWarm_transport _ _ _ _ _)
     ((start.2 codes).restrictTo (by constructor <;> decide))
 
@@ -65,7 +65,8 @@ run_meta do
   for reader in [``FilledConstants.withOnce, ``FilledConstants.withStatic,
       ``FilledConstants.withStaticOnce] do
     let info ← getConstInfo (reader ++ `certified.refines_built_cells)
-    unless info.type.getAppArgs.back!.isAppOf ``AfterCells.builtMemory do
+    let body := CertiLean.Tactic.Certify.Answers.opened info.type
+    unless body.getAppArgs.back?.any (·.isAppOf ``AfterCells.builtMemory) do
       throwError "missing held initializer result for {reader}"
 
 open CertiLeanCertify in

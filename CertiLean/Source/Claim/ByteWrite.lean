@@ -3,7 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Source.Claim.ByteArrayRead
 import CertiLean.Runtime.RefCount.Leaf
-import CertiLean.Source.Claim.ArrayRep
+import CertiLean.Source.Claim.ScalarReserve
 
 /-!
 # Byte array writes
@@ -241,8 +241,7 @@ def Step : ByteWriteOp → List Value → State → State → Value → Prop
       ∃ a o n c bytes i, vs = [.heap a, .tagged i] ∧ s.heap a = some o ∧
         o.payload = .scalarArray 1 n c bytes ∧ i < bound ∧ s' = s ∧
         r = .scalar (.uint8 (bytes[i]?.getD 0))
-  | .empty => fun vs s final v =>
-      ∃ c, c < bound ∧ vs = [.tagged c] ∧ final = (s.allocate (buffer c [])).1 ∧ v = .heap s.next
+  | .empty => ScalarKind.byte.Reserve
   | .read op => op.Step
   | op => WriteStep op
 

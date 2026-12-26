@@ -161,6 +161,7 @@ theorem arrayOfString_represented (projectionIds : ProjectionHeaderClight.Identi
   let allocation : BlockAllocation :=
     { sourceNext := 2
       targetNext := memory.nextBlock
+      digits := .witness
       embedding :=
         { toBlock := fun address => if address = 0 then literal.nextBlock else first.nextBlock
           maps_below := fun {address} _ => by

@@ -748,7 +748,7 @@ under `Config.lp64InlineClosure` (with the constants `recordE`, `evaluationE`, `
 (`Verdict.addInlineClosure`), the program and the function of the input, the readiness
 `f.certified.ready` (`Closing.Input.JoinLineCalleeReady`, from the kernel's evaluation of
 `Closing.Input.joinLineCalleeCheck` on the input with the evaluation `evaluationBits`, whose
-identifiers are computed from character lists, and its proof `evaluationBitsEq`), the layouts
+identifiers are given by their digits, and its proof `evaluationBitsEq`), the layouts
 `f.certified.layouts` (`layoutsOfE`), with fields shapes among the field claims of `budget`
 (`Budget.fields`) the field layouts `f.certified.fieldLayouts` (`fieldLayoutsOfE`, else
 `fun _ => none`), and the claim `f.certified.refines` (`Closing.Input.coveredJoinsEntryRefines`, with
@@ -815,7 +815,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
         (`Closing.Input.JoinLineCalleeReady`): the entry facts of the callee route and a body of \
         `Closing.JoinLineReady`, from the kernel's reduction of \
         `Closing.Input.joinLineCalleeCheck` to `true` on the input with the evaluation's \
-        identifiers computed from character lists."
+        identifiers given by their digits."
   push (← StepCost.since mark "ready" [readyName] readyKernel)
   mark ← Mark.now
   let layoutsName := ns ++ `layouts
@@ -976,9 +976,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
         mkAppN (mkConst ``Closing.Input.coveredJoinsEntryRefines)
           #[inputE, inlineE, mkConst readyName, trueRefl, trueRefl, mkNatLit (fuel code),
             mkNatLit budget.cost, shapedE, mkConst layoutsName, fieldsE?.getD fieldsE, trueRefl]
-    let .forallE _ notExternType _ _ ← whnfR (← inferType applied)
-      | throwError "the claim of {f} has no premise on its name"
-    let value := mkApp applied (← mkDecideProof notExternType)
+    let value := mkApp applied (← Module.notExtern inputE (mkConst readyName))
     let tagged := if budget.boxes then " with tagged box `let`s" else ""
     let jumpsDoc := s!"The Clight function `{functionName}` of the program of the C file of \
       `{f}` checked against the inline-closure header refines the impure LCNF body of `{f}`, \

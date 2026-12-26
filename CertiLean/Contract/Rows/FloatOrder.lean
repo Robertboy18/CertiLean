@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Value
+module
+public import CertiLean.CompCert.V318.Concrete.Value
+
+@[expose] public section
 
 /-!
 # The order of unpacked floats and their truncation, for every format

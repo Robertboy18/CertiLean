@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Robert Joseph George. All rights reserved.
 SPDX-License-Identifier: LGPL-3.0-or-later
-This file transcribes definitions of CompCert 3.18 (common/Values.v, lib/Integers.v, cfrontend/Cop.v),
+This file transcribes definitions of CompCert 3.18 (common/Values.v, lib/Integers.v, lib/Floats.v, x86_64/Archi.v, cfrontend/Cop.v),
 Copyright Institut National de Recherche en Informatique et en Automatique (INRIA),
 which INRIA distributes under the GNU Lesser General Public License 2.1 or later. This
 file is distributed under the GNU Lesser General Public License 3.0 or later; see
@@ -9,7 +9,10 @@ LICENSES/LGPL-3.0-or-later.txt and NOTICE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Clight
+module
+public import CertiLean.CompCert.V318.Clight
+
+@[expose] public section
 
 /-!
 # Concrete CompCert 3.18 values

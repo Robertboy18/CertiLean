@@ -1,6 +1,7 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
+import CertiLean.EndToEnd.Closing.Route.Names
 import CertiLean.Tactic.Certify.Call.Route
 import CertiLean.Tactic.Certify.Module
 
@@ -132,13 +133,16 @@ private def addInput (ns : Name) (index : Nat) (evaluation : Evaluation)
 def preparePublicationInputs (evaluation : Evaluation)
     (recordE evaluationE validE checksE : Expr) (jobs : Array (Name × Nat))
     (inline : Bool := false) : TermElabM (Array PublicationFact) := do
+  let some (first, _) := jobs[0]? | return #[]
+  let reference := mkConst (first ++ `input)
+  let same ← mkEqRefl recordE
   let (bits, eq) ← Quote.unquoteSourceIdentifiers (← getConstInfo evaluationE.constName).value!
   let mut facts : Array PublicationFact := #[]
   for (ns, index) in jobs do
     let input ← addInput ns index evaluation recordE evaluationE validE checksE inline
     let type := mkApp (mkConst ``Closing.Input.LineCalleeReady) input
-    let proof := mkAppN (mkConst ``Closing.Input.of_lineCalleeCheck_of_evaluation_eq)
-      #[input, bits, eq, ← mkEqRefl (mkConst ``Bool.true)]
+    let proof := mkAppN (mkConst ``Closing.Input.of_indexedLineChecks)
+      #[input, reference, same, bits, eq, ← mkEqRefl (mkConst ``Bool.true)]
     facts := facts.push ⟨ns ++ `ready, type, proof, "The input is ready for line validation."⟩
   return facts
 

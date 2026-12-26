@@ -357,10 +357,10 @@ theorem ThunksDefined.strings {program : CheckedProgram} :
   | ⟨identifier, fundef, named, member⟩ => ⟨.thunkGet, rfl, identifier, fundef, named, member⟩
 
 /-- The operations of the table whose calls write the count word of an element and so read the
-counts: `Array.getInternal` and `Array.uget`, which return their element with one more reference,
-and `Array.replicate`, which gives its element `n - 1` more references. -/
+counts: `Array.getInternal`, `Array.uget` and `Array.get!Internal`, which return their element with
+one more reference, and `Array.replicate`, which gives its element `n - 1` more references. -/
 def ownedOp : ArrayOp → Bool
-  | .getInternal | .uget | .replicate | .thunkGet => true
+  | .getInternal | .uget | .getBang | .replicate | .thunkGet => true
   | _ => false
 
 /-- The program defines a C function at the identifier of the C name of an owned operation of the
@@ -706,17 +706,12 @@ theorem GatedCountedTie.of_false (strings : Prop) {thunks : Prop} :
 /-- **The tie of the array route under the counts.** The tie of the array route at `strings`
 and, when `counts` holds, the counts of every heap object at headroom 0 (`CountsReady 0`: the
 `m_rc` word of its block encodes its count and is writable). It is the invariant `good` of the
-calls of the table: at `counts := False` the tie of the array route (`CountedTie.of_false`), at
+calls of the table: at `counts := False` the tie of the array route, at
 `counts := True` the tie beside the counts of the counted simulation. It is
 `GatedCountedTie counts strings True` (`CountedTie.eq_gated`). -/
 def CountedTie (counts strings : Prop) (allocation : BlockAllocation)
     (state : CertiLean.Runtime.State) (memory : Memory.State) : Prop :=
   RouteTie strings allocation state memory ∧ (counts → CountsReady 0 allocation state memory)
-
-/-- **Without the counts the tie is the tie of the array route.** -/
-theorem CountedTie.of_false (strings : Prop) : CountedTie False strings = RouteTie strings := by
-  funext allocation state memory
-  simp [CountedTie]
 
 /-- `CountedTie counts strings` is the tie `GatedCountedTie` at `thunks := True`. -/
 theorem CountedTie.eq_gated {counts strings : Prop} :

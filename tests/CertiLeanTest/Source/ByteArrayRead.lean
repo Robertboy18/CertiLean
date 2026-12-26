@@ -10,7 +10,8 @@ import CertiLean.Simulation.Concrete.Body.ByteArrayCheck
 # Examples of the steps of the reads of a byte array
 
 The step of each operation of `ByteArrayOp.table` is inhabited on the object that `ByteArray.mk`
-allocates for the bytes `[1, 2, 3]`: `ByteArray.size` steps to the tagged `3` and
+allocates for the bytes `[1, 2, 3]`: `ByteArray.size` steps to the tagged `3`,
+`ByteArray.usize` to the word `3` and
 `ByteArray.get` at the index `1` to the byte `2`, for every value of the erased proof, and
 `ByteArray.validateUTF8` to the byte `1` (`true`), at every state; on the bytes `[255]`
 `ByteArray.validateUTF8` steps to the byte `0` (`false`). On two objects allocated one after the
@@ -28,6 +29,12 @@ example (s : State) :
     ByteArrayOp.Step .size [.heap s.next] (s.allocate (byteArrayObject [1, 2, 3])).1
       (s.allocate (byteArrayObject [1, 2, 3])).1 (.tagged 3) :=
   ByteArrayOp.Step.size_allocate s (by decide)
+
+/-- `ByteArray.usize` of the bytes `[1, 2, 3]` steps to the word `3`. -/
+example (s : State) :
+    ByteArrayOp.Step .usize [.heap s.next] (s.allocate (byteArrayObject [1, 2, 3])).1
+      (s.allocate (byteArrayObject [1, 2, 3])).1 (.scalar (.usize 3)) :=
+  ByteArrayOp.Step.usize_allocate s (by decide)
 
 /-- `ByteArray.get` of the bytes `[1, 2, 3]` at the index `1` steps to the byte `2`. -/
 example (s : State) (p : Value) :
@@ -97,12 +104,14 @@ example : ``ByteArray.get ∉ CertiLean.Source.primNames ∧
 /-- The body check finds `ByteArray.get`, `ByteArray.size`, `ByteArray.validateUTF8`,
 `ByteArray.decEq` and `ByteArray.decidableLT` by name and no read at `ByteArray.copySlice`; the
 results of `ByteArray.get`, `ByteArray.validateUTF8` and the two tests are the scalar `UInt8`, that
-of `ByteArray.size` a `lean_object *`. -/
+of `ByteArray.usize` a `USize` and that of `ByteArray.size` a `lean_object *`. -/
 example : ByteArrayOp.ofName? ``ByteArray.get = some .get ∧
     ByteArrayOp.ofName? ``ByteArray.size = some .size ∧
     ByteArrayOp.ofName? ``ByteArray.validateUTF8 = some .validate ∧
     ByteArrayOp.ofName? ``ByteArray.copySlice = none ∧
     ByteArrayOp.resultScalar .get = some ``UInt8 ∧ ByteArrayOp.resultScalar .size = none ∧
+    ByteArrayOp.ofName? ``ByteArray.usize = some .usize ∧
+    ByteArrayOp.resultScalar .usize = some ``USize ∧
     ByteArrayOp.resultScalar .validate = some ``UInt8 ∧
     ByteArrayOp.ofName? ``ByteArray.decEq = some .decEq ∧
     ByteArrayOp.ofName? ``ByteArray.decidableLT = some .decLt ∧

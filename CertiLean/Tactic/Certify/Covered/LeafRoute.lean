@@ -85,8 +85,8 @@ def kindTerm : NatArithClight.Kind → MacroM Term
   | .shiftRight => `(NatArithClight.Kind.shiftRight)
 
 /-- The statement and the proof, as terms, of the claim of the leaf route of the input `input`
-recorded at the inline-closure header `inline` with the line readiness `ready`: at every entry
-heap, `Closing.Input.leafEntryRefines_selected` at `checkLeafBodyAt true`, the selection of
+recorded at the inline-closure header `inline` with the line readiness `ready`: at every table of
+digits and every entry heap, `Closing.Input.leafEntryRefines_selected` at `checkLeafBodyAt true`, the selection of
 `kinds` with the slices `sliced`, the extern table with one target per kind at its name, cost and
 budget `budget`, `steps` `let`s in front and fuel `fuel`. -/
 def claimTerms (input inline ready sliced : Ident) (kinds : List (NatArithClight.Kind × Name))
@@ -98,19 +98,20 @@ def claimTerms (input inline ready sliced : Ident) (kinds : List (NatArithClight
         (lp64Function $kind) (by kernel_rfl) (by kernel_rfl)
         (Program.Certificate.definitionNamesNodup ($input).programCertificate))
   let declarations ← `([($input).declaration])
-  let type ← `(∀ entryHeap : CertiLean.Runtime.Heap,
+  let type ← `(∀ (digits : CertiLean.CompCert.V318.Concrete.Runtime.DigitTable)
+      (entryHeap : CertiLean.Runtime.Heap),
     ∃ signature : CountedSignature ($input).programCertificate (($input).headerProgram $inline)
-        (($input).headerLeafRuntime $inline entryHeap),
+        (($input).headerLeafRuntime $inline digits entryHeap),
       signature.callee.declaration = ($input).declaration ∧
         signature.callee.lowered.function = ($input).function ∧
         signature.cost = $(quote budget) ∧
         CoveredEntryRefines Program.GeneratedMainInlineHeader.identifiers.projection
           (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls $declarations))
           $declarations ($input).declaration.name signature)
-  let value ← `(fun entryHeap => by
+  let value ← `(fun digits entryHeap => by
     have nodup : ([$input].map (·.declaration.name)).Nodup := by decide +kernel
     exact Closing.Input.leafEntryRefines_selected $input $inline true
-      (members := [$input]) (selected := $selected) (by decide) $sliced entryHeap
+      (members := [$input]) (selected := $selected) (by decide) $sliced digits entryHeap
       (BodyProfile.headerContractAt $input $inline (GlobalInfo.ofDecls $declarations) rfl
         (contractLayer_extend_includes
           (DataRuntimeIncludes.dataRuntime EndToEnd.dispatcherBase _ _) _).1)
@@ -191,7 +192,8 @@ private def elabLeafRefines : CommandElab := fun stx => do
         s!"The Clight function `{ns ++ `function}` of the program of the C file of `{full}` \
           checked against the inline-closure header refines the impure LCNF body of `{full}`, \
           whose {steps} `let`s in front are projections and calls of Nat operations, in the \
-          module of its one declaration: at every entry heap, a counted signature with the \
+          module of its one declaration: at every table of digits and every entry heap, a counted \
+          signature with the \
           declaration, the Clight function and cost {budget} at which `CoveredEntryRefines` \
           holds at the runtime `Closing.Input.headerLeafRuntime` (from \
           `Closing.Input.leafEntryRefines_selected`, one kernel evaluation of \

@@ -77,7 +77,8 @@ Natural literals before a closure application:
 * `precReprZero` is the same body at the declaration shape of `repr`: an `abbrev` over a one-field
   class, with an erased type parameter, whose instance is the closure: certified.
 * `applyWide` applies its closure parameter to the literal `2 ^ 32`, past the natural literals of
-  the closure route: it stays rejected.
+  the closure route: `certilean` certifies it on the counted route, which reads the call of
+  `lean_uint64_to_nat` for the literal.
 
 Boxes before a closure application:
 * `applyBoxedByte` applies its closure parameter to the box of a `UInt8` parameter:
@@ -361,7 +362,7 @@ certilean applyThenId
 example := (applyThenId.certified.refines :
   HeaderRouteClosuresModuleCallRefines
     { drops := true, closures := true, tags := false, scalars := false, arrays := false }
-    _ _ _ _ _ _ _ _ _ _ _ _)
+    _ _ _ _ _ _ _ _ _ _ _ _ (asked := []))
 
 /-- The closure parameter `f` applied to `a`: a generated function whose body is one closure
 application (`let _x.1 := f a; return _x.1`). It is not inlined, so the body of `pairApplied`
@@ -425,18 +426,13 @@ abbrev precReprZero {α : Type} [inst : PrecRepr α] (a : α) : Nat := inst.repr
 #guard_msgs (drop warning, all) in
 certilean precReprZero
 
-/-- The closure parameter `f` applied to the literal `2 ^ 32`, which is not below `UInt32.size`, so
-the closure route does not read it: `certilean` rejects the body with the hole of the body
-validator at the application. -/
+/-- The closure parameter `f` applied to the literal `2 ^ 32`, which is not below `UInt32.size`: Lean
+writes it as a call of `lean_uint64_to_nat`. The closure route does not read it and the counted route
+does, so `certilean` certifies it. -/
 def applyWide (f : Nat → Nat) : Nat := f 4294967296
 
-/--
-error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of
-CertiLeanTest.Header.ApplyCallees.applyWide (witness value (hole), without node checks): let
-_x.3 := f.1 _uniq.2; the search has no case for this node, and the search with node checks leaves
-a hole at it or above it, so certify stops before the kernel evaluation
--/
-#guard_msgs in
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean applyWide
 
 /-! ## Boxes before an application -/
@@ -518,7 +514,7 @@ certilean applyNatWordByte
 example := (applyNatWordByte.certified.refines :
   HeaderRouteClosuresModuleCallRefines
     { drops := false, closures := true, tags := false, scalars := false, arrays := false }
-    _ _ _ _ _ _ _ _ _ _ _ _)
+    _ _ _ _ _ _ _ _ _ _ _ _ (asked := []))
 
 /-! ## Increments before an application -/
 
@@ -664,7 +660,7 @@ certilean applyFirstPair
 example := (applyFirstPair.certified.refines :
   HeaderRouteClosuresModuleCallRefines
     { drops := true, closures := true, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ _ _ _ _ _ _ _)
+    _ _ _ _ _ _ _ _ _ _ _ _ (asked := []))
 
 /-- The closure `f` applied to `none`, a constructor without fields that lowers to `lean_box(0)`:
 `certilean` certifies the body, with the constructor as a `ClosureBodyReadyOn.boxedScalar`
@@ -783,7 +779,9 @@ certilean papThenId
 example := (papThenId.certified.refines :
   HeaderRouteClosuresModuleCallRefines
     { drops := true, closures := true, tags := false, scalars := false, arrays := false }
-    _ _ _ _ _ _ _ _ _ _ _ _)
+    _ _ _ _ _ _ _ _ _ _ _ _ .none false
+    (asked := CertiLean.CompCert.V318.Concrete.Runtime.Contract.registry ++
+      CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.family.entries))
 
 /-- The box of a `UInt8` parameter before the partial application of the closure that reads it
 (`let _x.1 := box b; let _f.2 := pap papBox._lam_0._boxed _x.1; let _x.3 := f _f.2`): a `let` of
@@ -877,7 +875,7 @@ certilean exceptMapPair
 example := (exceptMapPair.certified.refines :
   HeaderRouteClosuresModuleCallRefines
     { drops := true, closures := true, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ _ _ _ _ _ _ _)
+    _ _ _ _ _ _ _ _ _ _ _ _ (asked := []))
 
 universe u v w
 
@@ -928,7 +926,7 @@ certilean guardTwice
 example := (guardTwice.certified.refines :
   HeaderRouteClosuresModuleCallRefines
     { drops := true, closures := true, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ _ _ _ _ _ _ _)
+    _ _ _ _ _ _ _ _ _ _ _ _ (asked := []))
 
 open Meta Elab Term CertiLean.Tactic.Certify in
 /-- The name of the generated declaration `f` and its evaluation at the LP64 configuration of

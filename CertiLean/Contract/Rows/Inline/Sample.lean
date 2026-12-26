@@ -92,6 +92,7 @@ def block : CertiLean.Runtime.Address → Block
 def allocation : BlockAllocation where
   sourceNext := 5
   targetNext := memory.nextBlock
+  digits := .witness
   embedding := {
     toBlock := block
     maps_below := fun {a} below => by

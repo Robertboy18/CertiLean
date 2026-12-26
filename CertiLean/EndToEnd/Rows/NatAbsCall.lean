@@ -106,15 +106,9 @@ theorem CalleeEntryReady.countedDropsNatAbsIntCallRefines
       have lifted : DataRuntimeIncludes base input.program dispatcherIds :=
         ((dataRuntimeIncludes_dispatcher input.program).lift _).lift _
       have contracts : ContractLayer.IncludesOf Contract.NatAbs.family.entries runtime ghost :=
-        ⟨fun call => by
-          cases call with
-          | entry member external_eq trace_eq rule =>
-              exact Or.inl (Or.inl (Or.inr (.entry member external_eq trace_eq rule)))⟩
+        ((ContractLayer.includesOf_union _ _ _).lift _).lift _
       have intContracts : ContractLayer.IncludesOf Contract.IntArith.family.entries runtime ghost :=
-        ⟨fun call => by
-          cases call with
-          | entry member external_eq trace_eq rule =>
-              exact Or.inl (Or.inl (Or.inl (Or.inr (.entry member external_eq trace_eq rule))))⟩
+        (((ContractLayer.includesOf_union _ _ _).lift _).lift _).lift _
       exact ((ready.countedNatArithIntPrimitivesRefineAt links linked lifted.isScalar sliced
           intSliced natSliced notExtern (route := MpzGhost.mallocHeaded_route entry entryHeap)).or
         (IntArithRun.callsRefineAt_selected_withCountsRoute
@@ -133,7 +127,7 @@ theorem CalleeEntryReady.countedDropsNatAbsIntCallRefines
       exact notExtern entry entryMember)
     (absUnmapped _ natFunctions)
     (fun _ _ _ closed _ _ =>
-      NatExternal.natCallsRefineAtWith NatExternal.CallInvariant.withCounts
+      NatExternal.natCallsRefineAt NatExternal.CallInvariant.withCounts
         (NatExternal.includesOf_extend _ _) (NatExternal.defines_of_externals nodup externals)
         closed)
     member value mapped
@@ -211,6 +205,6 @@ noncomputable def BodyProfile.natAbsCallAt (program : CheckedProgram) (globals :
       (Source.Model.prims.withPartialApply globals) :=
   { BodyProfile.contractOver program globals
       ((((((EndToEnd.dataRuntimeIncludes_dispatcher program).lift _).lift _).lift _).lift _).lift _) with
-    natCalls := some ⟨definitionNamesNodup⟩ }
+    natCalls := some (.all definitionNamesNodup) }
 
 end CertiLean.CompCert.V318.Concrete.Runtime

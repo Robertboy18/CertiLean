@@ -902,8 +902,7 @@ theorem runStmt_of_steps_calls {input : Closing.Input} {runtime : Concrete.Runti
   have lookup_mem : ∀ {identifier callee},
       loweredFunction input.evaluation.lowered.definitions identifier = some callee →
         (identifier, Clight.GlobDef.function (.internal callee)) ∈
-          input.program.input.definitions :=
-    fun found => input.lowered_function_mem (lookup_of_loweredFunction found)
+          input.program.input.definitions := loweredFunction_mem
   intro length
   induction length with
   | zero =>

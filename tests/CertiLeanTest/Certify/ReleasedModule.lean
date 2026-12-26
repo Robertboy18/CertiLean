@@ -22,9 +22,10 @@ releases otherwise.
 * `sizeOr` drops an array and a list after `Array.size`, over the calls of the `Array` table;
 * `sizeEither` releases the result of a call there.
 
-`ReleasedTie` has no multi-threaded count and no counted task, promise or external object. So the
-claims of `sizeOr` and `sizeEither` cover lists and arrays that are freed with their elements. The
-reached heaps hold only constructor objects and closures.
+`ReleasedTie` allows objects of every kind and count. The claims of `sizeOr` and `sizeEither` cover
+lists and arrays that are freed with their elements, and they say nothing of a run that makes the last
+release of a task, a promise or an event-loop handle. The reached heaps hold only constructor objects
+and closures.
 
 They are examples of the route; the theorem holds for every module whose bodies pass the kernel
 checks. `ReleasedTie` is satisfiable: it holds at every reached memory, the initial memory of the

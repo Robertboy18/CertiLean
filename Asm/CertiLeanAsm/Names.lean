@@ -10,11 +10,11 @@ import CertiLean.Base.Names
 /-!
 # Identifiers resolved and terms elaborated as where a command is written
 
-The constant that an identifier names, for `computes_witness` (`CertiLean.Entry`) as for
+The constant that an identifier names, for `computes_witness` (`CertiLeanAsm.Entry`) as for
 `certilean`, is CertiLean's `resolveConst id` (`CertiLean.Base.Names`): the global
 constant that `id` resolves to or, only when ordinary resolution has no candidate, the private
 declaration of the one imported module that declares the name of `id` `private` (`privateConst?`,
-which `private%` in `CertiLean.Words` uses as well). This module imports it.
+which `private%` in `CertiLeanAsm.Words` uses as well). This module imports it.
 
 `freeze ns es` records the terms `es`, elaborated where a command is written, for the commands
 that the command adds in the namespace `ns`: there `given% i` is the `i`-th of them, with its

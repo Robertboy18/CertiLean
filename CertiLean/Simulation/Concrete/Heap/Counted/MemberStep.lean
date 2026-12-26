@@ -101,41 +101,12 @@ theorem BodyModule.countedPresentStep
       ⟨keeps.writeCounts tied.1 outcome.finalRelation outcome.destinationLookup
         outcome.assignment, RootFrame.WarmWithin.assign outcome.destinationLookup
           outcome.assignment tied.2⟩)
-    entries call found internal notTail types variables declared mask resultType
-    (site.2 _ _ call.value_eq) site.1
+    entries call found internal notTail types
+    (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes variables)
+    declared mask resultType (site.2 _ _ call.value_eq) site.1
     (suffix.change_entryPremise fun _ _ _ _ _ _ tied => tied.1)).change_entryPremise
       fun _ _ _ premises extension preserved tied =>
         ⟨tied, premises, rootWarm, extension, preserved⟩
-
-/-- Specialization when the caller is itself a member of the module. -/
-theorem BodyModule.countedMemberStep
-    {module : BodyModule program functions} {index : Nat}
-    {declaration : LetDecl .impure}
-    {warm : (Block → Prop) → BlockAllocation → Memory.State → Prop}
-    {pre : Name → List Runtime.Value → Runtime.State → Prop}
-    (checked : module.checkMemberCall P callee.toJoinedCallee index declaration next = true)
-    (keeps : TieKeeps projectionIds extra)
-    (rootWarm : warm reserved rootAllocation rootMemory)
-    (entries : CallsRefineWith
-      (fun name function resultTyped arguments state finalState result =>
-        pre name arguments state →
-          EntriesRun (ClightCallRunAt (fun allocation state memory =>
-            WithCounts 0 extra allocation state memory ∧
-            RootFrame.WarmWithin warm reserved rootMemory returnType targetLocals rootAllocation
-              allocation state memory) program runtime projectionIds) P name function
-            resultTyped arguments state finalState result) P functions primitives.call)
-    (site : CountedLetCall primitives pre here after declaration)
-    (suffix : LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) after
-      program runtime primitives projectionIds callee.directContext callee.lowered
-      functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-      sourceResult resultRelation next [] none [WithCounts 0 extra]) :
-    LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) here
-      program runtime primitives projectionIds callee.directContext callee.lowered
-      functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-      sourceResult resultRelation (.let declaration next) [] none [WithCounts 0 extra] := by
-  unfold BodyModule.checkMemberCall at checked
-  simp only [Bool.and_eq_true] at checked
-  exact BodyModule.countedPresentStep checked.1.1 keeps rootWarm entries site suffix
 
 /-- Either checked decrement route can transport the source fact to the
 separately checked continuation. This also supports a caller executing

@@ -10,7 +10,7 @@ import CertiLeanExamples.Examples.Cases
 /-!
 # The assembly of a call of `classify` or `mixed` computes the Lean definition
 
-`computes_witness` (`CertiLean.Entry`) adds, at a function of `CertiLean.EndToEnd.Examples` with
+`computes_witness` (`CertiLeanAsm.Entry`) adds, at a function of `CertiLean.EndToEnd.Examples` with
 nested `cases` blocks and a `UInt32` result, every premise of `computes_uint32`, each checked by the
 kernel, and `computes`: at every external-call model, the only behaviour of the x86-64 assembly
 `tp` that CompCert4Lean compiles from the entry `certilean_entry` calling the function on the

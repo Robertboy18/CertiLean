@@ -167,7 +167,9 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (ready : Expr) (li
               body check of the join route with call `let`s over the call table of the module \
               (`Closing.Input.joinStepsBodyWith` with `JoinCallStep.check`), by the kernel's \
               reduction to `true`."
-        catch _ => pure none
+        catch error =>
+          stepFails joinBodyName error
+          pure none
       if let some heartbeats := joined? then
         costs := costs.push (joinBodyName, heartbeats)
         let heartbeats ← addEntryReady hooks context member.name readyName member.input
@@ -175,8 +177,10 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (ready : Expr) (li
         callees := callees ++ [(member.input, ← joinedCallee (mkConst joinBodyName))]
         continue
       let heartbeats ← try Module.addLineReady hooks context member.name readyName member.input
-        catch _ => throwError "the member {member.name} is neither of the join route with call \
-          `let`s nor of the line route"
+        catch error =>
+          stepFails readyName error
+          throwError "the member {member.name} is neither of the join route with call `let`s nor of \
+            the line route"
       costs := costs.push (readyName, heartbeats)
     -- A member of the line route, `f` when `line` holds: its `ReadyCallee`
     -- (`Module.memberBodyReady`), as an `EntriesCallee`.

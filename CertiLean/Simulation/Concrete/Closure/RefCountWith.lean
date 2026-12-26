@@ -237,8 +237,9 @@ runtime header, extends a closure simulation of its continuation `next` at `code
 from a state with `fact` reaches a state with `nextFact` (`transport`), and every member of `extra`
 survives the count write (`decrements`), the release cascade (`releases`) and target-only activity
 that preserves every existing block (`preserves`). With `bigs = true` the members of `extra` give
-the headers of the big numbers (`bigHeaders`), and with `scalars = true` those of the counted
-strings and scalar arrays (`scalarHeaders`); both are closed by `nofun` at the default `false`. The
+the headers of the big numbers (`bigHeaders`), and with `scalars = true` those of the strings,
+scalar arrays, files and locks that are not persistent (`scalarHeaders`), for a file and a lock
+with the word of a plain class at byte 8; both are closed by `nofun` at the default `false`. The
 other premises are those of `LocatedEntryRelation.countedDecCallAtRecursiveWith`.
 -/
 theorem ClosureCountedRecursiveWith.decCall

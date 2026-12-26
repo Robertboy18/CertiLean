@@ -419,7 +419,7 @@ noncomputable def parameterReads
       ClightSemantics.LocalEnvironment (clightModel checked runtime)}
     {entryTemps :
       ClightSemantics.TempEnvironment (clightModel checked runtime)}
-    {entryMemory : Memory.State}
+    {entryMemory : Memory.State} {digits : DigitTable}
     (xBlock yBlock zBlock : Block)
     (xLocal : entryLocals xBinding.identifier = some (xBlock, xBinding.type))
     (xStored :
@@ -435,7 +435,7 @@ noncomputable def parameterReads
         (.int z)) :
     ScopedCapturedReadBoundary checked runtime directContext
       (Scope.empty.addParams parameterList) startState entryLocals
-      entryTemps (BlockAllocation.entry entryMemory.nextBlock) entryMemory
+      entryTemps (BlockAllocation.entry entryMemory.nextBlock digits) entryMemory
       (entryState a b z) where
   capture {fvarId} {sourceValue} _ sourceRead :=
     if sameX : fvarId.name = (uniqFVarId 1).name then by
@@ -499,7 +499,7 @@ theorem rootInvariant
     {a b : Nat} {z : UInt32}
     (aFits : a < CertiLean.Runtime.smallNatBound RuntimeLimits.lean64)
     (bFits : b < CertiLean.Runtime.smallNatBound RuntimeLimits.lean64)
-    {initialMemory entryMemory : Memory.State}
+    {initialMemory entryMemory : Memory.State} {digits : DigitTable}
     {entryLocals :
       ClightSemantics.LocalEnvironment (clightModel checked runtime)}
     {entryTemps :
@@ -510,7 +510,7 @@ theorem rootInvariant
         initialMemory entryLocals entryTemps entryMemory) :
     AllocationRootRuntimeInvariant checked runtime projectionIds
       directContext lowered.function startState entryLocals entryTemps
-      (BlockAllocation.entry entryMemory.nextBlock) entryMemory JoinEnv.empty
+      (BlockAllocation.entry entryMemory.nextBlock digits) entryMemory JoinEnv.empty
       (entryState a b z) code := by
   obtain ⟨⟨xBlock, xLocal, xStored⟩, ⟨yBlock, yLocal, yStored⟩,
       ⟨zBlock, zLocal, zStored⟩⟩ :=
@@ -544,7 +544,7 @@ theorem rootEnvironment
     {a b : Nat} {z : UInt32}
     (aFits : a < CertiLean.Runtime.smallNatBound RuntimeLimits.lean64)
     (bFits : b < CertiLean.Runtime.smallNatBound RuntimeLimits.lean64)
-    {initialMemory entryMemory : Memory.State}
+    {initialMemory entryMemory : Memory.State} {digits : DigitTable}
     {entryLocals :
       ClightSemantics.LocalEnvironment (clightModel checked runtime)}
     {entryTemps :
@@ -555,7 +555,7 @@ theorem rootEnvironment
         initialMemory entryLocals entryTemps entryMemory) :
     RootEnvironment checked runtime projectionIds
       directContext lowered continuation entryLocals entryTemps
-      (BlockAllocation.entry entryMemory.nextBlock) JoinEnv.empty
+      (BlockAllocation.entry entryMemory.nextBlock digits) JoinEnv.empty
       (entryState a b z) code (placement runtime continuation)
       (fun memory => memory = entryMemory) where
   entryInvariant _ atEntry := by
@@ -590,7 +590,7 @@ theorem locatedRoot
     {a b : Nat} {z : UInt32}
     (aFits : a < CertiLean.Runtime.smallNatBound RuntimeLimits.lean64)
     (bFits : b < CertiLean.Runtime.smallNatBound RuntimeLimits.lean64)
-    {initialMemory entryMemory : Memory.State}
+    {initialMemory entryMemory : Memory.State} {digits : DigitTable}
     {entryLocals :
       ClightSemantics.LocalEnvironment (clightModel checked runtime)}
     {entryTemps :
@@ -602,7 +602,7 @@ theorem locatedRoot
     Nonempty
       (LocatedRoot checked runtime projectionIds directContext
         lowered continuation entryLocals entryTemps
-        (BlockAllocation.entry entryMemory.nextBlock) entryMemory JoinEnv.empty
+        (BlockAllocation.entry entryMemory.nextBlock digits) entryMemory JoinEnv.empty
         (entryState a b z) code (placement runtime continuation)) :=
   (rootEnvironment projectionIds continuation aFits bFits entry).toLocatedSection
     (outerMemory := entryMemory) rfl functionSectionCertificate declaration_mem
@@ -643,7 +643,7 @@ theorem bodyCertificate
     {a b : Nat} {z : UInt32}
     (aFits : a < CertiLean.Runtime.smallNatBound RuntimeLimits.lean64)
     (bFits : b < CertiLean.Runtime.smallNatBound RuntimeLimits.lean64)
-    {initialMemory entryMemory : Memory.State}
+    {initialMemory entryMemory : Memory.State} {digits : DigitTable}
     {entryLocals :
       ClightSemantics.LocalEnvironment (clightModel checked runtime)}
     {entryTemps :
@@ -660,7 +660,7 @@ theorem bodyCertificate
     Nonempty
       (BodyCertificate
         (ScalarResultRelation checked runtime primitives projectionIds
-          continuation.callContinuation entryLocals (BlockAllocation.entry entryMemory.nextBlock))
+          continuation.callContinuation entryLocals (BlockAllocation.entry entryMemory.nextBlock digits))
         directContext LP64ClightContext.context
         (Clight1FunctionEntry checked runtime)
         lowered continuation entryLocals entryTemps entryMemory JoinEnv.empty
@@ -738,7 +738,7 @@ theorem execution
           · exact .int _ _ _)
         (by rw [lowered_parameters]; rfl))
     (fun entry =>
-      ⟨_, bodyCertificate includes laws continuation aFits bFits entry
+      ⟨_, bodyCertificate (digits := .witness) includes laws continuation aFits bFits entry
           sourceExecution⟩)
     rfl
 

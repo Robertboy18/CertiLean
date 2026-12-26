@@ -46,10 +46,8 @@ both the once header and the lookup of the supplied function. -/
 def objectReadAt (input letE : Expr) (read : Read) (fn : Expr) : MetaM Expr := do
   let p ← readProofs input letE read
   let mkRead := mkConst ``Closing.Input.ObjectColdRead.mk
-  let mut fields := #[input, letE, toExpr read.name, toExpr read.surface, p.slot, p.cell,
-    p.init, fn, p.checked, p.surfaceEmission, p.slotLowering]
-  for _ in [0:2] do
-    fields := fields.push (← mkEqRefl (← nextBinder mkRead fields).appArg!)
-  return mkAppN mkRead fields
+  let fields := #[input, letE, toExpr read.name, toExpr read.surface, p.slot, p.cell, p.init, fn,
+    p.checked, p.surfaceEmission, p.slotLowering, ← objectDefinedE input read]
+  return mkApp (mkAppN mkRead fields) (← Place.evaluatedE (← nextBinder mkRead fields))
 
 end CertiLean.Tactic.Certify.Once

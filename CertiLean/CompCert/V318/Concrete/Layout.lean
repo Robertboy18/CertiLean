@@ -9,7 +9,10 @@ LICENSES/LGPL-3.0-or-later.txt and NOTICE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Value
+module
+public import CertiLean.CompCert.V318.Concrete.Value
+
+@[expose] public section
 
 /-!
 # Concrete CompCert 3.18 layouts

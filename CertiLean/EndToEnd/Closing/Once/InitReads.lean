@@ -38,10 +38,6 @@ def onceColdDispatcherAt (program : CheckedProgram) : Nat → Runtime.Interface
   | depth + 1 => OnceColdRuntimeLayer.extend (onceColdDispatcherAt program depth) program.input
       (OnceColdRuntimeLayer.InitRun program (onceColdDispatcherAt program depth))
 
-/-- Depth 1 is the runtime of the cold claims, whose initializers read no once cell. -/
-theorem onceColdDispatcherAt_one (program : CheckedProgram) :
-    onceColdDispatcherAt program 1 = onceColdDispatcher program := rfl
-
 /-- The premise of the cold claim on the initializer `initFunction` of a once cell that stores
 `value`, when the initializer reads the once cells of `inner`: `initFunction` has no parameter,
 and from every world that relates a source state to the memory and in which the cells of `inner`

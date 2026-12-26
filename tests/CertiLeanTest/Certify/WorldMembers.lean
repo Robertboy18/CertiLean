@@ -100,7 +100,7 @@ certilean alone
 #guard_msgs in
 certilean_world alone
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_world counted with_members [skip]
 
@@ -112,7 +112,7 @@ certilean_world counted with_members [apply]
 #guard_msgs (drop warning, all) in
 certilean beside with_members [apply, skip]
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_world beside
 
@@ -130,13 +130,14 @@ theorem beside_refines :
     HeaderRouteClosuresModuleCallRefines need beside.certified.program
       (beside.certified.input.resolved.context beside.certified.input.runtime) inputs [] []
       (fun _ => .erased) (.ofDecls (inputs.map (·.declaration))) [] (inputs.map (·.declaration))
-      beside.certified.function beside.certified.declaration beside.certified.code :=
+      beside.certified.function beside.certified.declaration beside.certified.code
+      (asked := []) :=
   beside.certified.refines
 
 /-- Every function of the module is in the world of `beside`. -/
 theorem all_mem :
     ∀ name ∈ [``beside, ``apply, ``skip],
-      ∃ f, beside.certified.world.functions f ∧ f.declaration.name = name := by
+      ∃ f, (beside.certified.world _ (.least _ _ _)).functions f ∧ f.declaration.name = name := by
   simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
   exact ⟨⟨_, ⟨_, List.mem_cons_self .., by decide +kernel, _,
       beside.certified.ready.toCalleeEntryReady.value, _, rfl, rfl⟩, rfl⟩,
@@ -148,45 +149,46 @@ theorem all_mem :
       beside.certified.callee.CertiLeanTest.Certify.WorldMembers.skip.ready.toCalleeEntryReady.value,
       _, rfl, rfl⟩, rfl⟩⟩
 
-/-- The claim of `beside` over the closures of the three functions: its only premise is on the code
-map. -/
-theorem beside_world (codes : Name → Concrete.Value)
+/-- The claim of `beside` in every runtime with the data layers, over the closures of the three functions: its only
+premise is on the code map. -/
+theorem beside_world {base : MpzGhost → Concrete.Runtime.Interface}
+    (runtime : RouteRuntime beside.certified.program base .none []) (codes : Name → Concrete.Value)
     (named :
       CodePointers beside.certified.program
         (beside.certified.input.resolved.context beside.certified.input.runtime) codes) (depth : Nat) :
     RouteWarmModuleCallRefinesAt codes (.ofDecls (inputs.map (·.declaration))) need
-      (nestedRouteBase beside.certified.program (routeBase beside.certified.program) (depth + 1))
+      (nestedRouteBase beside.certified.program base (depth + 1))
       ((Source.Model.prims.withWarmCells
           (Closing.tablesStored [] [] fun _ => .erased)).withApplyClosure
         (MatchedApplyClosure
           (gradedCalls (Source.Model.prims.withWarmCells (Closing.tablesStored [] [] fun _ => .erased))
             (.ofDecls (inputs.map (·.declaration))) (inputs.map (·.declaration)) []
-            beside.certified.world.calls depth)))
+            (beside.certified.world base runtime).calls depth)))
       (Closing.TablesWarm inputs beside.certified.program.input [] [] fun _ => .erased)
       beside.certified.program Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
       (inputs.map (·.declaration)) beside.certified.function beside.certified.declaration
       beside.certified.code :=
-  beside.certified.refines_world codes named depth
+  beside.certified.refines_world base runtime codes named depth
 
 /-! ## Functions that take or return a scalar -/
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_world guarded
 
 /-- `isShort` is a member of the module of `guarded` and not in its world. -/
 theorem guarded_mem :
-    ∀ f, guarded.certified.world.functions f → f.declaration.name = ``guarded := by
+    ∀ f, (guarded.certified.world _ (.least _ _ _)).functions f → f.declaration.name = ``guarded := by
   rintro _ ⟨_, _, named, _, _, _, _, rfl⟩
   exact List.mem_singleton.mp named
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_world pick with_members [isShort]
 
 /-- The boxed version of `isShort` is in the world of `pick`. -/
 theorem pick_mem :
-    ∃ f, pick.certified.world.functions f ∧ f.declaration.name = mkBoxedName ``isShort :=
+    ∃ f, (pick.certified.world _ (.least _ _ _)).functions f ∧ f.declaration.name = mkBoxedName ``isShort :=
   ⟨_, ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)),
     by decide +kernel, _,
     pick.certified.callee.CertiLeanTest.Certify.WorldMembers.isShort._boxed.ready.toCalleeEntryReady.value,
@@ -195,9 +197,10 @@ theorem pick_mem :
 #guard_msgs (drop warning, drop info, all) in
 certilean_world pickAt with_members [isShort]
 
-/-- The world contains exactly the two boxed members, including the one that unboxes a word. -/
-theorem pickAt_mem (name : Name) :
-    (∃ f, pickAt.certified.world.functions f ∧ f.declaration.name = name) ↔
+/-- The world contains exactly the two boxed members, including the one that unboxes a word, for any
+answers of foreign calls. -/
+theorem pickAt_mem (gives : CertiLean.Source.Model.ForeignAnswers) (name : Name) :
+    (∃ f, (pickAt.certified.world gives _ (.least _ _ _)).functions f ∧ f.declaration.name = name) ↔
       name ∈ [mkBoxedName ``pickAt, mkBoxedName ``isShort] := by
   constructor
   · rintro ⟨_, ⟨_, _, named, _, _, _, _, rfl⟩, rfl⟩
@@ -213,14 +216,14 @@ theorem pickAt_mem (name : Name) :
         pickAt.certified.callee.CertiLeanTest.Certify.WorldMembers.isShort._boxed.ready.toCalleeEntryReady.value,
         _, rfl, rfl⟩, rfl⟩
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_world choose with_members [skip]
 
 /-- The world of `choose` has the requested member and the boxed versions of both functions: the
 parameter of `skip` is borrowed. -/
 theorem choose_mem :
-    ∀ f, choose.certified.world.functions f →
+    ∀ f, (choose.certified.world _ (.least _ _ _)).functions f →
       f.declaration.name ∈ [``skip, mkBoxedName ``choose, mkBoxedName ``skip] := by
   rintro _ ⟨_, _, named, _, _, _, _, rfl⟩
   exact named
@@ -246,15 +249,15 @@ def onMain (f : List Nat → List Nat) : Role → List Nat
   | .main xs => f xs
   | _ => []
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_world onMain with_members [skip]
 
 example := (onMain.certified.refines :
-  HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ _ false true)
+  HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ _ .none true (asked := []))
 
 /-- Every function of the world of `onMain` has the switch of its claim. -/
-theorem onMain_world : ∀ f, onMain.certified.world.functions f → f.smallTags = true := by
+theorem onMain_world : ∀ f, (onMain.certified.world _ (.least _ _ _)).functions f → f.smallTags = true := by
   rintro _ ⟨_, _, _, _, _, _, _, rfl⟩
   rfl
 

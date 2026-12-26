@@ -165,6 +165,6 @@ info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sou
 certilean pushWord
 
 example := (pushWord.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+  ∀ gives, CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 end CertiLeanTest.Certify.ArrayBox

@@ -77,9 +77,8 @@ def joinShapedReady (f shapesName : Name) (inputE evaluationBits evaluationBitsE
       (`Closing.Input.JoinShapedReady`) at the shape context `{shapesName}`: it declares join \
       points, `JoinBodyReady.checkWith` accepts it at the heap-shape tests of `{shapesName}` \
       with no call `let`, no leaf and no other `let` step, it passes `Closing.joinLexicalCheck`, \
-      and its parameters are scalars of the rows or objects, from the kernel's reduction of \
-      `Closing.Input.joinShapedCheck` to `true` on the input with the evaluation's identifiers \
-      computed from character lists.",
+      and its parameters are scalars of the rows or objects. \
+      The kernel checks `Closing.Input.joinShapedCheck` for this input.",
     joinShapedReadinessParts)
 
 /-- The theorem `ns ++ refines` of the route for `f`, whose input `inputE` is evaluated with the
@@ -120,6 +119,14 @@ def joinShapedCalls (code : Lean.Compiler.LCNF.Code .impure) (covered : Bool) : 
     !covered && !letsAll (fun declaration =>
       !(declaration.value matches .oproj .. | .unbox _ | .sproj .. | .uproj ..)) code
 
+/-- Reject the shaped join route when the header table is the only remaining
+source of call targets and it cannot supply every callee. -/
+def rejectUntargeted (f : Name) (untargeted : List Name) : DecisionM Unit := do
+  unless untargeted.isEmpty do
+    reject "S (selection)" s!"joinShaped: the body of {f} calls {untargeted}, for which the call \
+      table of the join route with object `cases` on parameters has no target: its targets are \
+      the functions of `lean.h` with a header row"
+
 /-- The theorem `ns ++ refines` of the route with call `let`s for `f`, whose input `inputE` is
 evaluated with the inline-closure header and is not filtered (`unfit` is false), at the shape
 context `ns ++ shapes` and the entry readiness `ns ++ ready` (`Closing.Input.CalleeEntryReady`),
@@ -142,10 +149,7 @@ def joinShapedCallsRefines (f ns declaration : Name) (inputE : Expr)
       call `let`s states its claim for an input that is not filtered and has the inline closure \
       (`Closing.Input.CalleeEntryReady.joinShapedDataRefines_linked`)"
   let untargeted := Calls.untargetedCallees headers code
-  unless untargeted.isEmpty do
-    reject "S (selection)" s!"joinShaped: the body of {f} calls {untargeted}, for which the call \
-      table of the join route with object `cases` on parameters has no target: its targets are \
-      the functions of `lean.h` with a header row"
+  rejectUntargeted f untargeted
   let inlineE ← addInlineClosure f ns inputE
   let shapesName := ns ++ `shapes
   let kernel ← inPhase "I (instantiation)" do

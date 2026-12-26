@@ -27,8 +27,8 @@ condition of the part at its block (`keepsInsert`). So it survives the allocatio
 
 A new closure has the count 1 and fewer than `2 ^ 16` fixed arguments (`FreshClosure`), which is
 what `ReleasedObjects` asks of a closure that a release may free. `PayloadHeaders` has the laws at
-every selection that picks neither a constructor nor a closure, `Payload.ScalarOf` (strings and
-scalar arrays) for one, and `AtBlocks held` at every fact of a block (`BlockFact`) that holds of the
+every selection that picks neither a constructor nor a closure, `Payload.ScalarOf` (strings, scalar
+arrays, files and locks) for one, and `AtBlocks held` at every fact of a block (`BlockFact`) that holds of the
 constructors and the closures, `HeldContainer` for one.
 
 All results hold for every program, world, memory, ghost with the frame law and code map.
@@ -125,11 +125,11 @@ end AtBlocks
 
 /-! ## The kinds that a release frees -/
 
-/-- **What `ReleasedObjects` asks of a new object at its block**: no release frees the object, or it
-is single-threaded of a kind that the C loop frees (`HeapObject.Released`). At `containers = false`
-the object is no array, thunk or reference that a release may free, and the condition says nothing
-of the block. At `containers = true` it may be one, which has its header and the words of its
-children at the block (`HeldContainer`). -/
+/-- **What `ReleasedObjects` asks of a new object at its block**: the C loop frees the object if it
+is counted and a release of the source model can free it (`HeapObject.Released`). At
+`containers = false` the object is no array, thunk or reference that a release may free, and the
+condition says nothing of the block. At `containers = true` it may be one, which has its header and
+the words of its children at the block (`HeldContainer`). -/
 def ReleasedObjects.Fresh (allocation : BlockAllocation) (object : CertiLean.Runtime.HeapObject)
     (memory : Memory.State) (block : Block) (containers : Bool := false) : Prop :=
   match containers with
@@ -171,7 +171,7 @@ theorem ReleasedObjects.keepsClosureAllocation (code : Name → Value) :
     KeepsClosureAllocation code ReleasedObjects :=
   (ReleasedObjects.keepsAllocation false).mono fun _ _ _ _ isFresh => by
     obtain ⟨_, _, _, rfl, fits, _⟩ := isFresh
-    exact .inr (.inr ⟨1, rfl, .inr (.inl ⟨rfl, _, _, _, rfl, fits⟩)⟩)
+    exact .of_cascades (.inr (.inl ⟨rfl, _, _, _, rfl, fits⟩))
 
 /-- `ReleasedObjects` has the laws of the route, at every code map. -/
 theorem ReleasedObjects.routeKeeps (projectionIds : ProjectionHeaderClight.Identifiers)
@@ -182,13 +182,14 @@ theorem ReleasedObjects.routeKeeps (projectionIds : ProjectionHeaderClight.Ident
   erase := fun relation lookup held => ⟨held.1.eraseObject _,
     AtBlocks.keepsErase HeldContainer.blockFact.transport relation lookup held.2⟩
 
-/-! ## The headers of the strings and scalar arrays -/
+/-! ## The headers of the strings, scalar arrays, files and locks -/
 
-/-- A closure payload is neither a string nor a scalar array. -/
+/-- A closure is no object of `Payload.ScalarOf`. -/
 theorem _root_.CertiLean.Runtime.Payload.ScalarOf.not_closure {function : Name} {arity : Nat}
     {fixedArgs : List CertiLean.Runtime.Value} {kind : CertiLean.Runtime.SpecialTag} :
     ¬ (CertiLean.Runtime.Payload.closure function arity fixedArgs).ScalarOf kind := by
-  rintro (⟨-, _, _, _, _, payload⟩ | ⟨-, _, _, _, _, payload⟩) <;> cases payload
+  rintro (⟨-, _, _, _, _, payload⟩ | ⟨-, _, _, _, _, payload⟩ | ⟨-, _, _, payload, _⟩) <;>
+    cases payload
 
 section PayloadHeaders
 

@@ -18,9 +18,8 @@ values at the positions of their parameters; at a self tail call it gets them fr
 * `ParametersSpines spines state parameters arguments`: every argument paired with a parameter
   that has the positions `indices` in `spines` is a spine value at `indices`.
 * `EvalArgs.exists_arg_of_mem_zip`: every value paired with a parameter is the value of the
-  argument paired with it.
-* `ParametersSpines.of_evalArgs`: the values of arguments that are locals of `LocalsSpines`, each
-  with the positions of its parameter.
+  argument paired with it. So the values of arguments that are locals of `LocalsSpines`, each with
+  the positions of its parameter, are `ParametersSpines`.
 * `LocalsSpines.of_bindParams`: binding parameters with distinct names to such values, in a state
   with the heap of the caller where the other locals of the list are unbound (such as the fresh
   frame `Source.Model.enter`), gives `LocalsSpines` at the entry.
@@ -64,23 +63,6 @@ theorem _root_.CertiLean.EvalArgs.exists_arg_of_mem_zip {rt : RuntimeModel} {sta
           · obtain ⟨argument, zipped, found⟩ := rest member
             exact ⟨argument, by rw [List.zip_cons_cons]; exact List.mem_cons_of_mem _ zipped,
               found⟩
-
-/-- **The arguments of a call.** When every argument paired with a parameter that has positions
-`indices` in `spines'` is a local with `indices` in `spines` (`passed`), the values of the
-arguments, in a state with `LocalsSpines spines`, have `ParametersSpines spines'`. -/
-theorem ParametersSpines.of_evalArgs {primitives : CertiLean.Runtime.Primitives}
-    {spines spines' : List (FVarId × List Nat)} {state : CertiLean.Runtime.State}
-    {parameters : List (Param .impure)} {arguments : List (Arg .impure)}
-    {values : List CertiLean.Runtime.Value} (holds : LocalsSpines spines state)
-    (evaluated : EvalArgs (CertiLean.Runtime.model primitives) state arguments values)
-    (passed : ∀ parameter argument, (parameter, argument) ∈ parameters.zip arguments →
-      ∀ indices, (parameter.fvarId, indices) ∈ spines' →
-        ∃ x, argument = .fvar x ∧ (x, indices) ∈ spines) :
-    ParametersSpines spines' state parameters values := by
-  intro parameter value zipped indices member
-  obtain ⟨argument, argumentZipped, evaluation⟩ := evaluated.exists_arg_of_mem_zip zipped
-  obtain ⟨x, rfl, inSpines⟩ := passed parameter argument argumentZipped indices member
-  exact holds x indices inSpines value evaluation.fvar_read
 
 /-- **The entry of a call.** Binding parameters with distinct names to arguments with
 `ParametersSpines spines` in `state`, from a state `start` with the heap of `state` where every

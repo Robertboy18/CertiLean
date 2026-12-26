@@ -48,14 +48,15 @@ open CertiLean
 open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 
-/-- The world of a source state with no allocated object. -/
-def BlockAllocation.entry (targetNext : Block) : BlockAllocation where
+/-- The world of a source state with no allocated object, with the table of digits `digits`. -/
+def BlockAllocation.entry (targetNext : Block) (digits : DigitTable := .witness) : BlockAllocation where
   sourceNext := 0
   targetNext := targetNext
   embedding := {
     toBlock := fun _ => .one
     maps_below := fun below => absurd below (Nat.not_lt_zero _)
     injective_below := fun below => absurd below (Nat.not_lt_zero _) }
+  digits := digits
 
 /--
 A source state with an empty heap is related, in the entry world, to every
@@ -66,12 +67,12 @@ theorem GeneratedFunctionStateRelation.ofEmptyHeap
     {composites : CompositeEnvironment}
     {locals : ClightSemantics.LocalEnvironmentData Block}
     {source : Runtime.State}
-    {memory : Memory.State}
+    {memory : Memory.State} {digits : DigitTable}
     (heap_eq : source.heap = CertiLean.Runtime.Heap.empty)
     (next_eq : source.next = 0)
     (allocation : Memory.LocalAllocationInvariant composites locals memory) :
     GeneratedFunctionStateRelation ids composites locals
-      (BlockAllocation.entry memory.nextBlock) source memory where
+      (BlockAllocation.entry memory.nextBlock digits) source memory where
   runtime := {
     sourceNext_eq := next_eq
     targetNext_eq := rfl
@@ -87,6 +88,16 @@ theorem GeneratedFunctionStateRelation.ofEmptyHeap
       intro address object objectFields usizeFields scalarBytes found
       simp [heap_eq, CertiLean.Runtime.Heap.empty] at found }
   callerLocals := allocation
+
+/-- The state relation does not read the table of digits of the world. -/
+theorem AllocationStateRelation.withDigits
+    {ids : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop}
+    {allocation : BlockAllocation} {source : CertiLean.Runtime.State} {memory : Memory.State}
+    (relation : AllocationStateRelation ids reserved allocation source memory)
+    (digits : DigitTable) :
+    AllocationStateRelation ids reserved (allocation.withDigits digits) source memory :=
+  ⟨relation.sourceNext_eq, relation.targetNext_eq, relation.sourceWellFormed,
+    relation.avoidsReserved, relation.constructors⟩
 
 /-- A state relation holds for every source state with the same heap and frontier. -/
 theorem AllocationStateRelation.ofSameHeap
@@ -1148,7 +1159,7 @@ theorem exists_stateRelation
         initialMemory := by
     constructor <;> intros <;> simp_all [noLocals]
   have base :=
-    GeneratedFunctionStateRelation.ofEmptyHeap (ids := ids)
+    GeneratedFunctionStateRelation.ofEmptyHeap (ids := ids) (digits := .witness)
       (source := CertiLean.Runtime.State.empty) rfl rfl emptyLocals
   obtain ⟨allocation, relation, values, -⟩ :=
     exists_stateRelation_targetFrom ids image [] _ _ initialMemory base rfl

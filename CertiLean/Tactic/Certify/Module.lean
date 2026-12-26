@@ -5,9 +5,14 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.Closing.Counted.ModuleMembers
+import CertiLean.EndToEnd.Closing.HeaderModule
+import CertiLean.EndToEnd.Closing.Route.Names
 import CertiLean.EndToEnd.Closing.Shaped.Self
+import CertiLean.EndToEnd.Closing.Words
 import CertiLean.Contract.FilteredInput
+import CertiLean.Base.Dropped
 import CertiLean.EndToEnd.Certify.CodeName
+import CertiLean.Tactic.Certify.Place
 
 /-!
 # The module route of `certilean`
@@ -26,12 +31,13 @@ generated callee: `f.certified.body_ready` for `f`, and `f.certified.callee.g.bo
 of the header table (`Calls.lineHeaders`), the function map is `Closing.moduleLinkedFunctions` over
 their links `f.certified.links`, the call table has one target per link after the members', and
 `f.certified.refines` comes from `Closing.moduleCallRefines_linked`. For a body of the shaped route
-with calls (`Tactic.Certify.Shaped`), `shapedMembers` adds the members other than `f`, evaluated
-with the inline-closure header, with their bodies certified under the profile
-`BodyProfile.header`, for `Closing.Input.shapedModuleCallRefines_of_validateShaped`. A member
-whose body has an object `cases` on a parameter (`ShapedMember`) is certified instead by one kernel
-evaluation of `BodyModule.validateShaped` at its shape context in the signature
-`f.certified.signature`, for `Closing.Input.shapedModuleCallRefines_of_members`.
+with calls (`Tactic.Certify.Shaped`), `shapedMembers` takes the members other than `f`, evaluated
+with the inline-closure header (`addMembers`, or those of the counted route), and certifies their
+bodies under the profile `BodyProfile.header`, for
+`Closing.Input.shapedModuleCallRefines_of_validateShaped`. A member whose body has an object `cases`
+on a parameter (`ShapedMember`) is certified instead by one kernel evaluation of
+`BodyModule.validateShaped` at its shape context in the signature `f.certified.signature`, for
+`Closing.Input.shapedModuleCallRefines_of_members`.
 -/
 
 namespace CertiLean.Tactic.Certify
@@ -304,7 +310,7 @@ structure Context where
   validE : Expr
   /-- The checks of the evaluation. -/
   checksE : Expr
-  /-- The evaluation with its identifiers folded from character lists. -/
+  /-- The evaluation with its identifiers given by their digits. -/
   evaluationBits : Expr
   /-- `evaluationE = evaluationBits`. -/
   evaluationBitsEq : Expr
@@ -318,6 +324,23 @@ structure Context where
   link.2` (`Calls.externLinked`) that `Closing.moduleCallRefines_linked` and, on the counted
   route, `Closing.moduleEntryCountedRefines_linked` take. -/
   links? : Option (Expr × Expr) := none
+  /-- The proof of `Closing.wordsCheck` at the evaluation, when a body has a natural literal that is
+  a call of `lean_uint64_to_nat` (`wordLiteral`): the inputs of the counted route are then in the
+  program with this function (`Context.routeInput`). -/
+  words? : Option Expr := none
+
+/-- Whether the literal `value` is a call of `lean_uint64_to_nat` that returns a tagged word: it is
+`n` with `2 ^ 32 ≤ n < 2 ^ 63`. -/
+def wordLiteral (value : Nat) : Bool :=
+  UInt32.size ≤ value && value < 2 ^ 63
+
+/-- The input of the definition `j` for the counted route: `callsInputOf` at the inline-closure
+header, in the program of the C file and `lean_uint64_to_nat` when a body needs this function
+(`Closing.Input.withWords`). -/
+def Context.routeInput (context : Context) (j : Nat) : MetaM Expr := do
+  let input ← callsInputOf context.recordE context.evaluationE context.validE context.checksE j true
+  let some checked := context.words? | return input
+  return mkApp3 (mkConst ``Closing.Input.withWords) input (← mkEqRefl (mkConst ``Bool.true)) checked
 
 /-- A member of the module: its declaration name, its input and its readiness. -/
 structure Member where
@@ -357,13 +380,43 @@ def memPredicate (type : Expr) : MetaM Expr := do
   if body.hasLooseBVar 0 then throwError "unexpected premise{indentExpr type}"
   return mkLambda name .default xType (body.lowerLooseBVars 1 1)
 
-/-- A proof of `elements[k] ∈ elements` for the list literal `elements` of the type `type`
-(`List.mem_cons_self`, `List.mem_cons_of_mem`). -/
-def memAt (type : Expr) : List Expr → Nat → MetaM Expr
-  | head :: rest, 0 => do
-    mkAppOptM ``List.mem_cons_self #[type, head, ← mkListLit type rest]
-  | head :: rest, k + 1 => do mkAppM ``List.mem_cons_of_mem #[head, ← memAt type rest k]
-  | [], _ => throwError "memAt: no element"
+/-- The entry facts `CalleeEntryReady` in a proof `ready` of a structure that is it or extends it. -/
+def entryReady (ready : Expr) : MetaM Expr := do
+  let type ← whnfR (← inferType ready)
+  let some path := type.getAppFn.constName?.bind
+      (getPathToBaseStructure? (← getEnv) ``Closing.Input.CalleeEntryReady ·)
+    | throwError "no entry facts in{indentExpr type}"
+  path.foldlM (fun proof projection => mkAppM projection #[proof]) ready
+
+/-- The proof that the declaration of `input` has no name of a modeled extern, from the readiness `ready` of
+`input` (`CalleeEntryReady.notExtern`). The entry check has decided it. -/
+def notExtern (input ready : Expr) : MetaM Expr :=
+  return mkApp2 (mkConst ``Closing.Input.CalleeEntryReady.notExtern) input (← entryReady ready)
+
+/-- The proof of `premise`, which is `∀ member ∈ members, member.declaration.name ∉ Source.primNames`, from the
+input and the readiness of each member (`notExtern`). -/
+def notExterns (premise : Expr) (members : List (Expr × Expr)) : MetaM Expr := do
+  forallMem (mkConst ``Closing.Input) (← memPredicate premise)
+    (← members.mapM fun (input, ready) => return (input, ← notExtern input ready))
+
+/-- The proof of `x ∈ list` for the element `x` of the list literal `list` at `position`
+(`List.mem_cons_self`, `List.mem_cons_of_mem`). The lists in it are the tails of `list`, so that the proofs
+for all elements of a list share them. A new literal at each step would give these proofs `n ^ 3` nodes
+together for `n` elements, all of which the kernel and the audit visit. -/
+def memOf (list : Expr) (position : Nat) : MetaM Expr := do
+  let rec go (list : Expr) (position : Nat) : Option (Expr × Expr) := do
+    let .app (.app (.app (.const ``List.cons levels) type) head) tail := list | none
+    match position with
+    | 0 => return (head, mkApp3 (mkConst ``List.mem_cons_self levels) type head tail)
+    | position + 1 =>
+      let (element, proof) ← go tail position
+      return (element, mkApp5 (mkConst ``List.mem_cons_of_mem levels) type head element tail proof)
+  let some (_, proof) := go list position | throwError "no element {position} in{indentExpr list}"
+  return proof
+
+/-- The proof of `elements[k] ∈ elements` for the list literal `elements` of the type `type` (`memOf`). -/
+def memAt (type : Expr) (elements : List Expr) (k : Nat) : MetaM Expr := do
+  memOf (← mkListLit type elements) k
 
 /-- The proof of `distinct → goal`, where `distinct` is
 `∀ f ∈ tails, name ≠ f.callee.declaration.name` over the list literal `tails` of the type `type`
@@ -417,15 +470,28 @@ def addMemberInput (hooks : Hooks) (context : Context) (inline : Bool) (j : Nat)
     TermElabM (Name × Name × Expr) :=
   addMemberInputWithRoots [] hooks context inline j
 
+/-- Check just one line body using the recording and evaluation already carried
+by its input. The indexed test is equivalent to the ordinary name checks,
+including for repeated identifiers. This avoids expanding every identifier in
+a large recording again for each reader, initializer and module member.
+A caller that already carries an equivalent evaluation may supply its equality. -/
+def lineReadyProof (input : Expr) (evaluated : Option (Expr × Expr) := none) : Expr :=
+  let same (type : Name) (value : Expr) :=
+    mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst type) value
+  let (evaluation, equality) := evaluated.getD <|
+    let own := mkApp (mkConst ``Closing.Input.evaluation) input
+    (own, same ``Evaluation own)
+  mkAppN (mkConst ``Closing.Input.of_indexedLineChecks)
+    #[input, input, same ``Recording (mkApp (mkConst ``Closing.Input.recording) input),
+      evaluation, equality, same ``Bool (mkConst ``Bool.true)]
+
 /-- The theorem `readyName` that the member `name` of the module of `f` with the input `inputE` is
 ready for the line route of the validator (`Closing.Input.LineCalleeReady`), from the kernel's
 reduction of `Closing.Input.lineCalleeCheck` to `true`, with the kernel's heartbeats. -/
 def addLineReady (hooks : Hooks) (context : Context) (name readyName : Name) (inputE : Expr) :
     TermElabM Nat :=
   hooks.addTheorem readyName (mkApp (mkConst ``Closing.Input.LineCalleeReady) inputE)
-    (mkAppN (mkConst ``Closing.Input.of_lineCalleeCheck_of_evaluation_eq)
-      #[inputE, context.evaluationBits, context.evaluationBitsEq,
-        mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)])
+    (lineReadyProof inputE)
     s!"The body of `{name}`, a member of the module of `{context.f}`, is ready for the line \
       route of the validator (`Closing.Input.LineCalleeReady`), from the kernel's \
       reduction of `Closing.Input.lineCalleeCheck` to `true`."
@@ -443,7 +509,9 @@ def addMembersWithRoots (memberRoots : List Name) (hooks : Hooks) (context : Con
     let (name, calleeNs, inputE) ← addMemberInputWithRoots memberRoots hooks context inline j
     let readyName := calleeNs ++ `ready
     let heartbeats ← try addLineReady hooks context name readyName inputE
-      catch _ => throwError "the member {name} is not of the line route"
+      catch error =>
+        stepFails readyName error
+        throwError "the member {name} is not of the line route"
     costs := costs.push (readyName, heartbeats)
     members := members.push
       { name, input := inputE, ready := mkConst readyName, bodyReady := calleeNs ++ `body_ready }
@@ -485,13 +553,16 @@ def existsCallee (type lookup ready : Expr) : TermElabM Expr := do
 validated against these function signatures before checking the member bodies. -/
 def inputTargets (members : Array (Name × Expr)) (functionsE namesNodupE : Expr) :
     MetaM (Expr → List Expr) := do
-  let memberProofs ← members.mapM fun member => do
-    let memberType ← inferType (mkApp (mkConst ``Closing.Input.function_mem) member.2)
-    let .forallE _ lookupType _ _ ← whnfR memberType
-      | throwError "unexpected statement {memberType}"
-    let some (_, _, lookupRight) := lookupType.eq?
-      | throwError "unexpected statement {memberType}"
-    return mkApp2 (mkConst ``Closing.Input.function_mem) member.2 (← mkEqRefl lookupRight)
+  let memberProofs ← members.mapM fun (_, input) => do
+    let nameE ← Body.kernelWhnf (mkApp (mkConst ``EmitC.Surface.FunctionDefinition.name)
+      (mkApp (mkConst ``Closing.Input.definition) input))
+    let name := match nameE with
+      | .lit (.strVal name) => name
+      | _ => ""
+    return mkApp2 (mkConst ``Closing.Input.function_mem) input <| ← Place.lookupE input name
+      (mkApp (mkConst ``Closing.Input.identifier) input)
+      (mkApp (mkConst ``Clight.GlobDef.function) (mkApp (mkConst ``Clight.Fundef.internal)
+        (mkApp (mkConst ``Closing.Input.function) input)))
   return fun program => (members.zip memberProofs).toList.map fun (member, memberProof) =>
     mkAppN (mkConst ``CallTarget.mk)
       #[program, functionsE, toExpr member.1,
@@ -571,11 +642,15 @@ body name the profile actually selected (`profileDoc`). -/
 def inputFiltered (inputE : Expr) : MetaM Bool := do
   return (← whnfD (mkApp (mkConst ``Closing.Input.filtered) inputE)).isConstOf ``Bool.true
 
+/-- Whether the input `inputE` is evaluated with the inline-closure header
+(`Closing.Input.inlineClosure`, which Lean's reduction decides). -/
+def inputInline (inputE : Expr) : MetaM Bool := do
+  return (← whnfD (mkApp (mkConst ``Closing.Input.inlineClosure) inputE)).isConstOf ``Bool.true
+
 /-- The profile `profileE`, stated at the header of `Config.lp64Facts`, at the header of the program
 certificate of the input `inputE` (`Closing.Input.header`): at a `filtered` input
 (`Closing.Input.filtered`, which Lean's reduction decides: the input `Closing.Input.ofDefinedChecks`
-of a unit whose lowered definitions define `lean_dec`, such as the internal `lean_dec` of the
-ofBitVec lowering), `BodyProfile.withoutDefined profileE` at `Closing.Input.definable`, with the
+of a unit whose lowered definitions define `lean_dec`), `BodyProfile.withoutDefined profileE` at `Closing.Input.definable`, with the
 freshness of `Closing.definableHeaderNames` by `decide`, with its type stated at
 `Closing.Input.header inputE` itself (an expected-type hint, which the kernel checks);
 `profileE` itself otherwise, where the header of the certificate is that of `Config.lp64Facts`.
@@ -651,32 +726,35 @@ def memberBodyReady (hooks : Hooks) (member : Member)
       functionsE, lookupOf member, mkConst member.bodyReady]
   return (readyCallee, heartbeats)
 
-/--
-The module route for `f` (see the module docstring). It adds the inputs, readiness theorems and
-`CalleeBodyReady` theorems of the members and `f.certified.refines`, and returns the names of the
-theorems with the kernel's heartbeats. It throws when a member is not of the line route or when
-the body validator does not certify a member's body.
--/
-def certify (hooks : Hooks) (context : Context) : TermElabM (Array (Name × Nat)) := do
+/-- The claim `refinesName` for `f`, the first of `members`, whose bodies the validator takes without counts and shapes:
+the theorem `CalleeBodyReady` of each member (`memberBodyReady`) and the module theorem, with the kernel's heartbeats.
+The claim is `ModuleCallRefines` over the dispatcher. With a proof `inline?` that the input of `f` is evaluated with the
+inline-closure header, it is `ModuleCallRefinesAt` over the program and the runtime of that header, and `context.links?`
+must be there. It throws when the validator does not take a body. -/
+def certifyMembers (hooks : Hooks) (context : Context) (members : Array Member) (refinesName : Name)
+    (inline? : Option Expr := none) : TermElabM (Array (Name × Nat)) := do
   let ns := certileanNamespace (← getEnv) context.f
   let inputType := mkConst ``Closing.Input
-  let programE := mkConst (ns ++ `program)
-  let (callees, calleeCosts) ← addMembers hooks context false
-  let mut costs : Array (Name × Nat) := calleeCosts
-  let members : Array Member :=
-    #[{ name := context.f, input := mkConst (ns ++ `input), ready := mkConst (ns ++ `ready),
-        bodyReady := ns ++ `body_ready }] ++ callees
+  let some first := members[0]? | throwError "the module of {context.f} has no member"
   let membersE ← mkListLit inputType (members.toList.map (·.input))
-  let declarationsE ← mkAppM ``List.map #[mkConst ``Closing.Input.declaration, membersE]
+  let (closing, arguments) ← match inline?, context.links? with
+    | some inline, some (links, linked) =>
+      pure (``Closing.Input.moduleCallRefines_header, #[first.input, inline, membersE, links, linked])
+    | some _, none => throwError "the module of {context.f} has no links"
+    | none, some (links, linked) => pure (``Closing.moduleCallRefines_linked, #[first.input, membersE, links, linked])
+    | none, none => pure (``Closing.moduleCallRefines, #[first.input, membersE])
+  let .forallE _ calleesType (.forallE _ notExternType _ _) _ ←
+      Meta.instantiateForall (← inferType (mkConst closing)) arguments
+    | throwError "unexpected statement of {closing}"
+  -- `fun member => Nonempty (ReadyCallee ... member.declaration)` over the program of `f`.
+  let p ← memPredicate calleesType
+  let calleeType := p.bindingBody!.appArg!
+  let #[_, _, _, _, _, _, _, certificateE, programE, runtimeE, idsE, declarationsE, primitivesE, functionsE, _] :=
+      calleeType.getAppArgs
+    | throwError "unexpected callees{indentExpr calleesType}"
   let globalsE := mkApp (mkConst ``GlobalInfo.ofDecls) declarationsE
-  let primitivesE := mkApp2 (mkConst ``CertiLean.Runtime.Primitives.withPartialApply)
-    (mkConst ``CertiLean.Source.Model.prims) globalsE
-  let functionsE := match context.links? with
-    | some (links, _) => mkApp2 (mkConst ``Closing.moduleLinkedFunctions) membersE links
-    | none => mkApp (mkConst ``Closing.moduleFunctions) membersE
   let functionsText := if context.links?.isSome then "Closing.moduleLinkedFunctions"
     else "Closing.moduleFunctions"
-  let certificateE := mkApp (mkConst ``Closing.Input.programCertificate) (members[0]!.input)
   let namesNodupE ← mkAppOptM ``EmitC.Program.Certificate.definitionNamesNodup
     #[none, none, none, none, none, none, none, none, certificateE]
   -- The call table over `program`: one target per member, then the header targets.
@@ -684,72 +762,76 @@ def certify (hooks : Hooks) (context : Context) : TermElabM (Array (Name × Nat)
   let targets (program : Expr) : List Expr :=
     memberTargetsOf program ++ context.headerTargets program functionsE namesNodupE
   let targetNames := members.map (fun member => some member.name) ++ context.headerNames
-  let mut readyCallees : List (Expr × Expr) := []
+  let mut costs : Array (Name × Nat) := #[]
+  let mut callees : List (Expr × Expr) := []
   for member in members do
-    -- The member's program, runtime and certificate: those of `f` up to unfolding.
-    let programE := mkApp (mkConst ``Closing.Input.program) member.input
-    let runtimeE := mkApp (mkConst ``EndToEnd.dispatcher) programE
-    let certificateE := mkApp (mkConst ``Closing.Input.programCertificate) member.input
-    let profileE ← profileAtInput member.input
-      (mkApp2 (mkConst ``BodyProfile.dispatcher) programE globalsE)
-    let filteredText := profileDoc (← inputFiltered member.input) "BodyProfile.dispatcher"
+    let (certificateE, programE, runtimeE, profileE, profileText) ← match inline? with
+      | some inline =>
+        let profileE ← mkAppM ``BodyProfile.header #[certificateE, mkApp (mkConst ``List.nil [0]) (mkConst ``String),
+          mkApp2 (mkConst ``Closing.Input.inlineHeader_build_eq) first.input inline, globalsE]
+        pure (certificateE, programE, runtimeE, profileE, "BodyProfile.header")
+      | none =>
+        -- The member's program, runtime and certificate: those of `f` up to unfolding.
+        let programE := mkApp (mkConst ``Closing.Input.program) member.input
+        let profileE ← profileAtInput member.input
+          (mkApp2 (mkConst ``BodyProfile.dispatcher) programE globalsE)
+        pure (mkApp (mkConst ``Closing.Input.programCertificate) member.input, programE,
+          mkApp (mkConst ``EndToEnd.dispatcher) programE, profileE, "BodyProfile.dispatcher")
+    let filteredText ← if inline?.isSome then pure ""
+      else pure (profileDoc (← inputFiltered member.input) profileText)
     let targetType := mkApp2 (mkConst ``CallTarget) programE functionsE
     let moduleE := mkApp3 (mkConst ``BodyModule.ofTargets) programE functionsE
       (← mkListLit targetType (targets programE))
     let (readyCallee, heartbeats) ← memberBodyReady hooks member certificateE programE runtimeE
-      (mkConst ``EndToEnd.dispatcherIds) profileE moduleE declarationsE primitivesE functionsE
-      targetNames fun witness =>
+      idsE profileE moduleE declarationsE primitivesE functionsE targetNames fun witness =>
         s!"The body of `{member.name}`, a member of the module of `{context.f}`, is certified \
           over its generated callee (`CalleeBodyReady`) in the module of the declarations \
           `{ns ++ `callee}`s with `{context.f}` and the function map `{functionsText}`: \
           one kernel evaluation of `BodyModule.validate` under the profile \
-          `BodyProfile.dispatcher` on the witness `{witness}` \
+          `{profileText}` on the witness `{witness}` \
           (`BodyModule.validate_sound`).{filteredText}"
     costs := costs.push (member.bodyReady, heartbeats)
-    readyCallees := readyCallees ++ [(member.input, readyCallee)]
-  -- `fun member => Nonempty (ReadyCallee ... member.declaration)` over the program of `f`.
-  let first := members[0]!
-  let readyCalleeType (declaration : Expr) : MetaM Expr :=
-    let program := mkApp (mkConst ``Closing.Input.program) first.input
-    mkAppM ``ReadyCallee
-      #[certificateE, program, mkApp (mkConst ``EndToEnd.dispatcher) program,
-        mkConst ``EndToEnd.dispatcherIds, declarationsE, primitivesE, functionsE, declaration]
-  let p ← withLocalDeclD `member inputType fun member => do
-    mkLambdaFVars #[member] (mkApp (mkConst ``Nonempty [1])
-      (← readyCalleeType (mkApp (mkConst ``Closing.Input.declaration) member)))
-  let callees ← forallMem inputType p (← readyCallees.mapM fun (input, readyCallee) => do
-    let type ← readyCalleeType (mkApp (mkConst ``Closing.Input.declaration) input)
-    return (input, mkApp2 (mkConst ``Nonempty.intro [1]) type readyCallee))
-  -- `notExtern`, decided by the kernel, at the statement of `Closing.moduleCallRefines` or, with
-  -- links, `Closing.moduleCallRefines_linked`.
-  let (refinesConst, linkArguments) := match context.links? with
-    | some (links, linked) => (``Closing.moduleCallRefines_linked, #[links, linked])
-    | none => (``Closing.moduleCallRefines, #[])
-  let refinesType ← Meta.instantiateForall (← inferType (mkConst refinesConst))
-    (#[first.input, membersE] ++ linkArguments)
-  let .forallE _ _ (.forallE _ notExternType _ _) _ := refinesType
-    | throwError "unexpected statement {refinesType}"
+    callees := callees ++ [(member.input,
+      mkApp2 (mkConst ``Nonempty.intro [1]) (calleeType.instantiate1 member.input) readyCallee)]
+  let calleesE ← forallMem inputType p callees
+  -- `notExtern`, decided by the kernel, at the statement of the module theorem.
   let notExtern ← mkDecideProof notExternType
   let tail ← mkListLit inputType (members.toList.tail.map (·.input))
   let mem := mkApp3 (mkConst ``List.mem_cons_self [0]) inputType first.input tail
   let codeE := mkConst (ns ++ `code)
   let valueE := mkApp2 (mkConst ``DeclValue.code) (mkConst ``Purity.impure) codeE
   let value := mkApp2 (mkConst ``Eq.refl [1]) (← inferType valueE) valueE
-  let refinesName := ns ++ `refines
-  let type := mkAppN (mkConst ``ModuleCallRefines)
-    #[programE, declarationsE, mkConst (ns ++ `function), mkConst (ns ++ `declaration), codeE]
-  let proof := mkAppN (mkConst refinesConst) (#[first.input, membersE] ++ linkArguments ++
-    #[callees, notExtern, first.input, mem, value, lookupOf first])
+  let claimed := #[declarationsE, mkConst (ns ++ `function), mkConst (ns ++ `declaration), codeE]
+  let (type, claimText, runtimeText) := match inline? with
+    | some _ => (mkAppN (mkConst ``ModuleCallRefinesAt) (#[programE, runtimeE, idsE] ++ claimed),
+        "EndToEnd.ModuleCallRefinesAt", "the program and the runtime of the inline-closure header, from every memory")
+    | none => (mkAppN (mkConst ``ModuleCallRefines) (#[mkConst (ns ++ `program)] ++ claimed),
+        "EndToEnd.ModuleCallRefines", s!"`clightModel {ns ++ `program} (EndToEnd.dispatcher {ns ++ `program})`")
+  let proof := mkAppN (mkConst closing) (arguments ++
+    #[calleesE, notExtern, first.input, mem, value, lookupOf first])
   let heartbeats ← hooks.addTheorem refinesName type proof
     s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines the \
       impure LCNF body `{ns ++ `code}` of the declaration of `{context.f}` with the calls of \
-      the module of `{context.f}` and its callees closed (`EndToEnd.ModuleCallRefines`): in the \
+      the module of `{context.f}` and its callees closed (`{claimText}`): in the \
       model of the top-half primitives whose calls of a member run its body, every terminating \
       run of the body entered with arguments of the parameter types is a `ClightCallRun` of the \
-      function in `clightModel {ns ++ `program} (EndToEnd.dispatcher {ns ++ `program})` whose \
+      function in {runtimeText} whose \
       result has the generated type of the declaration's result type (compiler IR → C refinement)."
-  costs := costs.push (refinesName, heartbeats)
-  return costs
+  return costs.push (refinesName, heartbeats)
+
+/--
+The module route for `f` (see the module docstring). It adds the inputs, readiness theorems and
+`CalleeBodyReady` theorems of the members and `f.certified.refines` (`certifyMembers`), and returns
+the names of the theorems with the kernel's heartbeats. It throws when a member is not of the line
+route or when the body validator does not certify a member's body.
+-/
+def certify (hooks : Hooks) (context : Context) : TermElabM (Array (Name × Nat)) := do
+  let ns := certileanNamespace (← getEnv) context.f
+  let (callees, costs) ← addMembers hooks context false
+  let members : Array Member :=
+    #[{ name := context.f, input := mkConst (ns ++ `input), ready := mkConst (ns ++ `ready),
+        bodyReady := ns ++ `body_ready }] ++ callees
+  return costs ++ (← certifyMembers hooks context members (ns ++ `refines))
 
 /-- A member of the module route whose body has an object `cases` on the parameter `parameter`,
 which the shaped validator certifies at the shape context that claims for that parameter the
@@ -1020,7 +1102,7 @@ def memberShapedReady (hooks : Hooks) (member : Member) (tail : Bool)
         (← mkEq valid (mkConst ``Bool.true))]
     let value ← instantiateMVars goal
     if let some heartbeats ← attempt? (limits := false)
-        (hooks.addTheorem member.bodyReady type value (doc text)) then
+        (hooks.addTheorem member.bodyReady type value (doc text)) (stepFails member.bodyReady ·) then
       heartbeats? := some heartbeats
       break
   let some heartbeats := heartbeats?
@@ -1065,11 +1147,10 @@ structure ShapedMembers where
 
 /--
 The callees of `f` on the shaped route (see the module docstring of `Tactic.Certify.Shaped`): for
-`inputE`, the input of `f` evaluated with the inline-closure header, and `inlineE`, its proof
-`inputE.inlineClosure = true`, the route adds the inputs `f.certified.callee.g.input` of the members
-`g` of the module other than `f`, evaluated with that header, their readiness theorems
-`f.certified.callee.g.ready`, and `f.certified.callee.g.body_ready`: the body of `g` is certified over
-its generated callee at `Closing.Input.headerProgram` and `Closing.Input.headerRuntime` in the
+`inputE`, the input of `f` evaluated with the inline-closure header, `readyE`, its line readiness, `inlineE`, its
+proof `inputE.inlineClosure = true`, and `others`, the members of the module other than `f` with their inputs at that
+header and their line readiness (as from `addMembers`), the route adds `bodyReady` of each: the body of the member
+is certified over its generated callee at `Closing.Input.headerProgram` and `Closing.Input.headerRuntime` in the
 module of the members (`f` is not a member), by one kernel evaluation of `BodyModule.validate`
 under the profile `BodyProfile.header`. The members' `ReadyCallee`s come from
 `Closing.Input.LineCalleeReady.readyCallee`, and `notExtern` is decided by the kernel.
@@ -1093,7 +1174,7 @@ the member is a `SelfTailCallee` (`selfTailCalleeE`) whose located body holds on
 `Closing.Input.shapedModuleCallRefines_of_tails_linked`, at the links of the context or, without
 them, at `MemberShapes.noLinks`. When `f` is itself a shaped member with `ShapedMember.tail`
 (`ShapedMembers.self`), the module has `f` as its first member, with the input `inputE` and the
-readiness `f.certified.ready`, then the other members, and the closing theorem is
+readiness `readyE`, then the other members, and the closing theorem is
 `Closing.Input.shapedModuleCallRefines_of_tail_linked` at the `SelfTailCallee` of `f`, its
 membership and the equations of its declaration, body and lowering by `rfl`: the claim of `f`.
 With counted members (`MemberShapes.counted`), the body of every member is certified by one kernel
@@ -1102,25 +1183,23 @@ evaluation of `BodyModule.validateCountedShaped` at its shape context in the sig
 (`Closing.Input.LineCalleeReady.exists_countedShapedCallee`), and the closing theorem is
 `Closing.Input.countedShapedModuleCallRefines_of_members_linked`, at the links of the context or,
 without them, at `MemberShapes.noLinks`; the members have no self tail call.
-It throws when `f` reaches no other definition and is no such member, when a member is not of
-the line route or when a validator does not certify the body of a member (as when it calls `f`
-and is not `f`).
+It throws when `f` reaches no other definition and is no such member, or when a validator does not certify the
+body of a member (as when it calls `f` and is not `f`).
 -/
-def shapedMembers (hooks : Hooks) (context : Context) (inputE inlineE : Expr)
+def shapedMembers (hooks : Hooks) (context : Context) (others : Array Member) (inputE readyE inlineE : Expr)
     (shaped : MemberShapes := {}) : TermElabM ShapedMembers := do
   let ns := certileanNamespace (← getEnv) context.f
   let inputType := mkConst ``Closing.Input
-  let (members, memberCosts) ← addMembers hooks context true
   -- A body that is a shaped member with a self call: the module of `f`, `f` first, then the
   -- other members.
   let self := shaped.members.any fun member =>
     member.tail && member.declaration.name == context.f
   let members := if self then
-      #[{ name := context.f, input := inputE, ready := mkConst (ns ++ `ready),
-          bodyReady := ns ++ `callee ++ context.f ++ `body_ready }] ++ members
-    else members
+      #[{ name := context.f, input := inputE, ready := readyE,
+          bodyReady := ns ++ `callee ++ context.f ++ `body_ready }] ++ others
+    else others
   if members.isEmpty then throwError "shaped: {context.f} reaches no other definition"
-  let mut costs := memberCosts
+  let mut costs := #[]
   let memberInputs := members.toList.map (·.input)
   let membersE ← mkListLit inputType memberInputs
   -- With counted members, every member is certified by the counted validator, at the shape

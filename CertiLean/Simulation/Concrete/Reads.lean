@@ -535,27 +535,6 @@ theorem valuesAllocatedBelow
       consCase arguments sourceValues evaluation)
       reads
 
-/-- Changing only target temporaries preserves every prepared read. -/
-noncomputable def rebaseTargetTemps
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {initialTemps finalTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {arguments : List (Arg .impure)}
-    {sourceValues : List Runtime.Value}
-    (reads :
-      AllocationRemainingFVarReads program runtime directContext loweringState
-        targetLocals initialTemps allocation memory arguments sourceValues) :
-    AllocationRemainingFVarReads program runtime directContext loweringState
-      targetLocals finalTemps allocation memory arguments sourceValues :=
-  reads.map fun _ read => read.rebaseTargetTemps
-
 /--
 Transport every remaining read through target-only allocation and a memory
 transition that preserves existing local blocks.

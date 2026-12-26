@@ -20,10 +20,8 @@ whose body may declare join points:
   recording does not give (no self call, the partial-application obligations of the locals in
   the empty join environment, the globals the body calls and its compiler readiness), and gives
   the `JoinedCallee` of the declaration at every checked program with the input of
-  `input.program` (`SameInput`) and every runtime interface;
-* `Closing.Input.CalleeEntryReady.joinedCallee_eq`: at the facts of a body that emits no join
-  point (`CalleeBody`), it is the generated callee `CalleeEntryReady.callee` with its
-  `joinPoints` field forgotten (`GeneratedCallee.toJoinedCallee`);
+  `input.program` (`SameInput`) and every runtime interface. For a body that emits no join point it
+  is the generated callee `CalleeEntryReady.callee` without its `joinPoints` field, by definition;
 * `JoinBodyReady.checkWith_of_letCheck`: `JoinBodyReady.checkWith` is monotone in its `let`
   check, at every invariant test; `JoinBodyReady.check_of_letCheck` is its instance for `check`;
 * `JoinedCallee.sectionMember`: the emitted function of a callee as a member of a function
@@ -265,18 +263,6 @@ noncomputable def CalleeEntryReady.joinedCallee (ready : input.CalleeEntryReady)
           (List.mem_filter.2 ⟨member, by simp [isVoid]⟩)
       · exact ready.voidTypes parameter member isVoid
     parametersNodup := ready.parametersNodup }
-
-/-- At the facts `body` of a body that emits no join point (`CalleeBody`), the callee
-`joinedCallee` is the generated callee `CalleeEntryReady.callee` with its `joinPoints` field
-forgotten (`GeneratedCallee.toJoinedCallee`). -/
-theorem CalleeEntryReady.joinedCallee_eq (ready : input.CalleeEntryReady)
-    (body : input.CalleeBody) (program : CheckedProgram) (runtime : Concrete.Runtime.Interface)
-    [SameInput program input.program] :
-    ready.joinedCallee body.selfCallsReady
-        (PartialApplicationLocalReadiness.Environment.empty body.localPartialApplicationsReady)
-        body.globals body.globalsCovered body.ready program runtime =
-      (ready.callee body program runtime).toJoinedCallee :=
-  rfl
 
 end Input
 

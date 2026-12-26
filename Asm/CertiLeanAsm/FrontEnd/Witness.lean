@@ -10,7 +10,7 @@ import CertiLeanAsm.FrontEnd.Headline
 /-!
 # The headline from CompCert C at the checked entry of a witness
 
-`front_end_witness n` adds, in the namespace `n` of an `entry_witness` (`CertiLean.Entry`), the
+`front_end_witness n` adds, in the namespace `n` of an `entry_witness` (`CertiLeanAsm.Entry`), the
 premises of `FrontEnd.headline` (of `FrontEnd.headlineCalls` with `calls`) at the CompCert C
 program that `FrontEnd.read` (the reader and `Elab.program`) gives from the C text of the
 function section that Lean's emitter prints for the witness's recording, each checked by the
@@ -79,11 +79,7 @@ theorem unitOf_originalImmediate (recording : Recording) (initializers : List St
       | .ok result => result.fileUnit (Config.lp64OriginalImmediate initializers)
       | .error _ => ⟨[]⟩) = unitOf recording false := by
   have evaluations : evaluate (Config.lp64OriginalImmediate initializers) recording =
-      evaluate (Config.lp64With false) recording := by
-    unfold evaluate
-    split <;> first | rfl | (
-      simp only [evaluateSection, Config.lp64OriginalImmediate, Config.lp64With]
-      repeat' first | rfl | split)
+      evaluate (Config.lp64With false) recording := evaluate_congr rfl recording
   simp only [unitOf]
   rw [evaluations]
   cases result : evaluate (Config.lp64With false) recording <;> rfl

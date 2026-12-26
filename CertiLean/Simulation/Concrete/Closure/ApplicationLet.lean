@@ -45,9 +45,9 @@ block, so this module adds the closure blocks to the entry premises:
 * `CountedClightCallRunAboveTo.of_closureCountedRecursive`: the call of a generated function whose
   body has a `ClosureCountedRecursive` simulation runs from the callers whose memory holds the
   closure blocks of the source heap, to the counts after the return (`CountedClightCallRunAboveTo`
-  of `Heap/CallLet.lean`, the callee run of `countedCallLetRecursiveWith_of_lowering` at those
-  closure blocks); `ClosureCountedCallRun.of_closureCountedRecursive` is it without the counts
-  after the return (`ClosureCountedCallRun.of_aboveTo`, for every such run);
+  of `Heap/Call/Let.lean`, the callee run of `countedCallLetRecursiveWith_of_lowering` at those
+  closure blocks); `ClosureCountedCallRun.of_aboveTo` drops the counts after the return, for every
+  such run;
 * `CountedClightCallRunAboveTo.of_closureCountedRecursiveWith`: the same call for a body with a
   `ClosureCountedRecursiveWith` simulation at further entry premises `extra`, from the callers
   whose memory also satisfies every member of `extra`, for every `extra` whose members survive
@@ -1522,58 +1522,5 @@ theorem ClosureCountedCallRun.of_aboveTo {program : CheckedProgram}
       temporary trivial relation counts closures valid related casted
   exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, finalRelation,
     valueRelated, resultTyped⟩
-
-/--
-**The call of a generated function whose body applies closures (compiler IR → C refinement).**
-
-Let `callee` be a generated function whose body `callee.code` has a `ClosureCountedRecursive`
-simulation called with `stop`, at `code`, headroom `headroom` and fact `fact`, to the counted
-result relation (`CountedResultRelation`, framed by the `reserved` blocks of the root memory and
-the declaration's result type), for every entry locals allocated by the function entry of
-`callee.lowered.function`, root world, `reserved` blocks and root memory, of the source run to
-`.returned result bodyState`. When `bindParams` binds the parameters of `callee.declaration` to
-`arguments` in the frame `Source.Model.enter state`, giving a source state typed by the body's
-context that satisfies `fact`, and the body runs from it to `result` in `bodyState`, the Clight
-function `callee.lowered.function` has a `ClosureCountedCallRun` at `code` and `headroom` from
-the entries of `arguments` at the parameters that are not void (`nonvoidEntries`), from
-`state` to `Source.Model.leave state bodyState` with `result`, which has the generated type of
-`callee.declaration.type`. It is `CountedClightCallRunAboveTo.of_closureCountedRecursive` without
-the counts after the return (`ClosureCountedCallRun.of_aboveTo`).
--/
-theorem ClosureCountedCallRun.of_closureCountedRecursive
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    (callee : GeneratedCallee program runtime)
-    {primitives : Runtime.Primitives} {code : Name → Value}
-    {headroom finalHeadroom : Nat} {fact : Runtime.State → Prop}
-    {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
-    {result : Runtime.Value}
-    (recursive :
-      ∀ (entryLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)),
-        ClightSemantics.FunctionEntry1LocalAllocation (clightModel program runtime)
-            callee.lowered.function entryLocals →
-        ∀ (rootAllocation : BlockAllocation) (reserved : Block → Prop) (rootMemory : Memory.State),
-          ClosureCountedRecursive program runtime primitives projectionIds
-            callee.directContext callee.lowered .stop .stop entryLocals rootAllocation reserved
-            rootMemory JoinEnv.empty (.returned result bodyState)
-            (FramedResultRelation reserved rootMemory callee.declaration.type
-              (CountedResultRelation program runtime primitives projectionIds .stop entryLocals
-                rootAllocation finalHeadroom))
-            code headroom fact callee.code)
-    (bound :
-      bindParams (Runtime.model primitives) callee.declaration.params.toList arguments
-        (Source.Model.enter state) = some entryState)
-    (typed : SourceStateTyped callee.directContext entryState)
-    (entryFact : fact entryState)
-    (execution :
-      Exec (Runtime.model primitives) JoinEnv.empty entryState callee.code
-        (.returned result bodyState)) :
-    ClosureCountedCallRun program runtime projectionIds callee.lowered.function
-      (GeneratedValueType · callee.declaration.type) code headroom
-      (nonvoidEntries callee.declaration.params.toList arguments) state
-      (Source.Model.leave state bodyState) result :=
-  .of_aboveTo
-    (CountedClightCallRunAboveTo.of_closureCountedRecursive callee (fun _ _ _ => True) recursive
-      bound typed entryFact execution)
 
 end CertiLean.CompCert.V318.Concrete.Runtime

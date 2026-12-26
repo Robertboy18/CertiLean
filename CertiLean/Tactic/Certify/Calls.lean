@@ -48,7 +48,9 @@ body:
 
 The values are tracked as Clight values of Lean terms (`Entry`). Each other premise is `Eq.refl`,
 which the kernel checks. The `Bool` and enumeration parameters are split into their constructors
-first (`casesProve`), so that the branches on them are decided.
+first (`casesProve`), so that the branches on them are decided. When there are many
+constructors, one derivation for all of them comes first (`wholeDerivation?`): a body that only
+passes its enumerations on, such as `x == y` or a chain of such tests, needs no split.
 `totalCorrect_of_computes_silent` gives total correctness for `f` from its `Computes` theorem at the
 runtime interface with no external call (`Calls.silentTotal`).
 -/
@@ -178,6 +180,7 @@ def reducedAuxiliarySignature? (declName : Name) (parameters : List (Param .impu
         kept := kept.push x
         arguments := arguments.push x
       else
+        -- No record: the answer below says that there is no instance.
         let some value ← try some <$> mkAppOptM ``Inhabited.default #[decl.type, none]
             catch _ => pure none
           | return .error s!"the parameter {decl.userName} of {g}, which {declName} drops, has \
@@ -298,7 +301,9 @@ def aliasOf (function caller : Name) : MetaM Bool := do
   try
     withoutModifyingState <| withTransparency .default <|
       isDefEq (mkConst caller) (mkConst function)
-  catch _ => return false
+  catch error =>
+    stepFails (caller.str "alias") error
+    return false
 
 /-- The header nodes of the internal functions of the lowered file of `evaluation` whose symbol
 is in `UIntHeaderClight.definitions` or `strictDefinitions`, or is the symbol `lean_uintN_of_nat_mk` of an `ofBitVec`
@@ -321,7 +326,7 @@ def bodyNodes (evaluation : Evaluation) (input : Expr) (rowsOf : String → Meta
         identifier, function, row
         identifiers := definition.names.map LP64ClightContext.sourceIdentifier
         member := mkAppN (mkConst ``Closing.Input.lowered_function_mem)
-          #[input, quote identifier, quote function, found] }
+          #[input, quote identifier, quote function, found, ← mkEqRefl (mkConst ``Bool.false)] }
   return nodes.toList
 
 /-- The header nodes (`bodyNodes`) of the symbols with a header row in `rows` whose function is, or
@@ -389,7 +394,7 @@ def conversionNodes (evaluation : Evaluation) (scope : List Nat) (input : Expr) 
                  computes := ``CompCert.V318.Concrete.Runtime.Clight1Literal.callsRefine_uintToNat }
         identifiers := definition.names.map LP64ClightContext.sourceIdentifier
         member := mkAppN (mkConst ``Closing.Input.lowered_function_mem)
-          #[input, quote identifier, quote function, found] }
+          #[input, quote identifier, quote function, found, ← mkEqRefl (mkConst ``Bool.false)] }
   let symbol := LiteralInlineClight.usizeToNatName
   let identifier := LP64ClightContext.sourceIdentifier symbol
   for caller in externCallers evaluation scope symbol do
@@ -421,7 +426,7 @@ def conversionNodes (evaluation : Evaluation) (scope : List Nat) (input : Expr) 
                  computes := ``CompCert.V318.Concrete.Runtime.Clight1Literal.callsRefine_uint64ToNat }
         identifiers := definition.names.map LP64ClightContext.sourceIdentifier
         member := mkAppN (mkConst ``Closing.Input.lowered_function_mem)
-          #[input, quote identifier, quote function, found] }
+          #[input, quote identifier, quote function, found, ← mkEqRefl (mkConst ``Bool.false)] }
   return nodes.toList
 
 /-- Header rows and conversions called by the bodies in `scope`. A counted module can
@@ -634,11 +639,11 @@ structure Context where
   /-- The `Bool` conditions of the Lean function on the arguments (`leanConditions`), on which a
   branch whose truth value the arguments do not compute is split (`conditionSplit?`). -/
   conditions : List Expr := []
-  /-- The proofs of the truth values of the conditions in the branch (`conditionSplit?`), with
-  which `returnEquation` rewrites. -/
+  /-- The proofs of the truth values of the conditions in the branch (`conditionSplit?`). -/
   hypotheses : List Expr := []
-  /-- The body of the returned application rewritten under `hypotheses`, shared by the return
-  equations of the branches below (`RewrittenCell`, `Context.assume`). -/
+  /-- The body of the returned application, in a branch rewritten under the truth values of the
+  splits around it, shared by the return equations of the branches below (`RewrittenCell`,
+  `Context.assume`); `none` when the returned value is no scalar value of an application. -/
   rewritten : Option RewrittenCell := none
   /-- The external functions that a body calls for their effects (`ExternalNode`), at a fixed
   runtime interface. -/
@@ -653,6 +658,9 @@ structure Context where
   before the first split), whose `excluded?` closes a branch that the truth values exclude
   (`Context.excluded?`). -/
   truths : Option Truths := none
+  /-- The list `function.parameters ++ function.variables` as one term, whose tails the proofs of all
+  assignments of the body share (`Context.localProof?`). -/
+  locals : Thunk Expr := .mk fun _ => quote (function.parameters ++ function.variables)
 
 /-- The jump of a function that calls itself in tail position back to the label at the start of
 its body (`EmitC.Direct.Body.emitTailCall`: the assignments of the arguments to the parameters,
@@ -792,8 +800,8 @@ of `literalLong?` when the kernel checks that `value` is `Value.long` of it, and
 `literalInt?` of the word of a `long` constant when the kernel checks that `value` is
 `Value.int` of them. -/
 def castEntry (entry : Entry) (source target : Clight.CType) (value : Expr) : MetaM Entry := do
-  let kernelIs (expected : Expr) : MetaM Bool := do
-    return (Kernel.isDefEq (← getEnv) (← getLCtx) value expected).toOption == some true
+  let kernelIs (expected : Expr) : MetaM Bool :=
+    kernelEqual (.mkSimple "constant of a cast") value expected
   let mut long? := none
   if let some word := literalLong? source target entry then
     if ← kernelIs (mkApp (mkConst ``Concrete.Value.long) (toExpr word)) then long? := some word
@@ -885,6 +893,15 @@ def taggedInt? (value : Expr) : Option Expr := do
   if n.isAppOfArity ``Source.Model.intPayload 1 then some n.appArg!
   else some (mkApp (mkConst ``Int.ofNat) n)
 
+/-- A proof of `goal` by `decide` for each constructor of the `Bool` and enumeration variables in it: of
+`x.ctorIdx < 2 ^ 63`, the bound of a number that an enumeration `x` determines. -/
+def decideByCases (goal : Expr) : MetaM Expr := do
+  let goal ← instantiateMVars goal
+  let splits ← (collectFVars {} goal).fvarIds.toList.filterMapM fun x => do
+    let some scalar ← LeanScalar.ofType? (← x.getType) | return none
+    return scalar.cases?.map fun (casesOn, constructors) => (mkFVar x, casesOn, constructors)
+  casesProve mkDecideProof goal splits
+
 /-- The Lean argument of a callee parameter of scalar `scalar` from the entry of its argument; for
 a `UInt32` parameter and a `Char` argument, its code point `Char.val` (the encoding of a `Char`,
 `LeanScalar.encode`); for a `USize` parameter and a literal word below `2 ^ 32`, the `USize`
@@ -916,7 +933,7 @@ partial def argumentOf (scalar : LeanScalar) (entry : Entry) : MetaM Expr := do
     let some n := taggedNat? entry.value
       | outsideDerivation m!"the argument of a Nat parameter is not the tagged scalar of a known Nat"
     return mkApp4 (mkConst ``Subtype.mk [1]) (mkConst ``Nat) LeanScalar.smallNatPredicate n
-      (← mkDecideProof (LeanScalar.smallNatBoundOf n))
+      (← decideByCases (LeanScalar.smallNatBoundOf n))
   if let .wrap _ constructor _ inner := scalar then
     return mkApp constructor (← argumentOf inner entry)
   if let (.row .uint64, some word) := (scalar, entry.long?) then return toExpr word
@@ -1053,7 +1070,7 @@ def listEquation (type : Expr) : List Expr → MetaM Expr
 `values = vs`. -/
 def argumentsTo (context : Context) (values vs hargs : Expr) (words : List (Option UInt64)) :
     MetaM Expr := do
-  if (Kernel.isDefEq (← getEnv) (← getLCtx) values vs).toOption == some true then return hargs
+  if ← kernelEqual (.mkSimple "arguments of a call") values vs then return hargs
   let expected ← listElementsWhnf vs
   let elements := listElements values
   unless expected.length == elements.length && words.length == elements.length do
@@ -1065,17 +1082,16 @@ def argumentsTo (context : Context) (values vs hargs : Expr) (words : List (Opti
   forallTelescope (← inferType hargs) fun memory _ => do
     mkLambdaFVars memory (← mkEqTrans (mkAppN hargs memory) (← mkCongrArg some_ valuesEq))
 
-/-- A proof of `List.Mem element list` from the position of `element` in `list` (the quoted
-elements `elements`). -/
-def memProof (type : Expr) (elements : List Expr) (position : Nat) : MetaM Expr := do
-  match elements, position with
-  | element :: rest, 0 =>
-    return mkApp3 (mkConst ``List.Mem.head [0]) type element (← mkListLit type rest)
-  | element :: rest, position + 1 => do
-    let some target := rest[position]? | throwError "no element {position}"
-    return mkApp5 (mkConst ``List.Mem.tail [0]) type target element (← mkListLit type rest)
-      (← memProof type rest position)
-  | [], _ => throwError "no element"
+/-- The proof of `(x, type) ∈ function.parameters ++ function.variables` for the function of `context`,
+the premise `hlocal` of an assignment to its local variable `x` of the type `type`; `none` when it has
+no such variable. -/
+def Context.localProof? (context : Context) (x : Clight.Ident) (type : Clight.CType) :
+    MetaM (Option Expr) := do
+  let locals := context.function.parameters ++ context.function.variables
+  let some position := locals.findIdx? fun (y, t) =>
+      y == x && CertiLean.CompCert.V318.Concrete.Runtime.clightTypeBEq t type
+    | return none
+  Module.memOf context.locals.get position
 
 /-- The Lean term and scalar of the result of the function `function` of a header row on the Lean
 values `parts` (`decide` of it when it is a `Decidable` instance), when `value`, the value of
@@ -1093,7 +1109,9 @@ def rowResult? (function : Name) (parts : Array Expr) (value : Expr) :
     if (← isDefEq value (mkApp (mkConst ``scalarValue) (scalar.encode lean))) then
       return some (scalar, lean)
     return none
-  catch _ => return none
+  catch error =>
+    stepFails (function.str "result of the row") error
+    return none
 
 /-- The proof of `Concrete.Value.int (if b then 1 else 0) = scalarValue (.uint8 b.toUInt8)` at the
 `Bool` term `b`: the Clight value of a decision `b`, the value of the comparison rows
@@ -1137,14 +1155,17 @@ def boolRowResult? (function : Name) (parts : Array Expr) (value : Expr) :
     let some (_, lhs, _) := (← inferType equation).headBeta.eq? | return none
     unless ← withNewMCtxDepth (isDefEq value lhs) do return none
     return some (lean, equation))
-    fun _ => pure none
+    fun error => do
+      stepFails (function.str "result of the row") error
+      return none
 
 /-- The theorem of the header row of `header` applied to the program and the runtime interface of
 `context`, at a parameter of type `Closing.Input` the input that the member of `header` is about
 (the last argument of `Closing.Input.unsignedToNat_mem input`, an instruction node), the
 identifiers `identifiers` of the C names of the body of `header` at its parameters of type
 `Clight.Ident`, in order, proofs by `decide` of its propositions (the identifiers are distinct, or
-a bound on a `Nat` argument; the bound `IntSmall x.val` of a small `Int` `x` by its
+a bound on a `Nat` argument, for each constructor of an enumeration in it, `decideByCases`; the
+bound `IntSmall x.val` of a small `Int` `x` by its
 `Subtype.property`, `LeanScalar.smallIntBound?`) and the Lean values of its other parameters,
 which are the Lean terms of `entries` (`argumentOf`; at a parameter of type `Nat`, the `Nat` whose
 tagged scalar is the value of the entry, `taggedNat?`, at a parameter of type `Int`, the value
@@ -1193,7 +1214,7 @@ partial def headerApplication (context : Context) (header : HeaderNode) (proof t
       next bound identifiers entries parts
     else if let some bound ← LeanScalar.smallNatBound? domain then
       next bound identifiers entries parts
-    else next (← mkDecideProof domain) identifiers entries parts
+    else next (← decideByCases domain) identifiers entries parts
   else if domain.isConstOf ``Nat then
     let entry :: rest := entries
       | throwError "the call of {header.row.symbol} has fewer arguments than \
@@ -1280,31 +1301,25 @@ def literalLean? (context : Context) (cast : Entry) :
   let some lean := lean? | return none
   let encoded := mkApp (mkConst ``scalarValue) (context.result.encode lean)
   try return some (context.result, lean, ← argumentEquation cast.value encoded (some word))
-  catch _ => return none
+  catch error =>
+    stepFails (.mkSimple "returned literal") error
+    return none
 
 /-- `context` in a branch with the truth values `hypotheses` of its condition (`truthsOf`) as
 well, with their rules (`Truths.assume` after those of `context`, its heartbeats counted from its
-own start, `tryFresh`; the rules of `context` when it fails), and with the cell of the body of its
-returned application `f parts` (`decodeArgument` of `context.returned`,
-`scalarValue (encode (f parts))`) under them (`RewrittenCell`), whose parent is the cell of
-`context`, so the return equations below share the rewriting of the body under the truth values of
-`context` (`branchEquation`). -/
+own start, `tryFresh`; the rules of `context` when it fails), and with the cell of the returned
+application under these rules (`RewrittenCell.branch`), below the cell of `context`: the return
+equations of the branches share the body of the function (`branchEquation`). -/
 def Context.assume (context : Context) (hypotheses : List Expr) : MetaM Context := do
-  let cell ← IO.mkRef none
-  let rewritten ← match context.rewritten with
-    | some parent => pure (some { parent with parent := some parent, hypotheses, cell })
-    | none =>
-      if context.returned.isAppOfArity ``scalarValue 1 then
-        let application := decodeArgument context.result context.returned.appArg!
-        let all := hypotheses ++ context.hypotheses
-        pure (some { application, parent := none, hypotheses := all, cell })
-      else pure none
   let truths ← tryFresh (do
       let truths ← match context.truths with
         | some truths => pure truths
         | none => Truths.start
       some <$> truths.assume hypotheses)
-    fun _ => pure context.truths
+    fun error => do
+      stepFails (.mkSimple "truth values of a branch") error
+      return context.truths
+  let rewritten ← context.rewritten.mapM (·.branch truths)
   return { context with hypotheses := hypotheses ++ context.hypotheses, rewritten, truths }
 
 /-- The proof of `False` of a branch whose truth values exclude it (`Truths.excluded?` of
@@ -1312,16 +1327,55 @@ def Context.assume (context : Context) (hypotheses : List Expr) : MetaM Context 
 def Context.excluded? (context : Context) : Option Expr :=
   context.truths.bind (·.excluded?)
 
+/-- `x.ctorIdx.toUInt8.toNat = x.ctorIdx` for a variable `x` of an enumeration (one of the splits of
+`casesProve`): the number that the C file reads from the byte of `x` is the one that the source compares. -/
+def byteFact? : Expr × Name × List Expr → MetaM (Option Expr)
+  | split@(x, _, _) => do
+    let .const type [] ← inferType x | return none
+    let index := type.str "ctorIdx"
+    unless type != ``Bool && (← getEnv).contains index do return none
+    let goal ← mkEq (mkApp (mkConst ``UInt8.toNat) (enumByte type x)) (mkApp (mkConst index) x)
+    return some (← casesRefl goal [split])
+
+/-- A proof of `lean = application` when `lean` decides whether two bytes of an enumeration `E` are the same number
+and `application` is `decide (x = y)` of the values: the C function of a derived `DecidableEq`. From `byteFact?`
+and `E.ofNat_ctorIdx`, which Lean derives with the instance. `none` for other terms. -/
+def enumerationDecision? (lean application : Expr) : MetaM (Option Expr) := do
+  let (left, right) := (lean.headBeta, application.headBeta)
+  unless left.isAppOfArity ``Decidable.decide 2 && right.isAppOfArity ``Decidable.decide 2 do return none
+  let (p, q) := (left.getArg! 0, right.getArg! 0)
+  let some (type, x, y) := q.eq? | return none
+  let .const name [] := type | return none
+  let inverse := name.str "ofNat_ctorIdx"
+  unless (← getEnv).contains inverse do return none
+  let some (casesOn, constructors) := (← LeanScalar.ofType? type).bind (·.cases?) | return none
+  let number (z : Expr) := mkApp (mkConst ``UInt8.toNat) (enumByte name z)
+  unless ← withReducible (isDefEq p (← mkEq (number x) (number y))) do return none
+  let fact ← withLocalDeclD `z type fun z => do
+    let some fact ← byteFact? (z, casesOn, constructors) | return none
+    return some (← mkLambdaFVars #[z] fact)
+  let some fact := fact | return none
+  let back (z : Expr) := mkApp (mkConst inverse) z
+  let forward ← withLocalDeclD `h p fun h => do
+    let same ← mkEqTrans (← mkEqTrans (← mkEqSymm (mkApp fact x)) h) (mkApp fact y)
+    let values ← mkCongrArg (mkConst (name.str "ofNat")) same
+    mkLambdaFVars #[h] (← mkEqTrans (← mkEqTrans (← mkEqSymm (back x)) values) (back y))
+  let backward ← withLocalDeclD `h q fun h => do
+    mkLambdaFVars #[h] (← mkCongrArg (.lam `z type (number (.bvar 0)) .default) h)
+  let same := mkApp4 (mkConst ``decide_eq_decide) p q left.appArg! right.appArg!
+  return some (← mkAppM ``Iff.mpr #[same, mkApp4 (mkConst ``Iff.intro) p q forward backward])
+
 /-- A proof of `lean = application` in a branch of `context` (`returnEquation` with
-`context.hypotheses`): by `Eq.refl` at the closed terms that the truth values bind
-(`closedEquation?`), otherwise `Rewritten.equation` of the body that the splits around the branch
-rewrote (`RewrittenCell.get`), when it is the body of `application`. -/
+`context.truths`): by `Eq.refl` at the closed terms that the truth values bind
+(`closedEquation?`), by `enumerationDecision?`, otherwise `Rewritten.equation` of the body that the
+splits around the branch rewrote (`RewrittenCell.get`), when it is the body of `application`. -/
 def branchEquation (context : Context) (lean application : Expr) : MetaM Expr := do
   if let some proof ← closedEquation? context.hypotheses lean application then return proof
+  if let some proof ← enumerationDecision? lean application then return proof
   if let some cell := context.rewritten then
     if cell.application == application then
       if let some rewritten ← cell.get then return ← rewritten.equation lean
-  returnEquation lean application context.hypotheses
+  returnEquation lean application context.truths
 
 /-- The form `r` in which the return equations meet a term `t` of calls (the returned result of a
 call, `returnedEquation?`; the `Bool` result of a call that the C file tests, `byteTerms`), with a
@@ -1344,22 +1398,36 @@ def Context.callEquation? (context : Context) (t : Expr) : MetaM (Option (Expr �
   let proof := result.proof?.getD (← mkEqRefl unfolded)
   return some (result.expr, ← mkExpectedTypeHint proof (← mkEq t result.expr))
 
+/-- The Lean term whose Clight value is the returned value `cast`: that of the entry, or in a branch of
+a split on a condition a literal (`literalLean?`), with the proof of its equation. -/
+def returnedTerm? (context : Context) (cast : Entry) :
+    MetaM (Option (LeanScalar × Expr × Option Expr)) := do
+  match cast.lean? with
+  | some (scalar, lean) => return some (scalar, lean, none)
+  | none => return (← literalLean? context cast).map fun (scalar, lean, h) => (scalar, lean, some h)
+
+/-- Whether the call route looks for a proof of `cast.value = w`, where `w` is the returned value of the
+goal: `w` is the value `scalarValue (encode (f parts))` of a scalar, `cast` has a Lean term
+(`returnedTerm?`), and either the body of `f` is `folded` or the kernel does not check the equation by
+`Eq.refl` (`needsEquation`). For a long body this question is a large part of the work of the check
+itself, so it is asked once for each returned value, not again in the branches of `returnSplit?`. It is
+not asked before a proof is tried when the compiler can have folded an operation of the body
+(`RewrittenCell.folded`): the answer is then mostly no, and the work for a no grows with the square of
+the number of operations around the folded one (30 million heartbeats for 40 additions around `x * 4`). -/
+def asksEquation (context : Context) (folded : Bool) (cast : Entry) (w : Expr) : MetaM Bool := do
+  if (← returnedTerm? context cast).isNone || !w.isAppOfArity ``scalarValue 1 then return false
+  if folded then return true
+  needsEquation cast.value w
+
 /-- A proof of `cast.value = w`, where `w` is the returned value `scalarValue (encode (f parts))`
-of the goal, when the kernel does not check it by `Eq.refl` (`Kernel.isDefEq`) and `cast` is
-the Clight value of a Lean term `lean` of the type of `f parts` (in a branch of a split on a
-condition, also a literal, `literalLean?`, after its equation): `congrArg` of
-`returnEquation lean (f parts)` with the truth values of the conditions in the branch; when that
-fails, as for the result `g a` of a call whose body the truth values rewrite, of `Eq.trans` of
-`g a = r` (`Context.callEquation?`) and `returnEquation r (f parts)`. `none` when the kernel
-checks it by `Eq.refl`, when `cast` has no Lean term and when both fail. -/
+of the goal and `cast` is the Clight value of a Lean term `lean` of the type of `f parts`
+(`returnedTerm?`; for a literal after its equation): `congrArg` of `returnEquation lean (f parts)`
+with the truth values of the conditions in the branch; when that fails, as for the result `g a` of a
+call whose body the truth values rewrite, of `Eq.trans` of `g a = r` (`Context.callEquation?`) and
+`returnEquation r (f parts)`. `none` when `cast` has no Lean term and when both fail. -/
 def returnedEquation? (context : Context) (cast : Entry) (w : Expr) : MetaM (Option Expr) := do
-  let found? ← match cast.lean? with
-    | some (scalar, lean) => pure (some (scalar, lean, none))
-    | none => pure <| (← literalLean? context cast).map fun (scalar, lean, h) =>
-        (scalar, lean, some h)
-  let some (scalar, lean, literal?) := found? | return none
+  let some (scalar, lean, literal?) ← returnedTerm? context cast | return none
   unless w.isAppOfArity ``scalarValue 1 do return none
-  unless ← needsEquation cast.value w do return none
   let application := decodeArgument scalar w.appArg!
   try
     let type ← inferType lean
@@ -1368,9 +1436,10 @@ def returnedEquation? (context : Context) (cast : Entry) (w : Expr) : MetaM (Opt
     -- value unproved.
     let leanEquation (lean : Expr) : MetaM Expr :=
       if context.hypotheses.isEmpty then returnEquation lean application else
-        tryFresh (branchEquation context lean application) fun _ =>
-          outsideDerivation m!"the return equation in a branch fails"
+        tryFresh (branchEquation context lean application) fun error =>
+          outsideDerivation m!"the return equation in a branch fails: {error.toMessageData}"
     let equation ← try leanEquation lean catch error => do
+      -- No record: the result of a call has a second form, and its error is the reason then.
       let some (form, call) ← context.callEquation? lean | throw error
       mkEqTrans call (← leanEquation form)
     let encode ← withLocalDeclD `t type fun t =>
@@ -1380,7 +1449,9 @@ def returnedEquation? (context : Context) (cast : Entry) (w : Expr) : MetaM (Opt
     match literal? with
     | some h => return some (← mkEqTrans h congruence)
     | none => return some congruence
-  catch _ => return none
+  catch error =>
+    stepFails (.mkSimple "return equation") error
+    return none
 
 /-- The `Bool` conditions of `e` with free variables and no loose bound variables, after `zeta`:
 `decide p` of each `if p` and `if h : p` (`b` of `if b = true`), `b` of each `bif b` and each
@@ -1485,7 +1556,8 @@ def Context.boolTruth? (context : Context) (c : Expr) (value : Bool) (h : Expr) 
 /-- A proof of `goal`, the `CallsReturn` of a branch whose truth value `option` (`boolValue` of the
 value of its condition) the arguments do not compute, by a split (`boolSplit`) on a term
 `c = true`, where `c` is a `decide p` in `option` (`decideTerms`; first those that are
-definitionally equal to a condition of the Lean function, `context.conditions`), and after them a
+definitionally equal to a condition of the Lean function, `context.conditions`, where the
+conditions that decide `p` itself are tried before the others), and after them a
 `Bool` result of a call in `option` (`byteTerms`), such that `option` computes `some d` for a
 literal `d` when `c` is `true` and when it is `false`: in each branch, `branch d hypotheses hbool`
 with the truth values `hypotheses` of `c` (`c = value`, `p` or `¬ p`, and the same for the
@@ -1500,11 +1572,10 @@ def conditionSplit? (context : Context) (option goal : Expr)
   let mut matched := #[]
   let mut others := #[]
   for c in terms do
-    let mut lean? := none
-    for lean in context.conditions do
-      if lean == c || (← withNewMCtxDepth (isDefEq c lean)) then
-        lean? := some lean
-        break
+    let (same, rest) := context.conditions.partition fun lean =>
+      lean.isAppOfArity ``Decidable.decide 2 && lean.getArg! 0 == c.getArg! 0
+    let lean? ← (same ++ rest).findM? fun lean => do
+      return lean == c || (← withNewMCtxDepth (isDefEq c lean))
     if lean?.isSome then matched := matched.push (c, lean?) else others := others.push (c, lean?)
   for (c, lean?) in matched ++ others ++ results.map (·, none) do
     if let some proof ← splitOn c lean? then return some proof
@@ -1541,9 +1612,9 @@ where
     return some (← boolSplit c goal fun value h =>
       side value (if value then whenTrue else whenFalse) h)
 
-/-- A proof of `cast.value = w` (`returnedEquation?`), also by splits (`boolSplit`) on the
-`decide p` terms `c` of the returned Lean term (`decideTerms`, without the memory; at most `depth`
-nested) when the kernel does not check it by `Eq.refl`: in each branch, `returnedEquation?` with
+/-- A proof of `cast.value = w`, which the kernel does not check by `Eq.refl` (`asksEquation`):
+`returnedEquation?`, or by splits (`boolSplit`) on the `decide p` terms `c` of the returned Lean term
+(`decideTerms`, without the memory; at most `depth` nested): in each branch, `returnedEquation?` with
 the truth values of `c` (`truthsOf`), which decide the `match` or the `if` of the body of the
 function that the returned term computes (`ows c := c matches ' ' | '\t'` returns
 `decide (c.val = 9)` where `c.val ≠ 32`); a branch that the truth values exclude
@@ -1553,7 +1624,6 @@ partial def returnSplit? (context : Context) (cast : Entry) (w : Expr) (depth : 
   if let some equation ← returnedEquation? context cast w then return some equation
   let some (_, lean) := cast.lean? | return none
   if depth == 0 then return none
-  unless ← needsEquation cast.value w do return none
   let memory := context.memory.fvarId!
   let goal ← mkEq cast.value w
   for c in (decideTerms lean).filter fun c => !c.containsFVar memory do
@@ -1728,9 +1798,7 @@ partial def callsReturnFromWith (loop? : Option LoopJump) (context : Context)
         quote external.convention, statementE.getArg! 2, pendingE, tempsE, values, v, w, target,
         hargs, hcall, rest])
   | .assign (.variable x type) value =>
-    let locals := context.function.parameters ++ context.function.variables
-    let some position := locals.findIdx? fun (y, t) =>
-        y == x && CertiLean.CompCert.V318.Concrete.Runtime.clightTypeBEq t type
+    let some hlocal ← context.localProof? x type
       | outsideDerivation m!"the assignment is not to a local variable of its type"
     -- A scalar local by `CallsReturn.assign`, an object-pointer local by
     -- `CallsReturn.assignDeclared` (`ByValueType.pointer`).
@@ -1739,8 +1807,6 @@ partial def callsReturnFromWith (loop? : Option LoopJump) (context : Context)
       | _ => none
     unless scalarTypeBEq type type || pointer?.isSome do
       outsideDerivation m!"the assigned variable is not of a scalar or a pointer type"
-    let pairType ← mkAppM ``Prod #[mkConst ``Clight.Ident, mkConst ``Clight.CType]
-    let hlocal ← memProof pairType (locals.map quote) position
     let entry ← evalEntry context variables temps value
     let hvalue ← everyMemory context valueType entry.value
     let (cast, hcast) ← castProof context entry value.typeOf type
@@ -1844,12 +1910,23 @@ partial def callsReturnFromWith (loop? : Option LoopJump) (context : Context)
     let h := mkAppN (mkConst ``execStmt?_return_of_cast)
       #[context.model, var, quote returnType, tempsE, (statementE.getArg! 0).getArg! 1, entry.value,
         cast.value, hvalue, hcast]
-    let some equation ← returnSplit? context cast w
+    let folded ← context.rewritten.elim (pure false) (·.folded)
+    let asked ← asksEquation context folded cast w
+    let equation? ← if asked then returnSplit? context cast w else pure none
+    let some equation := equation?
       | -- A value whose check the kernel is not asked (`kernelNotAsked`) goes to it only when
         -- `isDefEq` checks it (`boundedDefEq`).
-        if (← kernelNotAsked cast.value w) && !(← boundedDefEq cast.value w) then
-          outsideDerivation m!"the returned value {cast.value} is not checked to be {w}: the kernel is not \
-            asked about a sum or a product with a numeral of 2 ^ 12 or more"
+        if ← kernelNotAsked cast.value w then
+          unless ← boundedDefEq cast.value w do
+            outsideDerivation m!"the returned value is not checked to be that of the Lean function, since the \
+              kernel is not asked about a sum or a product with a numeral of 2 ^ 12 or more:\
+              {indentExpr cast.value}\nand{indentExpr w}"
+        else if asked then
+          -- The kernel has answered no, or is asked now for a `folded` body. It would repeat that work
+          -- on the whole derivation.
+          if ← pure !folded <||> needsEquation cast.value w then
+            outsideDerivation m!"the returned value is not that of the Lean function by definition, and there \
+              is no proof that the two are equal:{indentExpr cast.value}\nand{indentExpr w}"
         return mkAppN (mkConst ``CallsReturn.tail) (base ++ #[statementE, pendingE, tempsE, w, h])
     -- `Eq.ndrec (CallsReturn.tail h : CallsReturn ... cast.value) equation`
     let tail := mkAppN (mkConst ``CallsReturn.tail)
@@ -2046,6 +2123,40 @@ def withRuntimePremises (runtime : Expr) :
     withLocalDeclD name (← typeOf runtime bound) fun h =>
       withRuntimePremises runtime rest (bound.push h) k
 
+/-- The context of the derivation for the body of `node` at the runtime interface `runtime`, for the
+arguments with the Lean values `parts` and the returned value `returned`: with the conditions of the
+Lean function on them (`leanConditions`) and with the cell of the body that the return equations of
+all branches share (`RewrittenCell.start`). Both the theorem of a body (`computesTheoremAt`) and
+that of a loop (`computesLoopTheoremAt`) take their context from here. -/
+def Node.context (node : Node) (program runtime namesNodup : Expr)
+    (callees : List (Clight.Ident × Node)) (headers : List HeaderNode)
+    (externals : List ExternalNode) (boundRuntime : Bool) (parts : List Expr)
+    (returned memory : Expr) (runtimeArgs : Array Expr := #[]) : MetaM Context := do
+  let result := node.signature.result
+  let conditions ← leanConditions (node.application parts)
+  let rewritten ← if returned.isAppOfArity ``scalarValue 1 then
+      some <$> RewrittenCell.start (decodeArgument result returned.appArg!)
+    else pure none
+  return {
+    program, runtime, returned, memory, namesNodup, callees, headers, result, conditions, rewritten
+    externals, boundRuntime, runtimeArgs
+    model := mkApp2 (mkConst ``Concrete.clightModel) program runtime
+    function := node.function
+    functionE := node.functionE }
+
+/-- The proof `leaf goal` of `goal`, whose variables have many constructors, without a split, when the kernel
+accepts it: one derivation instead of one for each constructor. `none` when a branch depends on one of
+them. -/
+def wholeDerivation? (leaf : Expr → MetaM Expr) (goal : Expr) : MetaM (Option Expr) :=
+  tryFresh (do
+      let proof ← instantiateMVars (← leaf goal)
+      let checked := mkApp (.lam `proof goal (.bvar 0) .default) proof
+      return if (Kernel.check (← getEnv) (← getLCtx) checked).toOption.isSome then some proof else none)
+    fun error => do
+      if error.isInterrupt then throw error
+      -- No record: the split comes next, and its error is the reason then.
+      return none
+
 /-- The statement and proof of the `Computes` theorem of `node`, `∀ runtime a,
 computesStatement program runtime node [a.1, ...]`, from `callsReturn` on its body at each
 constructor of its `Bool` and enumeration parameters, with the callees `callees` built before, the
@@ -2076,7 +2187,7 @@ def computesTheoremAt (program namesNodup : Expr) (node : Node)
     let goal ← computesStatement program runtime node ys.toList
     let splits := (ys.toList.zip scalars).filterMap fun (y, scalar) =>
       scalar.cases?.map fun (casesOn, constructors) => (y, casesOn, constructors)
-    let leaf (goal : Expr) : MetaM Expr := do
+    let leaf (facts : List Expr) (goal : Expr) : MetaM Expr := do
       let arguments := goal.getArg! 3
       let returned := goal.getArg! 4
       let parts := node.decodeArguments arguments
@@ -2089,11 +2200,9 @@ def computesTheoremAt (program namesNodup : Expr) (node : Node)
       withLocalDeclD `memory (mkApp (mkConst ``ClightSemantics.Model.Memory) model) fun memory => do
       let tempsType := mkApp (mkConst ``ClightSemantics.TempEnvironment) model
       withLocalDeclD `temps tempsType fun temps => do
-        let conditions ← leanConditions (node.application parts)
-        let context : Context :=
-          { program, runtime, model, function := node.function, functionE, returned, memory,
-            namesNodup, callees, headers, result := node.signature.result, conditions, externals
-            boundRuntime := runtime?.isNone, runtimeArgs }
+        let context ← node.context program runtime namesNodup callees headers externals
+          runtime?.isNone parts returned memory runtimeArgs
+        let context ← if facts.isEmpty then pure context else context.assume facts
         let variables := node.parameterEntries parts
         -- A small `Int` parameter has an object type, which `parameterValue?` does not read:
         -- then the reader is `declaredParameterValue?` (`computes_of_callsReturn_reader`).
@@ -2116,7 +2225,10 @@ def computesTheoremAt (program namesNodup : Expr) (node : Node)
         return mkAppN (mkConst ``computes_of_callsReturn_reader)
           #[program, runtime, functionE, arguments, returned, var, namesProof, byValue,
             lengthEq, casted, reads, body]
-    mkLambdaFVars ys (← casesProve leaf goal splits)
+    let goals := splits.foldl (fun (n : Nat) (_, _, constructors) => n * constructors.length) 1
+    let whole? ← if goals ≤ 16 then pure none
+      else wholeDerivation? (leaf (← splits.filterMapM byteFact?)) goal
+    mkLambdaFVars ys (← whole?.getDM (casesProve (leaf []) goal splits))
   withLocalDeclD `a node.signature.inputType fun a => do
     let parts ← if scalars.isEmpty then pure #[]
       else Tactic.Header.tupleComponents a scalars.length

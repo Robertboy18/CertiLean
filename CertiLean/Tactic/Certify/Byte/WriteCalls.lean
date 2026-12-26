@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Contract.Byte.Copy
+import CertiLean.Contract.Exact.Bytes
 import CertiLean.Tactic.Certify.Counted.Bytes
 import CertiLean.Tactic.Certify.Byte.ArrayReads
 import CertiLean.Source.Claim.ByteWrite
@@ -30,8 +31,16 @@ def entry : ByteWriteOp → Contract.Entry
   | .read op => ByteArrayCall.entry op
   | .getBang => Contract.byteArrayGetEntry
   | .empty => Contract.byteArrayEmptyEntry
-  | .push => { Contract.byteArrayPushEntry with rule := fun _ => Contract.ByteWrite.Call .push }
+  | .push => Contract.byteArrayPushEntry
   | .copySlice => Contract.byteArrayCopySliceEntry
+
+instance entry_exact {op : ByteWriteOp} : (entry op).Exact := by
+  cases op with
+  | read op => exact (inferInstance : (ByteArrayCall.entry op).Exact)
+  | getBang => exact (inferInstance : Contract.byteArrayGetEntry.Exact)
+  | empty => exact (inferInstance : Contract.byteArrayEmptyEntry.Exact)
+  | push => exact .of_one fun first second => Contract.ByteWrite.Call.functional first second
+  | copySlice => exact (inferInstance : Contract.byteArrayCopySliceEntry.Exact)
 
 /-- Include allocation, reads and both writes. -/
 def entries : List Contract.Entry := ByteWriteOp.all.map entry
@@ -42,7 +51,7 @@ theorem entry_mem (op : ByteWriteOp) : entry op ∈ entries :=
 
 /-- The Clight prototype corresponding to a source operation. -/
 def callee (op : ByteWriteOp) : Clight.Fundef :=
-  RuntimeHeaderClight.externalFundef LP64ClightContext.context (entry op).spec
+  (entry op).fundef
 
 /-- Every argument has a unique representation in its block allocation. -/
 private theorem arguments {alloc : BlockAllocation} {vs : List CertiLean.Runtime.Value}
@@ -156,8 +165,8 @@ theorem emptyRun {program : CheckedProgram} {runtime : Runtime.Interface}
       rw [made.frontier, FrontendHelpers.positiveSucc_toNat]
       exact Nat.lt_succ_self _) (fun h => fresh (res _ h)) (ByteWriteOp.buffer c [])
         (valid_buffer (Nat.zero_le _)) (fun _ _ _ eq => by cases eq)
-  refine ⟨_, _, out, later, included.call (.entry (show entry .empty ∈ [entry .empty] from
-    List.mem_singleton.mpr rfl) rfl rfl rule), ext,
+  refine ⟨_, _, out, later, included.exact (show entry .empty ∈ [entry .empty] from
+    List.mem_singleton.mpr rfl) rule, ext,
     ⟨made.old.frontierMonotone, fun b hb => made.old.agrees b (res b hb)⟩, world,
     keeps rel rfl ext made.old.frontierMonotone
       (fun _ _ h => made.old.agrees _ (rel.heapBlockValid h)) ?_ tie, value, result⟩
@@ -240,8 +249,8 @@ private theorem write {program : CheckedProgram} {runtime : Runtime.Interface}
     cases e <;> exact rule
   cases action with
   | skip past =>
-    exact ⟨_, _, m, alloc, included.call (.entry (entry_mem _) rfl rfl (call
-      (.skip (branch.trans past)))), .refl _, ⟨Nat.le_refl _, fun _ _ => .refl _ _⟩,
+    exact ⟨_, _, m, alloc, included.exact (entry_mem _) (call
+      (.skip (branch.trans past))), .refl _, ⟨Nat.le_refl _, fun _ _ => .refl _ _⟩,
       rel, invariant, EmbeddedValueRelation.heap_iff.mpr ⟨rel.heapAddressBelow found, rfl⟩, result⟩
   | write active apart one room =>
     have single : rc = 1 := by
@@ -254,7 +263,7 @@ private theorem write {program : CheckedProgram} {runtime : Runtime.Interface}
     have done := call (.reuse (branch.trans active) sep single space stored)
     rw [answer] at held
     obtain ⟨kept, world, finalTie⟩ := replace rel tie found payload valid held frame
-    exact ⟨_, _, out, alloc, included.call (.entry (entry_mem _) rfl rfl done),
+    exact ⟨_, _, out, alloc, included.exact (entry_mem _) done,
       .refl _, kept, world, laws.keeps rel (.refl _) kept.frontierMonotone valid
         (.reuse rel found mark frame) invariant finalTie, EmbeddedValueRelation.heap_iff.mpr
         ⟨rel.heapAddressBelow found, rfl⟩, result⟩
@@ -276,7 +285,7 @@ private theorem write {program : CheckedProgram} {runtime : Runtime.Interface}
     rw [answer] at held
     obtain ⟨later, ext, kept, world, finalTie, value⟩ :=
       moved rel tie res found payload enc released made dropped frame (e.room c ys) held new valid
-    exact ⟨_, _, out, later, included.call (.entry (entry_mem _) rfl rfl done),
+    exact ⟨_, _, out, later, included.exact (entry_mem _) done,
       ext, kept, world,
       laws.keeps rel ext kept.frontierMonotone valid
         (.move rel found mark payload released made dropped frame) invariant finalTie, value, result⟩

@@ -301,7 +301,7 @@ over the items of `Evaluation.fileUnit` at `Config.lp64`, whose context `LP64Cli
 `Config.lp64InlineClosure` shares) takes the body of the internal function `identifier`, as the
 text of `calledText`: `UIntHeaderClight.definitions` (`ToClight.headerBodies`), the comparisons
 of `ToClight.natCompareBodies`, the conversions of `ToClight.ofNatDefinitions`, the once reads of
-`ToClight.onceDefinitions` or the `ofBitVec` bodies and `lean_dec` of
+`ToClight.onceDefinitions` or the `ofBitVec` bodies of
 `ToClight.ofBitVecUnitDefinitions`; `ToClight.headerDefinitions` when none of them defines it. -/
 def loweredTable (evaluation : Evaluation) (identifier : CompCert.V318.Clight.Positive) : String :=
   let context := EmitC.LP64ClightContext.context
@@ -377,7 +377,7 @@ def addFoldedComputes? (ns : Name) (evaluation : Evaluation) (index : Nat) (prog
   let node ← ofExcept (← Calls.nodeOf? ns evaluation index index)
   let namesNodup ← Calls.namesNodup input
   let some (type, value) ← Calls.optionalDerivation (Calls.computesTheorem program namesNodup node [] [])
-    | trace[CertiLean.kernel] "no framed derivation for folded conditional {node.name}"
+    | noteDropped node.computes "no framed derivation for the folded conditional"
       return none
   let cost ← addCallsTheorem node.computes type value
     s!"For every runtime interface and argument of `{node.name}`, the call of its generated \
@@ -395,6 +395,21 @@ def theoremAttempt (name : Name) (state : MetaM (Option (Expr × Expr))) (doc : 
     return .ok (some (name, ← addTheorem name type value doc))
   catch error => return .error (← error.toMessageData.toString)
 
+/-- The docstring of the theorem `f.certified.returnsAtCalls` from the theorem `totalName` (`f` the Lean
+definition). -/
+def returnsAtCallsDoc (f totalName : Name) : String :=
+  s!"For the Lean values `a` of the arguments of `{f}`, the call of the Clight \
+    function of `{f}` on their scalars returns the scalar of `{f}` on `a`, the Lean definition \
+    applied (`EndToEnd.ReturnsAtCalls`): from every memory and every call continuation \
+    `continuation` (`stop` or a caller frame) of the runtime interfaces of `{totalName}` (for \
+    a total in `GeneratedRuntime base` for every `base`, of every runtime interface that meets \
+    the helper contracts, `GeneratedRuntime.IncludesOn (fun _ => True)`), Clight steps reach \
+    the returning state \
+    with its Clight value and the continuation `continuation.callContinuation`. \
+    `EndToEnd.ReturnsAtCalls.of_totalCorrect` (a scalar result) or \
+    `EndToEnd.ReturnsAtCalls.of_totalValue` (a tagged result) on `{totalName}`; no \
+    `EndToEnd.Returns` of `{f}` is a premise."
+
 /-- R: the theorem `f.certified.returnsAtCalls` from `f.certified.total`, the theorem `totalName`,
 when its statement has the scalar form of `returnsAtCallsTheorem?`: `EndToEnd.ReturnsAtCalls` of
 the call on the scalars of the arguments, with the scalar of `f` applied to them as the result,
@@ -407,17 +422,18 @@ def returnsAtCallsAttempt (f totalName : Name) :
     TermElabM (Except String (Option (Name × KernelCost))) := do
   let f := specName (← getEnv) f
   theoremAttempt (f ++ `certified ++ `returnsAtCalls) (returnsAtCallsTheorem? totalName)
-    s!"For the Lean values `a` of the arguments of `{f}`, the call of the Clight \
-      function of `{f}` on their scalars returns the scalar of `{f}` on `a`, the Lean definition \
-      applied (`EndToEnd.ReturnsAtCalls`): from every memory and every call continuation \
-      `continuation` (`stop` or a caller frame) of the runtime interfaces of `{totalName}` (for \
-      a total in `GeneratedRuntime base` for every `base`, of every runtime interface that meets \
-      the helper contracts, `GeneratedRuntime.IncludesOn (fun _ => True)`), Clight steps reach \
-      the returning state \
-      with its Clight value and the continuation `continuation.callContinuation`. \
-      `EndToEnd.ReturnsAtCalls.of_totalCorrect` (a scalar result) or \
-      `EndToEnd.ReturnsAtCalls.of_totalValue` (a tagged result) on `{totalName}`; no \
-      `EndToEnd.Returns` of `{f}` is a premise."
+    (returnsAtCallsDoc f totalName)
+
+/-- The docstring of the theorem `f.certified.returnsValue` from the theorem `totalName` (`f` the Lean
+definition). -/
+def returnsValueDoc (f totalName : Name) : String :=
+  s!"For the Lean values `a` of the arguments of `{f}`: the call of the Clight function of \
+    `{f}` on their scalars returns the scalar of `{f}` on `a`, the Lean definition applied \
+    (`EndToEnd.Returns`, every runtime interface, every memory and continuation); whatever \
+    scalar it returns otherwise (for example by a conjunct of \
+    `{f ++ `certified ++ `returns}`, whose result the LCNF interpreter computes) has the same \
+    Clight value. `EndToEnd.Returns.of_forall_totalCorrect` (a scalar result) or \
+    `EndToEnd.Returns.of_forall_totalValue` (a tagged result) on `{totalName}`."
 
 /-- V: the theorem `f.certified.returnsValue` from `f.certified.total`, the theorem `totalName`, when
 its statement has the scalar form at every runtime interface of `returnsValueTheorem?`: the call on
@@ -430,13 +446,7 @@ def returnsValueAttempt (f totalName : Name) :
     TermElabM (Except String (Option (Name × KernelCost))) := do
   let f := specName (← getEnv) f
   theoremAttempt (f ++ `certified ++ `returnsValue) (returnsValueTheorem? totalName)
-    s!"For the Lean values `a` of the arguments of `{f}`: the call of the Clight function of \
-      `{f}` on their scalars returns the scalar of `{f}` on `a`, the Lean definition applied \
-      (`EndToEnd.Returns`, every runtime interface, every memory and continuation); whatever \
-      scalar it returns otherwise (for example by a conjunct of \
-      `{f ++ `certified ++ `returns}`, whose result the LCNF interpreter computes) has the same \
-      Clight value. `EndToEnd.Returns.of_forall_totalCorrect` (a scalar result) or \
-      `EndToEnd.Returns.of_forall_totalValue` (a tagged result) on `{totalName}`."
+    (returnsValueDoc f totalName)
 
 /--
 The theorems of the call route for the declaration `f`, whose C definition is the definition
@@ -491,13 +501,15 @@ theorem of that name, `Returns` of the call on the scalars of the arguments with
 (`Calls.returnsTheorem`, `EndToEnd.Returns.of_computes` on `f.certified.computes`), after
 `f.certified.total`, when the kernel accepts it, and otherwise returns the kernel's error as the
 last component, so that the report shows the failure (`Certified.returnsReason?`); at the
-dispatcher it adds no `Returns` theorem and the last component says why.
+dispatcher it adds no `Returns` theorem and the last component says why. `addTotal` adds
+`f.certified.total`: a route with a record of its own theorems, such as the counted route, takes its own way.
 -/
 def callsTotalOf (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (configName : Name)
     (evaluation : Evaluation) (index : Nat) (recordE evaluationE validE checksE : Expr)
     (fail : {α : Type} → String → DecisionM α)
     (closeResidual? : Option (MVarId → TermElabM Bool)) (root? : Option Calls.RootSignature)
-    (returnsName? : Option Name := none) (contracts : Bool := false) :
+    (returnsName? : Option Name := none) (contracts : Bool := false)
+    (addTotal : Name → Expr → Expr → String → TermElabM KernelCost := (addCallsTheorem · · · ·)) :
     DecisionM (Array Name × Array (String × Nat) × TotalScope × Option String) := do
   let push (cost : StepCost) : DecisionM Unit :=
     spent.modify fun (nodes, costs) => (nodes, costs.push cost)
@@ -581,8 +593,10 @@ def callsTotalOf (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (configName
       on the Clight values of the scalars of `a` returns the Clight value of the scalar of \
       `{declName}` on `a` from every memory, to every continuation \
       (`Runtime.Header.Inline.Computes`): {proofText}."
+    -- The derivation follows the body node by node, so it is built under the recursion limit
+    -- `recordingRecDepth` too, as `addCallsTheorem` checks it.
     let attempt : TermElabM (Except String KernelCost) := do
-      try
+      try withOptions (maxRecDepth.set · recordingRecDepth) do
         -- A body that jumps back to its start, the tail calls of a recursion
         -- (`Calls.computesLoopTheoremAt`).
         let (type, value) ← if node.loopLabel?.isSome then
@@ -689,7 +703,7 @@ def callsTotalOf (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (configName
       let doc := if target.erased.isEmpty then doc else s!"{doc} The erased parameters of \
         `{f}` (types, type formers and proofs) are quantified outside, and their Clight \
         arguments are `lean_box(0)` (`Calls.erasedArgument`)."
-      return .ok (← addCallsTheorem totalName type value doc)
+      return .ok (← addTotal totalName type value doc)
     catch error => return .error (← error.toMessageData.toString)
   let totalKernel ← match ← totalAttempt with
     | .ok cost => pure cost
@@ -736,18 +750,19 @@ def callsTotalOf (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (configName
 the scalar or bounded Nat signature of `f`, or else with its erased parameters
 (`withErasedParameters`) as local variables, which `f.certified.computes` and `f.certified.total`
 (and the theorem `returnsName?`, when it is given) quantify, and the scalar signature of the
-function of its other parameters (`parameterSignatureOf?`). -/
+function of its other parameters (`parameterSignatureOf?`). `addTotal` adds `f.certified.total`. -/
 def callsTotal (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (configName : Name)
     (evaluation : Evaluation) (index : Nat) (recordE evaluationE validE checksE : Expr)
     (fail : {α : Type} → String → DecisionM α)
-    (closeResidual? : Option (MVarId → TermElabM Bool)) (returnsName? : Option Name := none) :
+    (closeResidual? : Option (MVarId → TermElabM Bool)) (returnsName? : Option Name := none)
+    (addTotal : Name → Expr → Expr → String → TermElabM KernelCost := (addCallsTheorem · · · ·)) :
     DecisionM (Array Name × Array (String × Nat) × TotalScope × Option String) := do
   let some definition := evaluation.definitions[index]?
     | fail s!"{f} has no C definition in the evaluation"
   let parameters := definition.declaration.params.toList
   let total (root? : Option Calls.RootSignature) :=
     callsTotalOf spent f configName evaluation index recordE evaluationE validE checksE fail
-      closeResidual? root? returnsName?
+      closeResidual? root? returnsName? (addTotal := addTotal)
   if Calls.onlyNumberComparisons definition.lowered.function.body then
     if let some root ← comparisonRoot? f parameters then return ← total (some root)
   if let some root ← arithmeticRoot? f parameters definition.lowered.function.body then

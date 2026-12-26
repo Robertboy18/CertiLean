@@ -181,6 +181,7 @@ theorem ArgumentObjectsRepresented.exists_lean :
   cases same
   refine ⟨⟨{ sourceNext := 1
              targetNext := memory.nextBlock
+             digits := .witness
              embedding :=
               { toBlock := fun _ => literal.nextBlock
                 maps_below := fun _ => valid

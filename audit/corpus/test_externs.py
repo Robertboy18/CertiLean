@@ -7,6 +7,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 import externs
+from census import RUNS
 
 PREMISE = "ByteWrite.Tied caller"
 
@@ -92,6 +93,22 @@ class ExternsTest(unittest.TestCase):
     def test_new_assumption(self):
         self.rejects("M a new assumption A.two", lambda by: by["a"]["assumptions"].append("A.two"))
 
+    def test_new_assumption_of_listed_claim(self):
+        self.rejects("M p new assumption A.two",
+                     lambda by: by["p"]["listedClaims"][0].update(assumptions=["A.two"]))
+        self.rejects("M f new assumption A.two", lambda by: by["f"].update(
+            otherAssumptions=[{"theorem": "f.certified.cell_1.refines", "assumptions": ["A.two"]}]))
+
+    def test_assumption_moves_to_listed_claim(self):
+        """The claim with the assumption stays in the report, and one without it gives the verdict."""
+        def change(by):
+            root = "a.certified."
+            by["a"].pop("assumptions")
+            by["a"].update(theorems=[root + "refines_graph", root + "refines"], reported=root + "refines_graph",
+                           listedClaims=[{"role": "refines", "theorem": root + "refines", "premises": [],
+                                          "assumptions": ["A.one"]}])
+        self.assertIn("Compared 4 functions, 0 regressions", self.compare(change))
+
     @staticmethod
     def substitute(by):
         """The assumption `A.fresh` in place of the premise of `p`: the verdict rises."""
@@ -131,6 +148,16 @@ class ExternsTest(unittest.TestCase):
     def test_listed_scope_is_printed(self):
         printed = self.compare(lambda by: by["p"]["listedClaims"][0].update(scope="no closures"))
         self.assertIn("review M p trees p.certified.refines_trees scope None -> no closures", printed)
+
+    def test_listed_domain_is_printed(self):
+        printed = self.compare(lambda by: by["p"]["listedClaims"][0].update(domains=["reachedNumbers: below 2^63"]))
+        self.assertIn("review M p trees p.certified.refines_trees domains None -> ['reachedNumbers: below 2^63']", printed)
+
+    def test_new_runs_of_initializers(self):
+        """They are no premise of the report, and a claim that assumes them says less all the same."""
+        runs = {"initializersRun": ["f._closed_1"]}
+        self.rejects("M f verdict done -> initializers", lambda by: by["f"].update(runs))
+        self.rejects(f"new premise of p.certified.refines_trees: {RUNS}", lambda by: by["p"]["listedClaims"][0].update(runs))
 
     def test_unclassified(self):
         self.rejects("M p unclassified claim p.certified.refines",

@@ -298,9 +298,12 @@ run_meta withoutModifyingEnv do
     withLocalDeclD `h (← mkEq tab (toExpr true)) fun h => do
     withLocalDeclD `h₁ (← mkEq tab (toExpr false)) fun h₁ => do
     withLocalDeclD `h₂ (← mkEq space (toExpr false)) fun h₂ => do
-      let tabReturn ← Calls.returnEquation tab application [h, ofDecide tab h true]
+      let truths (facts : List Expr) : MetaM Calls.Truths := do
+        (← Calls.Truths.start).assume facts
+      let tabReturn ← Calls.returnEquation tab application
+        (← truths [h, ofDecide tab h true])
       let otherReturn ← Calls.returnEquation vchar application
-        [h₁, ofDecide tab h₁ false, h₂, ofDecide space h₂ false]
+        (← truths [h₁, ofDecide tab h₁ false, h₂, ofDecide space h₂ false])
       for (name, proof, locals) in
           [(`tab, tabReturn, #[c, h]), (`other, otherReturn, #[c, h₁, h₂])] do
         let type ← mkForallFVars locals (← inferType proof)

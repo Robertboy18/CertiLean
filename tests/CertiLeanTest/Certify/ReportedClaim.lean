@@ -24,6 +24,9 @@ function takes. `stated` prints the lines of the plain report for these claims.
 * `labelled` keeps its claim at startup and gains one after the caller allocates the array.
   Only the startup claim has the premise. `greeting` takes a borrowed number, which is no object: it
   keeps its claim from the start without a premise.
+* The claim after allocations of a caller (`refines_caller`) asks that the blocks of the initial memory
+  are as they were there. The report names this with the memories of the claim, for `labelled` and for
+  `greeting`. It has no domain, since the caller can also have allocated a big number.
 * `firstOf` takes a value of a type variable. It keeps its claim at the reached memories, with the
   domain `reachedValues`. `applyAt` takes a function value and a number, and has both domains.
   `twice` takes a number too, but its claim is at every memory, big numbers included, so it has no
@@ -54,8 +57,7 @@ def stated (f : Name) (principal : Name := `refines) : MetaM Unit := do
     premises := claim.premises?.getD #[], classified := claim.premises?.isSome
     domains := claim.domains.map (·.text), argumentDomains := claim.domains
     level1Scope := claim.scope, reachedMemories? := claim.memories?
-    listedPremises := listedPremises env listed, listedRuns := listedRuns env listed
-    listedScopes := listedScopes env (listedRoles others claim.reported) }
+    listed := ← listClaims f claim.takes listed (others.map (·.2)).contains }
   let short (name : Name) := name.replacePrefix certified .anonymous
   let cut (line : String) := if line.length ≤ 100 then line else (line.take 97).toString ++ "..."
   let lines := #[s!"first {short claim.principal}, read {short claim.reported}"] ++
@@ -92,10 +94,13 @@ certilean twice
 
 /--
 info: first refines, read refines
-  scope: EndToEnd.dispatcher with the assumed big-number contracts and the Nat arithmetic contracts
+  scope: EndToEnd.dispatcher with the assumed big-number contracts and the Nat arithmetic contrac...
+  digits claim: CertiLeanTest.Certify.ReportedClaim.twice.certified.refines_digits
+    digits premise: MpzTied caller
+    digits scope: LP64 dispatcher projection identifiers and the Nat arithmetic family, for every...
   built claim: CertiLeanTest.Certify.ReportedClaim.twice.certified.refines_built
     built domain: builtMemories: HeapHeld need codes strings reserved allocation state memory, wi...
-    built scope: generated-main data runtime with the assumed big-number, Nat arithmetic, Int ari...
+    built scope: every runtime with the data layers of the generated main (EndToEnd.RouteRuntime)...
 -/
 #guard_msgs in
 #eval stated ``twice
@@ -119,7 +124,7 @@ info: first refines, read refines
     built domain: builtMemories: HeapHeld need codes strings reserved allocation state memory, wi...
     built premise: CodePointers program context codes
     built premise: ArgumentClosuresRun calls (at each nesting depth of closure calls, every call ...
-    built scope: generated-main data runtime with the assumed big-number, Nat arithmetic, Int ari...
+    built scope: every runtime with the data layers of the generated main (EndToEnd.RouteRuntime)...
 -/
 #guard_msgs in
 #eval stated ``applyAt
@@ -145,10 +150,11 @@ info: first refines, read refines
   premise: CountsReady entry
   scope: runtime CertiLean.EndToEnd.Closing.Input.headerRuntime
   reached claim: CertiLeanTest.Certify.ReportedClaim.Row.first.certified.refines_reached
+    reached premise: CountsReady entry
     reached scope: runtime CertiLean.EndToEnd.Closing.Input.headerRuntime, from every memory reac...
   built claim: CertiLeanTest.Certify.ReportedClaim.Row.first.certified.refines_built
     built domain: builtMemories: HeapHeld need codes strings reserved allocation state memory, wi...
-    built scope: generated-main data runtime with the assumed big-number, Nat arithmetic, Int ari...
+    built scope: every runtime with the data layers of the generated main (EndToEnd.RouteRuntime)...
 -/
 #guard_msgs in
 #eval stated ``Row.first
@@ -172,7 +178,7 @@ info: first refines, read refines
     built domain: builtMemories: HeapHeld need codes strings reserved allocation state memory, wi...
     built premise: CodePointers program context codes
     built premise: ArgumentClosuresRun calls (at each nesting depth of closure calls, every call ...
-    built scope: generated-main data runtime with the assumed big-number, Nat arithmetic, Int ari...
+    built scope: every runtime with the data layers of the generated main (EndToEnd.RouteRuntime)...
 -/
 #guard_msgs in
 #eval stated ``applyTo
@@ -193,10 +199,26 @@ info: first refines, read refines
   built claim: CertiLeanTest.Certify.ReportedClaim.greeting.certified.refines_built
     built domain: builtMemories: HeapHeld need codes strings reserved allocation state memory, wi...
     built premise: StaticValues.PlacedAt caller
-    built scope: generated-main data runtime with the assumed big-number, Nat arithmetic, Int ari...
+    built scope: every runtime with the data layers of the generated main (EndToEnd.RouteRuntime)...
 -/
 #guard_msgs in
 #eval stated ``greeting
+
+/--
+info: first refines_caller, read refines_caller
+  scope: EndToEnd.dispatcher after caller allocations extending the initialized world, with all o...
+  reached: PreservesExistingBlocks
+  other memories: start.Extends allocation, initial.PreservesExistingBlocks entry
+  general claim: CertiLeanTest.Certify.ReportedClaim.greeting.certified.refines
+    general domain: reachedNumbers: a Nat that the function takes is below 2^63 and an Int from -...
+    general scope: EndToEnd.dispatcher at the initial memory
+  built claim: CertiLeanTest.Certify.ReportedClaim.greeting.certified.refines_built
+    built domain: builtMemories: HeapHeld need codes strings reserved allocation state memory, wi...
+    built premise: StaticValues.PlacedAt caller
+    built scope: every runtime with the data layers of the generated main (EndToEnd.RouteRuntime)...
+-/
+#guard_msgs in
+#eval stated ``greeting `refines_caller
 
 /-- A name and an array. -/
 def labelled (cells : Array Nat) : String × Array Nat := ("cells", cells)
@@ -212,7 +234,7 @@ info: first refines, read refines
   built claim: CertiLeanTest.Certify.ReportedClaim.labelled.certified.refines_built
     built domain: builtMemories: HeapHeld need codes strings reserved allocation state memory, wi...
     built premise: StaticValues.PlacedAt caller
-    built scope: generated-main data runtime with the assumed big-number, Nat arithmetic, Int ari...
+    built scope: every runtime with the data layers of the generated main (EndToEnd.RouteRuntime)...
 -/
 #guard_msgs in
 #eval stated ``labelled
@@ -224,12 +246,15 @@ info: first refines, read refines
 /--
 info: first refines_caller, read refines_caller
   scope: EndToEnd.dispatcher after caller allocations extending the initialized world, with all o...
+  reached: PreservesExistingBlocks
+  other memories: start.Extends allocation, initial.PreservesExistingBlocks entry
   general claim: CertiLeanTest.Certify.ReportedClaim.labelled.certified.refines
+    general premise: only from the start of the program (its initial memory, or after its initial...
     general scope: EndToEnd.dispatcher at the initial memory
   built claim: CertiLeanTest.Certify.ReportedClaim.labelled.certified.refines_built
     built domain: builtMemories: HeapHeld need codes strings reserved allocation state memory, wi...
     built premise: StaticValues.PlacedAt caller
-    built scope: generated-main data runtime with the assumed big-number, Nat arithmetic, Int ari...
+    built scope: every runtime with the data layers of the generated main (EndToEnd.RouteRuntime)...
 -/
 #guard_msgs in
 #eval stated ``labelled `refines_caller
@@ -246,18 +271,22 @@ certilean nanoseconds
 info: first refines_initial_cells, read refines_initial_cells_reached
   domain: reachedNumbers: a Nat that the function takes is below 2^63 and an Int from -2^31 to 2^...
   scope: generated-main data runtime with the assumed big-number contracts and the Int arithmetic...
+  refines claim: CertiLeanTest.Certify.ReportedClaim.nanoseconds.certified.refines_initial_cells
+    refines domain: reachedNumbers: a Nat that the function takes is below 2^63 and an Int from -...
+    refines premise: only from the start of the program (its initial memory, or after its initial...
   general claim: CertiLeanTest.Certify.ReportedClaim.nanoseconds.certified.refines
     general premise: OnceStatics.Warm caller
     general premise: CountsReady entry
     general premise: countedBigArguments caller arguments
     general scope: generated-main data runtime with the assumed big-number contracts and the Int ...
   generalReached claim: CertiLeanTest.Certify.ReportedClaim.nanoseconds.certified.refines_reached
+    generalReached domain: reachedNumbers: a Nat that the function takes is below 2^63 and an Int...
     generalReached premise: OnceStatics.Warm caller
     generalReached scope: generated-main data runtime with the assumed big-number contracts and t...
   built claim: CertiLeanTest.Certify.ReportedClaim.nanoseconds.certified.refines_built
     built domain: builtMemories: HeapHeld need codes strings reserved allocation state memory, wi...
     built premise: OnceStatics.Warm caller
-    built scope: generated-main data runtime with the assumed big-number, Nat arithmetic, Int ari...
+    built scope: every runtime with the data layers of the generated main (EndToEnd.RouteRuntime)...
 -/
 #guard_msgs in
 #eval stated ``nanoseconds `refines_initial_cells

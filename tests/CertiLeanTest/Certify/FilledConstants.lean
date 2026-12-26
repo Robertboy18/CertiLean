@@ -71,9 +71,11 @@ run_meta
       else if [``withStatic, ``withArray].contains reader then ``EvaluatedStaticConstantRuns
       else ``EvaluatedConstantRuns
     let separate := ![``withStaticOnce, ``plusSigned].contains reader
-    let actual := CertiLeanCertify.initializerCells? env info.type.getAppArgs separate
-    unless info.type.isAppOf head && inits.isEmpty && actual == some names do
-      throwError "{reader} expected {head} with assignments {names}, got {info.type.getAppFn} {actual}"
+    -- Read the conclusion under the quantifiers over the runtime and foreign answers.
+    let body := CertiLean.Tactic.Certify.Answers.opened info.type
+    let actual := CertiLeanCertify.initializerCells? env body.getAppArgs separate
+    unless body.isAppOf head && inits.isEmpty && actual == some names do
+      throwError "{reader} expected {head} with assignments {names}, got {body.getAppFn} {actual}"
     unless (CertiLeanCertify.claimReport env claim).1 == some #[] do
       throwError "{reader} unexpected premises"
 

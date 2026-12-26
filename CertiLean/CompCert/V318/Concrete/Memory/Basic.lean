@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Robert Joseph George. All rights reserved.
 SPDX-License-Identifier: LGPL-3.0-or-later
-This file transcribes definitions of CompCert 3.18 (common/Memtype.v, common/Memdata.v, common/Memory.v, cfrontend/Clight.v),
+This file transcribes definitions of CompCert 3.18 (common/Memtype.v, common/Memdata.v, common/Memory.v, common/Values.v, common/Events.v, cfrontend/Clight.v),
 Copyright Institut National de Recherche en Informatique et en Automatique (INRIA),
 which INRIA distributes under the GNU Lesser General Public License 2.1 or later. This
 file is distributed under the GNU Lesser General Public License 3.0 or later; see

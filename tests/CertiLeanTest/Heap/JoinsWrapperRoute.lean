@@ -209,7 +209,8 @@ example : HeaderRouteModuleCallRefines
     (List.map Closing.Input.declaration
       [Pair.cast.certified.input,
         Pair.cast.certified.callee.CertiLeanTest.Heap.JoinsWrapperRoute.Pair.cast._redArg.input])
-    Pair.cast.certified.function Pair.cast.certified.declaration Pair.cast.certified.code :=
+    Pair.cast.certified.function Pair.cast.certified.declaration Pair.cast.certified.code
+    (asked := []) :=
   Pair.cast.certified.refines
 
 /-- A holder of a record of two lists and a flag, at an index that the code does not use. -/

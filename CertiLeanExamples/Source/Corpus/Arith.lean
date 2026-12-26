@@ -26,7 +26,7 @@ root has a closed run in the source semantics that returns `boolVal (decide p)`;
 content is the `Step` proofs below, the guard (`*_guard`) contributes structural well-formedness and
 fragment membership only, and nothing here is about the emitted C. The results are
 `Model.Certificate`s, with the pinned frame, primitives and ABI of `CertiLean.Source.Model`; the
-statements of `C.topHalf` at them are examples in `CertiLeanTest.Source.Guard`.
+statements of `C.topHalf` at them are examples in `CertiLeanTest.Source.HeapChanges`.
 -/
 
 open Lean Lean.Compiler.LCNF CertiLean CertiLean.Runtime

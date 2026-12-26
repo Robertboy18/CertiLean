@@ -18,7 +18,9 @@ open CertiLean.CompCert.V318 CertiLean.EndToEnd
 
 /-- Rebuild the loop certificate with checked switches. The nine binders
 are the closure relation, code, callee runs, reads, results, three frame
-properties and pointers. A tenth binder can supply the result condition. -/
+properties and pointers. A tenth binder can supply the result condition.
+The kernel evaluates the check of the switches first: for a loop that fails it no
+proof fits, and the error of the finished theorem would only say that two types differ. -/
 private def checkedLoop (xs common : Array Expr) : MetaM (Array Expr) := do
   unless (xs.size == 9 || xs.size == 10) && common.size >= 20 do
     throwError "expected a checked closure loop"
@@ -30,6 +32,10 @@ private def checkedLoop (xs common : Array Expr) : MetaM (Array Expr) := do
   let noFunctions := mkLambda `_ .default (mkConst ``Name)
     (mkApp (mkConst ``Option.none [0]) (mkConst ``Clight.Function))
   let binders := #[xs[0]!] ++ xs.extract 5 8 ++ xs.extract 9 xs.size
+  unless ← kernelEqual (.mkSimple "switches of the loop") (mkApp2 (mkConst ``Concrete.Runtime.narrowSwitches)
+      common[12]! (mkApp (mkConst ``Closing.Input.code) member)) on do
+    throwError "a switch of the loop on a forwarded object has a default arm or a tag of 256 or more, \
+      so there is no claim on its paths"
   let safe := mkLambda `_ .default (← mkEq on on) (← mkEqRefl on)
   let loop := mkAppN (mkConst ``Closing.Input.CalleeEntryReady.headerPathRuns)
     #[on, on, member, mkApp2 (mkConst ``Closing.Input.LineCalleeReady.toCalleeEntryReady)
@@ -118,13 +124,13 @@ def countedPaths? (original name : Name) : TermElabM (Option (KernelCost × Arra
       Core.checkMaxHeartbeats "forwarding execution"
       return some (checked, used, nodes))
       (fun error => do
-        trace[CertiLean.kernel] "no execution for {original}: {error.toMessageData}"
+        claimFails next error
         return none) | return some (cost, axioms, size)
     let (checked, used, nodes) := extra
     return some (⟨cost.heartbeats + checked.heartbeats, cost.milliseconds + checked.milliseconds⟩,
       (axioms ++ used).toList.eraseDups.toArray, size + nodes))
     fun error => do
-      trace[CertiLean.kernel] "no forwarding claim for {original}: {error.toMessageData}"
+      claimFails name error
       return none
 
 end CertiLean.Tactic.Certify

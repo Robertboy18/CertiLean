@@ -119,10 +119,7 @@ theorem Input.CalleeEntryReady.headerClosureNatRefineAt {input : Input}
       (intIds := intIds) (ghost := MpzGhost.withWord entry entryHeap) (entry := entry)
       (code := code) (extra := [])
       (fun _ member => nomatch member) (fun _ member => nomatch member)
-      ⟨fun call => by
-        cases call with
-        | entry member external_eq trace_eq rule =>
-            exact Or.inl (Or.inr (.entry member external_eq trace_eq rule))⟩
+      ((ContractLayer.includesOf_union _ _ _).lift _)
       natSliced
   rw [program_eq_headerProgram input inline] at refines
   exact refines

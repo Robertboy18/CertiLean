@@ -69,7 +69,7 @@ theorem InitializerRun.ofInitialMemory {program : CheckedProgram} {runtime : Run
     {value : Name → SourceValue} {clightContext : ToClight.Context}
     {locals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
     {statics : List DirectStatic} {finalState : CertiLean.Runtime.State} {memory : Memory.State}
-    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
+    {digits : DigitTable} (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (initialized : Global.initialMemory program.input = some memory)
     (calls :
       InitializerCallsRun program runtime projectionIds value statics
@@ -87,7 +87,7 @@ theorem InitializerRun.ofInitialMemory {program : CheckedProgram} {runtime : Run
     ∃ final finalMemory,
       InitializerRun program runtime contexts value (Global.SymbolBlock program.input)
         (statics.map fun static => (static.name, static.identifier)).reverse
-        (BlockAllocation.entry memory.nextBlock) memory final finalMemory ∧
+        (BlockAllocation.entry memory.nextBlock digits) memory final finalMemory ∧
       AllocationStateRelation projectionIds (Global.SymbolBlock program.input) final finalState
         finalMemory ∧
       ∀ block, Global.SymbolBlock program.input block → finalMemory.validBlock block := by
@@ -95,7 +95,7 @@ theorem InitializerRun.ofInitialMemory {program : CheckedProgram} {runtime : Run
     InitializerRun.directInitializations (entries := [])
       (caller := ⟨.void, {}, [], [], [], .skip⟩) calls ready blocksApart
       (fun _ _ _ member => nomatch member) fresh
-      (.nil (BlockAllocation.entry memory.nextBlock) memory)
+      (.nil (BlockAllocation.entry memory.nextBlock digits) memory)
       (AllocationStateRelation.ofInitialSource (fun _ below => absurd below (Nat.not_lt_zero _))
         rfl _)
       (fun _ ⟨_, symbol⟩ =>
@@ -153,7 +153,8 @@ open CertiLean.EmitC
 
 /--
 The claim of a body over the statics `statics` after their initializers ran from the initial
-memory of the program: `program` has an initial memory `memory`, from which the initializers of the
+memory of the program: `program` has an initial memory `memory`, from which, for every table of
+digits, the initializers of the
 table ran in the world `BlockAllocation.entry` at its frontier, with the blocks of the global
 symbols reserved (`Global.SymbolBlock`), to a world `initialized` and a memory `initializedMemory`
 related to a source state, with every reserved block valid, and the Clight function `function`
@@ -165,11 +166,11 @@ def StaticInitializedRefines (program : CheckedProgram) (contexts : List Direct.
     (statics : StaticValues) (function : Clight.Function) (declaration : Decl .impure)
     (code : Code .impure) : Prop :=
   ∃ memory, Global.initialMemory program.input = some memory ∧
-    ∃ (initialized : BlockAllocation) (initializedMemory : Memory.State)
+    ∀ digits, ∃ (initialized : BlockAllocation) (initializedMemory : Memory.State)
       (state : CertiLean.Runtime.State),
       InitializerRun program (dispatcher program) contexts statics.value
           (Global.SymbolBlock program.input) statics.pointers
-          (BlockAllocation.entry memory.nextBlock) memory initialized initializedMemory ∧
+          (BlockAllocation.entry memory.nextBlock digits) memory initialized initializedMemory ∧
         AllocationStateRelation dispatcherIds (Global.SymbolBlock program.input) initialized state
           initializedMemory ∧
         (∀ block, Global.SymbolBlock program.input block → initializedMemory.validBlock block) ∧
@@ -213,9 +214,11 @@ theorem StaticCallRefinesAt.initializedRefines {program : CheckedProgram}
       (StaticValues.mk (statics.map fun static => (static.name, static.identifier)).reverse value)
       function declaration code := by
   obtain ⟨memory, initialized⟩ := memory
+  refine ⟨memory, initialized, fun digits => ?_⟩
   obtain ⟨final, finalMemory, run, relation, valid⟩ :=
-    InitializerRun.ofInitialMemory namesNodup initialized calls ready blocksApart fresh defined
-  exact ⟨memory, initialized, final, finalMemory, finalState, run, relation, valid,
+    InitializerRun.ofInitialMemory (digits := digits) namesNodup initialized calls ready blocksApart
+      fresh defined
+  exact ⟨final, finalMemory, finalState, run, relation, valid,
     StaticCallRefinesAt.initialized refines member run⟩
 
 /-- **Initializer calls that leave the source state unchanged**, for every program: when the

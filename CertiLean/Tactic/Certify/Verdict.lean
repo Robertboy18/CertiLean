@@ -27,7 +27,7 @@ produces for the declaration `f` of the current module is certified by the closi
 
 * R (record): the kind of `f` (extern, `implemented_by` or without an impure LCNF
   declaration are reported), and `f.certified.record` unless it exists; a recording with a body whose
-  chain of `let`s is longer than `Size.maxChain` (300) is rejected as too large before any `addDecl`;
+  chain of `let`s is longer than `Size.maxChain` (700) is rejected as too large before any `addDecl`;
   a recursive `f` is decided on its body as any other, and a `partial def`, a
   `partial_fixpoint` definition or an `unsafe` definition gets no `f.certified.total` and no call
   route (`noTotalReason?`);
@@ -45,7 +45,7 @@ produces for the declaration `f` of the current module is certified by the closi
 * S (selection): the fragment of `f`'s body (`Fragment.select`), the first
   LCNF node it rejects, and `f.certified.ready`, which the kernel checks from
   `Closing.Input.check` by `Eq.refl true`, run on the input with the
-  evaluation whose identifiers are folded from character lists
+  evaluation whose identifiers are given by their digits
   (`Closing.Input.of_check_of_evaluation_eq`);
 * I (instantiation): `f.certified.input`, `program`, `function`, `params`,
   `code`, `refines` and, when `run` computes a scalar result on every way
@@ -88,7 +88,7 @@ produces for the declaration `f` of the current module is certified by the closi
   and `unreachable`; the route's text is `line`) whose self calls have one argument per
   parameter, each a variable or an erased value at a parameter of the erased or the void type
   (`Closing.selfCallsCheck`), and `f.certified.ready` comes from
-  `Closing.Input.lineCalleeCheck` (`Closing.Input.of_lineCalleeCheck_of_evaluation_eq`); I is
+  `Closing.Input.lineCalleeCheck` (`Closing.Input.of_indexedLineChecks`); I is
   that of the validator route over the generated callee `Closing.Input.LineCalleeReady.callee`,
   and `refines` states the same `EndToEnd.CallRefines` from
   `Closing.Input.LineCalleeReady.callRefines`; when the body calls functions of `lean.h` with
@@ -149,7 +149,7 @@ produces for the declaration `f` of the current module is certified by the closi
   `BodyProfile.array` leaves a hole, or whose definitions are not the externals, is rejected in G
   with the reason; a body with increments that passes `ContractLine.checkCounted` instead
   (`ContractHeader.countedLine`), whose holes are such `let`s or increments, or whose program
-  defines an owned read (`Array.getInternal`, `Array.uget`), is searched at
+  defines an owned read (`Array.getInternal`, `Array.uget`, `Array.get!Internal`), is searched at
   `counted = true`, `body_ready` states `CalleeBodyReadyAt … true []` (`BodyModule.validateAt`)
   and `refines` states `EndToEnd.CountedArrayCallRefines` from
   `Closing.Input.CalleeEntryReady.countedArrayCallRefines`; at the inline-closure header

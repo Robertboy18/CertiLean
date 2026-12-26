@@ -8,12 +8,16 @@ import CertiLean.Source.Claim.FloatRead
 import CertiLean.Source.Claim.IPCall
 import CertiLean.Source.Claim.NameCall
 import CertiLean.Source.Claim.NumberCall
+import CertiLean.Source.Claim.OwnerCall
 import CertiLean.Source.Claim.PanicCall
+import CertiLean.Source.Claim.PromiseCall
 import CertiLean.Source.Claim.RefCall
 import CertiLean.Source.Claim.StringWrite
 import CertiLean.Source.Claim.FreshBytes
+import CertiLean.Source.Claim.FreshCall
 import CertiLean.Source.Claim.StringTests
 import CertiLean.Source.Claim.ScalarExport
+import CertiLean.Source.Claim.WaitCall
 
 /-!
 # Runtime call tables
@@ -42,6 +46,10 @@ inductive RuntimeTable where
   | freshBytes
   | stringTests
   | arrayMarks
+  | allocations
+  | owners
+  | promises
+  | waits
   deriving DecidableEq
 
 namespace RuntimeTable
@@ -50,7 +58,7 @@ namespace RuntimeTable
 this list. -/
 def kinds : List RuntimeTable :=
   [.bytes, .floats, .writes, .numbers, .ip, .scalars, .names, .panics, .refs, .stringWrites,
-    .freshBytes, .stringTests, .arrayMarks]
+    .freshBytes, .stringTests, .arrayMarks, .allocations, .owners, .promises, .waits]
 
 /-- Every runtime table is in `kinds`. -/
 theorem mem_kinds (kind : RuntimeTable) : kind ∈ kinds := by
@@ -71,6 +79,10 @@ def Op : RuntimeTable → Type
   | .freshBytes => FreshBytesOp
   | .stringTests => StringTestOp
   | .arrayMarks => ArrayMarkOp
+  | .allocations => FreshCall
+  | .owners => OwnerOp
+  | .promises => PromiseOp
+  | .waits => WaitOp
 
 /-- The source steps and their C presentations. -/
 def table : (kind : RuntimeTable) → CallTable kind.Op
@@ -87,6 +99,10 @@ def table : (kind : RuntimeTable) → CallTable kind.Op
   | .freshBytes => FreshBytesOp.table
   | .stringTests => StringTestOp.table
   | .arrayMarks => ArrayMarkOp.table
+  | .allocations => FreshCall.table
+  | .owners => OwnerOp.table
+  | .promises => PromiseOp.table
+  | .waits => WaitOp.table
 
 /-- The finite list used to resolve a declaration. -/
 def all : (kind : RuntimeTable) → List kind.Op
@@ -103,6 +119,10 @@ def all : (kind : RuntimeTable) → List kind.Op
   | .freshBytes => FreshBytesOp.all
   | .stringTests => StringTestOp.all
   | .arrayMarks => ArrayMarkOp.all
+  | .allocations => FreshCall.all
+  | .owners => OwnerOp.all
+  | .promises => PromiseOp.all
+  | .waits => WaitOp.all
 
 /-- Searching each list covers every operation of the corresponding table. -/
 theorem mem_all (kind : RuntimeTable) (op : kind.Op) : op ∈ kind.all := by
@@ -120,6 +140,10 @@ theorem mem_all (kind : RuntimeTable) (op : kind.Op) : op ∈ kind.all := by
   | freshBytes => exact FreshBytesOp.mem_all op
   | stringTests => exact StringTestOp.mem_all op
   | arrayMarks => exact ArrayMarkOp.mem_all op
+  | allocations => exact FreshCall.mem_all op
+  | owners => exact OwnerOp.mem_all op
+  | promises => exact PromiseOp.mem_all op
+  | waits => exact WaitOp.mem_all op
 
 section Lookup
 
@@ -148,6 +172,7 @@ theorem name_outside (kind : RuntimeTable) (op : kind.Op) :
     | ofNatLT w => rcases w with (_ | _ | _ | _ | _) | _ | _ <;> decide +kernel
     | mixHash w => cases w <;> decide +kernel
     | platformFlag q => cases q <;> decide +kernel
+    | constant q => cases q <;> decide +kernel
     | _ => decide +kernel
   | ip =>
     change IPOp at op
@@ -160,23 +185,37 @@ theorem name_outside (kind : RuntimeTable) (op : kind.Op) :
     change RefOp at op
     cases op with
     | make k => cases k <;> decide +kernel
-    | get => decide +kernel
+    | get | swap | take | put | token => decide +kernel
   | stringWrites => change StringWriteOp at op; cases op <;> decide +kernel
   | freshBytes => change FreshBytesOp at op; cases op <;> decide +kernel
   | stringTests => change StringTestOp at op; cases op <;> decide +kernel
   | arrayMarks => change ArrayMarkOp at op; cases op; decide +kernel
+  | allocations =>
+    change FreshCall at op
+    cases op with
+    | floatArray => decide +kernel
+    | build q => cases q <;> decide +kernel
+  | owners => change OwnerOp at op; cases op; decide +kernel
+  | promises => change PromiseOp at op; cases op <;> decide +kernel
+  | waits => change WaitOp at op; cases op <;> decide +kernel
+
+/-- Two tables that contain a declaration are the same one, or the two byte array tables, which have the immutable
+reads in common. -/
+theorem same_table_of_name {a b : RuntimeTable} {x : a.Op} {y : b.Op}
+    (same : a.table.name x = b.table.name y) :
+    a = b ∨ a = .bytes ∧ b = .writes ∨ a = .writes ∧ b = .bytes := by
+  have agree : ∀ f ∈ a.all.map a.table.name, f ∈ b.all.map b.table.name →
+      a = b ∨ a = .bytes ∧ b = .writes ∨ a = .writes ∧ b = .bytes := by
+    cases a <;> cases b <;> decide +kernel
+  exact agree _ (List.mem_map_of_mem (a.mem_all x)) (same ▸ List.mem_map_of_mem (b.mem_all y))
 
 /-- Two tables that contain a declaration agree on its symbol, erasure mask
-and semantic step. Only immutable reads occur in both byte array tables. -/
+and semantic step. -/
 theorem same_step_of_name {a b : RuntimeTable} {x : a.Op} {y : b.Op}
     (same : a.table.name x = b.table.name y) :
     a.table.symbol x = b.table.symbol y ∧ a.table.dropped x = b.table.dropped y ∧
       a.table.Step x = b.table.Step y := by
-  have agree : ∀ f ∈ a.all.map a.table.name, f ∈ b.all.map b.table.name →
-      a = b ∨ a = .bytes ∧ b = .writes ∨ a = .writes ∧ b = .bytes := by
-    cases a <;> cases b <;> decide +kernel
-  rcases agree _ (List.mem_map_of_mem (a.mem_all x))
-      (same ▸ List.mem_map_of_mem (b.mem_all y)) with eq | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  rcases same_table_of_name same with eq | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
   · cases eq
     cases a.table.name_inj same
     exact ⟨rfl, rfl, rfl⟩

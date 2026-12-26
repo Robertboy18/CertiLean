@@ -218,7 +218,8 @@ certilean_before_passes lastOrSucc
 certilean lastOrSucc
 
 example := (lastOrSucc.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ .none false
+    (Contract.registry ++ Contract.NatArith.family.entries))
 
 /-- A binary tree with a size, a key and a value at each inner node, the shape of the trees of
 `Std.DTreeMap.Internal.Impl`. -/
@@ -400,7 +401,8 @@ certilean_before_passes Poly.depth
 certilean Poly.depth
 
 example := (Poly.depth.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ .none false
+    (Contract.registry ++ Contract.NatArith.family.entries))
 
 /-- Whether a list of `UInt32` has an element equal to `y`: its self call in tail position is in an
 arm of a `cases` on the comparison `x == y`, a call of the function `UInt32.decEq` of `lean.h` with

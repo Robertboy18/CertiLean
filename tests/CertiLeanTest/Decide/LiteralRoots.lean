@@ -63,16 +63,16 @@ run_meta do
           throwError "{claim} is not a replay claim: it does not use {used}"
 
 /--
-error: certified_decide: the proposition is false: the certified program of the root CertiLean.Tactic.DecideTests.Literals._example.certified_decide_1 returns false
+error: certified_decide: the proposition is false: the certified program of the root CertiLean.Tactic.DecideTests.Literals._example.certified_decide_1 returns false (the kernel checks the total correctness claim for the constant false)
 -/
 #guard_msgs in
-example : startsWithUnderscore "a" = true := by certified_decide
+example : startsWithUnderscore "a" = true := by certified_decide (share := 0)
 
 /--
-error: certified_decide: the proposition is false: the certified program of the root CertiLean.Tactic.DecideTests.Literals._example.certified_decide_1 returns false (the kernel checks its level-3 claim for the constant false)
+error: certified_decide: the proposition is false: the certified program of the root CertiLean.Tactic.DecideTests.Literals._example.certified_decide_1 returns false (the kernel checks the total correctness claim for the constant false)
 -/
 #guard_msgs in
-example : isLarge 3 = true := by certified_decide
+example : isLarge 3 = true := by certified_decide (share := 0)
 
 -- No constant of this file's environment outside the imports is an axiom.
 run_meta do

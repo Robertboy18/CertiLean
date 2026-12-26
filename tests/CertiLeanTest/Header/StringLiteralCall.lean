@@ -12,7 +12,7 @@ import CertiLean.Simulation.Header.Inline.CallSiteString
 
 * `literalFunction_callsReturnOwned`: the body
   `t = lean_mk_string_unchecked(s, 2, 2); return t;` returns the pointer
-  `.pointer literal.nextBlock 0` at `StringModelRuntimeLayer.extend base` (`CallsReturnOwned`, at
+  `.pointer literal.nextBlock 0` at `StringRuntimeLayer.extend base` (`CallsReturnOwned`, at
   every base interface, frame and owned set) from the state whose memory `literal` holds the
   generated literal `"hi"` at the pointer in `s`: `CallsReturnOwned.stringLiteral` with the
   arguments `[s, 2, 2]`, and the state after the call holds a fresh string `"hi"`
@@ -81,18 +81,18 @@ def literalProgram : CheckedProgram where
 
 /-- **The satisfiability instance of `CallsReturnOwned.stringLiteral`.** When `literal` holds the
 generated literal `"hi"` at `.pointer block 0` and `s` holds that pointer, the body of `literal`
-returns `.pointer literal.nextBlock 0` at `StringModelRuntimeLayer.extend base`, at every frame
+returns `.pointer literal.nextBlock 0` at `StringRuntimeLayer.extend base`, at every frame
 `locals` and every owned set: the call of `lean_mk_string_unchecked` on `[s, 2, 2]` is the step
 `CallsReturnOwned.stringLiteral`, whose next state holds a fresh string `"hi"` at the pointer in
 `t`, and `return t` returns it. -/
 theorem literalFunction_callsReturnOwned (base : Runtime.Interface)
-    (locals : LocalEnvironment (clightModel literalProgram (StringModelRuntimeLayer.extend base)))
+    (locals : LocalEnvironment (clightModel literalProgram (StringRuntimeLayer.extend base)))
     (owned : Block → Prop) {literal : Memory.State} {block : Block}
     (argumentMemory : LiteralStringArgumentMemory literal (.pointer block Offset.zero) "hi")
     (var : Clight.Ident → Clight.CType →
-      Option (clightModel literalProgram (StringModelRuntimeLayer.extend base)).Value)
-    (temps : TempEnvironment (clightModel literalProgram (StringModelRuntimeLayer.extend base))) :
-    CallsReturnOwned literalProgram (StringModelRuntimeLayer.extend base) literalFunction locals
+      Option (clightModel literalProgram (StringRuntimeLayer.extend base)).Value)
+    (temps : TempEnvironment (clightModel literalProgram (StringRuntimeLayer.extend base))) :
+    CallsReturnOwned literalProgram (StringRuntimeLayer.extend base) literalFunction locals
       owned literalFunction.body []
       (fun memory var' temps' => memory = literal ∧ var' = var ∧
         temps' = temps.set sourceTemp (.pointer block Offset.zero))
@@ -117,13 +117,13 @@ literal memory of `exists_literalStringArgumentMemory` holds `"hi"` at
 `.pointer memory.nextBlock 0`, and the body of `literal` returns the fresh string from the state
 of that memory with `s` holding the pointer. -/
 theorem literalFunction_callsReturnOwned_some (base : Runtime.Interface)
-    (locals : LocalEnvironment (clightModel literalProgram (StringModelRuntimeLayer.extend base)))
+    (locals : LocalEnvironment (clightModel literalProgram (StringRuntimeLayer.extend base)))
     (owned : Block → Prop) (memory : Memory.State)
     (var : Clight.Ident → Clight.CType →
-      Option (clightModel literalProgram (StringModelRuntimeLayer.extend base)).Value)
-    (temps : TempEnvironment (clightModel literalProgram (StringModelRuntimeLayer.extend base))) :
+      Option (clightModel literalProgram (StringRuntimeLayer.extend base)).Value)
+    (temps : TempEnvironment (clightModel literalProgram (StringRuntimeLayer.extend base))) :
     ∃ literal, LiteralStringArgumentMemory literal (.pointer memory.nextBlock Offset.zero) "hi" ∧
-      CallsReturnOwned literalProgram (StringModelRuntimeLayer.extend base) literalFunction locals
+      CallsReturnOwned literalProgram (StringRuntimeLayer.extend base) literalFunction locals
         owned literalFunction.body []
         (fun memory' var' temps' => memory' = literal ∧ var' = var ∧
           temps' = temps.set sourceTemp (.pointer memory.nextBlock Offset.zero))

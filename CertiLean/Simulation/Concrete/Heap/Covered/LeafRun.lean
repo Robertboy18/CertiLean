@@ -28,7 +28,7 @@ locals and continuation:
   increment (`KeepsIncrementZero`), a decrement, a release, an erasure and a free
   (`KeepsDecrement`, `KeepsRelease`, `KeepsErase`, `KeepsFree`), a scalar store
   (`KeepsReplaceStore`) and target-only activity (`KeepsPreserveTarget`). The proof is an
-  induction on the body, one leaf step of `Heap/CoveredLeaf.lean` per construct.
+  induction on the body, one leaf step of `Heap/Covered/Leaf.lean` per construct.
 
 * `CountedClightCallReturnAbove above good`: the top-level form (continuation `stop`) of
   `CountedClightCallRunAbove above good`; it is one by `CountedClightCallReturnAbove.callRun`.
@@ -36,8 +36,7 @@ locals and continuation:
   to the result relation `ResultRelationAt (WithCounts finalHeadroom good)`, which keeps a premise
   `good` read through the heap at the return, at every root world above a caller world with
   `above` is a top-level counted call from the caller worlds of `above` that keeps `good`
-  (`CountedClightCallReturnAbove above good`); `CountedClightCallRunAbove.of_countedRecursiveAt`
-  is its run from every caller frame.
+  (`CountedClightCallReturnAbove above good`).
 
 The tie `MpzTied ghost.headed entry` of every framed ghost and every entry world meets each premise
 on `extra` (`MpzGhost.Framed.keeps` and the keeping laws of `MpzTied`).
@@ -682,23 +681,6 @@ theorem CountedClightCallReturnAbove.of_countedRecursiveAt
     ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, finalRelation,
       final.1, final.2, valueRelated, resultTyped⟩
 
-
-/-- **The counted call of a generated function whose body keeps a premise, from the caller worlds
-of `above`.** Under the premises of `CountedClightCallReturnAbove.of_countedRecursiveAt`, the call
-has a `CountedClightCallRunAbove above good` to `Source.Model.leave state bodyState` from the
-arguments that the lowered function takes (`nonvoidEntries`): the top-level call rebased onto the
-caller's frame (`CountedClightCallReturnAbove.callRun`). This holds for every declaration and
-every such `good` and `above`. -/
-theorem CountedClightCallRunAbove.of_countedRecursiveAt
-    (execution :
-      Exec (Runtime.model primitives) JoinEnv.empty entryState callee.code
-        (.returned result bodyState)) :
-    CountedClightCallRunAbove above good program runtime projectionIds callee.lowered.function
-      (GeneratedValueType · callee.declaration.type) headroom finalHeadroom
-      (nonvoidEntries callee.declaration.params.toList arguments) state
-      (Source.Model.leave state bodyState) result :=
-  (CountedClightCallReturnAbove.of_countedRecursiveAt callee recursive preserves heaps bound typed
-    entryFact execution).callRun
 
 end OfCountedRecursiveAt
 

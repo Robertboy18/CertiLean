@@ -87,7 +87,7 @@ certilean CertiLeanTest.Certify.HeaderTwoShapedModule.isUnitPair
 example := fun value typed => (CertiLeanTest.Certify.HeaderTwoShapedModule.isUnitPair.certified.refines value typed :
   CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines
     { drops := false, closures := false, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ _ _ _ _ false true)
+    _ _ _ _ _ _ _ _ _ .none true (asked := CertiLean.CompCert.V318.Concrete.Runtime.Contract.registry))
 
 -- The claim of `eqDy` over the module of `eqDy` and `instDecidableEqDy.decEq`, at the
 -- inline-closure header, on the shapes of the signature of the module, at no cells.
@@ -108,8 +108,8 @@ example := (CertiLeanTest.Certify.HeaderTwoShapedModule.eqPair.certified.refines
 -- claims at the reached memories: the shapes as the premise, the counts in the scope for any other
 -- memory, no tie and no warm cells.
 /--
-info: #["#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts, from every memory reached from an initial world with statics by emitted closure placements, constructor objects and stores into the reserved blocks, at reserved blocks that are pointer blocks of the statics or valid blocks of no object of the world (ClosureStaticReached; the initial memory of every closing input is one at the empty table of statics, ClosureStaticReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry",
-  "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts, from every memory reached from an initial world with statics by emitted closure placements, constructor objects and stores into the reserved blocks, at reserved blocks that are pointer blocks of the statics or valid blocks of no object of the world (ClosureStaticReached; the initial memory of every closing input is one at the empty table of statics, ClosureStaticReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry"]
+info: #["#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts, from every memory reached from an initial world with statics by emitted closure placements, constructor objects and stores into the reserved blocks, at reserved blocks that are pointer blocks of the statics or valid blocks of no object of the world (ClosureStaticReached; the initial memory of every closing input is one at the empty table of statics, ClosureStaticReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry; in a model that permits every outcome of each number contract",
+  "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts, from every memory reached from an initial world with statics by emitted closure placements, constructor objects and stores into the reserved blocks, at reserved blocks that are pointer blocks of the statics or valid blocks of no object of the world (ClosureStaticReached; the initial memory of every closing input is one at the empty table of statics, ClosureStaticReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry; in a model that permits every outcome of each number contract"]
 -/
 #guard_msgs in
 #eval show Lean.CoreM (Array String) from do

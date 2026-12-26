@@ -3,6 +3,8 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+import CertiLean.Contract.Exact.Promises
+import CertiLean.Contract.Exact.Waits
 import CertiLean.Contract.Scalar.Unbox
 import CertiLean.Simulation.Concrete.Call.AllTables
 import CertiLean.Simulation.Concrete.Heap.TableKeeping
@@ -10,11 +12,15 @@ import CertiLean.Tactic.Certify.Closing.Float
 import CertiLean.Tactic.Certify.Byte.ArrayClosing
 import CertiLean.Tactic.Certify.Route.ByteEdit
 import CertiLean.Tactic.Certify.Counted.IP
-import CertiLean.Tactic.Certify.Fresh.Answers
+import CertiLean.Tactic.Certify.Fresh.Foreign
 import CertiLean.Tactic.Certify.Calls.Name
+import CertiLean.Tactic.Certify.Calls.Owner
 import CertiLean.Tactic.Certify.Calls.Panic
 import CertiLean.Tactic.Certify.Array.MarkCalls
+import CertiLean.Tactic.Certify.Calls.Promise
 import CertiLean.Tactic.Certify.Calls.Ref
+import CertiLean.Tactic.Certify.Calls.Wait
+import CertiLean.Tactic.Certify.Route.Others
 import CertiLean.Tactic.Certify.Route.StringWrites
 import CertiLean.Tactic.Certify.String.WriteCalls
 import CertiLean.Tactic.Certify.Fresh.BytesRoute
@@ -23,6 +29,7 @@ import CertiLean.Tactic.Certify.Route.Arrays
 import CertiLean.Tactic.Certify.Route.Numbers
 import CertiLean.Tactic.Certify.Route.Tables
 import CertiLean.Tactic.Certify.Scalar.ExportClosing
+import CertiLean.Tactic.Certify.AllocationCall
 import CertiLean.Contract.Rows.DivExactCheck
 import CertiLean.Contract.Rows.Nat.IntArithTables
 
@@ -36,7 +43,7 @@ route, from one theorem for each table:
 | operations | asked of `need` | theorem |
 |---|---|---|
 | the `Array` table | `RouteNeeds.hasArrayCall` | `RouteTie.arrayCallsRefineAt` |
-| the exported `Nat` functions | none | `NatExternal.natCallsRefineAtWith` |
+| the exported `Nat` functions | none | `NatExternal.natCallsRefineAt` |
 | the exact quotients of `Nat` and `Int` | none | `TableKeeps.exactCallsRefineAt` |
 | a runtime table `kind` | `(routeTable kind).has` | `(routeTable kind).refines` |
 
@@ -48,6 +55,10 @@ route, from one theorem for each table:
   functions on floats, `RouteTable.names` the one of the comparison of names and the hash of
   strings, and `RouteTable.panics` the one of `panicCore`. `RouteTable.freshBytes` covers string
   construction and conversion, and `RouteTable.stringTests` covers comparisons and position tests.
+  `RouteTable.beside` makes the case of a table with calls at which other threads act, from what the
+  calling thread does alone. `RouteTable.refs`, `RouteTable.promises`, `RouteTable.waits` and `RouteTable.foreign`
+  are of this form: the references, the calls that resolve a promise or return its task, those that return the
+  value of a task, and the foreign calls.
 * `RouteStrings program`: the program defines a C function that reads strings, one of the `Array` table
   or one of a runtime table (`RouteTable.readsStrings`). It is the condition under which the tie of the
   route has the strings and thunks. In a program that defines no such function of a runtime table it
@@ -60,8 +71,13 @@ route, from one theorem for each table:
   evaluations of the kernel, one for each table that the program does not define at all.
 * `routeTableEntries`: the contracts of the tables besides those of `contractArrayRuntimeOver`, and
   the one of the slow path of `lean_int_to_nat`, for the calls of `Int.natAbs`.
-  `externBase externs base` adds them to a base runtime when `externs = true`.
-* `ExternsReady need program base inputs`: what a module with calls of the tables gives to its claim:
+  `externBase externs base` adds them to a base runtime at `externs = .tables gives`.
+* `includesOf_routeTableEntries_iff`, `includesOf_routeTableEntries_beside_iff`: what these contracts ask of a
+  runtime, for the answers of the foreign calls and for each interleaving with other threads.
+* `includesOf_routeTableEntries_own`: a runtime that meets the other contracts meets those of the foreign calls and
+  those beside other threads at the answers and the interleavings that it can have (`ownRuns`). So a claim for all
+  `gives` asks nothing of the runtime about them.
+* `ExternsReady gives need program base inputs`: what a module with calls of the tables gives to its claim:
   the contracts, `TablesDefined`, and no declaration with the name of an operation (`declaresTable`).
   Then the function map of the module has no operation
   (`contractModuleTableFunctionsNatInt_tableNames`).
@@ -78,7 +94,7 @@ open CertiLean.CompCert.V318.Concrete
 open CertiLean
 open CertiLean.EmitC
 open CertiLean.Tactic.Header
-open CertiLean.Source.Model (ArrayOp NatCallOp ExactOp CallFamily)
+open CertiLean.Source.Model (ArrayOp NatCallOp ExactOp CallFamily ForeignAnswers)
 open CertiLean.Tactic.Certify
 open CertiLean.Tactic.Certify.ArrayCall (StringsDefined arrayEntries)
 
@@ -94,60 +110,64 @@ structure RouteTable (kind : CallFamily) where
   /-- Whether the calls of an operation read string objects. In a program that defines such an
   operation the tie of the route has the strings (`RouteStrings`). -/
   readsStrings : kind.Op → Bool := fun _ => false
-  /-- The contracts of the operations, besides those of the registry. -/
-  entries : List Contract.Entry
+  /-- The contracts of the operations, besides those of the registry. Only those of the foreign calls
+  depend on the answers `gives`. -/
+  entries : Source.Model.ForeignAnswers → List Contract.Entry
   /-- What the kernel checks of the definitions at the C names of the operations, in a program that has
   one of them. -/
   Defined : CheckedProgram → Prop
-  /-- **The calls of the table refine at the tie of the route.** Let `program` have distinct
+  /-- **The calls of the table refine at the tie of the route.** Let `unit` have distinct
   definition names (`nodup`), definitions that pass the check (`defined`) and none of an operation
-  outside `has` (`others`), at a runtime with the adapted `lean_is_scalar`, the contracts of the
-  registry and those of `entries`, and let the tie have its strings when the program defines an
-  operation that reads them (`used`). Then the calls refine at every call relation `R` within the
-  closed calls over the primitives with this table alone. -/
+  outside `has` (`others`), let `program` contain it (`contains`), at a runtime with the adapted
+  `lean_is_scalar`, the contracts of the registry and those of `entries`, and let the tie have its
+  strings when `unit` defines an operation that reads them (`used`). Then the calls of the C functions
+  of `unit` refine in `program` at every call relation `R` within the closed calls over the primitives
+  with this table alone. The contracts and the source steps have the same answers `gives` of the foreign
+  calls, any relation. -/
   refines :
-    ∀ {need : RouteConfig} {code : Name → Value} {strings : Prop} {ghost : MpzGhost}
-      {entry : BlockAllocation} (_framed : ghost.Framed) [_route : ghost.headed.Route entry]
-      {program : CheckedProgram}
-      (_nodup : (program.input.definitions.map Prod.fst).Nodup) (_defined : Defined program)
+    ∀ {gives : Source.Model.ForeignAnswers} {need : RouteConfig} {code : Name → Value}
+      {strings : Prop} {ghost : MpzGhost} {entry : BlockAllocation} (_framed : ghost.Framed) [_route : ghost.headed.Route entry]
+      {unit program : CheckedProgram} (_contains : program.input.Contains unit.input)
+      (_nodup : (unit.input.definitions.map Prod.fst).Nodup) (_defined : Defined unit)
       (_others :
         ∀ op, has need op = false → ∀ (identifier : Clight.Ident) (fundef : Clight.Fundef),
-          LP64ClightContext.context.identifier (kind.table.symbol op) = some identifier →
-            (identifier, .function fundef) ∉ program.input.definitions)
+          LP64ClightContext.context.identifier (kind.symbol op) = some identifier →
+            (identifier, .function fundef) ∉ unit.input.definitions)
       (_used :
         ∀ op, readsStrings op = true → ∀ (identifier : Clight.Ident) (fundef : Clight.Fundef),
-          LP64ClightContext.context.identifier (kind.table.symbol op) = some identifier →
-            (identifier, .function fundef) ∈ program.input.definitions → strings)
+          LP64ClightContext.context.identifier (kind.symbol op) = some identifier →
+            (identifier, .function fundef) ∈ unit.input.definitions → strings)
       {runtime : Runtime.Interface} (_isScalar : IsScalarRuntimeLayer.Includes runtime)
       (_layer : ContractLayer.Includes runtime ghost.headed)
-      (_contracts : ContractLayer.IncludesOf entries runtime ghost.headed)
+      (_contracts : ContractLayer.IncludesOf (entries gives) runtime ghost.headed)
       {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
       {primitives : CertiLean.Runtime.Primitives} {directContext : Direct.Context}
       {caller : Clight.Function} {R : Source.CallRel (CertiLean.Runtime.model primitives)}
       (_closed :
         ∀ name arguments state finalState result, R name arguments state finalState result →
           Source.closedCall (rt := CertiLean.Runtime.model primitives) P
-            (primitives.withTable kind.table).call Source.Model.enter Source.Model.leave name
+            (primitives.withTable (kind.table gives)).call Source.Model.enter Source.Model.leave name
             arguments state finalState result),
-      TableCallsRefineAt kind.table (WithCounts 0 (RouteTie need code strings ghost.headed entry))
-        program runtime projectionIds P primitives directContext caller R
+      TableCallsRefineAt (kind.table gives)
+        (WithCounts 0 (RouteTie need code strings ghost.headed entry)) program runtime projectionIds P
+        primitives directContext caller R (definitions := unit.input.definitions)
 
 /-- A table without a refinement: a program with calls of the tables defines no C function of it. -/
 def RouteTable.none (kind : CallFamily) : RouteTable kind where
   has _ _ := false
-  entries := []
+  entries _ := []
   Defined _ := True
   refines := by
-    intro _ _ _ _ _ _ _ _ _ _ others _ _ _ _ _ _ _ _ _ _ _ _
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ others _ _ _ _ _ _ _ _ _ _ _ _
     exact .of_undefined fun op => others op rfl
 
 /-- Binary64 arrays supply the size and the loads of both accessors. -/
 def RouteTable.floats : RouteTable (.fixed .floats) where
   has need _ := need.floats
-  entries := FloatCall.entries
+  entries _ := FloatCall.entries
   Defined := FloatCall.Externals
   refines := by
-    intro need _ _ _ _ _ _ _ nodup defined others _ _ _ _ contracts _ _ _ _ _ _ closed
+    intro _ need _ _ _ _ _ _ _ _ _ nodup defined others _ _ _ _ contracts _ _ _ _ _ _ closed
     cases on : need.floats with
     | false => exact .of_undefined fun op => others op on
     | true =>
@@ -157,10 +177,10 @@ def RouteTable.floats : RouteTable (.fixed .floats) where
 /-- The reads of byte arrays, which need the byte array tie of the switch `bytes`. -/
 def RouteTable.bytes : RouteTable (.fixed .bytes) where
   has need _ := need.bytes
-  entries := ByteArrayCall.entries
+  entries _ := ByteArrayCall.entries
   Defined := ByteArrayCall.Externals
   refines := by
-    intro need _ _ _ _ _ _ _ nodup defined others _ _ _ _ contracts _ _ _ _ _ _ closed
+    intro _ need _ _ _ _ _ _ _ _ _ nodup defined others _ _ _ _ contracts _ _ _ _ _ _ closed
     cases on : need.bytes with
     | false => exact .of_undefined fun op => others op on
     | true =>
@@ -176,10 +196,10 @@ def RouteTable.writes : RouteTable (.fixed .writes) where
     | .read _ | .getBang => need.bytes
     | .empty => true
     | .push | .copySlice => need.bytes && need.byteWrites
-  entries := ByteWrite.entries
+  entries _ := ByteWrite.entries
   Defined := ByteWrite.Externals
   refines := by
-    intro need _ _ _ _ framed _ _ nodup defined others _ _ _ _ contracts _ _ _ _ _ _ closed
+    intro _ need _ _ _ _ framed _ _ _ _ nodup defined others _ _ _ _ contracts _ _ _ _ _ _ closed
     cases on : need.bytes && need.byteWrites with
     | true =>
       have ⟨reads, writes⟩ := Bool.and_eq_true_iff.mp on
@@ -204,24 +224,24 @@ def RouteTable.writes : RouteTable (.fixed .writes) where
 decrement, an erasure and a new big number (`TableKeeps.numberCallsRefineAt`). -/
 def RouteTable.numbers : RouteTable (.fixed .numbers) where
   has _ _ := true
-  entries := Number.contracts
+  entries _ := Number.contracts
   Defined := Number.Checks
   refines := by
-    intro need code strings _ entry framed _ _ nodup defined _ _ _ isScalar layer contracts
-      projectionIds _ _ _ _ _ closed
+    intro _ need code strings _ entry framed _ _ _ contains nodup defined _ _ _ isScalar layer
+      contracts projectionIds _ _ _ _ _ closed
     have step := RouteTie.step (need := need) (code := code) (strings := strings) (entry := entry)
       (projectionIds := projectionIds) framed.headed
-    exact (RouteTie.tableKeeps framed).numberCallsRefineAt step.decrement step.erase nodup defined
-      isScalar layer contracts closed
+    exact (RouteTie.tableKeeps framed).numberCallsRefineAt step.decrement step.erase contains nodup
+      defined isScalar layer contracts closed
 
 /-- The exported functions on scalars, which touch no object: every operation refines at every tie
 (`ScalarExport.calls`). -/
 def RouteTable.scalars : RouteTable (.fixed .scalars) where
   has _ _ := true
-  entries := Contract.ScalarExport.entries
+  entries _ := Contract.ScalarExport.entries
   Defined := ScalarExport.Externals
   refines := by
-    intro _ _ _ _ _ _ _ _ nodup defined _ _ _ _ _ contracts _ _ _ _ _ _ closed
+    intro _ _ _ _ _ _ _ _ _ _ _ nodup defined _ _ _ _ _ contracts _ _ _ _ _ _ closed
     exact ScalarExport.calls nodup defined contracts _ closed _ _
 
 /-- The comparison of names and the hash of strings. Both read strings, which the read tie of the
@@ -232,10 +252,10 @@ def RouteTable.names : RouteTable (.fixed .names) where
     | .beq => need.arrays && need.scalars
     | .hash => need.arrays
   readsStrings _ := true
-  entries := NameCall.entries
+  entries _ := NameCall.entries
   Defined := NameCall.Externals
   refines := by
-    intro need _ _ _ _ _ _ _ nodup defined others used _ _ _ contracts _ _ _ _ _ _ closed
+    intro _ need _ _ _ _ _ _ _ _ _ nodup defined others used _ _ _ contracts _ _ _ _ _ _ closed
     refine NameCall.callsRefineAt (reading := .constant) nodup defined contracts
       (fun op identifier fundef named member _ _ _ held => ?_) closed
     have strings := used op rfl identifier fundef named member
@@ -252,10 +272,10 @@ runtime can release every object, and `arrays`, which has the strings. -/
 def RouteTable.panics : RouteTable (.fixed .panics) where
   has need _ := need.drops && need.arrays
   readsStrings _ := true
-  entries := PanicCall.entries
+  entries _ := PanicCall.entries
   Defined := PanicCall.Externals
   refines := by
-    intro need code strings _ entry framed _ _ nodup defined others used _ _ _ contracts
+    intro _ need code strings _ entry framed _ _ _ _ nodup defined others used _ _ _ contracts
       projectionIds _ _ _ _ _ closed
     cases on : need.drops && need.arrays with
     | false => exact .of_undefined fun op => others op on
@@ -269,30 +289,67 @@ def RouteTable.panics : RouteTable (.fixed .panics) where
         (fun op identifier fundef named member _ _ _ held =>
           ((held.reads arrays).2 (used op rfl identifier fundef named member)).1) closed
 
-/-- Thunk, reference and finished task allocation, and single-threaded reference reads. -/
-def RouteTable.refs : RouteTable (.fixed .refs) where
-  has := RefCall.has
-  entries := RefCall.entries
-  Defined := RefCall.Externals
+/-- **A table with calls at which other threads act**, from what the calling thread does alone (`refines`). The
+contracts are those of `entry`, beside other threads where these act. A contract has a part for the step, and each of
+its calls refines this step. An operation at which other threads act needs the switches of a tie that survives their
+changes (`survives`). -/
+def RouteTable.beside {kind : CallFamily} (has : RouteConfig → kind.Op → Bool)
+    (readsStrings : kind.Op → Bool)
+    (entry : Source.Model.ForeignAnswers → kind.Op → Contract.Entry) (Defined : CheckedProgram → Prop)
+    (defines : ∀ {unit : CheckedProgram}, (unit.input.definitions.map Prod.fst).Nodup → Defined unit →
+      ∀ gives (op : kind.Op) (identifier : Clight.Ident) (fundef : Clight.Fundef),
+        LP64ClightContext.context.identifier (kind.symbol op) = some identifier →
+          (identifier, .function fundef) ∈ unit.input.definitions → fundef = (entry gives op).fundef)
+    (reads : ∀ {gives op vs u v r}, kind.OwnStep gives op vs u v r → ∀ x, v.read x = u.read x)
+    (survives : ∀ {need op}, has need op = true → kind.concurrent op = true → need.survives = true)
+    (refines :
+      ∀ {gives : Source.Model.ForeignAnswers} {need : RouteConfig} {code : Name → Value} {strings : Prop}
+        {ghost : MpzGhost} {base : BlockAllocation} (_framed : ghost.Framed) [_route : ghost.headed.Route base]
+        {op : kind.Op} (_on : has need op = true) (_used : readsStrings op = true → strings)
+        {ids : ProjectionHeaderClight.Identifiers} {vs u v r}, kind.OwnStep gives op vs u v r →
+          ∃ part, (entry gives op).parts part ∧
+            EachRefines (WithCounts 0 (RouteTie need code strings ghost.headed base)) ids
+              ((entry gives op).within part ghost.headed) (presentBy (kind.dropped op) vs) u v r) :
+    RouteTable kind where
+  has := has
+  readsStrings := readsStrings
+  entries gives := kind.all.map (kind.besideEntry gives (entry gives))
+  Defined := Defined
   refines := by
-    intro need code strings _ entry framed _ _ nodup defined others _ _ _ _ contracts
-      projectionIds _ _ _ _ _ closed
-    exact RefCall.callsRefineAt (EndToEnd.tableDefines .refs RefCall.callee nodup defined)
-      contracts (RouteTie.keepsAllocationWith framed.headed true)
-      (by
-        intro ids
-        exact (RouteTie.step (projectionIds := ids) framed.headed).increment (ids := ids))
-      (fun op identifier fundef named member =>
-        RefCall.supports (Bool.of_not_eq_false fun off => others op off identifier fundef named member))
-      closed
+    intro gives need code strings ghost base framed _ unit _ _ nodup defined others used _ _ _ contracts _ _ _
+      _ _ _ closed
+    have on {op : kind.Op} {identifier : Clight.Ident} {fundef : Clight.Fundef}
+        (symbol : LP64ClightContext.context.identifier (kind.symbol op) = some identifier)
+        (member : (identifier, .function fundef) ∈ unit.input.definitions) : has need op = true :=
+      Bool.of_not_eq_false fun off => others op off identifier fundef symbol member
+    exact TableCallsRefineAt.beside (entry gives) reads (defines nodup defined gives) contracts
+      (fun op _ _ symbol member _ _ _ _ step =>
+        refines framed (on symbol member) (fun read => used op read _ _ symbol member) step)
+      (fun _ _ _ symbol member acts => RouteTie.survives framed (survives (on symbol member) acts)) closed
+
+/-- Thunk, reference and finished task allocation, and the reads and writes of references. Other threads act at the
+reads and writes. -/
+def RouteTable.refs : RouteTable (.fixed .refs) :=
+  .beside RefCall.has (fun _ => false) (fun _ => Contract.RefCell.entry) RefCall.Externals
+    (fun nodup defined _ => EndToEnd.tableDefines .refs RefCall.callee nodup defined)
+    (fun {_ op _ _ _ _} step => Source.Model.RefOp.Step.reads (op := op) step)
+    (fun {need op} on acts => by
+      have on : (!Source.Model.RefOp.accesses op || need.survives) = true := on
+      rwa [show Source.Model.RefOp.accesses op = true from acts] at on)
+    fun {_ _ _ _ _ _} framed _ {op} on _ {_ _ _ _ _} step =>
+      have := Contract.RefCell.entry_exact (op := op)
+      ⟨_, rfl, (RefCall.refines (op := op) (RouteTie.keepsAllocationWith framed.headed true)
+        (RouteTie.tableKeeps framed).increment (RouteTie.keepsReplacement framed.headed true)
+        (RefCall.supports framed on) step).each⟩
+
 /-- Append, push and replacement can release the input and allocate a copy. -/
 def RouteTable.stringWrites : RouteTable (.fixed .stringWrites) where
   has need _ := need.drops && need.arrays && need.stringWrites
   readsStrings _ := true
-  entries := Source.Model.StringWriteOp.entries
+  entries _ := Source.Model.StringWriteOp.entries
   Defined := Source.Model.StringWriteOp.Externals
   refines := by
-    intro need code strings _ entry framed _ _ nodup defined others used _ _ _ contracts
+    intro _ need code strings _ entry framed _ _ _ _ nodup defined others used _ _ _ contracts
       projectionIds _ _ _ _ _ closed
     cases on : need.drops && need.arrays && need.stringWrites with
     | false => exact .of_undefined fun op => others op on
@@ -312,11 +369,12 @@ def RouteTable.ip : RouteTable (.fixed .ip) where
   readsStrings
     | .parse _ => true
     | .render _ => false
-  entries := CountedIP.entries
+  entries _ := CountedIP.entries
   Defined := IPCall.Externals
   refines := by
-    intro need _ _ _ _ framed _ _ nodup defined others used _ _ _ contracts _ _ _ _ _ _ closed
-    refine CountedIP.callsRefineAt (CountedIP.laws framed.headed) nodup defined contracts
+    intro _ need code strings _ entry framed _ _ _ _ nodup defined others used _ _ _ contracts _ _ _ _ _ _ closed
+    have law := ForeignCalls.laws (need := need) (code := code) (strings := strings) (base := entry) framed
+    refine CountedIP.callsRefineAt law.insert law.table.jump (fun _ _ => law.accepts _) nodup defined contracts
       (fun op identifier fundef named member _ _ _ held => ?_) closed
     have on := Bool.of_not_eq_false fun off => others op off identifier fundef named member
     refine fun {_ _} found {_} read => CountedIP.input (held.reads on).1 op ?_ found read
@@ -324,44 +382,29 @@ def RouteTable.ip : RouteTable (.fixed .ip) where
     | parse p => exact fun _ => ((held.reads on).2 (used (.parse p) rfl _ _ named member)).1
     | render => exact nofun
 
-/-- A path returned by an error can share the argument. Only realPath consumes a reference. -/
-def RouteTable.answers : RouteTable .answers where
-  has need
-    | .now => true
-    | .realpath => need.arrays && need.drops
-    | _ => need.arrays
-  readsStrings
-    | .now => false
-    | _ => true
-  entries := FreshAnswers.entries
-  Defined := FreshAnswers.Externals
-  refines := by
-    intro need _ _ _ _ framed _ _ nodup defined others used _ _ _ contracts _ _ _ _ _ _ closed
-    refine FreshAnswers.callsRefineAt (FreshAnswers.laws framed)
-      (EndToEnd.familyDefines .answers FreshAnswers.callee nodup defined) contracts ?_ closed
-    intro op id fn named member
-    have on := Bool.of_not_eq_false fun off => others op off id fn named member
-    constructor
-    · rintro rfl
-      exact RouteTie.releasesObjects framed (Bool.and_eq_true_iff.mp on).2
-    · intro other w s m held
-      have arrays : need.arrays = true := by
-        cases op with
-        | now => contradiction
-        | realpath => exact (Bool.and_eq_true_iff.mp on).1
-        | getenv | metadata => exact on
-      exact ((held.reads arrays).2 (used op (by cases op <;> first | rfl | contradiction) id fn named member)).1
+/-- A foreign call reads arguments of its declared types and allocates any answer of the result type. Other threads
+act where it starts a task or returns a promise. -/
+def RouteTable.foreign (op : Source.Model.ForeignOp) : RouteTable (.foreign op) :=
+  .beside (fun need _ => ForeignCalls.supports need op.1) (fun _ => op.1.reads Source.Model.Shape.isText)
+    (fun gives _ => Contract.foreignEntry gives op.1) (ForeignCalls.Externals op.1)
+    (fun nodup defined _ =>
+      EndToEnd.familyDefines (.foreign op) (fun _ => ForeignCalls.callee op.1) nodup fun _ => defined)
+    (fun step => (Source.Model.ForeignCall.StepWith.frame step).1)
+    (fun on acts => ForeignCalls.survives on acts)
+    fun {_ _ _ _ _ _} framed _ {_} on used {_ _ _ _ _} step =>
+      ForeignCalls.call (ForeignCalls.laws framed) (ForeignCalls.access framed on used) step
 
 /-- String construction and UTF-8 conversion, with the switches of each operation. -/
 def RouteTable.freshBytes : RouteTable (.fixed .freshBytes) where
   has := RouteTie.hasFreshBytes
   readsStrings (op : Source.Model.FreshBytesOp) := op == .encode
-  entries := FreshBytes.entries
+  entries _ := FreshBytes.entries
   Defined := FreshBytes.Externals
   refines := by
-    intro need code strings _ entry framed _ _ nodup defined others used _ _ _ contracts
+    intro _ need code strings _ entry framed _ _ _ _ nodup defined others used _ _ _ contracts
       projectionIds _ _ _ _ _ closed
-    refine FreshBytes.callsRefineAt contracts ?_ closed
+    have law := ForeignCalls.laws (need := need) (code := code) (strings := strings) (base := entry) framed
+    refine FreshBytes.callsRefineAt (law.insert.keepsAllocation law.table.jump) (fun _ _ => law.accepts _) contracts ?_ closed
     intro op i f named member
     refine ⟨EndToEnd.tableDefines .freshBytes FreshBytes.callee nodup defined op i f named member,
       RouteTie.freshBytesLaws framed ?_ (fun eq => used op (by rw [eq]; rfl) i f named member)⟩
@@ -373,10 +416,10 @@ def RouteTable.freshBytes : RouteTable (.fixed .freshBytes) where
 def RouteTable.stringTests : RouteTable (.fixed .stringTests) where
   has need _ := need.arrays
   readsStrings _ := true
-  entries := StringTests.entries
+  entries _ := StringTests.entries
   Defined := StringTests.Externals
   refines := by
-    intro need code strings _ entry framed _ _ nodup defined others used _ _ _ contracts
+    intro _ need code strings _ entry framed _ _ _ _ nodup defined others used _ _ _ contracts
       projectionIds _ _ _ _ _ closed
     letI : ObjectReading := .constant
     refine StringTests.callsRefineAt contracts ?_ closed
@@ -387,14 +430,35 @@ def RouteTable.stringTests : RouteTable (.fixed .stringTests) where
     · exact (others op h i f named member).elim
     · exact fun held => ((held.2.reads h).2 (used op rfl i f named member)).1
 
+/-- Calls that read one tagged argument and insert a fresh scalar array or string. -/
+def RouteTable.allocations : RouteTable (.fixed .allocations) where
+  has _ _ := true
+  entries _ := Source.Model.FreshCall.all.map AllocationCall.entry
+  Defined := AllocationCall.Externals
+  refines := by
+    intro _ _ _ _ _ _ framed _ _ _ _ nodup defined _ _ _ _ _ contracts _ _ primitives _ _ _
+      closed
+    refine TableCallsRefineAt.of_runs (q := primitives) AllocationCall.callee
+      (fun op => (AllocationCall.entry op).spec.arguments) (fun op => by
+        change Source.Model.FreshCall at op
+        cases op <;> exact ⟨_, _, rfl⟩) ?_
+      (fun _ _ _ _ _ => id)
+      (EndToEnd.tableDefines .allocations AllocationCall.callee nodup defined) closed ?_
+    · rintro _ _ _ _ _ ⟨_, -, -, rfl, -⟩ _
+      rfl
+    intro op _ _ _ _ _ _ _ _ _ step typed
+    exact ((AllocationCall.refines (op := op) framed step).externalCallRunAt contracts
+      (List.mem_map_of_mem (Source.Model.FreshCall.mem_all op)) typed).fundefCallRunAt _ _
+
 /-- Propagation on the array table's ordinary layout. The carrier of each
 array is clear, so the direct return preserves the tie and all ownership. -/
 def RouteTable.arrayMarks : RouteTable (.fixed .arrayMarks) where
   has need _ := need.arrays
-  entries := [Contract.ArrayMark.entry]
+  entries _ := [Contract.ArrayMark.entry]
   Defined := ArrayMarkCall.Externals
   refines := by
-    intro need _ _ _ _ _ _ _ nodup defined others _ _ _ _ contracts _ _ primitives _ _ _ closed
+    intro _ need _ _ _ _ _ _ _ _ _ nodup defined others _ _ _ _ contracts _ _ primitives _ _ _
+      closed
     refine TableCallsRefineAt.of_runs (q := primitives) ArrayMarkCall.callee
       (fun _ => Contract.ArrayMark.entry.spec.arguments) (fun _ => ⟨_, _, rfl⟩) ?_
       (fun _ _ _ _ _ => id)
@@ -406,6 +470,44 @@ def RouteTable.arrayMarks : RouteTable (.fixed .arrayMarks) where
       others op off identifier fundef named member
     exact ((ArrayMarkCall.refines (op := op) on step).externalCallRunAt contracts
       (.head _) typed).fundefCallRunAt _ _
+
+/-- Ownership tests read the count invariant that every counted route carries. -/
+def RouteTable.owners : RouteTable (.fixed .owners) where
+  has _ _ := true
+  entries _ := [OwnerCall.entry]
+  Defined := OwnerCall.Externals
+  refines := by
+    intro _ _ _ _ _ _ _ _ _ _ _ nodup defined _ _ _ _ _ contracts _ _ primitives _ _ _ closed
+    refine TableCallsRefineAt.of_runs (q := primitives) OwnerCall.callee
+      (fun _ => OwnerCall.entry.spec.arguments) (fun _ => ⟨_, _, rfl⟩) ?_
+      (fun _ _ _ _ _ => id)
+      (EndToEnd.tableDefines .owners OwnerCall.callee nodup defined) closed ?_
+    · intro op _ _ _ _ step _
+      rw [(Source.Model.OwnerOp.Step.result (op := op) step).1]
+    intro op _ _ _ _ _ _ _ _ _ step typed
+    exact ((OwnerCall.refines (op := op) step).externalCallRunAt contracts
+      (.head _) typed).fundefCallRunAt _ _
+
+/-- Resolving a promise and reading its task. Both read the blocks of the promise and of its task, which
+the switch `tasks` has, and the task that `resolve` gives a value can be written there. The value and the
+object around it are shared or released. Other threads act at both. -/
+def RouteTable.promises : RouteTable (.fixed .promises) :=
+  .beside PromiseCall.has (fun _ => false) (fun _ => Contract.PromiseCall.entry) PromiseCall.Externals
+    (fun nodup defined _ => EndToEnd.tableDefines .promises PromiseCall.callee nodup defined)
+    (fun {_ op _ _ _ _} step => Source.Model.PromiseOp.Step.reads (op := op) step) (fun on _ => on)
+    fun {_ _ _ _ _ _} framed _ {op} on _ {_ _ _ _ _} step =>
+      have := Contract.PromiseCall.entry_exact (op := op)
+      ⟨_, rfl, (PromiseCall.refines (op := op) framed on step).each⟩
+
+/-- The value of a task that the caller waits for. The calls read the blocks of tasks and release what they take over.
+Other threads act at those that wait. -/
+def RouteTable.waits : RouteTable (.fixed .waits) :=
+  .beside WaitCall.has (fun _ => false) (fun _ => Contract.WaitCall.entry) WaitCall.Externals
+    (fun nodup defined _ => EndToEnd.tableDefines .waits WaitCall.callee nodup defined)
+    (fun {_ op _ _ _ _} step => Source.Model.WaitOp.Step.reads (op := op) step) (fun on _ => on)
+    fun {_ _ _ _ _ _} framed _ {op} on _ {_ _ _ _ _} step =>
+      have := Contract.WaitCall.entry_exact (op := op)
+      ⟨_, rfl, (WaitCall.refines (op := op) framed on step).each⟩
 
 /-- **What the route has for every runtime table.** A new table adds one case here. -/
 def routeTable : (kind : CallFamily) → RouteTable kind
@@ -422,7 +524,11 @@ def routeTable : (kind : CallFamily) → RouteTable kind
   | .fixed .freshBytes => .freshBytes
   | .fixed .stringTests => .stringTests
   | .fixed .arrayMarks => .arrayMarks
-  | .answers => .answers
+  | .fixed .allocations => .allocations
+  | .fixed .owners => .owners
+  | .fixed .promises => .promises
+  | .fixed .waits => .waits
+  | .foreign op => .foreign op
 
 /-- **The program defines a C function that reads strings**: an operation on strings or thunks of the
 `Array` table (`StringsDefined`), or an operation of a runtime table that reads string objects
@@ -431,15 +537,28 @@ thunks of the heap; without it a claim of the route asks nothing about them. -/
 def RouteStrings (program : CheckedProgram) : Prop :=
   StringsDefined program ∨ ∃ (kind : CallFamily) (op : kind.Op),
     (routeTable kind).readsStrings op = true ∧ ∃ identifier fundef,
-      LP64ClightContext.context.identifier (kind.table.symbol op) = some identifier ∧
+      LP64ClightContext.context.identifier (kind.symbol op) = some identifier ∧
         (identifier, .function fundef) ∈ program.input.definitions
 
 /-! ## The definitions of a program -/
 
+section
+
+attribute [local instance high] EmitC.Utf8.Name.bytesBEq
+
 /-- A family can be left out only when the counted body check excludes every
-one of its Lean names. Unrelated C declarations can then remain in the program. -/
+one of its Lean names. Unrelated C declarations can then remain in the program. The names are compared
+by their bytes, since the kernel evaluates this for each foreign call. -/
 def excludedFamily (excluded : List Name) (kind : CallFamily) : Bool :=
-  !excluded.isEmpty && kind.all.all fun op => excluded.contains (kind.table.name op)
+  !excluded.isEmpty && kind.all.all fun op => excluded.contains (kind.name op)
+
+/-- Every name of a family that is left out is excluded. -/
+theorem mem_of_excludedFamily {excluded : List Name} {kind : CallFamily}
+    (active : excludedFamily excluded kind = true) (op : kind.Op) : kind.name op ∈ excluded :=
+  List.contains_iff_mem.mp
+    (List.all_eq_true.mp (Bool.and_eq_true_iff.mp active).2 op (kind.mem_all op))
+
+end
 
 /-- The C names of the operations of the tables that the counted route has no refinement for at the
 switches `need`: those of the `Array` table whose switches are not set (`RouteNeeds.hasArrayCall`),
@@ -448,7 +567,7 @@ def RouteConfig.missing (need : RouteConfig) (excluded : List Name := []) : List
   (ArrayOp.all.filter fun op => !need.hasArrayCall op).map ArrayOp.symbol ++
     CallFamily.kinds.flatMap fun kind =>
       if excludedFamily excluded kind then [] else
-      (kind.all.filter fun op => !(routeTable kind).has need op).map kind.table.symbol
+      (kind.all.filter fun op => !(routeTable kind).has need op).map kind.symbol
 
 /-- The original switches leave both byte writes disabled. -/
 def RouteNeeds.missing (need : RouteNeeds) (excluded : List Name := []) : List String :=
@@ -465,7 +584,7 @@ theorem RouteNeeds.mem_missing_array {excluded : List Name} {need : RouteConfig}
 `RouteConfig.missing`. -/
 theorem RouteNeeds.mem_missing {excluded : List Name} {need : RouteConfig} {kind : CallFamily} {op : kind.Op}
     (active : excludedFamily excluded kind = false)
-    (other : (routeTable kind).has need op = false) : kind.table.symbol op ∈ need.missing excluded := by
+    (other : (routeTable kind).has need op = false) : kind.symbol op ∈ need.missing excluded := by
   refine List.mem_append_right _ (List.mem_flatMap.mpr ⟨kind, kind.mem_kinds, ?_⟩)
   rw [active]
   exact List.mem_map_of_mem (List.mem_filter.mpr ⟨kind.mem_all op, by rw [other]; rfl⟩)
@@ -492,7 +611,7 @@ structure TablesDefined (need : RouteConfig) (program : CheckedProgram)
               resultType convention
   exacts : DivExact.Slices program
   runtimeCalls :
-    ∀ kind : CallFamily, definesAny (kind.all.map kind.table.symbol) program = false ∨
+    ∀ kind : CallFamily, definesAny (kind.all.map kind.symbol) program = false ∨
       (routeTable kind).Defined program
   missing : definesAny (need.missing excluded) program = false
 
@@ -520,7 +639,7 @@ theorem TablesDefined.of_checks {need : RouteConfig} {program : CheckedProgram} 
     (exacts : definesAny (ExactOp.all.map ExactOp.symbol) program = false ∨
       DivExact.Checks program)
     (runtimeCalls :
-      ∀ kind : CallFamily, definesAny (kind.all.map kind.table.symbol) program = false ∨
+      ∀ kind : CallFamily, definesAny (kind.all.map kind.symbol) program = false ∨
         (routeTable kind).Defined program)
     (missing : definesAny (need.missing excluded) program = false) : TablesDefined need program excluded where
   nodup := nodup
@@ -535,12 +654,80 @@ only by `StringsDefined`**, the condition of the routes without runtime tables. 
 theorem RouteStrings.stringsDefined {program : CheckedProgram} (reads : RouteStrings program)
     (none :
       ∀ kind : CallFamily, definesAny
-        ((kind.all.filter (routeTable kind).readsStrings).map kind.table.symbol) program = false) :
+        ((kind.all.filter (routeTable kind).readsStrings).map kind.symbol) program = false) :
     StringsDefined program := by
   refine reads.resolve_right ?_
   rintro ⟨kind, op, read, identifier, fundef, named, member⟩
   exact not_mem_of_definesAny (none kind)
     (List.mem_map_of_mem (List.mem_filter.mpr ⟨kind.mem_all op, read⟩)) named member
+
+/-- **The table calls of one C file of a program**: `program` contains a program `unit` whose
+definitions meet `TablesDefined need unit`, and the C function of every call of an operation of the
+tables by a function over the function table `functionInfo` is one of them. A program that meets
+`TablesDefined` itself is its own `unit` (`TablesDefined.unit`); a generated C file is one in every
+program that contains it (`TablesDefined.within`). -/
+def TablesUnit (need : RouteConfig) (program : CheckedProgram)
+    (functionInfo : Name → Option Direct.FunctionInfo) (excluded : List Name := []) : Prop :=
+  ∃ unit : CheckedProgram, program.input.Contains unit.input ∧ TablesDefined need unit excluded ∧
+    ∀ ⦃directContext : Direct.Context⦄, directContext.functionInfo = functionInfo →
+      ∀ ⦃caller : Clight.Function⦄ ⦃declaration : LetDecl .impure⦄
+        (call : ErasedExternCallLet program directContext caller declaration),
+          call.cName ∈ CertiLean.Runtime.Primitives.tableSymbols →
+            (call.identifier, .function call.fundef) ∈ unit.input.definitions
+
+/-- A program whose definitions meet the conditions of the tables is its own C file. -/
+theorem TablesDefined.unit {need : RouteConfig} {program : CheckedProgram} {excluded : List Name}
+    (defined : TablesDefined need program excluded)
+    (functionInfo : Name → Option Direct.FunctionInfo) :
+    TablesUnit need program functionInfo excluded :=
+  ⟨program, .refl defined.nodup, defined, fun _ _ _ _ call _ => call.member⟩
+
+/-- **The program `unit` declares the standard externs of a function table**: at the identifier of the
+C name of each it has a definition. -/
+def DeclaresExterns (unit : CheckedProgram) (functionInfo : Name → Option Direct.FunctionInfo) :
+    Prop :=
+  ∀ ⦃name : Name⦄ ⦃info : Direct.FunctionInfo⦄ ⦃cName : String⦄ ⦃identifier : Clight.Ident⦄,
+    functionInfo name = some info → info.callMode = .standardExtern cName →
+      LP64ClightContext.context.identifier cName = some identifier →
+        ∃ definition, (identifier, definition) ∈ unit.input.definitions
+
+/-- **A C file that meets the conditions of the tables serves every program that contains it**, when
+it declares the standard externs of its function table: a call of an operation names the definition
+of the program at its C name, which is the one of the file (`ProgramInput.Contains.eq_of_mem`). -/
+theorem TablesDefined.within {need : RouteConfig} {program unit : CheckedProgram}
+    {excluded : List Name} (defined : TablesDefined need unit excluded)
+    (contains : program.input.Contains unit.input)
+    {functionInfo : Name → Option Direct.FunctionInfo}
+    (declares : DeclaresExterns unit functionInfo) :
+    TablesUnit need program functionInfo excluded := by
+  refine ⟨unit, contains, defined, fun directContext same caller declaration call listed => ?_⟩
+  obtain ⟨info, found, required⟩ : ∃ info, functionInfo call.name = some info ∧ call.info = info := by
+    have required := call.infoRequired
+    unfold Direct.requireFunction at required
+    rw [same] at required
+    cases found : functionInfo call.name with
+    | none => rw [found] at required; cases required
+    | some info =>
+      rw [found] at required
+      dsimp only at required
+      split at required
+      · exact ⟨info, rfl, (Except.ok.inj required).symm⟩
+      · cases required
+  obtain ⟨definition, inner⟩ :=
+    declares found (required ▸ call.callMode) call.identifierResolution
+  exact contains.eq_of_mem call.member inner (.table listed call.identifierResolution) ▸ inner
+
+/-- A program that contains one that defines a C function that reads strings defines it as well. -/
+theorem RouteStrings.within {program unit : CheckedProgram}
+    (contains : program.input.Contains unit.input) (reads : RouteStrings unit) :
+    RouteStrings program :=
+  reads.imp
+    (fun ⟨op, string, identifier, fundef, named, member⟩ =>
+      ⟨op, string, identifier, fundef, named,
+        contains.mem member (.table op.symbol_mem_tableSymbols named)⟩)
+    (fun ⟨kind, op, read, identifier, fundef, named, member⟩ =>
+      ⟨kind, op, read, identifier, fundef, named,
+        contains.mem member (.table (kind.symbol_mem_tableSymbols op) named)⟩)
 
 /-! ## All tables -/
 
@@ -548,100 +735,340 @@ theorem RouteStrings.stringsDefined {program : CheckedProgram} (reads : RouteStr
 exported `Nat` functions, the exact quotients, the writes of arrays with any number of references
 (`Contract.arrayWriteEntries`), the heap unboxes and the runtime tables. With them the contract of the
 slow path of
-`lean_int_to_nat`, which the calls of `Int.natAbs` need (`RouteFunctions.natAbs`). -/
-def routeTableEntries : List Contract.Entry :=
+`lean_int_to_nat`, which the calls of `Int.natAbs` need (`RouteFunctions.natAbs`). The foreign calls have
+the answers `gives`, and other threads make the changes of `gives.others`. -/
+def routeTableEntries (gives : Source.Model.ForeignAnswers) : List Contract.Entry :=
   Contract.NatCall.family.entries ++ (Contract.NatDivExact.family.entries ++
     (Contract.IntDivExact.callEntries ++ (Contract.NatAbs.family.entries ++
       (Contract.arrayWriteEntries ++
         (Contract.objectUnboxEntries ++
-          CallFamily.kinds.flatMap fun kind => (routeTable kind).entries)))))
+          CallFamily.kinds.flatMap fun kind => (routeTable kind).entries gives)))))
+
+/-- The contracts of the `Int` arithmetic are in `routeTableEntries`, with those of the exact quotients. -/
+theorem intArith_mem_routeTableEntries {gives : Source.Model.ForeignAnswers}
+    {contract : Contract.Entry} (found : contract ∈ Contract.IntArith.family.entries) :
+    contract ∈ routeTableEntries gives :=
+  List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _
+    (Contract.IntDivExact.callEntries_eq ▸ List.mem_append_left _ found)))
 
 /-- The four heap reads are available with the external tables, at the same ghost. -/
-theorem objectUnbox_mem_routeTableEntries {contract : Contract.Entry}
-    (found : contract ∈ Contract.objectUnboxEntries) : contract ∈ routeTableEntries :=
+theorem objectUnbox_mem_routeTableEntries {gives : Source.Model.ForeignAnswers}
+    {contract : Contract.Entry} (found : contract ∈ Contract.objectUnboxEntries) :
+    contract ∈ routeTableEntries gives :=
   List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
     (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ found)))))
 
 /-- The contract of the slow path of `lean_int_to_nat` is in `routeTableEntries`. -/
-theorem natAbs_mem_routeTableEntries {contract : Contract.Entry}
-    (found : contract ∈ Contract.NatAbs.family.entries) : contract ∈ routeTableEntries :=
+theorem natAbs_mem_routeTableEntries {gives : Source.Model.ForeignAnswers}
+    {contract : Contract.Entry} (found : contract ∈ Contract.NatAbs.family.entries) :
+    contract ∈ routeTableEntries gives :=
   List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
     (List.mem_append_left _ found)))
 
+/-- The C functions of the contracts do not depend on the answers of the foreign calls. -/
+theorem map_external_routeTableEntries (gives : Source.Model.ForeignAnswers) :
+    (routeTableEntries gives).map (·.external) = (routeTableEntries .none).map (·.external) := by
+  have same : ∀ kind : CallFamily, ((routeTable kind).entries gives).map (·.external) =
+      ((routeTable kind).entries .none).map (·.external) := fun kind => by
+    cases kind with
+    | fixed kind => cases kind <;> rfl
+    | foreign op =>
+      have external (gives : ForeignAnswers) :
+          (CallFamily.besideEntry (.foreign op) gives (fun _ => Contract.foreignEntry gives op.1) ()).external =
+            (Contract.foreignEntry .none op.1).external := CallFamily.besideEntry_external
+      exact congrArg (· :: []) ((external gives).trans (external .none).symm)
+  simp only [routeTableEntries, List.map_append, List.map_flatMap, same]
+
+section Contracts
+
+variable {gives other : ForeignAnswers} {runtime : Runtime.Interface} {ghost : MpzGhost}
+
+/-- The contracts of a runtime table are among those of all tables. -/
+theorem mem_routeTableEntries {kind : CallFamily} {contract : Contract.Entry}
+    (found : contract ∈ (routeTable kind).entries gives) : contract ∈ routeTableEntries gives :=
+  List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
+    (List.mem_append_right _ (List.mem_append_right _
+      (List.mem_flatMap.mpr ⟨kind, kind.mem_kinds, found⟩))))))
+
+/-- **The contracts of all tables at other answers**, when each runtime table has its contracts there. -/
+theorem includesOf_routeTableEntries_of
+    (includes : ContractLayer.IncludesOf (routeTableEntries gives) runtime ghost)
+    (tables : ∀ kind : CallFamily, ContractLayer.IncludesOf ((routeTable kind).entries gives) runtime ghost →
+      ContractLayer.IncludesOf ((routeTable kind).entries other) runtime ghost) :
+    ContractLayer.IncludesOf (routeTableEntries other) runtime ghost := by
+  refine ⟨fun {contract} member => ?_⟩
+  by_cases runtimeTable : ∃ kind : CallFamily, contract ∈ (routeTable kind).entries other
+  · obtain ⟨kind, found⟩ := runtimeTable
+    exact (tables kind (includes.mono fun _ => mem_routeTableEntries)).call found
+  · refine includes.call ?_
+    simp only [routeTableEntries, List.mem_append, List.mem_flatMap] at member ⊢
+    exact member.imp_right (.imp_right (.imp_right (.imp_right (.imp_right (.imp_right
+      fun ⟨kind, _, found⟩ => absurd ⟨kind, found⟩ runtimeTable)))))
+
+/-- The contracts of a runtime table are the same for all `gives`, or they are those of its operations beside other
+threads (`RouteTable.beside`). Then those for the calling thread alone, and its steps, depend on the answers of `gives`
+only. -/
+private theorem entries_cases (kind : CallFamily) :
+    (∀ gives other, (routeTable kind).entries gives = (routeTable kind).entries other) ∨
+      ∃ entry : ForeignAnswers → kind.Op → Contract.Entry,
+        (∀ gives other, gives.has = other.has → entry gives = entry other ∧ kind.OwnStep gives = kind.OwnStep other) ∧
+          (∀ gives op, (entry gives op).spec.name = kind.symbol op) ∧
+            ∀ gives, (routeTable kind).entries gives = kind.all.map (kind.besideEntry gives (entry gives)) := by
+  rcases kind with kind | op
+  · cases kind
+    case refs =>
+      exact .inr ⟨fun _ => Contract.RefCell.entry, fun _ _ _ => ⟨rfl, rfl⟩, fun _ _ => rfl, fun _ => rfl⟩
+    case promises =>
+      exact .inr ⟨fun _ => Contract.PromiseCall.entry, fun _ _ _ => ⟨rfl, rfl⟩, fun _ _ => rfl, fun _ => rfl⟩
+    case waits =>
+      exact .inr ⟨fun _ => Contract.WaitCall.entry, fun _ _ _ => ⟨rfl, rfl⟩, fun _ _ => rfl, fun _ => rfl⟩
+    all_goals exact .inl fun _ _ => rfl
+  · refine .inr ⟨fun gives _ => Contract.foreignEntry gives op.1, ?_, fun _ _ => rfl, fun _ => rfl⟩
+    rintro ⟨_, _⟩ ⟨_, _⟩ rfl
+    exact ⟨rfl, rfl⟩
+
+/-- **The contracts of all tables at other interleavings**, with the same answers. Those of the operations at which no
+other thread acts are the same. For the others the premise is about one contract. -/
+private theorem includesOf_routeTableEntries_same (same : gives.has = other.has)
+    (includes : ContractLayer.IncludesOf (routeTableEntries gives) runtime ghost)
+    (step : ∀ (kind : CallFamily) (op : kind.Op) (e : Contract.Entry), e.spec.name = kind.symbol op →
+      (∀ third : ForeignAnswers, third.has = other.has → ∀ {runtime},
+        ContractLayer.IncludesOf (routeTableEntries third) runtime ghost →
+          ContractLayer.IncludesOf [e.beside (kind.dropped op) (kind.OwnStep other op) (third.others (kind.symbol op))]
+            runtime ghost) →
+        ContractLayer.IncludesOf [e.beside (kind.dropped op) (kind.OwnStep other op) (other.others (kind.symbol op))]
+          runtime ghost) :
+    ContractLayer.IncludesOf (routeTableEntries other) runtime ghost :=
+  includesOf_routeTableEntries_of includes fun kind table => by
+    rcases entries_cases kind with fixed | ⟨entry, answers, named, eq⟩
+    · rwa [fixed _ gives]
+    rw [eq, Contract.includesOf_map_iff] at table ⊢
+    intro op inside
+    cases acts : kind.concurrent op with
+    | false =>
+      have table := table op inside
+      rw [CallFamily.besideEntry_of_own acts, (answers gives other same).1] at table
+      rwa [CallFamily.besideEntry_of_own acts]
+    | true =>
+      rw [CallFamily.besideEntry_of_concurrent acts]
+      refine step kind op _ (named other op) fun third has {_} all => ?_
+      have table := all.mono fun _ => mem_routeTableEntries (kind := kind)
+      rw [eq, Contract.includesOf_map_iff] at table
+      have table := table op inside
+      rwa [CallFamily.besideEntry_of_concurrent acts, (answers third other has).1, (answers third other has).2] at table
+
+/-- **With fewer interleavings the contracts ask for less**, at the same answers. -/
+theorem includesOf_routeTableEntries_mono
+    (includes : ContractLayer.IncludesOf (routeTableEntries gives) runtime ghost) (same : gives.has = other.has)
+    (sub : ∀ symbol x, other.others symbol x → gives.others symbol x) :
+    ContractLayer.IncludesOf (routeTableEntries other) runtime ghost :=
+  includesOf_routeTableEntries_same same includes fun _ _ _ _ of =>
+    Contract.includesOf_beside_mono (of gives same includes) (sub _)
+
+/-- **The contracts of the tables ask for those of the calls at which no other thread acts, and for each interleaving on
+its own.** -/
+theorem includesOf_routeTableEntries_beside_iff :
+    ContractLayer.IncludesOf (routeTableEntries gives) runtime ghost ↔
+      ContractLayer.IncludesOf (routeTableEntries gives.apart) runtime ghost ∧
+        ∀ symbol x, gives.others symbol x → ContractLayer.IncludesOf (routeTableEntries
+          { gives with others := fun s y => s = symbol ∧ y = x }) runtime ghost := by
+  refine ⟨fun includes => ⟨includesOf_routeTableEntries_mono includes rfl fun _ _ => False.elim,
+    fun _ _ given => includesOf_routeTableEntries_mono includes rfl ?_⟩,
+    fun ⟨apart, each⟩ => includesOf_routeTableEntries_same (gives := gives.apart) rfl apart fun kind op _ _ of =>
+      Contract.includesOf_beside_iff.mpr fun x given => Contract.includesOf_beside_mono
+        (of { gives with others := fun s y => s = kind.symbol op ∧ y = x } rfl (each _ x given))
+          fun _ same => ⟨rfl, same⟩⟩
+  rintro _ _ ⟨rfl, rfl⟩
+  exact given
+
+/-- **From the calling thread alone to all interleavings.** Let the runtime `alone` meet the contracts where the
+calling thread is alone. Then `runtime` meets those beside other threads, when it has the calls at which no other thread
+acts, and allows the changes of `gives.others` around the other calls of `alone` (`Contract.Interleaves`). -/
+theorem includesOf_routeTableEntries_beside {alone : Runtime.Interface}
+    (includes : ContractLayer.IncludesOf (routeTableEntries gives.alone) alone ghost)
+    (apart : ContractLayer.IncludesOf (routeTableEntries gives.apart) runtime ghost)
+    (allowed : ∀ (kind : CallFamily) (op : kind.Op) x, gives.others (kind.symbol op) x →
+      Contract.Interleaves alone runtime ghost (kind.symbol op) (kind.dropped op) x) :
+    ContractLayer.IncludesOf (routeTableEntries gives) runtime ghost :=
+  includesOf_routeTableEntries_same (gives := gives.apart) rfl apart fun kind op _ named of =>
+    Contract.includesOf_beside (of gives.alone rfl includes) fun x given => named ▸ allowed kind op x given
+
+/-- **The premise of a claim holds for all interleavings at the runtime beside other threads** (`Interface.beside`):
+its calls are those of `runtime`, each with any changes before and after it that keep the rules of
+`Contract.Moves`. -/
+theorem includesOf_routeTableEntries_all
+    (includes : ContractLayer.IncludesOf (routeTableEntries gives.alone) runtime ghost) :
+    ContractLayer.IncludesOf (routeTableEntries gives) (runtime.beside ghost) ghost :=
+  includesOf_routeTableEntries_beside includes (Contract.includesOf_interface_beside
+    (includesOf_routeTableEntries_mono includes rfl fun _ _ => False.elim)) fun _ _ _ _ =>
+      Contract.interleaves_beside runtime ghost _ _ _
+
+/-- The contract of a foreign call at which no other thread acts. -/
+private theorem includesOf_foreign_own {op : Source.Model.ForeignOp} (own : op.1.concurrent = false) :
+    ContractLayer.IncludesOf ((routeTable (.foreign op)).entries gives) runtime ghost ↔
+      ContractLayer.IncludesOf [Contract.foreignEntry gives op.1] runtime ghost :=
+  iff_of_eq (congrArg (ContractLayer.IncludesOf [·] runtime ghost) (CallFamily.besideEntry_of_own
+    (kind := .foreign op) (entry := fun _ => Contract.foreignEntry gives op.1) (op := ()) own))
+
+/-- The contract of a foreign call at which other threads act. -/
+private theorem includesOf_foreign_concurrent {op : Source.Model.ForeignOp} (acts : op.1.concurrent = true) :
+    ContractLayer.IncludesOf ((routeTable (.foreign op)).entries gives) runtime ghost ↔
+      ContractLayer.IncludesOf [(Contract.foreignEntry gives op.1).beside op.1.dropped (op.1.Step gives)
+        (gives.others op.1.symbol)] runtime ghost :=
+  iff_of_eq (congrArg (ContractLayer.IncludesOf [·] runtime ghost) (CallFamily.besideEntry_of_concurrent
+    (kind := .foreign op) (entry := fun _ => Contract.foreignEntry gives op.1) (op := ()) acts))
+
+/-- **A runtime that can give the answers of `gives` meets the contracts where the calling thread is alone**, when it
+has those of the other tables: from every memory where the model has a call with the inputs and the answer
+(`Contract.Called`), the C function has some call that returns the answer. At `ForeignAnswers.none` the model has no
+foreign call, so the first premise is about the other tables. -/
+theorem includesOf_routeTableEntries_alone (fixed : ContractLayer.IncludesOf (routeTableEntries .none) runtime ghost)
+    (can : ∀ c ∈ Source.Model.foreignCalls, ∀ inputs x, gives.has c inputs x →
+      Contract.CanGive runtime ghost c inputs x) :
+    ContractLayer.IncludesOf (routeTableEntries gives.alone) runtime ghost :=
+  includesOf_routeTableEntries_of fixed fun kind table => by
+    rcases kind with kind | op
+    · cases kind <;> exact table
+    have one : ContractLayer.IncludesOf [Contract.foreignEntry gives op.1] runtime ghost :=
+      Contract.includesOf_foreign (cs := [op.1]) fun c inside => List.mem_singleton.mp inside ▸ can _ op.2
+    cases acts : op.1.concurrent with
+    | false => exact (includesOf_foreign_own acts).mpr one
+    | true => exact (includesOf_foreign_concurrent acts).mpr (Contract.includesOf_beside_alone one)
+
+/-- **What the contracts of the calls at which no other thread acts ask for, in terms of the runtime alone**, at a ghost
+with the frame law: the contracts of the other tables, and each answer of `gives` at the foreign calls among them. What
+those of the other calls ask for is in `includesOf_routeTableEntries_beside_iff`. -/
+theorem includesOf_routeTableEntries_iff (framed : ghost.Framed) :
+    ContractLayer.IncludesOf (routeTableEntries gives.apart) runtime ghost ↔
+      ContractLayer.IncludesOf (routeTableEntries ForeignAnswers.none.apart) runtime ghost ∧
+        ∀ c ∈ Source.Model.foreignCalls, c.concurrent = false → ∀ inputs x, gives.has c inputs x →
+          Contract.CanGive runtime ghost c inputs x := by
+  have own {gives : ForeignAnswers} {op : Source.Model.ForeignOp} (own : op.1.concurrent = false) :
+      ContractLayer.IncludesOf ((routeTable (.foreign op)).entries gives.apart) runtime ghost ↔
+        ∀ inputs x, gives.has op.1 inputs x → Contract.CanGive runtime ghost op.1 inputs x :=
+    (includesOf_foreign_own own).trans ((Contract.includesOf_foreign_iff (cs := [op.1]) framed).trans
+      ⟨fun all => all _ (.head _), fun all c inside => List.mem_singleton.mp inside ▸ all⟩)
+  have still {gives : ForeignAnswers} {op : Source.Model.ForeignOp} (acts : op.1.concurrent = true) :
+      ContractLayer.IncludesOf ((routeTable (.foreign op)).entries gives.apart) runtime ghost :=
+    (includesOf_foreign_concurrent acts).mpr (Contract.includesOf_beside_iff.mpr fun _ => False.elim)
+  refine ⟨fun includes => ⟨includesOf_routeTableEntries_of includes fun kind table => ?_, fun c inside alone =>
+    (own (op := ⟨c, inside⟩) alone).mp (includes.mono fun _ => mem_routeTableEntries)⟩,
+    fun ⟨fixed, can⟩ => includesOf_routeTableEntries_of fixed fun kind table => ?_⟩
+  all_goals
+    rcases kind with kind | op
+    · cases kind <;> exact table
+    cases acts : op.1.concurrent with
+    | true => exact still acts
+    | false => exact (own acts).mpr (by first | exact fun _ _ => False.elim | exact can _ op.2 acts)
+
+/-- **The largest choice for a runtime**: the answers that its functions can give (`Contract.CanGive`) at the foreign
+calls at which no other thread acts, and all answers at the others. There the interleavings say what the runtime can do:
+those for which it meets the contract. From each memory that represents the first heap of such an interleaving, it has a
+call that follows it (`Contract.BesideParts`). -/
+def ownRuns (runtime : Runtime.Interface) (ghost : MpzGhost) : ForeignAnswers :=
+  let has c inputs x := c.concurrent = false → Contract.CanGive runtime ghost c inputs x
+  { has
+    others := fun symbol x => ContractLayer.IncludesOf (routeTableEntries
+      { has, others := fun s y => s = symbol ∧ y = x }) runtime ghost }
+
+/-- **Every runtime meets the whole premise at `ownRuns`**, when it has the contracts of the other tables at the calls
+at which no other thread acts. So a claim that holds for all `gives` asks nothing of the runtime about the foreign calls
+or about other threads. No choice of interleavings is larger (`includesOf_routeTableEntries_beside_iff`). -/
+theorem includesOf_routeTableEntries_own
+    (fixed : ContractLayer.IncludesOf (routeTableEntries ForeignAnswers.none.apart) runtime ghost) :
+    ContractLayer.IncludesOf (routeTableEntries (ownRuns runtime ghost)) runtime ghost := by
+  refine includesOf_routeTableEntries_beside_iff.mpr ⟨?_, fun _ _ => id⟩
+  refine includesOf_routeTableEntries_of fixed fun kind table => ?_
+  rcases kind with kind | op
+  · cases kind <;> exact table
+  cases acts : op.1.concurrent with
+  | true => exact (includesOf_foreign_concurrent acts).mpr (Contract.includesOf_beside_iff.mpr fun _ => False.elim)
+  | false =>
+    exact (includesOf_foreign_own acts).mpr (Contract.includesOf_foreign (cs := [op.1]) fun c inside inputs x given =>
+      given (List.mem_singleton.mp inside ▸ acts))
+
+end Contracts
+
 /-- **The calls of all tables refine at the tie of the counted route**, at every framed ghost with
-the headers and every `need`. For a program with `TablesDefined need program`, at a runtime with the
-adapted `lean_is_scalar`, the contracts of the registry, those of the `Array` table and
+the headers and every `need`. For the callers over the function table of a C file of the program that
+meets the conditions of the tables (`TablesUnit need program directContext.functionInfo`), at a
+runtime with the adapted `lean_is_scalar`, the contracts of the registry, those of the `Array` table and
 `routeTableEntries`, and at every call relation `R` within the closed calls over a call relation
 `calls` within the primitives with all tables: each table refines by its own theorem
 (`TablesRefineAt.of_alone`), and an operation of `need.missing` has no call. -/
-theorem RouteTie.tablesRefineAt {need : RouteConfig} {code : Name → Value} {ghost : MpzGhost}
+theorem RouteTie.tablesRefineAt {gives : Source.Model.ForeignAnswers} {need : RouteConfig}
+    {code : Name → Value} {ghost : MpzGhost}
     {entry : BlockAllocation} (framed : ghost.Framed) [route : ghost.headed.Route entry]
-    {program : CheckedProgram} {excluded : List Name} (defined : TablesDefined need program excluded) {runtime : Runtime.Interface}
+    {program : CheckedProgram} {excluded : List Name} {directContext : Direct.Context}
+    (unitDefined : TablesUnit need program directContext.functionInfo excluded)
+    {runtime : Runtime.Interface}
     (isScalar : IsScalarRuntimeLayer.Includes runtime)
     (layer : ContractLayer.Includes runtime ghost.headed)
     (arrayContracts : ContractLayer.IncludesOf arrayEntries runtime ghost.headed)
-    (tableContracts : ContractLayer.IncludesOf routeTableEntries runtime ghost.headed)
+    (tableContracts : ContractLayer.IncludesOf (routeTableEntries gives) runtime ghost.headed)
     {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
-    {primitives : CertiLean.Runtime.Primitives} {directContext : Direct.Context}
+    {primitives : CertiLean.Runtime.Primitives}
     {caller : Clight.Function} {R calls : Source.CallRel (CertiLean.Runtime.model primitives)}
     (within :
       ∀ name arguments state finalState result, calls name arguments state finalState result →
-        primitives.withTables.call name arguments state finalState result)
+        (primitives.withTables gives).call name arguments state finalState result)
     (closed :
       ∀ name arguments state finalState result, R name arguments state finalState result →
         Source.closedCall (rt := CertiLean.Runtime.model primitives) P calls
           Source.Model.enter Source.Model.leave name arguments state finalState result) :
-    TablesRefineAt
+    TablesRefineAt gives
       (WithCounts 0 (RouteTie need code (RouteStrings program) ghost.headed entry)) program
       runtime projectionIds P primitives directContext caller R excluded := by
+  obtain ⟨unit, contains, defined, own⟩ := unitDefined
   have laws : TableKeeps ghost.headed entry
       (RouteTie need code (RouteStrings program) ghost.headed entry) := RouteTie.tableKeeps framed
   have undefined : ∀ {symbol : String}, symbol ∈ need.missing excluded →
       ∀ {identifier : Clight.Ident} {fundef : Clight.Fundef},
         LP64ClightContext.context.identifier symbol = some identifier →
-          (identifier, .function fundef) ∉ program.input.definitions :=
+          (identifier, .function fundef) ∉ unit.input.definitions :=
     fun listed _ _ named => not_mem_of_definesAny defined.missing listed named
-  exact .of_alone within closed
+  exact .of_alone (fun _ call listed => own rfl call listed) within closed
     (fun R closed => RouteTie.arrayCallsRefineAt framed arrayContracts
       (fun _ => tableContracts.mono fun _ found => List.mem_append_right _ (List.mem_append_right _
         (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ found)))))
-      defined.arrays (fun _ other _ _ => undefined (RouteNeeds.mem_missing_array other)) .inl closed)
-    (fun R closed => NatExternal.natCallsRefineAtWith (laws.callInvariant projectionIds)
+      defined.arrays (fun _ other _ _ => undefined (RouteNeeds.mem_missing_array other))
+      (fun reads => .within contains (.inl reads)) closed)
+    (fun R closed => NatExternal.natCallsRefineAt (laws.callInvariant projectionIds)
       (tableContracts.mono fun _ found => List.mem_append_left _ found) defined.nats closed)
-    (fun R closed => laws.exactCallsRefineAt defined.exacts isScalar layer
+    (fun R closed => laws.exactCallsRefineAt contains defined.exacts isScalar layer
       (tableContracts.mono fun _ found =>
         List.mem_append_right _ (List.mem_append_left _ found))
       (tableContracts.mono fun _ found =>
         List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ found)))
       (fun _ _ _ _ _ => id) closed)
     (fun kind R closed => by
-      intro decl call op named symbol outside stuck checked
+      intro decl call op named symbol outside stuck checked member
       cases active : excludedFamily excluded kind with
-      | true =>
-        have blocked := List.all_eq_true.mp (Bool.and_eq_true_iff.mp active).2 op (kind.mem_all op)
-        exact (checked.2 (List.contains_iff_mem.mp blocked)).elim
+      | true => exact (checked.2 (mem_of_excludedFamily active op)).elim
       | false =>
         rcases defined.runtimeCalls kind with none | passed
         · exact (not_mem_of_definesAny none (List.mem_map_of_mem (kind.mem_all op))
-            (symbol ▸ call.identifierResolution) call.member).elim
-        exact (routeTable kind).refines framed defined.nodup passed
+            ((congrArg LP64ClightContext.context.identifier symbol).symm.trans
+              call.identifierResolution) member).elim
+        exact (routeTable kind).refines framed contains defined.nodup passed
           (fun _ other _ _ => undefined (RouteNeeds.mem_missing active other))
           (fun op read identifier fundef named member =>
-            .inr ⟨kind, op, read, identifier, fundef, named, member⟩) isScalar layer
-          (tableContracts.mono fun _ found => List.mem_append_right _ (List.mem_append_right _
-            (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
-              (List.mem_append_right _ (List.mem_flatMap.mpr ⟨kind, kind.mem_kinds, found⟩))))))) closed
-          call op named symbol outside stuck checked.1)
+            .within contains (.inr ⟨kind, op, read, identifier, fundef, named, member⟩)) isScalar
+          layer
+          (tableContracts.mono fun _ => mem_routeTableEntries) closed
+          call op named symbol outside stuck checked.1 member)
 
-/-- The runtimes `base` with the contracts `routeTableEntries` at each ghost when `externs = true`. -/
-def externBase (externs : Bool) (base : MpzGhost → Runtime.Interface) (ghost : MpzGhost) :
-    Runtime.Interface :=
+/-- The runtimes `base`, at `externs = .tables gives` with the contracts `routeTableEntries gives` at each
+ghost. -/
+def externBase (externs : Source.Model.Externs) (base : MpzGhost → Runtime.Interface)
+    (ghost : MpzGhost) : Runtime.Interface :=
   match externs with
-  | true => externalUnion (base ghost) (ContractLayer.Call routeTableEntries ghost (base ghost))
-  | false => base ghost
+  | .tables gives =>
+      externalUnion (base ghost) (ContractLayer.Call (routeTableEntries gives) ghost (base ghost))
+  | .none => base ghost
 
 /-- What `base` has at every ghost and further external calls keep, `externBase externs base` has. -/
-theorem externBase_of_lift {externs : Bool} {base : MpzGhost → Runtime.Interface}
+theorem externBase_of_lift {externs : Source.Model.Externs} {base : MpzGhost → Runtime.Interface}
     {holds : MpzGhost → Runtime.Interface → Prop}
     (lift :
       ∀ {ghost : MpzGhost} {runtime : Runtime.Interface}
@@ -654,13 +1081,23 @@ theorem externBase_of_lift {externs : Bool} {base : MpzGhost → Runtime.Interfa
   · exact atBase ghost
   · exact lift _ (atBase ghost)
 
-/-- `externBase true base` has the contracts of the tables. -/
-theorem externBase_contracts (base : MpzGhost → Runtime.Interface) (ghost : MpzGhost) :
-    ContractLayer.IncludesOf routeTableEntries (externBase true base ghost) ghost :=
+/-- `externBase (.tables gives) base` has the contracts of the tables at the answers `gives`. -/
+theorem externBase_contracts (gives : Source.Model.ForeignAnswers) (base : MpzGhost → Runtime.Interface)
+    (ghost : MpzGhost) :
+    ContractLayer.IncludesOf (routeTableEntries gives) (externBase (.tables gives) base ghost) ghost :=
   ContractLayer.includesOf_union _ _ _
 
+/-- With calls of the tables the base runtime has the contracts of the heap unboxes. -/
+theorem externBase_unboxes {externs : Source.Model.Externs} (on : externs.on = true)
+    (base : MpzGhost → Runtime.Interface) (ghost : MpzGhost) :
+    ContractLayer.IncludesOf Contract.objectUnboxEntries (externBase externs base ghost) ghost := by
+  cases externs with
+  | none => exact absurd on Bool.false_ne_true
+  | tables gives =>
+    exact (externBase_contracts gives base ghost).mono fun _ => objectUnbox_mem_routeTableEntries
+
 /-- `externBase externs base` has one trace when `base` does. -/
-theorem externBase_silent {externs : Bool} {base : MpzGhost → Runtime.Interface}
+theorem externBase_silent {externs : Source.Model.Externs} {base : MpzGhost → Runtime.Interface}
     (silent : ∀ ghost, ∀ trace : (base ghost).Trace, trace = (base ghost).emptyTrace)
     (ghost : MpzGhost) (trace : (externBase externs base ghost).Trace) :
     trace = (externBase externs base ghost).emptyTrace := by
@@ -671,13 +1108,14 @@ theorem externBase_silent {externs : Bool} {base : MpzGhost → Runtime.Interfac
 /-- The calls over stored values and the tables, when they are there, are calls of all tables over
 the primitives with the stored values. -/
 theorem withTables_of_withWarmCells {primitives : CertiLean.Runtime.Primitives}
-    {stored : Name → Option CertiLean.Runtime.Value} {externs : Bool} {name : Name}
+    {stored : Name → Option CertiLean.Runtime.Value} {externs : Source.Model.Externs} {name : Name}
     {arguments : List CertiLean.Runtime.Value} {state finalState : CertiLean.Runtime.State}
     {result : CertiLean.Runtime.Value}
     (call :
       ((primitives.withTablesIf externs).withWarmCells stored).call name arguments state finalState
         result) :
-    (primitives.withWarmCells stored).withTables.call name arguments state finalState result := by
+    ((primitives.withWarmCells stored).withTables externs.gives).call name arguments state finalState
+      result := by
   cases read : stored name with
   | some value =>
     rw [CertiLean.Runtime.Primitives.withWarmCells_call_stored read] at call
@@ -691,8 +1129,8 @@ theorem withTables_of_withWarmCells {primitives : CertiLean.Runtime.Primitives}
       rw [CertiLean.Runtime.Primitives.withWarmCells_call_other read]
       exact id
     cases externs with
-    | false => exact CertiLean.Runtime.Primitives.withTables_of_call (lift call)
-    | true => exact CertiLean.Runtime.Primitives.withTables_mono lift call
+    | none => exact CertiLean.Runtime.Primitives.withTables_of_call (lift call)
+    | tables => exact CertiLean.Runtime.Primitives.withTables_mono lift call
 
 end CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -802,20 +1240,53 @@ end CertiLean.EndToEnd.Closing.Input
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
+/-- The contracts that the runs of the tables of standard externs use besides those of `routeTableEntries`: the
+registry, and the calls of arrays, strings and thunks. -/
+def tableRunEntries : List Contract.Entry :=
+  Contract.registry ++ Tactic.Certify.ArrayCall.arrayEntries
+
 /-- **What a module with calls of the tables of standard externs gives to its claim** over the base
-runtimes `base`: they have the contracts of the tables at every ghost (`contracts`), the definitions
+runtimes `base`: they have the contracts of the tables at every ghost (`contracts`), where the foreign
+calls have the answers `gives`, and those that the runs of the tables use besides (`arrays`), the definitions
 of the program at the C names of the operations are the ones that the contracts describe
 (`defined`), and no input of `inputs` declares the name of an operation (`outside`). -/
-structure ExternsReady (need : RouteConfig) (program : CheckedProgram)
+structure ExternsReady (gives : Source.Model.ForeignAnswers) (need : RouteConfig)
+    (program : CheckedProgram)
     (base : MpzGhost → Runtime.Interface) (inputs : List EndToEnd.Closing.Input)
     (excluded : List Lean.Name := []) : Prop where
-  contracts : ∀ ghost, ContractLayer.IncludesOf routeTableEntries (base ghost) ghost
+  contracts : ∀ ghost, ContractLayer.IncludesOf (routeTableEntries gives) (base ghost) ghost
+  arrays : ∀ ghost, ContractLayer.IncludesOf tableRunEntries (base ghost) ghost
   defined : TablesDefined need program excluded
   outside : EndToEnd.Closing.Input.declaresTable inputs = false
 
+/-- **What the claims of a module with calls of the tables ask of its program**: the facts of
+`ExternsReady`, where the definitions at the C names of the operations are those of one C file of the
+program, which declares the functions that the function table of `input` names (`TablesUnit`).
+`ExternsReady` gives them (`ExternsReady.unit`), and those of a C file give them in every program that
+contains it (`TablesDefined.within`). -/
+structure ExternsUnit (gives : Source.Model.ForeignAnswers) (need : RouteConfig)
+    (base : MpzGhost → Runtime.Interface) (input : EndToEnd.Closing.Input)
+    (members : List EndToEnd.Closing.Input) (excluded : List Lean.Name := []) : Prop where
+  contracts : ∀ ghost, ContractLayer.IncludesOf (routeTableEntries gives) (base ghost) ghost
+  arrays : ∀ ghost, ContractLayer.IncludesOf tableRunEntries (base ghost) ghost
+  defined :
+    TablesUnit need input.program (input.resolved.context input.runtime).functionInfo excluded
+  outside : EndToEnd.Closing.Input.declaresTable (input :: members) = false
+
 /-- A module without calls of the tables gives nothing. -/
-theorem ExternsReady.none {need : RouteConfig} {program : CheckedProgram}
-    {base : MpzGhost → Runtime.Interface} {inputs : List EndToEnd.Closing.Input}
-    {excluded : List Lean.Name} : false = true → ExternsReady need program base inputs excluded := nofun
+theorem ExternsUnit.none {need : RouteConfig} {base : MpzGhost → Runtime.Interface}
+    {input : EndToEnd.Closing.Input} {members : List EndToEnd.Closing.Input}
+    {excluded : List Lean.Name} : Source.Model.Externs.none.on = true →
+      ExternsUnit Source.Model.Externs.none.gives need base input members excluded :=
+  fun on => absurd on Bool.false_ne_true
+
+/-- A program with `ExternsReady` is its own C file. -/
+theorem ExternsReady.unit {gives : Source.Model.ForeignAnswers} {need : RouteConfig}
+    {base : MpzGhost → Runtime.Interface}
+    {input : EndToEnd.Closing.Input} {members : List EndToEnd.Closing.Input}
+    {excluded : List Lean.Name}
+    (ready : ExternsReady gives need input.program base (input :: members) excluded) :
+    ExternsUnit gives need base input members excluded :=
+  ⟨ready.contracts, ready.arrays, ready.defined.unit _, ready.outside⟩
 
 end CertiLean.CompCert.V318.Concrete.Runtime

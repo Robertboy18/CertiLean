@@ -30,20 +30,13 @@ theorem layout (reads : need.bytes = true) (writes : need.byteWrites = true)
   exact ⟨rc, enc, count, tag, cap, fits, fun h => (owner h).allocation,
     fun h => (owner h).free, fun h => (owner h).write⟩
 
-/-- With `drops` enabled, `Released` excludes multi-threaded counts. With it disabled,
-copying a buffer can leave a multi-threaded survivor, for example at −1 after a push at −2. -/
-private theorem allowed {obj : HeapObject} (held : obj.Released true true true true true) :
-    obj.header.references = .uncounted ∨ obj.header.references.SingleOrStuck :=
-  held.imp_right fun h => h.imp_right fun ⟨k, single, _⟩ => ⟨k, single⟩
-
 /-- The representation of a surviving destination supplies every part of the tie
-at that address. A counted survivor keeps the permissions of its original allocation. -/
+at that address, at every count. A counted survivor keeps the permissions of its original
+allocation. -/
 private theorem fresh {addr : Address} {obj : HeapObject} {n c : Nat} {xs : List UInt8}
     (valid : final.WellFormed RuntimeLimits.lean64) (tie : Tied ghost base later final out)
     (found : final.heap addr = some obj) (mark : obj.header.other = 1)
-    (payload : obj.payload = .scalarArray 1 n c xs)
-    (released : need.drops = true →
-      obj.header.references = .uncounted ∨ obj.header.references.SingleOrStuck) :
+    (payload : obj.payload = .scalarArray 1 n c xs) :
     RouteTie.Fresh need code strings ghost later obj out (later.embedding addr) := by
   obtain ⟨rc, enc, buf⟩ := tie.2 found mark payload
   have ok := valid.validObjects _ _ found
@@ -51,7 +44,7 @@ private theorem fresh {addr : Address} {obj : HeapObject} {n c : Nat} {xs : List
   obtain ⟨h, p⟩ := obj
   dsimp only at payload
   subst p
-  exact freshBuffer ok.2.1 enc buf (tie.1 _ _ found _ _ _ rfl) released
+  exact freshBuffer ok.2.1 enc buf (tie.1 _ _ found _ _ _ rfl)
 
 /-- Erase the destination before transporting the untouched heap. Reinsert a survivor
 using its final representation and, on a copy, also insert the newly allocated buffer. -/
@@ -77,13 +70,11 @@ theorem EditFrame.route {ids : ProjectionHeaderClight.Identifiers} {reserved : B
   cases changed with
   | reuse cap zs =>
     apply restore
-    apply fresh valid tie (CertiLean.Runtime.Heap.insert_self ..) mark rfl
-    exact fun on => allowed (obj := o) ((held.released on).1 _ _ found)
+    exact fresh valid tie (CertiLean.Runtime.Heap.insert_self ..) mark rfl
   | @move kept cap zs bytes drop =>
     obtain ⟨_, _, _, payload⟩ := bytes
     refine RouteTie.keepsInsert false (state := kept) (address := kept.next)
-      (object := buffer cap zs) rfl (fresh valid tie (State.allocate_lookup ..) rfl rfl
-        (fun _ => .inr (.inr ⟨1, rfl⟩))) ?_
+      (object := buffer cap zs) rfl (fresh valid tie (State.allocate_lookup ..) rfl rfl) ?_
     have leaf : o.payload.synchronousChildren? = some [] := by rw [payload]; rfl
     have apart : dst ≠ kept.next := by
       rw [drop.preserves_next]
@@ -97,11 +88,7 @@ theorem EditFrame.route {ids : ProjectionHeaderClight.Identifiers} {reserved : B
         exact CertiLean.Runtime.Heap.insert_self ..
       rw [old]
       apply restore
-      apply fresh valid tie live mark payload
-      intro on
-      rcases ((held.released on).1 _ _ found).decrementNonfinal dec with ⟨h, _⟩ | ⟨_, rfl⟩
-      · exact allowed h
-      · exact .inl rfl
+      exact fresh valid tie live mark payload
 
 /-- The write invariant carries both ownership counts and all the other enabled parts. -/
 theorem routeRule (framed : ghost.Framed) (reads : need.bytes = true)

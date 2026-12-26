@@ -14,13 +14,11 @@ import CertiLean.Simulation.Header.Inline.CallSiteRelease
   (`StringRuntimeLayer.Call`) has the memory effect of one fresh object
   (`ObjectAllocationMemory`): it preserves the blocks of the calling memory, and the frontier
   block of the calling memory is valid after it.
-* `CallsReturnOwned.stringLiteral`: at the string model runtime
-  `StringModelRuntimeLayer.extend base`, a call of `lean_mk_string_unchecked` on a generated
+* `CallsReturnOwned.stringLiteral`: at the runtime `StringRuntimeLayer.extend base`, a call of `lean_mk_string_unchecked` on a generated
   literal is a step of `CallsReturnOwned` at every owned set, for every literal whose size fits in
   64 bits. The state after the call has the allocation equation of the model
   (`stringAllocationMemory`), the one-object memory effect of the call
-  (`StringModelRuntimeLayer.Call.stringLayer`, then
-  `StringRuntimeLayer.Call.objectAllocationMemory`) and the fresh string `stringRep.Fresh`
+  (`StringRuntimeLayer.Call.objectAllocationMemory`) and the fresh string `stringRep.Fresh`
   (`stringAllocationMemory_fresh`) at the result pointer `.pointer memory.nextBlock 0`, which the
   call stores into its result temporary.
 * `CallsReturnOwned.stringData`: at the `lean_string_data` model runtime
@@ -45,8 +43,8 @@ the call of `lean_string_data` may store the count of the owned string, so it pr
 blocks outside `owned`. Neither step states anything about the ownership of the string or about
 the validity of the result beyond `stringRep.Fresh` (or `MemRep.Fresh` of the list) in the memory
 right after the call, or about the machine code of `lean_mk_string_unchecked` or
-`lean_string_data`: the models of those calls are the string model layer
-(`StringModelRuntimeLayer.Call`, `CertiLean/Simulation/Claim/Fresh.lean`) and the `lean_string_data`
+`lean_string_data`: the models of those calls are the string layer (`StringRuntimeLayer.Call`,
+`CertiLean/Simulation/Concrete/Layers/StringAllocation.lean`) and the `lean_string_data`
 model layer (`StringDataRuntimeLayer.Call`, `CertiLean/Simulation/Claim/StringData.lean`).
 -/
 
@@ -65,7 +63,7 @@ theorem Call.objectAllocationMemory {base : Runtime.Interface}
     (call : Call base external arguments memory trace result finalMemory) :
     ObjectAllocationMemory memory finalMemory := by
   cases call with
-  | string _ _ _ _ _ _ transition => exact transition
+  | string _ _ transition => exact stringAllocationMemory_objectAllocationMemory transition
 
 end CertiLean.CompCert.V318.Concrete.Runtime.StringRuntimeLayer
 
@@ -78,8 +76,8 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
 open CertiLean.Source.Claim
 
-/-- **The call of `lean_mk_string_unchecked` over the string model layer.** At the runtime
-`StringModelRuntimeLayer.extend base`, let `identifier` name the external definition of
+/-- **The call of `lean_mk_string_unchecked` over the string layer.** At the runtime
+`StringRuntimeLayer.extend base`, let `identifier` name the external definition of
 `lean_mk_string_unchecked`. When from every state of `S` the arguments `args` evaluate to
 `[.pointer block 0, byteValue, lengthValue]` for a generated literal `text` at `block`
 (`LiteralStringArgumentMemory`, `StringArgumentValues`) whose string object fits in 64 bits, and
@@ -91,22 +89,22 @@ statements return `w`, then the call followed by `pending` returns `w` from ever
 every owned set. -/
 theorem CallsReturnOwned.stringLiteral {program : CheckedProgram}
     {base : Concrete.Runtime.Interface} {function : Clight.Function}
-    {locals : LocalEnvironment (clightModel program (StringModelRuntimeLayer.extend base))}
+    {locals : LocalEnvironment (clightModel program (StringRuntimeLayer.extend base))}
     {owned : Concrete.Block → Prop} {result : Option Clight.Ident}
     {identifier : Clight.Ident} {argumentTypes : List Clight.CType} {resultType : Clight.CType}
     {convention : Clight.CallingConvention} {args : List Clight.Expr}
     {pending : List Clight.Statement}
     {S S' : Memory.State →
       (Clight.Ident → Clight.CType →
-        Option (clightModel program (StringModelRuntimeLayer.extend base)).Value) →
-        TempEnvironment (clightModel program (StringModelRuntimeLayer.extend base)) → Prop}
-    {w : (clightModel program (StringModelRuntimeLayer.extend base)).Value}
+        Option (clightModel program (StringRuntimeLayer.extend base)).Value) →
+        TempEnvironment (clightModel program (StringRuntimeLayer.extend base)) → Prop}
+    {w : (clightModel program (StringRuntimeLayer.extend base)).Value}
     (target : ExternalTarget program function identifier
       (LiteralCallExecution.stringExternal LP64ClightContext.context)
       argumentTypes resultType convention)
     (hargs : ∀ memory var temps, S memory var temps →
       ∃ (block : Concrete.Block) (byteValue lengthValue : Concrete.Value) (text : String),
-        evalArgs? (clightModel program (StringModelRuntimeLayer.extend base)) var temps memory
+        evalArgs? (clightModel program (StringRuntimeLayer.extend base)) var temps memory
             args argumentTypes =
               some [.pointer block Concrete.Offset.zero, byteValue, lengthValue] ∧
           LiteralStringArgumentMemory memory (.pointer block Concrete.Offset.zero) text ∧
@@ -120,9 +118,9 @@ theorem CallsReturnOwned.stringLiteral {program : CheckedProgram}
                 (.pointer memory.nextBlock Concrete.Offset.zero) →
               S' finalMemory var
                 (setOptionalTemp result (.pointer memory.nextBlock Concrete.Offset.zero) temps))
-    (hrest : CallsReturnOwned program (StringModelRuntimeLayer.extend base) function locals owned
+    (hrest : CallsReturnOwned program (StringRuntimeLayer.extend base) function locals owned
       .skip pending S' w) :
-    CallsReturnOwned program (StringModelRuntimeLayer.extend base) function locals owned
+    CallsReturnOwned program (StringRuntimeLayer.extend base) function locals owned
       (.call result (.variable identifier (.function argumentTypes resultType convention)) args)
       pending S w :=
   .externalPreserving target (fun memory var temps hS => by
@@ -132,9 +130,9 @@ theorem CallsReturnOwned.stringLiteral {program : CheckedProgram}
       stringAllocationMemory_fresh argumentMemory fits
     simp only [Value.pointer.injEq, and_true] at pointer_eq
     subst pointer_eq
-    have call := StringModelRuntimeLayer.Call.string (base := base) argumentMemory argumentValues
+    have call := StringRuntimeLayer.Call.string (base := base) argumentMemory argumentValues
       allocated
-    have transition := call.stringLayer.objectAllocationMemory
+    have transition := call.objectAllocationMemory
     exact ⟨_, evaluated, base.emptyTrace, finalMemory, _, transition.preservesExistingBlocks,
       Or.inr call, next finalMemory allocated transition fresh⟩) hrest
 

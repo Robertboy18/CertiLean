@@ -80,6 +80,10 @@ theorem RouteTie.of_objects {need : RouteConfig} {code : Lean.Name → Value} {s
     (objects source object found).stringAreas drops writing (counted rfl)
   arrayWrites := fun on source object found counted =>
     (objects source object found).arrayWrites on (counted rfl)
+  externals := fun on source object found _ => (objects source object found).externals on
+  cellWrites := fun on source object found counted =>
+    (objects source object found).cellWrites on (counted rfl)
+  tasks := fun on source object found => (objects source object found).tasks on
 
 end CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -103,7 +107,7 @@ theorem StaticHeld.fresh {codes : Name → Value} {allocation : BlockAllocation}
   cases held with
   | string text holds cap =>
     exact
-      { released := fun _ => .inl rfl
+      { released := fun _ => .of_count?_eq_none rfl
         scalarHeaders := fun _ _ _ counted => absurd rfl counted
         stringCaps := fun _ _ _ _ _ _ payload => by cases payload; exact cap
         stringAreas := fun _ _ counted => absurd rfl counted
@@ -113,24 +117,25 @@ theorem StaticHeld.fresh {codes : Name → Value} {allocation : BlockAllocation}
           exact ⟨text, rfl, CertiLean.Source.Claim.stringRep_object holds⟩, nofun⟩⟩ }
   | constructor represented scalars =>
     exact
-      { released := fun _ => .inl rfl
+      { released := fun _ => .of_count?_eq_none rfl
         scalarHeap := fun _ _ _ _ payload => by cases payload; exact scalars }
   | array values held related tag =>
     exact
-      { released := fun _ => .inl rfl
+      { released := fun _ => .of_count?_eq_none rfl
         others := fun _ _ _ => tag
         reads := fun _ => ⟨fun _ _ _ payload => by
           cases payload
           exact ⟨values, held, related⟩, fun _ => ⟨nofun, nofun⟩⟩
-        arrayWrites := fun _ counted => absurd rfl counted }
+        arrayWrites := fun _ counted => absurd rfl counted
+        tasks := fun _ counted => absurd rfl counted }
   | closure related =>
     exact
-      { released := fun _ => .inl rfl
+      { released := fun _ => .of_count?_eq_none rfl
         closureHeap := fun _ _ _ _ payload => by cases payload; exact related
         others := fun _ _ _ => related.headerTag (by decide) }
   | byteArray held tag =>
     exact
-      { released := fun _ => .inl rfl
+      { released := fun _ => .of_count?_eq_none rfl
         scalarHeaders := fun _ _ _ counted => absurd rfl counted
         others := fun _ _ _ => tag
         byteSpace := fun on => absurd on Bool.false_ne_true
@@ -206,6 +211,15 @@ def StaticPlan.Start (plan : StaticPlan) (program : Clight.ProgramInput)
       ∀ source, source < allocation.sourceNext → allocation.embedding source ≠ block) ∧
     state = plan.state
 
+/-- A start at the statics is one at every table of digits. -/
+theorem StaticPlan.Start.withDigits {plan : StaticPlan} {program : Clight.ProgramInput}
+    {items : List Surface.ExternalItem} {codes : Name → Value} {reserved : Block → Prop}
+    {allocation : BlockAllocation} {state : CertiLean.Runtime.State} {memory : Memory.State}
+    (start : plan.Start program items codes reserved allocation state memory)
+    (digits : DigitTable) :
+    plan.Start program items codes reserved (allocation.withDigits digits) state memory :=
+  ⟨start.1, start.2.1.withDigits digits, start.2.2⟩
+
 /-- **The tie holds at every memory reached from the statics** (`ReachedFrom`): after placed
 closures, constructor objects and stores into their scalar areas and into the reserved blocks, at
 every `need` and with or without the strings. With `scalars` the scalar areas of the reached state
@@ -224,8 +238,6 @@ theorem StaticPlan.Start.routeTie {plan : StaticPlan} {program : Clight.ProgramI
       ⟨world.closureCallerReady fun source below isReserved =>
           (outside _ isReserved).2 source below rfl,
         fun block isReserved => (outside block isReserved).1⟩)
-    fun {allocation state _} ⟨_, world, _, state_eq⟩ =>
-      ⟨MpzGhost.withMalloc allocation state.heap, allocation,
-        MpzGhost.withMalloc_framed allocation state.heap, state_eq ▸ world.routeTie _ _ _⟩
+    fun {allocation _ _} ⟨_, world, _, state_eq⟩ => ⟨allocation, state_eq ▸ world.routeTie _ _ _⟩
 
 end CertiLean.EndToEnd

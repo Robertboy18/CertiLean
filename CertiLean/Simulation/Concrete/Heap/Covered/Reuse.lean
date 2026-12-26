@@ -20,11 +20,6 @@ the token cell (`f = 0`) or allocates a new constructor (`f = 1`), and both arms
 The facts at the entry of the body of `resetjp` (`ResetReuseEntryHeldCells`, `ResetLets`) and their
 steps are in `CertiLean.Simulation.Concrete.Heap.Reset.ReuseEntry`.
 
-* `LocatedEntryRelation.countedResetLetsCellsRecursive` runs the `let`s of `ResetLets` under the
-  counted simulation at open cells, at the literal premises `ResetLiterals` when one of them binds a
-  literal or a boxed scalar; `LocatedEntryRelation.countedResetLetsCellsRecursiveWith` is its form
-  at a further entry premise that the steps keep; `LocatedEntryRelation.countedResetLetsRecursive`
-  is its case at no open cell.
 * `ResetCellsFact.constructorAway`: a constructor `let` with a runtime field changes no read of a
   local and no object at an open reuse cell, and its value is the next address.
 * `LocatedEntryRelation.countedHeldReuseJoinKeptRecursive`: the reuse block
@@ -53,20 +48,25 @@ open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 /--
 **The constructor `let`s at the entry of a reset block's body at open cells, at a further entry
-premise.** `LocatedEntryRelation.countedResetLetsCellsRecursive` with one further entry premise
-`extra` on the world, the source state and the target memory, for every program, frame, list of
-`let`s and runtime that includes the constructor layer: the `let`s extend a simulation of `inner`
-under `CountsReady headroom`, the open-cells fact of `masked' ++ owned'` and `extra` to one of the
-`let`s followed by `inner` under `CountsReady headroom`, the open-cells fact of `masked ++ owned`
-and `extra`, when `extra` survives a `let` run as a call that preserves every existing block
-followed by the assignment of a local block (`extraLetAssign`, `KeepsLetAssign`; the literal, scalar
-literal and boxed scalar `let`s) and the constructor step of every constructor `let` of `lets`
-(`extraConstructor`, the further transport of `countedReferenceConstructorLetRecursiveScalar`,
-which may use the scalar heap relation that the step keeps for a constructor with no `size_t` field
-and fewer than eight scalar bytes). The steps are those of
-`LocatedEntryRelation.countedResetLetsCellsRecursive`, in their forms with a further entry premise
-(`countedReferenceConstructorLetRecursiveScalar`, `countedNaturalLetRecursiveWith`,
-`countedScalarLiteralLetRecursiveWith`, `countedBoxedScalarLetRecursiveWith`).
+premise.** The constructor `let`s `lets` of `ResetLets directContext token flag lets masked indices
+owned masked' indices' owned'` extend a counted simulation of their continuation `inner` under
+`CountsReady headroom`, `ResetReuseEntryHeldCells` of `masked' ++ owned'`, `masked'`, `indices'` and
+the open reuse cells `cells` of enclosing reset blocks, and the further entry premise `extra` on the
+world, the source state and the target memory, to one of `lets` followed by `inner` under
+`CountsReady headroom`, `ResetReuseEntryHeldCells` of `masked ++ owned`, `masked`, `indices` and
+`cells`, and `extra`, for every program, frame, size of the reuse cell, list of cells, each named by
+a frame value (`named`), and runtime that includes the constructor layer, when the count `1` of each
+new object has room for increments by `headroom` (`room`), the literal premises hold if a `let`
+binds a literal or a boxed scalar (`literals`), and `extra` survives a `let` run as a call that
+preserves every existing block followed by the assignment of a local block (`extraLetAssign`,
+`KeepsLetAssign`; the literal, scalar literal and boxed scalar `let`s) and the constructor step of
+every constructor `let` of `lets` (`extraConstructor`, the further transport of
+`countedReferenceConstructorLetRecursiveScalar`, which may use the scalar heap relation that the
+step keeps for a constructor with no `size_t` field and fewer than eight scalar bytes). The steps
+are `countedReferenceConstructorLetRecursiveScalar`, `countedNaturalLetRecursiveWith`,
+`countedScalarLiteralLetRecursiveWith` and `countedBoxedScalarLetRecursiveWith`, with the transports
+`ResetReuseEntryHeldCells.constructorLet`, `ResetReuseEntryHeldCells.naturalLet` and
+`ResetReuseEntryHeldCells.writeOwned`.
 -/
 theorem LocatedEntryRelation.countedResetLetsCellsRecursiveWith
     {moduleName : Name}
@@ -288,72 +288,6 @@ variable
     {clightTail : List Clight.Statement}
 
 /--
-**The constructor `let`s at the entry of a reset block's body at open cells.** The constructor
-`let`s `lets` of `ResetLets directContext token flag lets masked indices owned masked' indices'
-owned'` extend a counted simulation of their continuation `inner` at `ResetReuseEntryHeldCells` of
-`masked' ++ owned'`, `masked'`, `indices'` and the open reuse cells `cells` of enclosing reset
-blocks to one of `lets` followed by `inner` at `ResetReuseEntryHeldCells` of `masked ++ owned`,
-`masked`, `indices` and `cells`, at the same headroom, result relation, execution continuation,
-lexical root `root` and Clight tail `clightTail`, for every frame, size of the reuse cell, list of
-cells, each named by a frame value (`named`), and runtime that includes the constructor layer, when
-the count `1` of each new object has room for increments by `headroom` (`room`) and the literal
-premises hold if a `let` binds a literal or a boxed scalar (`literals`). It is
-`LocatedEntryRelation.countedResetLetsCellsRecursiveWith` at the further entry premise `True`. Each
-constructor `let` is the counted constructor step with the transport
-`ResetReuseEntryHeldCells.constructorLet`; each literal `let` is the counted literal step
-(`countedNaturalLetRecursive`) with the transport `ResetReuseEntryHeldCells.naturalLet`; each scalar
-literal `let` is the counted scalar literal step (`countedScalarLiteralLetRecursive`) with the
-transport `ResetReuseEntryHeldCells.writeOwned`; each boxed scalar `let` is the counted boxed scalar
-step (`countedBoxedScalarLetRecursive`, at the box view of `setterHeader`) with the transport
-`ResetReuseEntryHeldCells.writeOwned`, as the value is the tagged index
-(`BoxedScalarValue.evalLet_result`).
--/
-theorem LocatedEntryRelation.countedResetLetsCellsRecursive
-    {cells : List CertiLean.Runtime.Address}
-    (includes : ConstructorRuntimeLayer.Includes runtime program projectionIds)
-    (checkedProgramInput : program.input = certified.program)
-    (directContext_eq :
-      directContext = {
-        resolved.context runtimeBoundary with
-        currentFunction := functionDeclaration.name
-        currentParameters := functionDeclaration.params
-      })
-    (functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel program runtime)
-        (clightContext := LP64ClightContext.context)
-        directContext lowered.function)
-    (setterHeader :
-      Clight1.ObjectSet.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
-    {headroom : Nat} (room : 1 + headroom < 2 ^ 31)
-    {frame : List CertiLean.Runtime.Value} {size : Nat} {token flag : FVarId}
-    {inner : Code .impure} {lets : List (LetDecl .impure)}
-    {masked owned masked' owned' made : List FVarId} {indices indices' : List Nat}
-    (chain : ResetLets directContext token flag lets masked indices owned masked' indices' owned')
-    (literals : ResetLiterals primitives runtimeHeader lets)
-    (named : ∀ cell ∈ cells, CertiLean.Runtime.Value.heap cell ∈ frame)
-    (innerRecursive :
-      CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
-        functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-        sourceJoins sourceResult resultRelation headroom
-        (fun state => ResetReuseEntryHeldCells directContext frame (masked' ++ owned') masked'
-          indices' size token flag cells state ∧
-          ∀ id ∈ (lets.map (·.fvarId)).reverseAux made, state.CountedAt id) inner root
-        clightTail) :
-    CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
-      functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-      sourceJoins sourceResult resultRelation headroom
-      (fun state => ResetReuseEntryHeldCells directContext frame (masked ++ owned) masked indices
-        size token flag cells state ∧ ∀ id ∈ made, state.CountedAt id)
-      (lets.foldr (fun declaration code => .let declaration code) inner) root clightTail :=
-  LocatedRecursiveWith.withTrue_iff.mp
-    (LocatedEntryRelation.countedResetLetsCellsRecursiveWith includes checkedProgramInput
-      directContext_eq functionNames setterHeader room (extra := fun _ _ _ => True)
-      (fun _ _ _ _ _ _ _ _ => trivial) chain literals (by intros; trivial) named
-      (LocatedRecursiveWith.withTrue_iff.mpr innerRecursive))
-
-/--
 **The constructor `let`s at the entry of a reset block's body, with their locals counted, at a
 further entry premise.** `LocatedEntryRelation.countedResetLetsCountedRecursive` with one further
 entry premise `extra` on the world, the source state and the target memory, for every program,
@@ -480,10 +414,10 @@ indices' owned'` extend a counted simulation of their continuation `inner` at `R
 and `indices`, at the same headroom, result relation, execution continuation, lexical root `root`
 and Clight tail `clightTail`, for every frame, size of the reuse cell and runtime that includes the
 constructor layer, when the count `1` of each new object has room for increments by `headroom`
-(`room`) and the literal premises hold if a `let` binds a literal (`literals`): the case of no
-open cell and no counted local before the `let`s of
-`LocatedEntryRelation.countedResetLetsCellsRecursive` at the owned locals `masked ++ owned`; it is `LocatedEntryRelation.countedResetLetsCountedRecursiveWith` at
-the further entry premise `True`.
+(`room`) and the literal premises hold if a `let` binds a literal (`literals`): the case of no open
+cell and no counted local before the `let`s of
+`LocatedEntryRelation.countedResetLetsCellsRecursiveWith` at the owned locals `masked ++ owned`; it
+is `LocatedEntryRelation.countedResetLetsCountedRecursiveWith` at the further entry premise `True`.
 -/
 theorem LocatedEntryRelation.countedResetLetsCountedRecursive
     (innerRecursive :
@@ -512,7 +446,7 @@ counted simulation of their continuation `inner` at `ResetReuseEntry` of `owned'
 Clight tail `clightTail`, for every frame, size of the reuse cell and runtime that includes the
 constructor layer, when the count `1` of each new object has room for increments by `headroom`
 (`room`) and the literal premises hold if a `let` binds a literal (`literals`): the case of no
-open cell of `LocatedEntryRelation.countedResetLetsCellsRecursive` at the owned locals
+open cell of `LocatedEntryRelation.countedResetLetsCellsRecursiveWith` at the owned locals
 `masked ++ owned`; it is
 `LocatedEntryRelation.countedResetLetsCountedRecursive` with the counts of the locals dropped.
 -/

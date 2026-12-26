@@ -14,9 +14,10 @@ namespace CertiLean.Source.Model
 
 open Lean CertiLean.Runtime
 
-/-- The three read operations of `FloatArray`. -/
+/-- The four read operations of `FloatArray`. -/
 inductive FloatOp where
   | size
+  | usize
   | get
   | uget
   deriving DecidableEq
@@ -24,7 +25,7 @@ inductive FloatOp where
 namespace FloatOp
 
 /-- Operations whose calls the validator can select. -/
-def all : List FloatOp := [.size, .get, .uget]
+def all : List FloatOp := [.size, .usize, .get, .uget]
 
 /-- No constructor is missing from the selector. -/
 theorem mem_all (op : FloatOp) : op ∈ all := by
@@ -33,18 +34,20 @@ theorem mem_all (op : FloatOp) : op ∈ all := by
 /-- Lean declarations with binary64 array arguments. -/
 def name : FloatOp → Name
   | .size => ``FloatArray.size
+  | .usize => ``FloatArray.usize
   | .get => ``FloatArray.get
   | .uget => ``FloatArray.uget
 
-/-- The corresponding LP64 extern names in `lean.h`. -/
+/-- The corresponding LP64 extern names in `lean.h`. `lean_sarray_size` serves byte arrays too. -/
 def symbol : FloatOp → String
   | .size => "lean_float_array_size"
+  | .usize => "lean_sarray_size"
   | .get => "lean_float_array_fget"
   | .uget => "lean_float_array_uget"
 
 /-- Both accessors erase their bounds proof. -/
 def dropped : FloatOp → List Bool
-  | .size => [false]
+  | .size | .usize => [false]
   | .get | .uget => [false, false, true]
 
 attribute [local instance high] CertiLean.EmitC.Utf8.Name.bytesDecEq
@@ -55,7 +58,8 @@ theorem name_inj {op other : FloatOp} (eq : op.name = other.name) : op = other :
 
 /-- Reading an element preserves the full bit pattern of the selected double. -/
 def Step : FloatOp → List Value → State → State → Value → Prop
-  | .size => ScalarKind.Size .float
+  | .size => ScalarKind.Size .float .boxed
+  | .usize => ScalarKind.Size .float .word
   | .get => ScalarKind.Get .float .boxed
   | .uget => ScalarKind.Get .float .word
 
@@ -63,7 +67,7 @@ def Step : FloatOp → List Value → State → State → Value → Prop
 theorem Step.same {op : FloatOp} {vs : List Value} {s s' : State} {r : Value}
     (step : op.Step vs s s' r) : s' = s := by
   cases op with
-  | size => obtain ⟨_, _, _, _, _, -, -, -, -, same, -⟩ := step; exact same
+  | size | usize => obtain ⟨_, _, _, _, _, -, -, -, -, same, -⟩ := step; exact same
   | get | uget => obtain ⟨_, _, _, _, _, _, _, _, -, -, -, -, -, same, -⟩ := step; exact same
 
 /-- Every local is unchanged across the call. -/
@@ -76,7 +80,8 @@ theorem Step.reads {op : FloatOp} {vs : List Value} {s s' : State} {r : Value}
 theorem Step.unique {op : FloatOp} {vs : List Value} {s s₁ s₂ : State} {r₁ r₂ : Value}
     (one : op.Step vs s s₁ r₁) (two : op.Step vs s s₂ r₂) : s₁ = s₂ ∧ r₁ = r₂ := by
   cases op with
-  | size => exact ScalarKind.Size.unique (k := .float) one two
+  | size => exact ScalarKind.Size.unique (k := .float) (form := .boxed) one two
+  | usize => exact ScalarKind.Size.unique (k := .float) (form := .word) one two
   | get => exact ScalarKind.Get.unique (k := .float) (idx := .boxed) one two
   | uget => exact ScalarKind.Get.unique (k := .float) (idx := .word) one two
 

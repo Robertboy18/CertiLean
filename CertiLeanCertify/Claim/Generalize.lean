@@ -117,7 +117,7 @@ def generalizeClaims (base : Environment) (ns : Name) (result : Certified) :
       Core.checkMaxHeartbeats "argument predicate"
       return some proof)
     fun error => do
-      trace[CertiLean.kernel] "kept {ns ++ prior}: {error.toMessageData}"
+      stepFails ((ns ++ prior).appendAfter " (without its assumption)") error
       return none
   let some (kernel, used, size) := checked | return result
   let extra : StepCost := {

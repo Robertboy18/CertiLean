@@ -78,6 +78,7 @@ certilean_before_passes pairBelow
 certilean pairBelow
 
 example :=
-  (pairBelow.certified.refines : CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  (pairBelow.certified.refines : CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _
+    (asked := []))
 
 end CertiLeanTest.Certify.CallArmCases

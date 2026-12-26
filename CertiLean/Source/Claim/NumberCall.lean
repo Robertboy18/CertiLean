@@ -3,6 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Program.Ground.NameHash
+import CertiLean.Source.Claim.BuildConstant
 import CertiLean.Source.Claim.ExactCall
 import CertiLean.Runtime.RefCount.Leaf
 
@@ -228,6 +229,8 @@ inductive NumberOp
   | platformBits
   /-- A platform flag, returned as an unboxed byte. -/
   | platformFlag (q : PlatformFlag)
+  /-- A numeric release or bootstrap macro, queried at unit. -/
+  | constant (q : Tactic.Header.Inline.Constant)
   deriving DecidableEq
 
 namespace NumberOp
@@ -236,7 +239,8 @@ namespace NumberOp
 def all : List NumberOp :=
   [.trailingZeros, .natTrailingZeros, .toInt .uint8, .toInt .uint16, .toInt .uint32,
     .toInt .uint64, .toInt .usize, .negSucc] ++ BoundedWord.all.map .ofNatLT ++
-      HashWord.all.map .mixHash ++ [.platformBits] ++ PlatformFlag.all.map .platformFlag
+      HashWord.all.map .mixHash ++ [.platformBits] ++ PlatformFlag.all.map .platformFlag ++
+      Tactic.Header.Inline.Constant.all.map .constant
 
 /-- Every operation has one of the listed cases. -/
 theorem mem_all (op : NumberOp) : op ∈ all := by
@@ -246,6 +250,7 @@ theorem mem_all (op : NumberOp) : op ∈ all := by
   | ofNatLT w => simp [all, BoundedWord.mem_all]
   | mixHash w => simp [all, HashWord.mem_all]
   | platformFlag q => simp [all, PlatformFlag.mem_all]
+  | constant q => simp [all, q.mem_all]
 
 /-- The Lean extern, including the conversions that take a proof. -/
 def name : NumberOp → Name
@@ -261,6 +266,7 @@ def name : NumberOp → Name
   | .mixHash w => w.name
   | .platformBits => ``System.Platform.getNumBits
   | .platformFlag q => q.name
+  | .constant q => q.source
 
 /-- The symbols emitted by Lean 4.37. -/
 def symbol : NumberOp → String
@@ -276,6 +282,7 @@ def symbol : NumberOp → String
   | .mixHash w => w.symbol
   | .platformBits => "lean_system_platform_nbits"
   | .platformFlag q => q.symbol
+  | .constant q => q.symbol
 
 /-- Only the conversions with a bound omit a proof at their C call. -/
 def dropped : NumberOp → List Bool
@@ -327,6 +334,8 @@ def Step : NumberOp → List Value → State → State → Value → Prop
     vs = [.tagged 0] ∧ s' = s ∧ r = .tagged (RuntimeLimits.lean64.wordBytes * 8)
   | .platformFlag q, vs, s, s', r =>
     vs = [.tagged 0] ∧ s' = s ∧ r = .scalar (.uint8 q.value.toUInt8)
+  | .constant q, vs, s, s', r =>
+    vs = [.tagged 0] ∧ s' = s ∧ r = q.result
 
 /-- Reading a local variable is unaffected by the allocation of a number. -/
 theorem Step.reads {op : NumberOp} {vs : List Value} {s s' : State} {r : Value}
@@ -347,7 +356,7 @@ theorem Step.reads {op : NumberOp} {vs : List Value} {s s' : State} {r : Value}
   | mixHash w =>
     obtain ⟨_, _, -, rfl, -⟩ := step
     exact fun _ => rfl
-  | platformBits | platformFlag =>
+  | platformBits | platformFlag | constant =>
     obtain ⟨-, rfl, -⟩ := step
     exact fun _ => rfl
 
@@ -385,7 +394,7 @@ theorem Step.unique {op : NumberOp} {vs : List Value} {s s₁ s₂ : State} {r�
     obtain ⟨a, b, rfl, rfl, rfl⟩ := left
     obtain ⟨c, d, same, rfl, rfl⟩ := right
     cases w <;> cases same <;> exact ⟨rfl, rfl⟩
-  | platformBits | platformFlag =>
+  | platformBits | platformFlag | constant =>
     exact ⟨left.2.1.trans right.2.1.symm, left.2.2.trans right.2.2.symm⟩
 
 /-- The number steps as a standard extern table. -/

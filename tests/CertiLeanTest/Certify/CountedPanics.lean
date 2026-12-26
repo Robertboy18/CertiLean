@@ -37,9 +37,9 @@ def firstOr [Inhabited α] : List α → α
 #guard_msgs (drop warning, all) in
 certilean firstOr
 
-example := (firstOr.certified.refines : ∀ value, _ → HeaderRouteTablesModuleCallRefines
+example := (firstOr.certified.refines : ∀ gives, ∀ value, _ → HeaderRouteTablesModuleCallRefines
   { drops := true, closures := false, tags := true, scalars := false, arrays := true }
-    _ _ _ _ value _ _ _ _ true)
+    _ _ _ _ value _ _ _ _ (.tables gives))
 
 /-- The first element of a list with the message, which a panic also takes. -/
 def firstOrBoth [Inhabited α] (message : String) : List α → α × String
@@ -50,9 +50,9 @@ def firstOrBoth [Inhabited α] (message : String) : List α → α × String
 #guard_msgs (drop warning, all) in
 certilean firstOrBoth
 
-example := (firstOrBoth.certified.refines : HeaderRouteModuleCallRefines
+example := (firstOrBoth.certified.refines : ∀ gives, HeaderRouteModuleCallRefines
   { drops := true, closures := false, tags := true, scalars := false, arrays := true }
-    _ _ _ _ _ true)
+    _ _ _ _ _ (.tables gives))
 
 /-- The first element of a list, or a panic with the message, which the function owns. -/
 def firstOrFail [Inhabited α] (message : String) : List α → α
@@ -63,9 +63,9 @@ def firstOrFail [Inhabited α] (message : String) : List α → α
 #guard_msgs (drop warning, all) in
 certilean firstOrFail
 
-example := (firstOrFail.certified.refines : HeaderRouteModuleCallRefines
+example := (firstOrFail.certified.refines : ∀ gives, HeaderRouteModuleCallRefines
   { drops := true, closures := false, tags := true, scalars := false, arrays := true }
-    _ _ _ _ _ true)
+    _ _ _ _ _ (.tables gives))
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in

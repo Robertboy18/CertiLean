@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 import CertiLean.Contract.StepsTo
 import CertiLean.Contract.ThunkGet
 import CertiLean.Contract.Certify.ThunkTie
+import CertiLean.Contract.Exact.Objects
 
 /-!
 # The external call step of `Thunk.get`

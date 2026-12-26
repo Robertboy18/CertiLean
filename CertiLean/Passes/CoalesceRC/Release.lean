@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Runtime.Ownership
-import CertiLean.Runtime.RefCount.Headroom
+module
+public import CertiLean.Runtime.Ownership
+public import CertiLean.Runtime.RefCount.Headroom
+
+@[expose] public section
 
 /-!
 # Moving an increment before a synchronous release

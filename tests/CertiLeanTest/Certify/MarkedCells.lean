@@ -43,6 +43,8 @@ the closed term, and certifies it.
 
 namespace CertiLean.Tactic.MarkedCellsTests
 
+open CertiLean.CompCert.V318.Concrete.Runtime (Contract.registry Contract.NatArith.family)
+
 /-- The format `f` in parentheses at precedences at or above `max_prec`, as `Repr.addAppParen`. -/
 @[noinline] def parenP (f : Std.Format) (prec : Nat) : Std.Format :=
   if prec >= max_prec then Std.Format.paren f else f
@@ -88,7 +90,7 @@ def boolReprClaim : Lean.CoreM String := do
   return s!"{premises} | {CertiLeanCertify.claimScope env ``boolRepr.certified.refines}"
 
 /--
-info: "#[StaticValues.PlacedAt caller, OnceStatics.Warm caller, CountsReady entry, countedBigArgumentsAt marks caller arguments] | EndToEnd.dispatcher with the assumed big-number contracts"
+info: "#[StaticValues.PlacedAt caller, OnceStatics.Warm caller, CountsReady entry, countedBigArgumentsAt marks caller arguments] | EndToEnd.dispatcher with the assumed big-number contracts; in a model that permits every outcome of each number contract"
 -/
 #guard_msgs in
 #eval boolReprClaim
@@ -141,6 +143,7 @@ certilean_before_passes divBig
 certilean divBig
 
 example := (divBig.certified.refines :
-  ∀ value, _ → EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
+  ∀ value, _ → EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _
+    (asked := Contract.registry ++ Contract.NatArith.family.entries))
 
 end CertiLean.Tactic.MarkedCellsTests

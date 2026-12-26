@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLeanTest.Certify.ArrayHeader
+import CertiLeanTest.Certify.ArrayHeader.Projections
 import CertiLeanTest.Certify.WrapperTyped
 import CertiLeanTest.Header.ObjectRepresented
 
@@ -57,9 +57,20 @@ theorem pairGraph (text : String) (fit : stringDataOffset + (text.utf8ByteSize +
   obtain rfl := List.mem_singleton.mp mem
   exact Nat.zero_lt_one
 
-/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+/-- **A caller's heap can hold a big number at every table of digits**: beside every memory there is a held heap
+of the array `[2 ^ 64]`, in a world with the given table. So the condition of a held heap on its big numbers
+(`ObjectHeld`) and the one of the tie of the caller (`MpzTied`) can be met, whatever the table of the runtime is. -/
+theorem numberPlaced (digits : DigitTable) (pointers : Name → Value) (initial : Memory.State) :
+    ∃ world memory, world.digits = digits ∧ initial.PreservesExistingBlocks memory ∧
+      HeapHeld .all pointers True initial.validBlock world
+        ((CertiLean.Runtime.State.empty.allocate (Source.Model.intObject (2 ^ 64))).1.allocate
+          (Source.Model.arrayObject 1 [.heap 0])).1 memory :=
+  ArgumentGraph.place (.array (.big .empty _) (by unfold Source.Model.CapacityFits; decide) (Nat.le_refl _)
+    (List.forall_mem_singleton.mpr Nat.zero_lt_one)) digits initial
+
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#assert_axioms pairGraph countStrings.certified.refines_array_image
+#assert_axioms pairGraph numberPlaced countStrings.certified.refines_array_image
 
 /-- **The claim of `countStrings` under the assumption.** Certify states it although
 `countStrings.certified.refines_reached` exists, since the memories of that claim hold no array and
@@ -157,8 +168,6 @@ theorem countStrings_runs (ghost : MpzGhost) :
 /-! What the report reads: the claim, its premises, the assumptions of the strict claim alone, and
 those of the strict claim with the claim that the report reads. -/
 
-certilean ArrayHeader.Cursor.curr
-
 /--
 info: "CertiLeanTest.Certify.ArrayHeader.Cursor.curr.certified.refines_assumed | (some #[]) | #[] | #[CertiLean.EndToEnd.ArgumentObjectsRepresented]"
 -/
@@ -239,7 +248,7 @@ opaque Handle : Type
 /-- Its C type is a pointer to an object, which its type does not show. -/
 def takesPacked (_ : Packed) : Nat := 0
 
-/-- The type of the second argument does not reduce. -/
+/-- The type of the second argument is a field of the first one, so it can be any type, as a type variable. -/
 def takesCarrier (packed : Packed) (_ : packed.Carrier) : Nat := 0
 
 /-- The type of the second argument does not reduce. -/
@@ -273,17 +282,18 @@ def takesScalars (_ : UInt64) (_ : Float) (_ : Char) (_ : Bool) : BaseIO Bool :=
 def takesBorrowed (_ : @& Nat) : Nat := 0
 
 -- What `takes` answers at the arrays and at the numbers. A family is one type at all its indices: a
--- `BVExpr` holds others at other widths, and the search visits the type once. The answer is
--- `something` for a type that shows an array, at any depth, in a quotient and in an index, and where
--- the search cannot tell: at an opaque type, at a type that depends on a value, and after too many
--- types. It is `hidden` at a value of a type variable or a function value.
+-- `BVExpr` holds others at other widths, and the search visits the type once. A type that depends on
+-- a value is searched at every constructor of the value. The answer is `something` for a type that
+-- shows an array, at any depth, in a quotient and in an index, and where the search cannot tell: at an
+-- opaque type and after too many types. It is `hidden` at a value of a type variable, at a function
+-- value and at a value of a type that is a field of another value.
 /--
 info: ctorIdx: nothing, something
 takesDeep: something, something
 takesQuotient: something, something
 takesPerfect: something, something
 takesHandle: something, something
-takesCarrier: something, something
+takesCarrier: hidden, hidden
 takesCell: something, something
 takesWide: something, something
 takesPacked: hidden, hidden

@@ -21,7 +21,7 @@ Lean's rounding toward zero (`UnpackedFloat.roundToInt`) against Flocq's integer
   infinities.
 
 Each of the following theorems says that one of our conversions is CompCert4Lean's, as
-`CertiLean.Cast` uses it. Each holds at both signednesses and every bit pattern, so for all
+`CertiLeanAsm.Cast` uses it. Each holds at both signednesses and every bit pattern, so for all
 programs. Both sides round toward zero and are undefined at NaNs, at infinities and at results out
 of range:
 * `floatToInt`, `singleToInt`: conversion of doubles and singles to `int`;

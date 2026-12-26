@@ -53,7 +53,7 @@ allocation, boxing, `sset`/`uset` and counted `inc`/`dec`.
   `let x := ctor info arguments` for a constructor with at least one field, from the step
   `exists_referenceConstructorStep`, when the new object's count `1` has room for `headroom`, at
   every result relation (`CountedLocatedRecursiveWith`, `Heap/Run.lean`) and every lexical root of
-  the located entries, so it is a step of the counted bodies of `Heap/CountedCalls.lean` as well as
+  the located entries, so it is a step of the counted bodies of `Heap/Counted/Calls.lean` as well as
   of the framed form; with one further entry premise that every constructor step carries over
   (`countedReferenceConstructorLetRecursiveWith`), which may use the scalar heap relation that the
   step keeps for a constructor with no `size_t` field and fewer than eight scalar bytes
@@ -392,12 +392,6 @@ def KeepsScalarStoreExtend
     (∀ other, KeepsReplaceStore other → KeepsPreserveTarget other →
       other allocation source memory → other laterAllocation later laterMemory) →
     premise allocation source memory → premise laterAllocation later laterMemory
-
-/-- A premise that survives the Clight1 setter step survives the external one. -/
-theorem KeepsScalarStoreExtend.keepsScalarStore
-    {premise : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    (keeps : KeepsScalarStoreExtend premise) : KeepsScalarStore premise :=
-  fun scalarHeap others holds => keeps scalarHeap (fun other store _ => others other store) holds
 
 /-- A premise that survives the store and target-only activity survives the Clight1 setter step. -/
 theorem KeepsReplaceStore.keepsScalarStoreExtend

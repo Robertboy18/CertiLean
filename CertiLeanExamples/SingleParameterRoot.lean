@@ -56,7 +56,7 @@ theorem AllocationRootRuntimeInvariant.ofSingleParameterEntry
     {type : Clight.CType}
     {chunk : Clight.MemoryChunk}
     {argument : Value}
-    {initialMemory entryMemory : Memory.State}
+    {initialMemory entryMemory : Memory.State} {digits : DigitTable}
     {entryLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
     {entryTemps : ClightSemantics.TempEnvironment (clightModel program runtime)}
     (parameters : function.parameters = [(identifier, type)])
@@ -75,14 +75,14 @@ theorem AllocationRootRuntimeInvariant.ofSingleParameterEntry
         Memory.dereference type entryMemory block Offset.zero .full argument →
           ScopedCapturedReadBoundary program runtime directContext
             (Scope.empty.addParams [parameter]) loweringState entryLocals entryTemps
-            (BlockAllocation.entry entryMemory.nextBlock) entryMemory sourceState)
+            (BlockAllocation.entry entryMemory.nextBlock digits) entryMemory sourceState)
     (loweringIdentifiers : loweringState.SourceIdentifiersAgree LP64ClightContext.context)
     (localNamesInjective : LocalNamesInjective directContext)
     (entry :
       ClightSemantics.FunctionEntry1 (clightModel program runtime) (allocator program runtime)
         function [argument] initialMemory entryLocals entryTemps entryMemory) :
     AllocationRootRuntimeInvariant program runtime projectionIds directContext function
-      loweringState entryLocals entryTemps (BlockAllocation.entry entryMemory.nextBlock)
+      loweringState entryLocals entryTemps (BlockAllocation.entry entryMemory.nextBlock digits)
       entryMemory JoinEnv.empty sourceState code := by
   obtain ⟨block, lookup, stored⟩ :=
     FunctionEntry1.singleParameter_readback parameters access canonical entry
@@ -99,10 +99,10 @@ theorem AllocationRootRuntimeInvariant.ofSingleParameterEntry
 
 /--
 The root runtime invariant of the generated function `function` of `program` at its entry on one
-argument: for every runtime interface, every choice of the projection-helper identifiers and every
-`v`, after CompCert's `function_entry1` of `function` on `[argument v]` from any memory,
-`AllocationRootRuntimeInvariant` holds at the entry locals, temporaries and memory, in the entry
-allocation, at the lowering state `loweringState`, from the source state `sourceState v` with no
+argument: for every runtime interface, every table of digits, every choice of the projection-helper
+identifiers and every `v`, after CompCert's `function_entry1` of `function` on `[argument v]` from
+any memory, `AllocationRootRuntimeInvariant` holds at the entry locals, temporaries and memory, in
+the entry allocation, at the lowering state `loweringState`, from the source state `sourceState v` with no
 join point, for the body `code`. `AllocationRootRuntimeInvariant.ofSingleParameterEntry` proves it
 for a by-value parameter.
 -/
@@ -110,14 +110,15 @@ def SingleParameterRootInvariant {α : Type} (program : CheckedProgram)
     (directContext : Direct.Context) (function : Clight.Function)
     (loweringState : ToClight.State) (argument : α → Value)
     (sourceState : α → CertiLean.Runtime.State) (code : Code .impure) : Prop :=
-  ∀ {runtime : Concrete.Runtime.Interface} (projectionIds : ProjectionHeaderClight.Identifiers)
+  ∀ {runtime : Concrete.Runtime.Interface} {digits : DigitTable}
+    (projectionIds : ProjectionHeaderClight.Identifiers)
     {v : α} {initialMemory entryMemory : Memory.State}
     {entryLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
     {entryTemps : ClightSemantics.TempEnvironment (clightModel program runtime)},
     ClightSemantics.FunctionEntry1 (clightModel program runtime) (allocator program runtime)
         function [argument v] initialMemory entryLocals entryTemps entryMemory →
       AllocationRootRuntimeInvariant program runtime projectionIds directContext function
-        loweringState entryLocals entryTemps (BlockAllocation.entry entryMemory.nextBlock)
+        loweringState entryLocals entryTemps (BlockAllocation.entry entryMemory.nextBlock digits)
         entryMemory JoinEnv.empty (sourceState v) code
 
 /-- The call of a generated function whose only parameter `(identifier, type)` is by value and

@@ -50,6 +50,8 @@ rejects both. The counted route certifies both functions.
 
 namespace CertiLeanTest.Certify.ContractTail
 
+open CertiLean.CompCert.V318.Concrete.Runtime (Contract.registry Contract.NatArith.family)
+
 /-- Whether every element of a list of `Nat` is below `5`: its self call in tail position is in an
 arm of a `cases` on the comparison `x < 5`, a call of `Nat.decLt`. -/
 def allLt5 : List Nat → Bool
@@ -123,7 +125,8 @@ certilean_before_passes boundNext
 certilean boundNext
 
 example :=
-  (boundNext.certified.refines : CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  (boundNext.certified.refines : CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _
+    (asked := Contract.registry ++ Contract.NatArith.family.entries))
 
 /-- One unit per element of a borrowed list of `Nat` below `5`: after the same comparison, one self
 call is not in tail position. -/
@@ -209,7 +212,8 @@ certilean_before_passes lt5Length
 certilean lt5Length
 
 example :=
-  (lt5Length.certified.refines : CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  (lt5Length.certified.refines : CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _
+    (asked := Contract.registry ++ Contract.NatArith.family.entries))
 
 /-- The number of elements of a list of `Nat` below `5`: after the same comparison, a self call is
 not in tail position, and the arm adds `1` to its result. -/
@@ -226,7 +230,8 @@ certilean_before_passes countLt5
 certilean countLt5
 
 example :=
-  (countLt5.certified.refines : CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  (countLt5.certified.refines : CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _
+    (asked := Contract.registry))
 
 /-- The number of positions where two lists of `Nat` have equal elements: a self call is not in
 tail position. -/
@@ -244,7 +249,7 @@ certilean countEq
 example := (countEq.certified.refines :
   CertiLean.EndToEnd.HeaderRouteModuleCallRefines
     { drops := false, closures := false, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ false true)
+    _ _ _ _ _ .none true (asked := Contract.registry))
 
 /-- Read `curr` into `prev` before overwriting `curr` with the next element.
 The emitter makes these assignments in order without a temporary. -/

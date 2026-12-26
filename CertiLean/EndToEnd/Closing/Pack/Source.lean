@@ -98,11 +98,6 @@ theorem Frame.mk {base : Nat} {names : List Name} {value : Name → Value} {s : 
     (locals : ∀ x v, s.read x = some v → PresentValue s v) : Frame base names value s :=
   ⟨graph, roots, fun x v _ => locals x v, fun _ _ h => nomatch h⟩
 
-/-- The graph of a frame. -/
-theorem Frame.toGraph {base : Nat} {names : List Name} {value : Name → Value} {s : State}
-    (self : Frame base names value s) : Graph base s :=
-  WordFrame.toGraph self
-
 /-- The roots of a frame are persistent and present. -/
 theorem Frame.roots {base : Nat} {names : List Name} {value : Name → Value} {s : State}
     (self : Frame base names value s) :
@@ -362,15 +357,6 @@ theorem evaluateWith_sound {scalars : Bool} (sound : SoundWith scalars P stored 
     · contradiction
   · cases eq; exact ⟨.erased, f, trivial, fun _ _ h => h⟩
   · contradiction
-
-/-- `evaluateWith_sound` with no scalar local: the handler answers for `Frame` only. -/
-theorem evaluate_sound (sound : Sound P stored names value call) (f : Frame base names value s)
-    (table : ∀ n ∈ names, stored n = some (value n))
-    {rhs : LetValue .impure} {t : State} {v : Value}
-    (eq : evaluate call P stored names value s rhs = some (t, v)) (ty : Expr) :
-    EvalLet (machine P stored) s ty rhs t v ∧ Frame base names value t ∧
-      PresentValue t v ∧ (∀ a o, s.heap a = some o → t.heap a = some o) :=
-  evaluateWith_sound sound.plain (fun _ => rfl) f table eq ty
 
 /-- The unboxed scalar of a literal. -/
 def word? : LetValue .impure → Option Scalar

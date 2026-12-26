@@ -4,10 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Impure.Direct.SupportedType
-import CertiLean.Impure.Semantics
-import CertiLean.Impure.CaseSelections
-import CertiLean.Base.FieldInversions
+module
+public import CertiLean.Impure.Direct.SupportedType
+public import CertiLean.Impure.Semantics
+public import CertiLean.Impure.CaseSelections
+public import CertiLean.Base.FieldInversions
+
+@[expose] public section
 
 /-!
 # Readiness of impure LCNF code

@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Axioms
+import CertiLeanTest.Tactic.AxiomCycles
 
 /-!
 # Tests for `#assert_axioms`
@@ -12,19 +13,30 @@ import CertiLean.Tactic.Axioms
 A declaration that uses `propext` passes the default check and fails a check
 narrowed by `only` to exclude `propext`; an `only` clause that names any other
 axiom (`sorryAx`) is rejected, so a clause cannot widen the check. The prefix
-form checks every declaration of this test namespace. No test introduces an
-axiom.
+form checks every declaration of this test namespace, the private one and the one with an internal name too.
+
+Constants that name each other in a cycle all get the axioms of the cycle: those of the imported module
+`AxiomCycles`, and here an inductive type and two unsafe definitions. An answer for a constant of the file
+does not outlive its declaration.
 -/
 
 set_option maxHeartbeats 400000
 
 namespace CertiLean.Tactic.AxiomsTests
 
+open CertiLeanTest.Tactic
+
 /-- Uses `propext`. -/
 theorem eq_of_iff' (p q : Prop) (h : p ↔ q) : p = q := propext h
 
 /-- Uses no axiom. -/
 theorem two_eq : 1 + 1 = 2 := rfl
+
+/-- A private declaration that uses `propext`: the prefix form has to check it too. -/
+private theorem hidden_eq (p q : Prop) (h : p ↔ q) : p = q := propext h
+
+/-- Uses `propext` and has a name that Lean takes for an internal one: the prefix form has to check it too. -/
+theorem internal_eq._aux (p q : Prop) (h : p ↔ q) : p = q := propext h
 
 /-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -49,9 +61,17 @@ error: #assert_axioms: axioms outside [Quot.sound]
 #guard_msgs in
 #assert_axioms prefix CertiLean.Tactic.AxiomsTests only [propext, sorryAx]
 
-/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #assert_axioms prefix CertiLean.Tactic.AxiomsTests
+
+-- The prefix form reports an axiom of a private declaration and of one with an internal name.
+run_cmd Lean.Elab.Command.liftCoreM do
+  for (pre, name) in [(`hidden_eq, ``hidden_eq), (`internal_eq, ``internal_eq._aux)] do
+    let consts := Axioms.constantsUnder (← Lean.getEnv) (`CertiLean.Tactic.AxiomsTests ++ pre)
+    let found ← Axioms.offenders consts []
+    unless found == #[(name, #[``propext])] do
+      throwError "incorrect report under {pre}: {found}"
 
 /-- error: Unknown constant `missingDeclaration` -/
 #guard_msgs in
@@ -73,5 +93,53 @@ run_cmd Lean.Elab.Command.liftCoreM do
 #guard_msgs in
 run_cmd Lean.Elab.Command.liftCoreM do
   discard <| Axioms.audit #[``two_eq, `definitelyMissingTarget] Axioms.defaultAllowed
+
+-- Every constant of `AxiomCycles` depends on its axiom and on no other one besides the three. Lean's table misses some.
+run_cmd Lean.Elab.Command.liftCoreM do
+  let env ← Lean.getEnv
+  let some index := env.getModuleIdx? `CertiLeanTest.Tactic.AxiomCycles | throwError "the module is not imported"
+  let consts := env.header.moduleData[index.toNat]!.constNames
+  let found ← Axioms.offenders consts Axioms.defaultAllowed
+  unless consts.size > 50 && found == consts.map (·, #[``AxiomCycles.extra]) do
+    throwError "missed: {consts.filter fun name => !found.contains (name, #[``AxiomCycles.extra])}"
+
+/--
+error: #assert_axioms: axioms outside [propext, Classical.choice, Quot.sound]
+  CertiLeanTest.Tactic.AxiomCycles.right: [CertiLeanTest.Tactic.AxiomCycles.extra]
+-/
+#guard_msgs in
+#assert_axioms two_eq AxiomCycles.right
+
+/-- The type of the first constructor uses the axiom, and that of the second one names only the type. -/
+inductive Chain where
+  | cons (n : Fin AxiomCycles.extra) (c : Chain)
+  | nil
+
+mutual
+/-- Reaches the axiom through `pong`. -/
+unsafe def ping (n : Nat) : Nat := pong n
+/-- Names the axiom in a type and calls `ping`. -/
+unsafe def pong (n : Nat) : Nat := if n = 0 then n else have _ : AxiomCycles.extra = AxiomCycles.extra := rfl; ping (n - 1)
+end
+
+run_cmd Lean.Elab.Command.liftCoreM do
+  for order in [[``Chain, ``Chain.nil, ``Chain.cons], [``Chain.cons, ``Chain, ``Chain.nil],
+      [``Chain.nil, ``Chain.cons, ``Chain], [``ping, ``pong], [``pong, ``ping]] do
+    for name in order do
+      unless (← Axioms.of name).contains ``AxiomCycles.extra do throwError "missed: {name}"
+    unless (← Axioms.offenders order.toArray Axioms.defaultAllowed).map (·.1) == order.toArray do
+      throwError "missed one of {order}"
+
+-- A constant of this file with the same name in two environments has two answers.
+run_cmd Lean.Elab.Command.liftCoreM do
+  let saved ← Lean.getEnv
+  let name := `CertiLean.Tactic.AxiomsTests.twice
+  let zero := (Lean.mkNatLit 0, #[])
+  for (value, axioms) in [zero, (Lean.mkConst ``AxiomCycles.extra, #[``AxiomCycles.extra]), zero] do
+    Lean.addDecl <| .defnDecl {
+      name, levelParams := [], type := Lean.mkConst ``Nat, value, hints := .abbrev, safety := .safe }
+    let found ← Axioms.of name
+    unless found == axioms do throwError "incorrect axioms of {name}: {found} in place of {axioms}"
+    Lean.setEnv saved
 
 end CertiLean.Tactic.AxiomsTests

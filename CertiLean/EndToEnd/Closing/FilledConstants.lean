@@ -27,17 +27,25 @@ open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 
 /-- Direct constants first, then once cells. The reader starts with both tables and the same
-values as in the source runs. Either phase can be empty. -/
+values as in the source runs. The reader need only handle the given framed ghost at
+the final world. In particular, a reader valid at every framed ghost suffices. -/
 theorem AfterCells.FromTie.filledConstants {after : AfterCells} {need : RouteConfig}
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {declarations : List (Decl .impure)}
     {inits pointers : List (Name × Clight.Ident)} {members : List Closing.Input}
     {constants cells : List CellUnit} {own : List (Name × Expr × Clight.Ident × Clight.Ident)}
-    {reserved : Block → Prop} {ghost : MpzGhost} {allocation : BlockAllocation}
+    {reserved : Block → Prop} {allocation : BlockAllocation}
     {start middle final : CertiLean.Runtime.State} {memory : Memory.State}
     {value : Name → SourceValue}
-    (runs : after.FromTie need program projectionIds own)
-    (framed : ghost.Framed) (all : need.MarksAll)
+    {ghost : MpzGhost} (framed : ghost.Framed)
+    (runs : ∀ ⦃world : BlockAllocation⦄ ⦃filled : Memory.State⦄,
+      world.digits = allocation.digits →
+      (∀ cell ∈ own, GeneratedValueType (value cell.1) cell.2.1) →
+      TieHeld projectionIds reserved 0 (RouteTie need noCode (RouteStrings program)
+        ghost.headed allocation) world final filled →
+      (∀ block, reserved block → filled.validBlock block) →
+      after value reserved world final filled)
+    (all : need.MarksAll)
     (direct : InitializersRun value constants start middle)
     (once : InitializersRun value cells middle final)
     (ready : ConstantsReady (WithCounts 0 (RouteTie need noCode (RouteStrings program)
@@ -67,6 +75,7 @@ theorem AfterCells.FromTie.filledConstants {after : AfterCells} {need : RouteCon
         memory)
     (within : own ⊆ cells.map (·.cell)) :
     ∃ (stored : Memory.State) (world : BlockAllocation) (filled : Memory.State),
+      world.digits = allocation.digits ∧
       ConstantsCalled program runtime inits value (constants.map CellUnit.pointer) memory stored ∧
       InitializersCalled program runtime inits value (cells.map (·.cell)) stored filled ∧
       (∀ codes, ClosureCallerReady projectionIds codes world final filled reserved) ∧
@@ -91,8 +100,10 @@ theorem AfterCells.FromTie.filledConstants {after : AfterCells} {need : RouteCon
   obtain ⟨world, filled, -, called, tied, valid, statics, warm, -, typed⟩ :=
     once.called_after framed all cellReady below distinct apart nofun extension persistent next
       stillValid placed (.nil rfl) stillCold
-  exact ⟨stored, world, filled, assigned, called, tied.caller all.2.2, ⟨statics, warm.warm⟩,
-    runs (fun cell mem => typed cell (within mem)) framed tied valid⟩
+  have tied := tied.withDigits allocation.digits
+  exact ⟨stored, world.withDigits allocation.digits, filled, rfl, assigned, called,
+    tied.caller all.2.2.1, ⟨statics, warm.warm⟩,
+    runs rfl (fun cell mem => typed cell (within mem)) tied valid⟩
 
 /-- The direct slots of constants are reserved in addition to the statics and the once cells. -/
 def constantReserved (input : Clight.ProgramInput) (pointers : List (Name × Clight.Ident))
@@ -150,12 +161,15 @@ theorem of_constantCheck {input : Closing.Input} {members : List Closing.Input}
       obtain ⟨⟨size, readonly⟩, volatile⟩ := h
       obtain ⟨block, symbol, -, access⟩ := Global.initialMemory_validAccess_writable _ memory
         unit.pointer.2 v (OnceStatics.typeChunk unit.cell.2.1) size (by simp [Memory.aligned])
-        readonly volatile input.programCertificate.definitionNamesNodup (input.lowered_mem found)
+        readonly volatile input.programCertificate.definitionNamesNodup
+        (input.lowered_mem found (.inl (Global.isFinal_of_initDataListSize
+          (by rw [size]; cases OnceStatics.typeChunk unit.cell.2.1 <;> decide))))
         initialized
       exact ⟨block, symbol, .inr ⟨unit, listed, symbol⟩, typed.slotChunk_eq.symm ▸ access⟩
     · contradiction
 
-/-- The two sequences of source runs and their consequences at a specified starting world. -/
+/-- The two sequences of source runs and their consequences at a specified starting world. The last
+world has the table of digits of the first one. -/
 def ConstantRunsAt (base : MpzGhost → Runtime.Interface) (program : CheckedProgram)
     (projectionIds : ProjectionHeaderClight.Identifiers) (members : List Closing.Input)
     (pointers : List (Name × Clight.Ident)) (constants cells : List CellUnit)
@@ -164,12 +178,13 @@ def ConstantRunsAt (base : MpzGhost → Runtime.Interface) (program : CheckedPro
     (after : AfterCells) : Prop :=
   let ghost := (MpzGhost.withMalloc allocation start.heap).headed
   let reserved := constantReserved program.input pointers address constants cells
-  let runtime := contractArrayRuntimeOver (base ghost) ghost
+  let runtime := base ghost
   ∀ (value : Name → SourceValue) (middle final : CertiLean.Runtime.State),
     (∀ static ∈ pointers, value static.1 = .heap (address static.1)) →
     InitializersRun value constants start middle →
     InitializersRun value cells middle final →
     ∃ (stored : Memory.State) (world : BlockAllocation) (filled : Memory.State),
+      world.digits = allocation.digits ∧
       ConstantsCalled program runtime inits value (constants.map CellUnit.pointer) memory stored ∧
       InitializersCalled program runtime inits value (cells.map (·.cell)) stored filled ∧
       (∀ codes, ClosureCallerReady projectionIds codes world final filled reserved) ∧
@@ -187,8 +202,9 @@ def FilledConstantRuns (base : MpzGhost → Runtime.Interface) (program : Checke
     (own : List (Name × Expr × Clight.Ident × Clight.Ident)) (after : AfterCells) : Prop :=
   (ownMembers ⊆ members ∧ ownPointers ⊆ pointers ++ constants.map CellUnit.pointer ∧
     own ⊆ cells.map (·.cell)) ∧
-    ∃ (memory : Memory.State) (address : Name → SourceAddress) (allocation : BlockAllocation)
-      (objects : SourceAddress → CertiLean.Runtime.HeapObject),
+    ∀ digits : DigitTable, ∃ (memory : Memory.State) (address : Name → SourceAddress)
+      (allocation : BlockAllocation) (objects : SourceAddress → CertiLean.Runtime.HeapObject),
+      allocation.digits = digits ∧
       Global.initialMemory program.input = some memory ∧
       GroundValueInitialWorld program declarations pointers strings memory address allocation
         objects ∧
@@ -230,14 +246,12 @@ theorem AfterCells.FromTie.constantsAt {after : AfterCells} {need : RouteConfig}
     (ready : ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
       ConstantsReady (WithCounts 0 (RouteTie need noCode (RouteStrings input.program)
           (MpzGhost.withMalloc entry entryHeap).headed entry)) input.program
-        (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-          (MpzGhost.withMalloc entry entryHeap).headed)
+        (base (MpzGhost.withMalloc entry entryHeap).headed)
         projectionIds input.recording.internalized.declarations.toList inits members pointers
         constants ∧
       CellsReady (WithCounts 0 (RouteTie need noCode (RouteStrings input.program)
           (MpzGhost.withMalloc entry entryHeap).headed entry)) input.program
-        (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-          (MpzGhost.withMalloc entry entryHeap).headed)
+        (base (MpzGhost.withMalloc entry entryHeap).headed)
         projectionIds input.recording.internalized.declarations.toList inits members
         (pointers ++ constants.map CellUnit.pointer) [] cells)
     {memory : Memory.State} {allocation : BlockAllocation} {address : Name → SourceAddress}
@@ -268,12 +282,17 @@ theorem AfterCells.FromTie.constantsAt {after : AfterCells} {need : RouteConfig}
   have valuesPlaced := GroundStatics.placedValues placed sameStatics
   obtain ⟨constantsReady, cellsReady⟩ := ready allocation start.heap
   obtain ⟨unique, distinct, separate⟩ := List.nodup_append.mp apart
-  refine runs.filledConstants (MpzGhost.withMalloc_framed allocation start.heap) all direct once
+  refine AfterCells.FromTie.filledConstants (own := own)
+    (MpzGhost.ofDigits_framed allocation.digits.number) ?_ all direct once
     constantsReady cellsReady unique types distinct ?_ globals
     old held
     valid (fun member listed => valuesPlaced.placedAt
       (Closing.Input.of_tableObjectsCheck objectsChecked member listed))
     (slots _ _ _ _) ?_ within
+  · intro world filled same typed tied valid
+    refine runs (entry := allocation) typed ?_ valid
+    rw [same]
+    exact tied
   · intro static listed unit member
     have h := separate _ (List.mem_map_of_mem listed)
     exact ⟨h _ (List.mem_flatMap.mpr ⟨unit.cell, List.mem_map_of_mem member, List.mem_cons_self⟩),
@@ -310,14 +329,12 @@ theorem AfterCells.FromTie.filledConstantRuns {after : AfterCells} {need : Route
     (ready : ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
       ConstantsReady (WithCounts 0 (RouteTie need noCode (RouteStrings input.program)
           (MpzGhost.withMalloc entry entryHeap).headed entry)) input.program
-        (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-          (MpzGhost.withMalloc entry entryHeap).headed)
+        (base (MpzGhost.withMalloc entry entryHeap).headed)
         projectionIds input.recording.internalized.declarations.toList inits members pointers
         constants ∧
       CellsReady (WithCounts 0 (RouteTie need noCode (RouteStrings input.program)
           (MpzGhost.withMalloc entry entryHeap).headed entry)) input.program
-        (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-          (MpzGhost.withMalloc entry entryHeap).headed)
+        (base (MpzGhost.withMalloc entry entryHeap).headed)
         projectionIds input.recording.internalized.declarations.toList inits members
         (pointers ++ constants.map CellUnit.pointer) [] cells)
     {ownMembers : List Closing.Input} {ownPointers : List (Name × Clight.Ident)}
@@ -353,8 +370,12 @@ theorem AfterCells.FromTie.filledConstantRuns {after : AfterCells} {need : Route
       (List.mem_map_of_mem member) named namedMember).2 _ (.inl rfl)
     exact differs.2 target pointer ((Global.ofProgram_symbolsDistinct input.program.input).injective
       _ _ _ symbol (equal ▸ found))
+  refine ⟨within, fun digits => ?_⟩
+  -- The same start at the table `digits`.
+  have world := world.withDigits digits
+  have started := started.withDigits digits
   obtain ⟨callerReady, valid⟩ := started.ready (code := noCode) projectionIds
-  exact ⟨within, memory, address, allocation, objects, initialized, world,
+  exact ⟨memory, address, allocation.withDigits digits, objects, rfl, initialized, world,
     runs.constantsAt objectsChecked constantsChecked cellsChecked distinctNames apart all ready
       initialized (fun _ below => world.persistent_below below)
       ⟨callerReady.1, callerReady.2.1,
@@ -362,7 +383,7 @@ theorem AfterCells.FromTie.filledConstantRuns {after : AfterCells} {need : Route
       valid (world.1.mono fun _ inside => .inl (.inl inside)) within.2.2⟩
 
 /-- The direct and once runs with the static objects of a plan, including arrays and
-constructors with scalar fields. -/
+constructors with scalar fields, at every table of digits. -/
 def StaticConstantRuns (base : MpzGhost → Runtime.Interface) (program : CheckedProgram)
     (projectionIds : ProjectionHeaderClight.Identifiers) (items : List Surface.ExternalItem)
     (plan : StaticPlan) (names : List (Name × String)) (members : List Closing.Input)
@@ -372,7 +393,8 @@ def StaticConstantRuns (base : MpzGhost → Runtime.Interface) (program : Checke
   let statics := plan.statics items names
   (ownMembers ⊆ members ∧ ownPointers ⊆ statics.pointers ++ constants.map CellUnit.pointer ∧
     own ⊆ cells.map (·.cell)) ∧
-    ∃ (memory : Memory.State) (allocation : BlockAllocation),
+    ∀ digits : DigitTable, ∃ (memory : Memory.State) (allocation : BlockAllocation),
+      allocation.digits = digits ∧
       plan.Start program.input items noCode
         (constantReserved program.input statics.pointers statics.address constants cells)
         allocation plan.state memory ∧
@@ -380,8 +402,9 @@ def StaticConstantRuns (base : MpzGhost → Runtime.Interface) (program : Checke
         statics.address allocation plan.state memory after
 
 /-- Reserve the direct slots and the flags and slots of the once cells outside
-the static heap. The same world supports every dependency order of these stores. -/
-theorem Closing.Input.constantStartAt (need : RouteConfig) {codes : Name → Value}
+the static heap, in a world with the table of digits `digits`. The same world supports every
+dependency order of these stores. -/
+theorem Closing.Input.constantStartAt (digits : DigitTable) (need : RouteConfig) {codes : Name → Value}
     (projectionIds : ProjectionHeaderClight.Identifiers) {input : Closing.Input}
     {plan : StaticPlan} {names : List (Name × String)} {constants cells : List CellUnit}
     (sound : plan.Sound input.programCertificate.surfaceUnit.items)
@@ -391,7 +414,7 @@ theorem Closing.Input.constantStartAt (need : RouteConfig) {codes : Name → Val
       ((constants ++ cells).map (·.cell)) = true) :
     let statics := plan.statics input.programCertificate.surfaceUnit.items names
     let reserved := constantReserved input.program.input statics.pointers statics.address constants cells
-    ∃ memory allocation,
+    ∃ memory allocation, allocation.digits = digits ∧
       plan.Start input.program.input input.programCertificate.surfaceUnit.items codes
         reserved allocation plan.state memory ∧
       (∀ source, source < allocation.sourceNext → plan.state.Persistent (.heap source)) ∧
@@ -401,8 +424,11 @@ theorem Closing.Input.constantStartAt (need : RouteConfig) {codes : Name → Val
       statics.Placed input.program.input reserved allocation memory := by
   let statics := plan.statics input.programCertificate.surfaceUnit.items names
   let reserved := constantReserved input.program.input statics.pointers statics.address constants cells
-  obtain ⟨memory, initialized, allocation, world⟩ := input.staticWorld sound
-  have world := world codes coded
+  obtain ⟨memory, initialized, first, world⟩ := input.staticWorld sound
+  obtain ⟨allocation, same, world⟩ : ∃ allocation : BlockAllocation, allocation.digits = digits ∧
+      StaticWorld input.program.input input.programCertificate.surfaceUnit.items codes plan
+        allocation memory :=
+    ⟨first.withDigits digits, rfl, (world codes coded).withDigits digits⟩
   obtain ⟨placed, pointerBlocks⟩ := input.staticWorld_placed initialized world reads
   have globals : ∀ id block, (Global.ofProgram input.program.input).findSymbol id = some block →
       memory.validBlock block := fun _ _ symbol => Global.initialMemory_findSymbol_validBlock
@@ -420,13 +446,13 @@ theorem Closing.Input.constantStartAt (need : RouteConfig) {codes : Name → Val
           List.mem_map_of_mem (List.mem_map_of_mem (List.mem_append_left _ member)), .inl symbol⟩⟩
   have caller := world.closureCallerReady (ids := projectionIds) (reserved := reserved)
     fun source below inside => (outside _ inside).2 source below rfl
-  exact ⟨memory, allocation, ⟨initialized, world, outside, rfl⟩,
+  exact ⟨memory, allocation, same, ⟨initialized, world, outside, rfl⟩,
     (fun _ below => world.persistent below),
     ⟨caller.1, caller.2.1, world.writerTie (input := input) initialized _ _ _⟩,
     (fun block inside => (outside block inside).1), placed.mono fun _ inside => .inl (.inl inside)⟩
 
 /-- A plan without closures starts the same stores at the empty code map. -/
-theorem Closing.Input.constantStart (need : RouteConfig)
+theorem Closing.Input.constantStart (digits : DigitTable) (need : RouteConfig)
     (projectionIds : ProjectionHeaderClight.Identifiers) {input : Closing.Input}
     {plan : StaticPlan} {names : List (Name × String)} {constants cells : List CellUnit}
     (sound : plan.Sound input.programCertificate.surfaceUnit.items)
@@ -436,7 +462,7 @@ theorem Closing.Input.constantStart (need : RouteConfig)
       ((constants ++ cells).map (·.cell)) = true) :
     let statics := plan.statics input.programCertificate.surfaceUnit.items names
     let reserved := constantReserved input.program.input statics.pointers statics.address constants cells
-    ∃ memory allocation,
+    ∃ memory allocation, allocation.digits = digits ∧
       plan.Start input.program.input input.programCertificate.surfaceUnit.items noCode
         reserved allocation plan.state memory ∧
       (∀ source, source < allocation.sourceNext → plan.state.Persistent (.heap source)) ∧
@@ -444,7 +470,7 @@ theorem Closing.Input.constantStart (need : RouteConfig)
         (MpzGhost.withMalloc allocation plan.state.heap).headed allocation) allocation plan.state memory ∧
       (∀ block, reserved block → memory.validBlock block) ∧
       statics.Placed input.program.input reserved allocation memory :=
-  input.constantStartAt need projectionIds sound (plan.codesAt_of_closureFree free _ _)
+  input.constantStartAt digits need projectionIds sound (plan.codesAt_of_closureFree free _ _)
     reads apartChecked
 
 /-- A checked closure-free plan supplies the initial world for both kinds of initializer. -/
@@ -473,14 +499,12 @@ theorem AfterCells.FromTie.staticConstantRuns {after : AfterCells} {need : Route
     (ready : ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
       ConstantsReady (WithCounts 0 (RouteTie need noCode (RouteStrings input.program)
           (MpzGhost.withMalloc entry entryHeap).headed entry)) input.program
-        (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-          (MpzGhost.withMalloc entry entryHeap).headed)
+        (base (MpzGhost.withMalloc entry entryHeap).headed)
         projectionIds input.recording.internalized.declarations.toList inits members pointers
         constants ∧
       CellsReady (WithCounts 0 (RouteTie need noCode (RouteStrings input.program)
           (MpzGhost.withMalloc entry entryHeap).headed entry)) input.program
-        (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-          (MpzGhost.withMalloc entry entryHeap).headed)
+        (base (MpzGhost.withMalloc entry entryHeap).headed)
         projectionIds input.recording.internalized.declarations.toList inits members
         (pointers ++ constants.map CellUnit.pointer) [] cells)
     {ownMembers : List Closing.Input} {ownPointers : List (Name × Clight.Ident)}
@@ -491,10 +515,11 @@ theorem AfterCells.FromTie.staticConstantRuns {after : AfterCells} {need : Route
     StaticConstantRuns base input.program projectionIds input.programCertificate.surfaceUnit.items
       plan names members constants cells inits ownMembers ownPointers own after := by
   subst pointers
-  obtain ⟨memory, allocation, start, old, held, valid, placed⟩ :=
-    input.constantStart need projectionIds (constants := constants) (cells := cells)
+  refine ⟨within, fun digits => ?_⟩
+  obtain ⟨memory, allocation, same, start, old, held, valid, placed⟩ :=
+    input.constantStart digits need projectionIds (constants := constants) (cells := cells)
       sound free reads apartChecked
-  exact ⟨within, memory, allocation, start,
+  exact ⟨memory, allocation, same, start,
     runs.constantsAt objectsChecked constantsChecked cellsChecked distinctNames apart all ready
       start.1 old held valid placed within.2.2⟩
 

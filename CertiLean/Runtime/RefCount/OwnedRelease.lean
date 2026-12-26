@@ -4,8 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.RefCount.ReleaseReady
-import CertiLean.Runtime.TreeSize
+module
+public import CertiLean.Runtime.RefCount.ReleaseReady
+public import CertiLean.Runtime.TreeSize
+
+@[expose] public section
 
 /-!
 # The release cascade is framed by the owned objects

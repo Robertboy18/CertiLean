@@ -60,14 +60,14 @@ certilean darker
 
 /-- The claim of `darker` calls no table of standard externs (`false`) and reads only tags below
 `2 ^ 32` (`true`). -/
-example := (darker.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ false true)
+example := (darker.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ .none true (asked := Contract.registry))
 
 /-- `darker` at every reached memory: no premise on the arguments. -/
 example : ∃ runtime projectionIds model view,
     CountedReachedRuns darker.certified.program runtime projectionIds model view
       darker.certified.function darker.certified.declaration darker.certified.code
       (fun _ _ => True) :=
-  ⟨_, _, _, _, darker.certified.refines_reached⟩
+  ⟨_, _, _, _, darker.certified.refines_reached _ (.least _ _ _)⟩
 
 /-- The level of a dark shade, the number of the constructor of every other one. -/
 def place : Shade → Nat
@@ -78,7 +78,8 @@ def place : Shade → Nat
 #guard_msgs (drop warning, all) in
 certilean place
 
-example := (place.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ false true)
+example := (place.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ .none true
+  (asked := []))
 
 /-! ## The arm that C takes at a tag of `2 ^ 32` or more -/
 
@@ -182,10 +183,10 @@ def levels : Shade → List Nat
 certilean levels
 
 example := fun value typed => (levels.certified.refines value typed :
-  HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _ false true)
-example := (levels.certified.refines_initial_cells :
+  HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _ .none true)
+example := fun base runtime => (levels.certified.refines_initial_cells base runtime :
   EvaluatedStaticRuns _ _ _ _ levels.certified.initializer_plan _ _ levels.certified.once_units
-    _ _ _ _ (AfterCells.tables _ _ _ _ _ _ _ _ _ _ false true false))
+    _ _ _ _ (AfterCells.tables _ _ _ _ _ _ _ _ _ _ .none true false))
 
 /-- Adds the level of a dark shade. -/
 def adder : Shade → Option (Nat → Nat)
@@ -197,7 +198,7 @@ def adder : Shade → Option (Nat → Nat)
 certilean adder
 
 example := (adder.certified.refines :
-  HeaderRouteBuiltModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ false true)
+  HeaderRouteBuiltModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ .none true (asked := []))
 
 /-- Applies `f` to the level of each dark shade. -/
 def applyDark (f : Nat → Nat) : List Shade → List Nat
@@ -210,7 +211,7 @@ def applyDark (f : Nat → Nat) : List Shade → List Nat
 certilean applyDark
 
 example := (applyDark.certified.refines :
-  HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ _ false true)
+  HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ _ .none true (asked := []))
 
 /-! ## Reports -/
 
@@ -229,12 +230,13 @@ run_meta do
   let some evaluated := env.find? filled | throwError "no claim for levels"
   unless (CertiLeanCertify.claimReportWithReached env filled).1.1 == some #[] &&
       (CertiLeanCertify.initializersRun env filled).isEmpty &&
-      (CertiLeanCertify.initializerCells? env evaluated.type.getAppArgs).any (·.size == 1) &&
+      (CertiLeanCertify.initializerCells? env evaluated.type.getForallBody.getAppArgs).any (·.size == 1) &&
       CertiLeanCertify.defaultArmDomains env [filled] == #[CertiLeanCertify.defaultArmDomain] do
     throwError "levels: {CertiLeanCertify.initializersRun env filled}"
   let some info := env.find? ``darker.certified.refines | throwError "no claim of darker"
-  let arguments := info.type.getAppArgs
-  let plain := mkAppN info.type.getAppFn (arguments.set! (arguments.size - 1) (toExpr false))
+  let head := info.type.getAppFn
+  let some switch := CertiLeanCertify.binderIndex? env head.constName! `smallTags | throwError "no switch"
+  let plain := mkAppN head (info.type.getAppArgs.set! switch (toExpr false))
   if CertiLeanCertify.boundsTags env plain then throwError "a domain without the switch"
 
 end CertiLeanTest.Certify.CountedDefaults

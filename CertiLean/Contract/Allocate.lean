@@ -24,14 +24,16 @@ Both contracts say that the result is a new block of the size, from CompCert's `
 (`objectMemory`), as for the constructor objects (`ConstructorAllocationMemory`). The two functions
 write no other field. In particular the bytes `m_other` and `m_tag`, in the word of the header that
 holds `m_cs_sz`, keep what the memory had there, and a block that was used before has any value. So
-both contracts take the word that was there as a parameter `left`, a function of the memory and the
-size, and a theorem over them holds for every `left` (`allocatedWord`). The runtime stops the
-program when there is no memory, and CompCert's `malloc` always succeeds: the contracts are about
-the calls that return.
+both contracts admit every word `left` that was there (`Allocated`), and the runtime chooses it at
+each call. The runtime stops the program when there is no memory, and CompCert's `malloc` always
+succeeds: the contracts are about the calls that return.
 
 * `Room`: a block with bytes that can be written.
 * `Cell`: an object with one owner, its header word and the two words after the header.
-* `objectMemory_exists`: both contracts have a result at every memory and size.
+* `Allocated`: the outcomes of an allocation. There is one for every word `left`
+  (`Allocated.exists`), and `Allocated.fresh` is what all of them have.
+* `allocObject_returns`, `allocSmallObject_returns`: the outcome that a runtime with the contract
+  has, at every memory and every size in the domain.
 -/
 
 attribute [-simp] Std.le_refl
@@ -137,51 +139,88 @@ theorem objectMemory_exists (memory : Memory.State) {size : Nat} (large : 8 ≤ 
       (Memory.decode_encode_of_canonical (type := ProjectionHeaderClight.signedIntType)
         (chunk := .int32) (value := .int word) rfl rfl))
 
-/-- The contract of `lean_object * lean_alloc_object(size_t sz)`, where `left memory size` is the
-word at byte 4 that the allocation finds: at every size below `2 ^ 64` with room for a header, the
-new block of that size, with `m_cs_sz = 0`. -/
-def allocObjectEntry (left : Memory.State → Nat → UInt32) : Entry where
+/-- The outcomes of the allocation of an object of `size` bytes that sets `m_cs_sz` to `small`: the
+new block of that size, with any word `left` under the fields that the allocator does not write. -/
+def Allocated (small size : Nat) (memory : Memory.State) (result : Value) (after : Memory.State) :
+    Prop :=
+  result = .pointer memory.nextBlock Offset.zero ∧
+    ∃ left : UInt32, objectMemory memory size (allocatedWord small left) = some after
+
+/-- **Every word that an allocation can find has an outcome**, at every memory and every size with
+room for a header. -/
+theorem Allocated.exists (memory : Memory.State) (large : 8 ≤ size) (small : Nat) (left : UInt32) :
+    ∃ after, Allocated small size memory (.pointer memory.nextBlock Offset.zero) after ∧
+      after.load .int32 memory.nextBlock 4 = some (.int (allocatedWord small left)) :=
+  have ⟨after, made, _, _, word⟩ := objectMemory_exists memory large _
+  ⟨after, ⟨rfl, left, made⟩, word⟩
+
+/-- **What every outcome has**: a pointer to a new block with room for the object, whose word at
+byte 4 has the field `m_cs_sz` and some other bits. The blocks that were there are kept. -/
+theorem Allocated.fresh {small : Nat} {result : Value} {after : Memory.State}
+    (made : Allocated small size memory result after) (large : 8 ≤ size) :
+    result = .pointer memory.nextBlock Offset.zero ∧ memory.PreservesExistingBlocks after ∧
+      Room after memory.nextBlock size ∧ ∃ left : UInt32,
+        after.load .int32 memory.nextBlock 4 = some (.int (allocatedWord small left)) := by
+  obtain ⟨rfl, left, made⟩ := made
+  obtain ⟨_, same, kept, room, word⟩ := objectMemory_exists memory large (allocatedWord small left)
+  obtain rfl := Option.some.inj (made.symm.trans same)
+  exact ⟨rfl, kept, room, left, word⟩
+
+/-- The contract of `lean_object * lean_alloc_object(size_t sz)`: at every size below `2 ^ 64` with
+room for a header, a new block of that size, with `m_cs_sz = 0`. -/
+def allocObjectEntry : Entry where
   spec := ⟨"lean_alloc_object", [ScalarClight.uint64Type],
     RuntimeHeaderClight.objectPointerType LP64ClightContext.context⟩
   rule _ arguments memory result finalMemory :=
     ∃ size : Nat, arguments = [.long (UInt64.ofNat size)] ∧ 8 ≤ size ∧ size < UInt64.size ∧
-      objectMemory memory size (allocatedWord 0 (left memory size)) = some finalMemory ∧
-      result = .pointer memory.nextBlock Offset.zero
+      Allocated 0 size memory result finalMemory
 
-/-- The contract of `lean_object * lean_alloc_small_object_core(unsigned sz)`, where
-`left memory size` is the word at byte 4 that the allocation finds: at every positive multiple of 8
-up to `MI_SMALL_SIZE_MAX = 1024`, the new block of that size, with `m_cs_sz = sz`. -/
-def allocSmallObjectEntry (left : Memory.State → Nat → UInt32) : Entry where
+/-- The contract of `lean_object * lean_alloc_small_object_core(unsigned sz)`: at every positive
+multiple of 8 up to `MI_SMALL_SIZE_MAX = 1024`, a new block of that size, with `m_cs_sz = sz`. -/
+def allocSmallObjectEntry : Entry where
   spec := ⟨"lean_alloc_small_object_core", [ScalarClight.uint32Type],
     RuntimeHeaderClight.objectPointerType LP64ClightContext.context⟩
   rule _ arguments memory result finalMemory :=
     ∃ size : Nat, arguments = [.int (UInt32.ofNat size)] ∧ 8 ≤ size ∧ size ≤ 1024 ∧ size % 8 = 0 ∧
-      objectMemory memory size (allocatedWord size (left memory size)) = some finalMemory ∧
-      result = .pointer memory.nextBlock Offset.zero
+      Allocated size size memory result finalMemory
 
-/-- **`lean_alloc_object` has a result** at every memory, every size in its domain and every word
-that it finds. -/
-theorem allocObject_exists (left : Memory.State → Nat → UInt32) (ghost : MpzGhost)
-    (memory : Memory.State) {size : Nat} (large : 8 ≤ size) (fits : size < UInt64.size) :
-    ∃ after, (allocObjectEntry left).rule ghost [.long (UInt64.ofNat size)] memory
-        (.pointer memory.nextBlock Offset.zero) after ∧
-      memory.PreservesExistingBlocks after ∧ Room after memory.nextBlock size ∧
-        after.load .int32 memory.nextBlock 4 =
-          some (.int (allocatedWord 0 (left memory size))) :=
-  have ⟨after, made, kept, room, word⟩ := objectMemory_exists memory large _
-  ⟨after, ⟨size, rfl, large, fits, made, rfl⟩, kept, room, word⟩
+/-- **A runtime with the contract of `lean_alloc_object` returns a new object** at every memory and
+every size in the domain, whatever word the allocation finds. -/
+theorem allocObject_returns {runtime : Runtime.Interface} {ghost : MpzGhost}
+    (contracts : ContractLayer.IncludesOf [allocObjectEntry] runtime ghost) (memory : Memory.State)
+    (large : 8 ≤ size) (fits : size < UInt64.size) :
+    ∃ after, runtime.externalCall allocObjectEntry.external [.long (UInt64.ofNat size)] memory
+        runtime.emptyTrace (.pointer memory.nextBlock Offset.zero) after ∧
+      memory.PreservesExistingBlocks after ∧ Room after memory.nextBlock size ∧ ∃ left : UInt32,
+        after.load .int32 memory.nextBlock 4 = some (.int (allocatedWord 0 left)) := by
+  obtain ⟨_, some, _⟩ := Allocated.exists memory large 0 0
+  obtain ⟨_, after, ⟨size', same, -, small, made⟩, call⟩ :=
+    contracts.outcome (entry := allocObjectEntry) (List.mem_singleton_self _)
+      ⟨size, rfl, large, fits, some⟩
+  have words := congrArg UInt64.toNat (Value.long.inj (List.cons.inj same).1)
+  rw [UInt64.toNat_ofNat_of_lt' fits, UInt64.toNat_ofNat_of_lt' small] at words
+  subst words
+  obtain ⟨rfl, fresh⟩ := made.fresh large
+  exact ⟨after, call, fresh⟩
 
-/-- **`lean_alloc_small_object_core` has a result** at every memory, every size in its domain and
-every word that it finds. -/
-theorem allocSmallObject_exists (left : Memory.State → Nat → UInt32) (ghost : MpzGhost)
-    (memory : Memory.State) {size : Nat} (large : 8 ≤ size) (small : size ≤ 1024)
-    (multiple : size % 8 = 0) :
-    ∃ after, (allocSmallObjectEntry left).rule ghost [.int (UInt32.ofNat size)] memory
-        (.pointer memory.nextBlock Offset.zero) after ∧
-      memory.PreservesExistingBlocks after ∧ Room after memory.nextBlock size ∧
-        after.load .int32 memory.nextBlock 4 =
-          some (.int (allocatedWord size (left memory size))) :=
-  have ⟨after, made, kept, room, word⟩ := objectMemory_exists memory large _
-  ⟨after, ⟨size, rfl, large, small, multiple, made, rfl⟩, kept, room, word⟩
+/-- **A runtime with the contract of `lean_alloc_small_object_core` returns a new object** at every
+memory and every size in the domain, whatever word the allocation finds. -/
+theorem allocSmallObject_returns {runtime : Runtime.Interface} {ghost : MpzGhost}
+    (contracts : ContractLayer.IncludesOf [allocSmallObjectEntry] runtime ghost)
+    (memory : Memory.State) (large : 8 ≤ size) (small : size ≤ 1024) (multiple : size % 8 = 0) :
+    ∃ after, runtime.externalCall allocSmallObjectEntry.external [.int (UInt32.ofNat size)] memory
+        runtime.emptyTrace (.pointer memory.nextBlock Offset.zero) after ∧
+      memory.PreservesExistingBlocks after ∧ Room after memory.nextBlock size ∧ ∃ left : UInt32,
+        after.load .int32 memory.nextBlock 4 = some (.int (allocatedWord size left)) := by
+  obtain ⟨_, some, _⟩ := Allocated.exists memory large size 0
+  obtain ⟨_, after, ⟨size', same, -, small', -, made⟩, call⟩ :=
+    contracts.outcome (entry := allocSmallObjectEntry) (List.mem_singleton_self _)
+      ⟨size, rfl, large, small, multiple, some⟩
+  have bound : UInt32.size = 2 ^ 32 := rfl
+  have words := congrArg UInt32.toNat (Value.int.inj (List.cons.inj same).1)
+  rw [UInt32.toNat_ofNat_of_lt' (by omega), UInt32.toNat_ofNat_of_lt' (by omega)] at words
+  subst words
+  obtain ⟨rfl, fresh⟩ := made.fresh large
+  exact ⟨after, call, fresh⟩
 
 end CertiLean.CompCert.V318.Concrete.Runtime.Contract

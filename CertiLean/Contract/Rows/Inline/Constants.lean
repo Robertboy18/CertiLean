@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Contract.Rows.Inline.Objects
+import CertiLean.Source.Claim.NumberCall
 
 /-!
 # The claims of the functions that return a constant
@@ -76,68 +77,15 @@ end Reads
 
 /-! ## The constants of the build -/
 
-/-- The externs that return a constant of the build. -/
-inductive Constant
-  /-- `LEAN_VERSION_MAJOR`. -/
-  | major
-  /-- `LEAN_VERSION_MINOR`. -/
-  | minor
-  /-- `LEAN_VERSION_PATCH`. -/
-  | patch
-  /-- `LEAN_VERSION_IS_RELEASE`. -/
-  | isRelease
-  /-- `LEAN_IS_STAGE0`. -/
-  | isStage0
-
 namespace Constant
-
-/-- Every constant. -/
-def all : List Constant := [.major, .minor, .patch, .isRelease, .isStage0]
-
-/-- The private name `Lean.version.name` of the module `Init.Meta.Defs`. -/
-def version (name : String) : Lean.Name :=
-  .str (.str (.str (.num (.str (.str (.str (.str .anonymous "_private") "Init") "Meta") "Defs") 0)
-    "Lean") "version") name
-
-/-- The Lean function. -/
-def source : Constant → Lean.Name
-  | .major => version "getMajor"
-  | .minor => version "getMinor"
-  | .patch => version "getPatch"
-  | .isRelease => ``Lean.version.getIsRelease
-  | .isStage0 => ``Lean.Internal.isStage0
-
-/-- The value of the macro for Lean 4.37.0. -/
-def number : Constant → Nat
-  | .major => 4
-  | .minor => 37
-  | .patch => 0
-  | .isRelease => 1
-  | .isStage0 => 0
-
-/-- Whether the function returns a `Bool`, and not a `Nat`. -/
-def isBool : Constant → Bool
-  | .isRelease | .isStage0 => true
-  | _ => false
-
-/-- The source value of the result. -/
-def result (constant : Constant) : CertiLean.Runtime.Value :=
-  if constant.isBool then .scalar (.uint8 (UInt8.ofNat constant.number))
-  else .tagged constant.number
 
 /-- The calls of the function of a constant: the argument is the unit value, and the state is
 kept. -/
-def Calls (constant : Constant) : Step := fun arguments state finalState result =>
-  arguments = [.tagged 0] ∧ finalState = state ∧ result = constant.result
+def Calls (constant : Constant) : Step := (Source.Model.NumberOp.constant constant).Step
 
 /-- The C code. -/
 def code (constant : Constant) : Code where
-  symbol := match constant with
-    | .major => "lean_version_get_major"
-    | .minor => "lean_version_get_minor"
-    | .patch => "lean_version_get_patch"
-    | .isRelease => "lean_version_get_is_release"
-    | .isStage0 => "lean_internal_is_stage0"
+  symbol := constant.symbol
   function := if constant.isBool then wordConstant constant.number
     else boxedConstant "_unit" constant.number
   callees := [box]

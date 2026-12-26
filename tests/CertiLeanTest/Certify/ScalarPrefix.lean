@@ -68,6 +68,6 @@ certilean_before_passes AccessRight.pair
 certilean AccessRight.pair
 example := (AccessRight.pair.certified.refines : EndToEnd.HeaderRouteModuleCallRefines
   { drops := false, closures := false, tags := true, scalars := true, arrays := false }
-  _ _ _ _ _)
+  _ _ _ _ _ (asked := []))
 
 end CertiLean.Tactic.ScalarPrefixTests

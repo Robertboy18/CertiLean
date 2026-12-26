@@ -34,7 +34,7 @@ theorem CellReplay.split {value : Name → SourceValue} {constants cells : List 
       exact ⟨middle, .cons source mark head, tail⟩
 
 /-- The direct assignments and once cells have source runs in the very world
-from which the reader's Clight initialization theorem starts. -/
+from which the reader's Clight initialization theorem starts, at every table of digits. -/
 def EvaluatedConstantRuns (base : MpzGhost → Runtime.Interface) (program : CheckedProgram)
     (projectionIds : ProjectionHeaderClight.Identifiers) (declarations : List (Decl .impure))
     (strings : List (Name × String)) (members : List Closing.Input)
@@ -44,8 +44,9 @@ def EvaluatedConstantRuns (base : MpzGhost → Runtime.Interface) (program : Che
     (own : List (Name × Expr × Clight.Ident × Clight.Ident)) (after : AfterCells) : Prop :=
   (ownMembers ⊆ members ∧ ownPointers ⊆ pointers ++ constants.map CellUnit.pointer ∧
     own ⊆ cells.map (·.cell)) ∧
-    ∃ (memory : Memory.State) (address : Name → SourceAddress) (allocation : BlockAllocation)
-      (objects : SourceAddress → CertiLean.Runtime.HeapObject),
+    ∀ digits : DigitTable, ∃ (memory : Memory.State) (address : Name → SourceAddress)
+      (allocation : BlockAllocation) (objects : SourceAddress → CertiLean.Runtime.HeapObject),
+      allocation.digits = digits ∧
       Global.initialMemory program.input = some memory ∧
       GroundValueInitialWorld program declarations pointers strings memory address allocation
         objects ∧
@@ -72,10 +73,12 @@ theorem FilledConstantRuns.replay {base : MpzGhost → Runtime.Interface} {progr
     EvaluatedConstantRuns base program projectionIds declarations strings members pointers
       constants cells inits ownMembers ownPointers own after := by
   subst pointers
-  obtain ⟨within, memory, address, allocation, objects, initialized, world, runs⟩ := claim
+  obtain ⟨within, claim⟩ := claim
+  refine ⟨within, fun digits => ?_⟩
+  obtain ⟨memory, address, allocation, objects, same, initialized, world, runs⟩ := claim digits
   obtain ⟨value, final, all⟩ := world.replay checked
   obtain ⟨middle, direct, once⟩ := CellReplay.split all
-  exact ⟨within, memory, address, allocation, objects, initialized, world,
+  exact ⟨memory, address, allocation, objects, same, initialized, world,
     ⟨value, middle, final, nofun, direct, once⟩, runs⟩
 
 end CertiLean.EndToEnd

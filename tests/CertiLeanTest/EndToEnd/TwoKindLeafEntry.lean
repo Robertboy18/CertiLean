@@ -17,7 +17,8 @@ the recorded input of `spread` below, whose selection is `[.sub, .add]`, one exa
   both fields, then calls `Nat.sub` and `Nat.add`.
 * `spread.certified.leaf_sliced`: the program has the slices of `.sub` and of `.add`
   (`Slice.ofInput`, lookups by the kernel).
-* `spread.certified.leaf_refines`: at `Closing.Input.headerLeafRuntime` at every entry heap, the
+* `spread.certified.leaf_refines`: at `Closing.Input.headerLeafRuntime` at every table of digits and
+  every entry heap, the
   module of that one input has a counted signature of `spread` with its declaration, its Clight
   function and cost 1 at which `CoveredEntryRefines` holds; its body passes `checkLeafBodyAt true`
   at 4 `let`s in front (one kernel evaluation).
@@ -43,10 +44,11 @@ certilean spread
 leaf_refines% spread
 
 /-- `spread` has the claim of the covered route at the runtime of the leaf route, at cost 1. -/
-example (entryHeap : CertiLean.Runtime.Heap) :
+example (digits : DigitTable) (entryHeap : CertiLean.Runtime.Heap) :
     ∃ signature : CountedSignature spread.certified.input.programCertificate
         (spread.certified.input.headerProgram spread.certified.inline_closure)
-        (spread.certified.input.headerLeafRuntime spread.certified.inline_closure entryHeap),
+        (spread.certified.input.headerLeafRuntime spread.certified.inline_closure digits
+          entryHeap),
       signature.callee.declaration = spread.certified.input.declaration ∧
         signature.callee.lowered.function = spread.certified.input.function ∧
         signature.cost = 1 ∧
@@ -55,7 +57,7 @@ example (entryHeap : CertiLean.Runtime.Heap) :
             (GlobalInfo.ofDecls [spread.certified.input.declaration]))
           [spread.certified.input.declaration] spread.certified.input.declaration.name
           signature :=
-  spread.certified.leaf_refines entryHeap
+  spread.certified.leaf_refines digits entryHeap
 
 /-- The selection of `spread` is `[.sub, .add]`, in the order of the calls. -/
 example : ∀ kind ∈ [NatArithClight.Kind.sub, NatArithClight.Kind.add],

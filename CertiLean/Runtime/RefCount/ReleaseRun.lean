@@ -4,8 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.RefCount.LastReference
-import CertiLean.Runtime.TreeSize
+module
+public import CertiLean.Runtime.RefCount.LastReference
+public import CertiLean.Runtime.TreeSize
+
+@[expose] public section
 
 /-!
 # The release cascade of a ready worklist runs to the end, framed
@@ -17,9 +20,10 @@ the worklist does not reach:
 
 * `Payload.Cascades.children_objects`: the synchronous children of a valid object that the cascade
   frees are object values (no unboxed scalar), so the release never stops at one.
-* `ReachesWith.of_step`: an object that the worklist after a step of the release reaches in the
-  state after it, the worklist before the step reaches in the state before it (the step keeps the
-  shapes, `SynchronousReleaseStep.shapesOf`, and its new roots are children of the freed object).
+* `ReleaseReadyExcept.reaches_of_step`: an object that the worklist after a step of the release
+  reaches in the state after it, the worklist before the step reaches in the state before it (the
+  step keeps the shapes, `SynchronousReleaseStep.shapesOf`, and its new roots are children of the
+  freed object).
 * `ReleaseReady.exists_release`: from every well-formed state, every `ReleaseReady` worklist of
   object values has a run of the release to the empty worklist, and the final heap agrees with the
   start heap at every address that the worklist does not reach (the frame). The run is the
@@ -49,7 +53,10 @@ theorem Payload.Cascades.children_objects {closures bigs scalars arrays thunks :
     allObjectValues children := by
   obtain ⟨_, shape⟩ := valid
   rcases cascades with ⟨_, _, _, payload⟩ | ⟨_, _, _, _, payload, _⟩ | ⟨_, _, payload⟩ |
-      ⟨_, _, ⟨_, _, _, _, _, payload⟩ | ⟨_, _, _, _, _, payload⟩⟩ | ⟨elements, found, _⟩
+      ⟨_, _, scalar⟩ | ⟨elements, found, _⟩
+  case inr.inr.inr.inl =>
+    cases scalar.children.symm.trans released
+    exact fun _ member => absurd member List.not_mem_nil
   case inr.inr.inr.inr =>
     cases (Payload.elements?_spec found).1.symm.trans released
     replace found := Payload.elements?_true found
@@ -69,7 +76,9 @@ theorem Payload.Cascades.children_objects {closures bigs scalars arrays thunks :
     | ref =>
         rw [payload] at shape found
         cases found
-        exact fun _ member => List.mem_singleton.mp member ▸ shape.2.2
+        intro child member
+        obtain rfl := Option.mem_toList.mp member
+        exact shape.2.2
     | _ =>
         rw [payload] at found
         cases found
@@ -107,16 +116,6 @@ theorem ReleaseReadyExcept.reaches_of_step {closures bigs scalars arrays thunks 
         cases final
       · exact ReachesWith.child (.root List.mem_cons_self) lookup single cascades released child
     · exact .root (List.mem_cons_of_mem _ later)
-
-/-- **A step of the release reaches no new object, for every state and `ReleaseReady`
-worklist.** It is `ReleaseReadyExcept.reaches_of_step` with no held-out cell. -/
-theorem ReachesWith.of_step {closures bigs scalars arrays thunks : Bool} {state state' : State}
-    {worklist worklist' : List Value} {address : Address}
-    (ready : ReleaseReady state worklist closures bigs scalars arrays thunks)
-    (step : SynchronousReleaseStep worklist state worklist' state')
-    (reaches : ReachesWith arrays thunks state' worklist' address) :
-    ReachesWith arrays thunks state worklist address :=
-  (ReleaseReadyExcept.nil_iff.mpr ready).reaches_of_step step reaches
 
 /-- **The recursive release cascade of a ready worklist runs to the end, framed, for every
 well-formed state, every `ReleaseReadyExcept` worklist of object values and every value of the flags.**

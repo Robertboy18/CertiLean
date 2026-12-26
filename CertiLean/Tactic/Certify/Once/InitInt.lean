@@ -70,12 +70,8 @@ def Once.intInitRefines (c scope configName : Name) (evaluation : Evaluation) (i
   let word := mkApp (mkConst ``CompCert.V318.Concrete.Runtime.taggedWord) (mkNatLit n)
   -- The call route may spend at most half of the heartbeats left, so that a failed attempt
   -- leaves the rest of the certification its budget.
-  let context ← readThe Core.Context
-  let now ← IO.getNumHeartbeats
-  let used := now - context.initHeartbeats
-  if context.maxHeartbeats != 0 && 2 * used > context.maxHeartbeats then
-    throwError "half of the heartbeats are spent before the initializer of {c}"
-  let bounded := boundedHeartbeats now (· / 2)
+  let (bounded, enough) ← halfOfRest
+  enough
   -- The total theorem of the initializer may fail where its `computes` theorem stands; the
   -- claim needs the `computes` theorem only.
   if let .error rejection ← withTheReader Core.Context bounded (ExceptT.run
@@ -83,6 +79,7 @@ def Once.intInitRefines (c scope configName : Name) (evaluation : Evaluation) (i
         validE checksE word fail)) then
     unless (← getEnv).contains computes do
       throwError "the call route rejects the initializer of {c}: {rejection.reason}"
+    noteDropped (ns ++ `total) rejection.summary
   let inputE := mkConst (ns ++ `input)
   let programE := mkConst (ns ++ `program)
   let functionE := mkConst (ns ++ `function)

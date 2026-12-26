@@ -49,10 +49,7 @@ def extend (base : Concrete.Runtime.Interface) (ghost : MpzGhost) :
 /-- The extended runtime includes the contracts of `Contract.NatArith.family` at the ghost. -/
 theorem includesOf_extend (base : Concrete.Runtime.Interface) (ghost : MpzGhost) :
     ContractLayer.IncludesOf Contract.NatArith.family.entries (extend base ghost) ghost :=
-  ⟨fun call => by
-    cases call with
-    | entry member external_eq trace_eq rule =>
-        exact Or.inr (.entry member external_eq trace_eq rule)⟩
+  ContractLayer.includesOf_union _ _ _
 
 /-- The operation of every kind other than `.mod` has a source step that builds its result. -/
 theorem kindOp_stepped {kind : NatArithClight.Kind} (ne : kind ≠ .mod) :
@@ -78,6 +75,57 @@ theorem selectedFunctions_eq_none {name : Lean.Name}
       (selectedFunctions rest name) = none
     rw [ih]
     simp only [functions, notKind kind, ↓reduceIte, Option.or_none]
+
+/-- Selected natural arithmetic preserves both the MPZ tie of any route and a
+second invariant stable under frames and allocations. -/
+theorem selectedWithInvariant {entry : BlockAllocation}
+    {ghost : MpzGhost} [route : ghost.Route entry] {projectionIds : ProjectionHeaderClight.Identifiers}
+    {P : List (Lean.Compiler.LCNF.Decl .impure)}
+    {other : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (preserve :
+      ∀ ⦃reserved : Block → Prop⦄ ⦃allocation laterAllocation : BlockAllocation⦄
+        ⦃state : CertiLean.Runtime.State⦄ ⦃memory laterMemory : Memory.State⦄,
+        other allocation state memory →
+          AllocationStateRelation projectionIds reserved allocation state memory →
+          allocation.Extends laterAllocation → memory.PreservesExistingBlocks laterMemory →
+          other laterAllocation state laterMemory)
+    (grows :
+      ∀ ⦃n : Nat⦄ ⦃reserved : Block → Prop⦄ ⦃allocation laterAllocation : BlockAllocation⦄
+        ⦃state : CertiLean.Runtime.State⦄ ⦃memory laterMemory : Memory.State⦄,
+        AllocationStateRelation projectionIds reserved allocation state memory →
+          other allocation state memory → allocation.Extends laterAllocation →
+          memory.PreservesExistingBlocks laterMemory →
+          other laterAllocation
+            (state.allocate (CertiLean.Runtime.HeapObject.initialMPZ n)).1 laterMemory)
+    (isScalar : IsScalarRuntimeLayer.Includes runtime)
+    (layer : ContractLayer.Includes runtime ghost)
+    (contracts :
+      ContractLayer.IncludesOf Contract.NatArith.family.entries runtime
+        ghost) :
+    ∀ {selected : List NatArithClight.Kind}, NatArithClight.Kind.mod ∉ selected →
+      (∀ kind ∈ selected, Slice program kind) →
+      (∀ d ∈ P, ∀ kind ∈ selected, Source.canonical d.name ≠ (kindOp kind).source) →
+      CallsRefineAt (fun allocation state memory =>
+          MpzTied ghost entry allocation state memory ∧
+            other allocation state memory)
+        program runtime projectionIds P (selectedFunctions selected) Source.Model.prim :=
+  fun noMod sliced undeclared => callsRefineAt_selectedMap fun kind selected =>
+    have ne : kind ≠ .mod := fun same => noMod (same ▸ selected)
+    have framed := route.framed
+    callsRefineAt_prim_of (kindOp_stepped ne)
+      (fun step typed => clightCallRunAt (kindOp_stepped ne)
+        ((sliced kind selected).returnsApply isScalar layer contracts framed ne)
+        (fun _ _ _ _ relation both preserved =>
+          mpzTied_reads Contract.NatArith.family relation both.1 preserved)
+        (fun _ _ _ _ _ relation both extension preserved =>
+          ⟨MpzTied.of_preservesExistingBlocks framed relation both.1 extension preserved,
+            preserve both.2 relation extension preserved⟩)
+        (fun _ _ allocates _ _ _ _ _ relation both extension laterNext preserved reading _ _ => by
+          subst allocates
+          exact ⟨mpzTied_grows rfl relation both.1 extension laterNext preserved reading,
+            grows relation both.2 extension preserved⟩)
+        step typed)
+      fun d member => undeclared d member kind selected
 
 /--
 **The calls of a selection refine on the contract route, under a joint invariant.** For every
@@ -124,23 +172,26 @@ theorem callsRefineAt_selected_and {entry : BlockAllocation}
           MpzTied (MpzGhost.withWord entry entryHeap) entry allocation state memory ∧
             other allocation state memory)
         program runtime projectionIds P (selectedFunctions selected) Source.Model.prim :=
-  fun noMod sliced undeclared => callsRefineAt_selectedMap fun kind selected =>
-    have ne : kind ≠ .mod := fun same => noMod (same ▸ selected)
-    have framed := MpzGhost.withWord_framed entry entryHeap
-    callsRefineAt_prim_of (kindOp_stepped ne)
-      (fun step typed => clightCallRunAt (kindOp_stepped ne)
-        ((sliced kind selected).returnsApply isScalar layer contracts framed ne)
-        (fun _ _ _ _ relation both preserved =>
-          mpzTied_reads Contract.NatArith.family relation both.1 preserved)
-        (fun _ _ _ _ _ relation both extension preserved =>
-          ⟨MpzTied.of_preservesExistingBlocks framed relation both.1 extension preserved,
-            preserve both.2 relation extension preserved⟩)
-        (fun _ _ allocates _ _ _ _ _ relation both extension laterNext preserved reading _ _ => by
-          subst allocates
-          exact ⟨mpzTied_grows rfl relation both.1 extension laterNext preserved reading,
-            grows relation both.2 extension preserved⟩)
-        step typed)
-      fun d member => undeclared d member kind selected
+  selectedWithInvariant preserve grows isScalar layer contracts
+
+/-- Selected natural arithmetic preserves the tie of any route ghost. -/
+theorem selectedAtRoute {entry : BlockAllocation} {ghost : MpzGhost} [route : ghost.Route entry]
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {P : List (Lean.Compiler.LCNF.Decl .impure)}
+    (isScalar : IsScalarRuntimeLayer.Includes runtime)
+    (layer : ContractLayer.Includes runtime ghost)
+    (contracts :
+      ContractLayer.IncludesOf Contract.NatArith.family.entries runtime
+        ghost) :
+    ∀ {selected : List NatArithClight.Kind}, NatArithClight.Kind.mod ∉ selected →
+      (∀ kind ∈ selected, Slice program kind) →
+      (∀ d ∈ P, ∀ kind ∈ selected, Source.canonical d.name ≠ (kindOp kind).source) →
+      CallsRefineAt (MpzTied ghost entry) program runtime
+        projectionIds P (selectedFunctions selected) Source.Model.prim :=
+  fun noMod sliced undeclared => by
+    simpa only [and_true] using selectedWithInvariant (P := P) (other := fun _ _ _ => True)
+      (fun _ _ _ _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ _ _ _ _ _ _ _ => trivial) isScalar layer
+      contracts noMod sliced undeclared
 
 /--
 **The calls of a selection refine on the contract route.** `callsRefineAt_selected_and` at the
@@ -166,9 +217,6 @@ theorem callsRefineAt_selected {entry : BlockAllocation} {entryHeap : CertiLean.
       (∀ d ∈ P, ∀ kind ∈ selected, Source.canonical d.name ≠ (kindOp kind).source) →
       CallsRefineAt (MpzTied (MpzGhost.withWord entry entryHeap) entry) program runtime
         projectionIds P (selectedFunctions selected) Source.Model.prim :=
-  fun noMod sliced undeclared => by
-    simpa only [and_true] using callsRefineAt_selected_and (P := P) (other := fun _ _ _ => True)
-      (fun _ _ _ _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ _ _ _ _ _ _ _ => trivial) isScalar layer
-      contracts noMod sliced undeclared
+  selectedAtRoute isScalar layer contracts
 
 end CertiLean.Tactic.Header.NatArithRun

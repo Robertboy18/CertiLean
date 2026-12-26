@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean.Elab.Tactic.BuiltinTactic
+module
+public import Lean.Elab.Tactic.BuiltinTactic
+public meta import Lean.Elab.Tactic.BuiltinTactic
+
+@[expose] public meta section
 
 /-!
 # Selecting the entries of a list literal by position

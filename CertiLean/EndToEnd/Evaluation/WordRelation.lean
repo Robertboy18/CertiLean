@@ -11,13 +11,7 @@ import CertiLean.Simulation.Concrete.State
 
 `GeneratedFunctionStateRelation.allocateMPZAtLast` extends a generated function state relation by
 pairing a fresh source MPZ object with the last valid block of a later memory, when that memory
-preserves the existing blocks and the block lies at or above the old frontier. With it,
-`largeWordRelatedReturn` shows, for a recording linked with the 64-bit `clight1` configuration
-whose file demands the word boundary, at a runtime that includes `WordNatRuntimeLayer.Call`, for a
-word at or above `2 ^ 63` and from a source state and a memory related by
-`GeneratedFunctionStateRelation`, that the source evaluation of the literal and the 8-step run of
-the linked wrapper end in an extended world where the states stay related and the returned
-pointer is related to the source value.
+preserves the existing blocks and the block lies at or above the old frontier.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation

@@ -275,12 +275,8 @@ of `arrayPushEntry` at `ghost` (`ContractLayer.Call`) includes the contract of `
 at `ghost`, for every base runtime and every ghost. -/
 theorem includesOf_arrayPush (base : Runtime.Interface) (ghost : MpzGhost) :
     ContractLayer.IncludesOf [arrayPushEntry]
-      (externalUnion base (ContractLayer.Call [arrayPushEntry] ghost base)) ghost := by
-  constructor
-  intro external arguments memory trace result finalMemory call
-  cases call with
-  | entry member external_eq trace_eq rule =>
-      exact Or.inr (.entry member external_eq trace_eq rule)
+      (externalUnion base (ContractLayer.Call [arrayPushEntry] ghost base)) ghost :=
+  ContractLayer.includesOf_union _ _ _
 
 /-- The calls of `lean_array_push` under the contract that push the values `xs` in order on the
 array `a`, from `memory` to `finalMemory`; each call returns `a`. -/

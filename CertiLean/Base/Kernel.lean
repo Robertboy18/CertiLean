@@ -5,6 +5,8 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Base.Attempt
+import CertiLean.Base.AuxLemma
+import CertiLean.Base.CheckedOnce
 import CertiLean.Tactic.Certify.Bridge
 import CertiLean.Base.Heartbeats
 import CertiLean.Base.KernelBlockers
@@ -65,12 +67,15 @@ open Lean Meta Elab Tactic Command
 
 /-- `mkAuxLemma` with asynchronous checking off and a heartbeat count of its own
 (`withOwnHeartbeats`): the kernel's allocations do not count toward the elaboration's limit, except
-under certify's limits (`Tactic.Certify.checksCount`). -/
+under certify's limits (`Tactic.Certify.checksCount`). When the kernel rejects the lemma, the state is
+the one before the call (`Tactic.Certify.attemptOr`): Lean keeps a rejected theorem as an axiom, and no
+such constant stays. -/
 def mkAuxLemmaSync (levelParams : List Name) (type value : Expr) : MetaM Name :=
-  Prod.fst <$> withOwnHeartbeats (withOptions (Elab.async.set · false)
-    (mkAuxLemma levelParams type value))
+  Prod.fst <$> withOwnHeartbeats (withOptions (Elab.async.set · false) <|
+    Tactic.Certify.attemptOr (mkAuxLemma levelParams type value) throw)
 
-/-- Close `a = b` by kernel definitional equality. -/
+/-- Close `a = b` by kernel definitional equality. The kernel checks this equation here, also when the file
+has a lemma with the same statement (`withoutFileLemmas`). -/
 elab "kernel_rfl" : tactic => do
   let goal ← getMainGoal
   let type ← instantiateMVars (← goal.getType)
@@ -80,7 +85,7 @@ elab "kernel_rfl" : tactic => do
     | throwError "kernel_rfl: the goal is not an equation{indentExpr type}"
   let proof ← mkEqRefl lhs
   let levels := (collectLevelParams {} type).params
-  let lemmaName ← mkAuxLemmaSync levels.toList type proof
+  let lemmaName ← withoutFileLemmas (mkAuxLemmaSync levels.toList type proof)
   goal.assign (mkConst lemmaName (levels.toList.map .param))
   replaceMainGoal []
 
@@ -130,23 +135,28 @@ def quotePlain {α : Type v} [ToExpr α] (value : α) : Except String Expr :=
 (`withOwnHeartbeats`): the kernel's allocations do not count toward the elaboration's limit, except
 under certify's limits (`Tactic.Certify.checksCount`), where the check counts toward the limit, does
 not start once it is spent, has a share of what is left of it for its steps (`kernelStepLimit`),
-and is followed by a check of it. -/
+and is followed by a check of it. A decision checks a declaration once from the same constants
+(`Tactic.Certify.checkedOnce`). -/
 def addDeclSync (decl : Declaration) : CoreM Unit :=
-  discard <| withOwnHeartbeats <| withOptions (Elab.async.set · false) (addDecl decl)
+  Tactic.Certify.checkedOnce (.declaration decl) () <|
+    discard <| withOwnHeartbeats <| withOptions (Elab.async.set · false) (addDecl decl)
 
 /-- `addAndCompile` with the check of `addDeclSync`. -/
-def addAndCompileSync (decl : Declaration) : CoreM Unit := do
-  addDeclSync decl
-  compileDecl decl
+def addAndCompileSync (decl : Declaration) : CoreM Unit :=
+  Tactic.Certify.checkedOnce (.compiled decl) () do
+    addDeclSync decl
+    compileDecl decl
 
 /--
 `addDecl` with asynchronous checking off and a heartbeat count of its own
 (`withOwnHeartbeats`), returning the heartbeats the check allocated, in the
-thousands that `maxHeartbeats` counts.
+thousands that `maxHeartbeats` counts: 0 for a check that the decision made before
+(`Tactic.Certify.checkedOnce`).
 -/
-def addDeclHeartbeats (decl : Declaration) : CoreM Nat := do
-  let ((), heartbeats) ← withOwnHeartbeats <| withOptions (Elab.async.set · false) (addDecl decl)
-  return heartbeats / 1000
+def addDeclHeartbeats (decl : Declaration) : CoreM Nat :=
+  Tactic.Certify.checkedOnce (.declaration decl) 0 do
+    let ((), heartbeats) ← withOwnHeartbeats <| withOptions (Elab.async.set · false) (addDecl decl)
+    return heartbeats / 1000
 
 /--
 The shape of `term`'s type against the literal's type `type`, the expression

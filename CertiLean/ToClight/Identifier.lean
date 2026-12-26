@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Base.Kernel
 import CertiLean.Runtime.Lowering.LP64
+import CertiLean.Runtime.Lowering.NameDigits
 
 /-!
 # Quoting Clight identifiers by their source names
@@ -13,7 +14,7 @@ import CertiLean.Runtime.Lowering.LP64
 `addValueReusing` quotes a computed value as a constructor term and proves the
 equation `term = .ok literal` by `Eq.refl`, checked by the kernel. The Clight
 identifier of a source name `s` is the `Clight.Positive`
-`LP64ClightContext.sourceIdentifier s`, 21 constructors for each character of
+`LP64ClightContext.sourceIdentifier s`, eight constructors for each UTF-8 byte of
 `s`. As a constructor term, the kernel compares it with the computed
 identifier constructor by constructor, after computing all the bits of the
 computed one.
@@ -30,6 +31,11 @@ and not what it proves.
 
 The certifier passes `quoteSourceIdentifiers` to `addValueReusing` as the
 transform of the literal.
+
+A check that compares the names of a program with each other needs their digits.
+`unquoteSourceIdentifiers` replaces each name by its digits, with a proof, and
+`numbersProof` gives the numbers of a list of names. Both compute them from the
+codes of the characters (`Runtime.Lowering.NameDigits`).
 -/
 
 namespace CertiLean.Tactic.Quote
@@ -53,18 +59,17 @@ def positiveBits : Clight.Positive → List Bool
   | .bit1 rest => true :: positiveBits rest
 
 /--
-The characters whose 21-bit codes, most significant bit first, are the bits
-`bits` in blocks of 21, the last character first, followed by `characters`;
-`none` when the number of bits is not a multiple of 21.
+The bytes whose binary digits, the lowest first, are the bits `bits` in blocks of eight, the last byte first, followed
+by `bytes`; `none` when the number of bits is not a multiple of eight.
 -/
-partial def charactersOf (bits : List Bool) (characters : List Char) : Option (List Char) :=
+partial def bytesOf (bits : List Bool) (bytes : List UInt8) : Option (List UInt8) :=
   match bits with
-  | [] => some characters
+  | [] => some bytes
   | _ =>
-      if bits.length < 21 then none
+      if bits.length < 8 then none
       else
-        let code := (bits.take 21).foldl (fun code bit => 2 * code + bit.toNat) 0
-        charactersOf (bits.drop 21) (Char.ofNat code :: characters)
+        let byte := (bits.take 8).foldr (fun bit byte => 2 * byte + bit.toNat) 0
+        bytesOf (bits.drop 8) (byte.toUInt8 :: bytes)
 
 /--
 The source name `s` with `LP64ClightContext.sourceIdentifier s = identifier`,
@@ -73,7 +78,7 @@ when `sourceIdentifier` maps it back to `identifier`.
 -/
 def sourceName? (identifier : Clight.Positive) : Option String := do
   let .bit0 rest := identifier | none
-  let name := String.ofList (← charactersOf (positiveBits rest) [])
+  let name ← String.fromUTF8? ⟨(← bytesOf (positiveBits rest) []).toArray⟩
   if LP64ClightContext.sourceIdentifier name == identifier then some name else none
 
 /--
@@ -86,31 +91,57 @@ def quoteSourceIdentifiers (literal : Expr) : Expr :=
     let name ← sourceName? (← positiveOf? term)
     some (mkApp (mkConst ``LP64ClightContext.sourceIdentifier) (mkStrLit name))
 
-/--
-The characters of `name` as the list `[Char.ofNat n₁, …, Char.ofNat nₖ]` of their code points:
-the argument of `String.ofList` in the kernel's unfolding of the string literal `name`.
--/
-def characterList (name : String) : Expr :=
+/-- The number `n` as a literal for the kernel. -/
+private def literal (n : Nat) : Expr := mkRawNatLit n
+
+/-- The codes of the characters of `name`, as a list of literals. The kernel compares the string literal `name` with
+`String.ofList (LP64ClightContext.characters codes)` character by character, without encoding any of them. -/
+private def codesOf (name : String) : Expr :=
   name.toList.foldr
-    (fun character rest => mkApp3 (Lean.mkConst ``List.cons [.zero]) (Lean.mkConst ``Char)
-      (mkApp (Lean.mkConst ``Char.ofNat) (mkRawNatLit character.toNat)) rest)
-    (mkApp (Lean.mkConst ``List.nil [.zero]) (Lean.mkConst ``Char))
+    (fun character rest =>
+      mkApp3 (Lean.mkConst ``List.cons [.zero]) (Lean.mkConst ``Nat) (literal character.toNat) rest)
+    (mkApp (Lean.mkConst ``List.nil [.zero]) (Lean.mkConst ``Nat))
+
+/-- `Eq.refl true`. -/
+private def trueRefl : Expr :=
+  mkApp2 (Lean.mkConst ``Eq.refl [1]) (Lean.mkConst ``Bool) (Lean.mkConst ``Bool.true)
+
+/-- The identifier of the source name `name` by its digits, `.bit0 (.ofDigits count number)`, and a proof that
+`LP64ClightContext.sourceIdentifier name` is it (`LP64ClightContext.sourceIdentifier_eq_ofDigits`). -/
+def identifierDigits (name : String) : Expr × Expr :=
+  let number := (LP64ClightContext.sourceIdentifier name).toNat / 2
+  let count := literal number.log2
+  let number := literal number
+  (mkApp (Lean.mkConst ``Clight.Positive.bit0) (mkApp2 (Lean.mkConst ``Clight.Positive.ofDigits) count number),
+    mkApp4 (Lean.mkConst ``LP64ClightContext.sourceIdentifier_eq_ofDigits) (codesOf name) count number trueRefl)
+
+/-- The list of the numbers `Clight.Positive.number` of `keys`, as literals, and a proof of
+`keys.map Clight.Positive.number = numbers`, with each source name in the form of `quoteSourceIdentifiers`. The number
+of a source name comes from the codes of its characters (`LP64ClightContext.number_sourceIdentifier`), the number of
+any other identifier from its digits. -/
+def numbersProof [ToExpr Clight.Positive] (keys : List Clight.Positive) : Expr × Expr :=
+  let identifier := Lean.mkConst ``Clight.Positive
+  let number := Lean.mkConst ``Nat
+  let nil (type : Expr) := mkApp (Lean.mkConst ``List.nil [.zero]) type
+  let cons (type first rest : Expr) := mkApp3 (Lean.mkConst ``List.cons [.zero]) type first rest
+  let (_, numbers, proof) := keys.foldr (init := (nil identifier, nil number,
+      mkApp2 (Lean.mkConst ``Eq.refl [1]) (mkApp (Lean.mkConst ``List [.zero]) number) (nil number)))
+    fun key (keysE, numbersE, rest) =>
+      let numberE := literal key.number
+      let (keyE, first) := match sourceName? key with
+        | some name => (mkApp (Lean.mkConst ``LP64ClightContext.sourceIdentifier) (mkStrLit name),
+            mkApp (Lean.mkConst ``LP64ClightContext.number_sourceIdentifier) (codesOf name))
+        | none => (toExpr key, mkApp2 (Lean.mkConst ``Eq.refl [1]) number numberE)
+      (cons identifier keyE keysE, cons number numberE numbersE,
+        mkApp6 (Lean.mkConst ``Clight.Positive.map_number_cons) keyE numberE keysE numbersE first rest)
+  (numbers, proof)
 
 /--
 For a closed term `term`, the term `F b₁ … bₖ` and a proof of `F a₁ … aₖ = F b₁ … bₖ`, where
 `a₁`, …, `aₖ` are the distinct subterms `sourceIdentifier "sᵢ"` of `term`, `F` is `term` with
-them abstracted (so `F a₁ … aₖ` reduces to `term`), and `bᵢ` is
-`.bit0 (List.foldl appendIdentifierCharacter .one cᵢ)` for the character list `cᵢ` of `sᵢ`
-(`characterList`). The proof is a chain of `congr` over the equations `aᵢ = bᵢ`, each
-`LP64ClightContext.sourceIdentifier_eq_foldl` at `String.ofList cᵢ` followed by
-`String.toList_ofList cᵢ`. The kernel matches `aᵢ` with the left side
-`sourceIdentifier (String.ofList cᵢ)` by unfolding the literal `"sᵢ"` to `String.ofList cᵢ` and
-comparing the two lists of characters, so it decodes no string. With `String.toList_ofList cᵢ`
-alone it compares `aᵢ` with the fold over `(String.ofList cᵢ).toList` by computing both, and
-the check of one equation takes about 0.4k kernel heartbeats times the square
-of the length of `sᵢ` (1609k at 52 characters, 7683k at 124), in each theorem that uses the proof
-(`checks` and `ready` of `certify`). A kernel computation on `F b₁ … bₖ` then folds the
-characters directly, which costs far less than decoding the string `sᵢ`.
+them abstracted (so `F a₁ … aₖ` reduces to `term`), and `bᵢ` is the identifier by its digits
+(`identifierDigits`). The proof is a chain of `congr` over the equations `aᵢ = bᵢ`. A kernel
+computation on `F b₁ … bₖ` computes the digits that it compares and encodes no character.
 -/
 def unquoteSourceIdentifiers (term : Expr) : MetaM (Expr × Expr) := do
   let found ← IO.mkRef (#[] : Array String)
@@ -122,11 +153,6 @@ def unquoteSourceIdentifiers (term : Expr) : MetaM (Expr × Expr) := do
     | _ => return true
   let names ← found.get
   let positive := Lean.mkConst ``Clight.Positive
-  let characters := mkApp (Lean.mkConst ``List [.zero]) (Lean.mkConst ``Char)
-  let fold := Expr.lam `characters characters (mkApp (Lean.mkConst ``Clight.Positive.bit0)
-    (mkApp5 (Lean.mkConst ``List.foldl [.zero, .zero]) positive (Lean.mkConst ``Char)
-      (Lean.mkConst ``LP64ClightContext.appendIdentifierCharacter) (Lean.mkConst ``Clight.Positive.one)
-      (.bvar 0))) .default
   withLocalDeclsDND (names.map fun _ => (`identifier, positive)) fun identifiers => do
     let body := term.replace fun subterm => match subterm with
       | .app (.const ``LP64ClightContext.sourceIdentifier _) (.lit (.strVal name)) =>
@@ -142,21 +168,12 @@ def unquoteSourceIdentifiers (term : Expr) : MetaM (Expr × Expr) := do
     for name in names do
       let .forallE _ _ codomain _ := remaining | throwError "expected an identifier binder"
       remaining := codomain
-      let list := characterList name
       let quoted := mkApp (Lean.mkConst ``LP64ClightContext.sourceIdentifier) (mkStrLit name)
-      let bits := fold.beta #[list]
-      let string := mkApp (Lean.mkConst ``String.ofList) list
-      let decoded := mkApp (Lean.mkConst ``String.toList) string
-      let step := mkAppN (Lean.mkConst ``Eq.trans [1]) #[positive,
-        mkApp (Lean.mkConst ``LP64ClightContext.sourceIdentifier) string, fold.beta #[decoded],
-        bits,
-        mkApp (Lean.mkConst ``LP64ClightContext.sourceIdentifier_eq_foldl) string,
-        mkAppN (Lean.mkConst ``congrArg [1, 1]) #[characters, positive, decoded, list, fold,
-          mkApp (Lean.mkConst ``String.toList_ofList) list]]
+      let (digits, step) := identifierDigits name
       proof := mkAppN (Lean.mkConst ``congr [1, 1])
-        #[positive, codomain, left, right, quoted, bits, proof, step]
+        #[positive, codomain, left, right, quoted, digits, proof, step]
       left := mkApp left quoted
-      right := mkApp right bits
+      right := mkApp right digits
     -- The proof and the rewritten evaluation share the same applications.
     return _root_.ShareCommon.shareCommon' (right, proof)
 

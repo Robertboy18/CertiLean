@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean
+module
+public import Lean
+
+@[expose] public section
 
 /-!
 # The heartbeats of the attempts of a decision
@@ -53,6 +56,13 @@ def checksCount (options : Options) : Bool :=
 def skipHeartbeats (skipped : Nat) (context : Core.Context) : Core.Context :=
   if certified.sharedHeartbeats.get context.options then context
   else { context with initHeartbeats := context.initHeartbeats + skipped }
+
+/-- `x` within the limit of the elaboration, which does not count the heartbeats spent since `start`, a
+count of `IO.getNumHeartbeats` (`skipHeartbeats`). -/
+def withoutHeartbeatsSince {m : Type → Type} {α : Type} [Monad m] [MonadLiftT BaseIO m]
+    [MonadWithReaderOf Core.Context m] (start : Nat) (x : m α) : m α := do
+  let skipped := (← (IO.getNumHeartbeats : BaseIO Nat)) - start
+  withTheReader Core.Context (skipHeartbeats skipped) x
 
 /-- `context` with its heartbeats counted from `now`, the count of `IO.getNumHeartbeats`: under
 `certified.sharedHeartbeats` and a limit, with the limit of what is left of it (at least one

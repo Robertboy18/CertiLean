@@ -613,7 +613,7 @@ theorem _root_.CertiLean.Source.Model.ArrayOp.Step.keepsBigBelow {op : Source.Mo
   | getBorrowed | ugetBorrowed | getBangBorrowed =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := step
       exact State.keepsBigBelow_refl _
-  | getInternal | uget =>
+  | getInternal | uget | getBang =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, increment⟩ := step
       exact increment.keepsBigBelow
   | posNext =>

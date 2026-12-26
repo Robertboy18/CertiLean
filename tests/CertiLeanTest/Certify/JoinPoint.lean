@@ -20,7 +20,8 @@ The body of `atLeastTwoNat` has the join point of `atLeastTwo`, whose arms bind 
 of type `Nat`: `JoinBodyReady.check` takes a natural literal `let` below `2 ^ 32` of an object
 type (`JoinBodyReady.naturalLet`), so the join route takes it. The arm literal `2 ^ 32` of
 `atLeastTwoLarge` is outside that range: the join route does not take it and the selection
-rejects it.
+rejects it. The counted route certifies the function: it takes a literal `n`, `2 ^ 32 ≤ n < 2 ^ 63`,
+in the program of the C file and `lean_uint64_to_nat`.
 
 The join point of `atLeastTwoAdd` calls `UInt32.add`: the join route with call `let`s
 (`Closing.Input.CalleeEntryReady.joinCallsRefine_profile`) takes it. The body of `atLeastTwoXor`
@@ -47,6 +48,8 @@ passes, takes joins inside `cases` arms and count steps, and certifies it.
 -/
 
 namespace CertiLean.Tactic.JoinPointTests
+
+open CertiLean.CompCert.V318.Concrete.Runtime (Contract.registry Contract.NatArith.family)
 
 /-- At least two of three Booleans hold, as `Bool.atLeastTwo`. -/
 def atLeastTwo (a b c : Bool) : Bool := a && b || a && c || b && c
@@ -80,7 +83,13 @@ error: certilean: S (selection): no fragment accepts the body of CertiLean.Tacti
   line: join point _jp.4 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes atLeastTwoLarge
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean atLeastTwoLarge
+example := (atLeastTwoLarge.certified.refines : EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _
+  (asked := []))
 
 /-- `(x, y)` when at least two of three Booleans hold, else `(y, x)`: its join points box the
 bytes and build the pair. -/
@@ -278,7 +287,7 @@ certilean flipXor
 example := (flipXor.certified.refines :
   EndToEnd.HeaderRouteModuleCallRefines
     { drops := true, closures := false, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _)
+    _ _ _ _ _ (asked := Contract.registry ++ Contract.NatArith.family.entries))
 
 /-- `(q, p)` with `p = (x, y)` when `a` holds, where `q` is `p` or `(y, x)` by `b`, `c` and `d`,
 else `((x, x), (y, y))`: the join point of `q` reads `p`, so the compiler declares it inside the
@@ -304,6 +313,11 @@ certilean_before_passes armPair
 #guard_msgs (drop warning, all) in
 certilean armPair
 
-example := (armPair.certified.refines : EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+example := (armPair.certified.refines : EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _
+  (asked := []))
+
+-- The indexed name tests preserve every branch of the original readiness check.
+#assert_axioms EndToEnd.Closing.Input.namesIndexed_eq EndToEnd.Closing.Input.localNamesIndexed_eq
+  EndToEnd.Closing.Input.of_indexedNames
 
 end CertiLean.Tactic.JoinPointTests

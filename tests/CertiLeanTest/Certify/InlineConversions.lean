@@ -16,6 +16,7 @@ Each certificate covers the recompiled array functions in the caller's translati
 namespace CertiLeanTest.Certify.InlineConversions
 
 open CertiLean.EndToEnd
+open CertiLean.CompCert.V318.Concrete.Runtime (Contract.registry Contract.NatArith.family)
 
 def indexed (xs : Array Nat) (n : Nat) := xs.zipIdx n
 
@@ -37,7 +38,8 @@ info: certilean: checked the C file with recompiled imports [Array.zipIdx._redAr
 #guard_msgs (drop warning, all) in
 certilean indexed with_imports
 
-example := (indexed.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (indexed.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives)
+  (asked := Contract.registry ++ Contract.NatArith.family.entries))
 
 def appended (xs ys : Array Nat) := xs ++ ys
 
@@ -50,7 +52,8 @@ info: certilean: checked the C file with recompiled imports [Array.append._redAr
 #guard_msgs (drop warning, all) in
 certilean appended with_imports
 
-example := (appended.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (appended.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives)
+  (asked := Contract.registry))
 
 -- Only the partially applied function calls the addition row.
 @[noinline] def useWord (f : UInt32 → UInt32) (x : UInt32) := f x
@@ -62,7 +65,7 @@ def partialWord (k x : UInt32) := useWord (addWord k) x
 certilean partialWord
 
 example := (partialWord.certified.refines :
-  HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ _)
+  HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ _ (asked := []))
 
 -- Signed casts store the result in a local after an inner call.
 def firstSigned : List Nat → Int16

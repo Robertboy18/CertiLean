@@ -53,7 +53,7 @@ theorem full_countsReady_zero (ids : ProjectionHeaderClight.Identifiers) :
     ∃ (allocation : BlockAllocation) (memory : Memory.State),
       CountsReady 0 allocation fullState memory ∧ ¬ CountsReady 1 allocation fullState memory := by
   have base :=
-    GeneratedFunctionStateRelation.ofEmptyHeap (ids := ids)
+    GeneratedFunctionStateRelation.ofEmptyHeap (ids := ids) (digits := .witness)
       (source := CertiLean.Runtime.State.empty) rfl rfl (noLocals_allocation Memory.empty)
   obtain ⟨memory, transition, count, writable⟩ :=
     ObjectAllocationMemory.exists_counted Memory.empty Int32.maxValue (bytes := 32) (by decide)
@@ -107,7 +107,7 @@ theorem full_increment_countsReady_zero (ids : ProjectionHeaderClight.Identifier
         CountsReady 0 allocation stuckState laterMemory ∧
         stuckState.heap 0 = some (fullObject.withReferences .stuck) := by
   have base :=
-    GeneratedFunctionStateRelation.ofEmptyHeap (ids := ids)
+    GeneratedFunctionStateRelation.ofEmptyHeap (ids := ids) (digits := .witness)
       (source := CertiLean.Runtime.State.empty) rfl rfl (noLocals_allocation Memory.empty)
   obtain ⟨memory, transition, count, writable⟩ :=
     ObjectAllocationMemory.exists_counted Memory.empty Int32.maxValue (bytes := 32) (by decide)

@@ -19,7 +19,8 @@ parts that the certified bodies read.
 * `CallRunsIn memories after`: a Clight call runs from every world and memory of `memories` and
   returns in one of `after`. `CallRunsIn.mono` restricts the initial memories and widens the final ones.
 * `BuiltRuns need codes warm`: the claim of a module at its built memories. A call from such a
-  memory returns in one, so the next call can start there.
+  memory returns in one, in a world with the same table of digits. So the next call can start there, and it
+  runs in the same runtime.
 * `RouteWarmModuleCallRefinesAt.builtRuns` proves it from the claim of the counted route, and
   `RouteModuleCallRefinesOver.builtRuns`, `RouteTablesModuleCallRefinesOver.builtRuns`,
   `RouteBuiltModuleCallRefines.builtRuns` and `RouteClosuresModuleCallRefines.builtRuns` are its
@@ -54,9 +55,49 @@ variable {need : RouteNeeds} {strings : Prop}
   {program : CheckedProgram} {code : Name → Value} {reserved : Block → Prop}
   {allocation : BlockAllocation} {state : CertiLean.Runtime.State} {memory : Memory.State}
 
-/-- **A reached memory has a held heap**, when every start meets the caller conditions and the tie,
-but for the scalar areas. With `scalars` the scalar areas must be filled. -/
-theorem ReachedFrom.heapHeld {projectionIds : ProjectionHeaderClight.Identifiers}
+/-- A heap read through a particular number reader. All objects still satisfy the
+state relation, counts and every enabled part of the route. The reader need not be
+the allocation's digit table. -/
+structure HeapHeldBy (reader : MpzGhost) (need : RouteNeeds) (code : Name → Value)
+    (strings : Prop) (reserved : Block → Prop) (allocation : BlockAllocation)
+    (state : CertiLean.Runtime.State) (memory : Memory.State) : Prop where
+  held : ∀ ids, TieHeld ids reserved 0 (RouteTie need code strings reader allocation)
+    allocation state memory
+  reservedValid : ∀ block, reserved block → memory.validBlock block
+
+/-- In a heap read through a headed ghost, every big integer has its header,
+including the size word and permissions. No premise about its address is needed. -/
+theorem HeapHeldBy.bigNumber {ghost : MpzGhost}
+    (heap : HeapHeldBy ghost.headed need code strings reserved allocation state memory)
+    {address : SourceAddress} {object : CertiLean.Runtime.HeapObject} {value : Int}
+    (found : state.heap address = some object) (payload : object.payload = .mpz value) :
+    MpzHeader memory (allocation.embedding address) := by
+  have held := heap.held dispatcherIds
+  exact held.tied.mpzHeaders _ _ _ found payload (held.relation.heapAddressBelow found)
+
+/-- The sole extra requirement for the concrete heap is that its digit table
+reads the mapped integers. The other heap objects impose no further conditions. -/
+theorem HeapHeldBy.concrete_iff {reader : MpzGhost}
+    (heap : HeapHeldBy reader need code strings reserved allocation state memory) :
+    HeapHeld need code strings reserved allocation state memory ↔
+      allocation.digits.ghost.Ties allocation state.heap memory := by
+  refine ⟨fun h => (h.tieHeld dispatcherIds).tied.mpz.2, fun reads => ?_⟩
+  have held := heap.held dispatcherIds
+  have tied : RouteTie need code strings allocation.digits.ghost allocation allocation state memory :=
+    { held.tied with mpz := ⟨.refl _, reads⟩ }
+  exact TieHeld.heapHeld ⟨held.relation, held.counts, tied⟩ heap.reservedValid
+
+/-- At the digit reader, the caller facts and the concrete object-by-object
+invariant are equivalent, with the same switches and reserved blocks. -/
+theorem heapHeldBy_digits_iff :
+    HeapHeldBy allocation.digits.ghost need code strings reserved allocation state memory ↔
+      HeapHeld need code strings reserved allocation state memory :=
+  ⟨fun h => h.concrete_iff.mpr (h.held dispatcherIds).tied.mpz.2,
+    fun h => ⟨h.tieHeld, h.reservedValid⟩⟩
+
+/-- Reaching a new memory from arbitrary headed, framed readers keeps a single
+such reader for the entire heap. Each start may use a different reader. -/
+theorem ReachedFrom.heapHeldWith {projectionIds : ProjectionHeaderClight.Identifiers}
     (reached : ReachedFrom initial code reserved allocation state memory)
     (filled : need.scalars = true → ScalarHeapReady allocation state memory)
     (ready : ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
@@ -66,8 +107,32 @@ theorem ReachedFrom.heapHeld {projectionIds : ProjectionHeaderClight.Identifiers
     (tied : ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
       {memory : Memory.State}, initial allocation state memory →
         ∃ (framed : MpzGhost) (entry : BlockAllocation), framed.Framed ∧
-          RouteTie { need with scalars := false } code strings framed.headed entry allocation state
-            memory) :
+          RouteTie { need with scalars := false } code strings framed.headed entry allocation state memory) :
+    ∃ framed : MpzGhost, framed.Framed ∧
+      HeapHeldBy framed.headed need code strings reserved allocation state memory := by
+  obtain ⟨⟨relation, counts, _⟩, valid⟩ := reached.ready ready
+  obtain ⟨_, ⟨reader, framed, rfl⟩, _, tie⟩ := reached.routeTieWith
+    (fun _ r => ∃ reader : MpzGhost, reader.Framed ∧ r = reader.headed)
+    (need := need) (strings := strings) filled ready fun start => by
+      obtain ⟨reader, entry, framed, tie⟩ := tied start
+      exact ⟨_, entry, ⟨reader, framed, rfl⟩, framed.headed, tie⟩
+  refine ⟨reader, framed, fun ids => ⟨?_, counts, tie⟩, valid⟩
+  exact { relation with constructors := fun address object _ _ _ found payload =>
+    (relation.constructors address object _ _ _ found payload).anyIds ids }
+
+/-- **A reached memory has a held heap**, when every start meets the caller conditions and the tie at the
+ghost of its table of digits, but for the scalar areas. With `scalars` the scalar areas must be filled. -/
+theorem ReachedFrom.heapHeld {projectionIds : ProjectionHeaderClight.Identifiers}
+    (reached : ReachedFrom initial code reserved allocation state memory)
+    (filled : need.scalars = true → ScalarHeapReady allocation state memory)
+    (ready : ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+      {memory : Memory.State}, initial allocation state memory →
+        ClosureCallerReady projectionIds code allocation state memory reserved ∧
+          ∀ block, reserved block → memory.validBlock block)
+    (tied : ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+      {memory : Memory.State}, initial allocation state memory →
+        ∃ entry : BlockAllocation, RouteTie { need with scalars := false } code strings
+          allocation.digits.ghost entry allocation state memory) :
     HeapHeld need code strings reserved allocation state memory :=
   have ⟨⟨relation, counts, _⟩, valid⟩ := reached.ready ready
   TieHeld.heapHeld ⟨relation, counts, reached.routeTie filled ready tied⟩ valid
@@ -78,7 +143,7 @@ theorem ClosureStaticReached.heapHeld
     (filled : need.scalars = true → ScalarHeapReady allocation state memory) :
     HeapHeld need code strings reserved allocation state memory :=
   ReachedFrom.heapHeld reached filled (fun start => start.ready dispatcherIds)
-    StaticStart.routeTie
+    fun start => ⟨_, start.routeTie⟩
 
 /-- **The initial memory of a program with statics has a held heap**, in every part. -/
 theorem StaticStart.heapHeld (start : StaticStart program reserved allocation state memory) :
@@ -106,8 +171,8 @@ the Clight call of `function` in the model of the runtime `runtime allocation st
 every set `reserved` of blocks, world and memory of `memories reserved` with the source state
 `state`, with argument values related to `arguments` and cast to the parameter types, at every
 caller frame, steps back to the caller with a value of `result` in the temporary. The final world
-extends the first, the final memory keeps the reserved blocks, and both are of `after reserved` with
-the source state `finalState`.
+extends the first and has its table of digits, the final memory keeps the reserved blocks, and both are of
+`after reserved` with the source state `finalState`.
 -/
 def CallRunsIn
     (memories after :
@@ -140,6 +205,7 @@ def CallRunsIn
           (.executing caller .skip continuation callerLocals
             (callerTemps.set temporary resultValue) finalMemory) ∧
         allocation.Extends finalAllocation ∧
+        finalAllocation.digits = allocation.digits ∧
         memory.PreservesReservedBlocks reserved finalMemory ∧
         after reserved finalAllocation finalState finalMemory ∧
         finalAllocation.ValueRelation result resultValue ∧
@@ -166,10 +232,10 @@ theorem CallRunsIn.mono
     CallRunsIn fewer more program runtime function resultTyped arguments state finalState result :=
   fun reserved allocation memory values member related casted caller locals temps continuation
       temporary =>
-    let ⟨value, finalMemory, finalAllocation, traces, steps, extension, frame, final, rest⟩ :=
+    let ⟨value, finalMemory, finalAllocation, traces, steps, extension, same, frame, final, rest⟩ :=
       runs reserved allocation memory values (before member) related casted caller locals temps
         continuation temporary
-    ⟨value, finalMemory, finalAllocation, traces, steps, extension, frame, ends final, rest⟩
+    ⟨value, finalMemory, finalAllocation, traces, steps, extension, same, frame, ends final, rest⟩
 
 end Runs
 
@@ -218,20 +284,20 @@ variable {codes : Name → Value} {globals : GlobalInfo} {need : RouteNeeds}
   {context : Direct.Context} {members : List Closing.Input}
   {pointers : List (Name × Clight.Ident)}
   {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {value : Name → SourceValue}
-  {externs smallTags : Bool}
+  {externs : Source.Model.Externs} {smallTags : Bool}
 
 /-- **The claim of the counted route at every built memory**, from the claim under the tie, when the
 premise `warm` passes to later worlds. A held heap has all that the bodies ask of the caller
-(`HeapHeld.tieHeld`), and the counts and the tie after the call give a held heap again
-(`TieHeld.heapHeld`). For every need, base runtime, table of arities, module, function and body. -/
+(`HeapHeld.tieHeld`), and the counts and the tie after the call give a held heap again, in the last world
+with the table of digits of the first one (`TieHeld.heapHeld`). For every need, base runtime, table of
+arities, module, function and body. -/
 theorem RouteWarmModuleCallRefinesAt.builtRuns
     (refines : RouteWarmModuleCallRefinesAt codes globals need base primitives warm program
       projectionIds P function declaration code)
     (transport : WarmTransport warm) :
     BuiltRuns need codes warm program
       (fun entry entryHeap =>
-        contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-          (MpzGhost.withMalloc entry entryHeap).headed)
+        base (MpzGhost.withMalloc entry entryHeap).headed)
       (primitives.closeCallsAt globals P) function declaration code := by
   intro arguments state entryState result bodyState typed bound execution reserved allocation memory
     argumentValues ⟨held, warmed⟩ related casted caller callerLocals callerTemps continuation
@@ -242,8 +308,8 @@ theorem RouteWarmModuleCallRefinesAt.builtRuns
     refines allocation state.heap arguments state entryState result bodyState typed bound execution
       reserved allocation memory argumentValues caller callerLocals callerTemps continuation
       temporary relation ⟨counts, tied⟩ held.reservedValid warmed related casted
-  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame,
-    ⟨TieHeld.heapHeld ⟨final, holds.1, holds.2⟩ fun block inside =>
+  exact ⟨resultValue, finalMemory, finalAllocation.withDigits allocation.digits, traces, steps, extension,
+    rfl, frame, ⟨TieHeld.heapHeld ⟨final, holds.1, holds.2⟩ fun block inside =>
         frame.validBlock (held.reservedValid block inside),
       transport _ _ _ _ _ warmed extension frame⟩, rest⟩
 
@@ -254,8 +320,7 @@ theorem RouteModuleCallRefinesOver.builtRuns
       code externs smallTags) (codes : Name → Value) :
     BuiltRuns need codes (fun _ _ _ => True) program
       (fun entry entryHeap =>
-        contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-          (MpzGhost.withMalloc entry entryHeap).headed)
+        base (MpzGhost.withMalloc entry entryHeap).headed)
       ((Source.Model.routePrims externs smallTags).closeCalls P) function declaration code :=
   (refines.warm codes).builtRuns fun _ _ _ _ _ _ _ _ => trivial
 
@@ -266,8 +331,7 @@ theorem RouteTablesModuleCallRefinesOver.builtRuns
       cells value P function declaration code externs smallTags) (codes : Name → Value) :
     BuiltRuns need codes (Closing.TablesWarm members program.input pointers cells value) program
       (fun entry entryHeap =>
-        contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-          (MpzGhost.withMalloc entry entryHeap).headed)
+        base (MpzGhost.withMalloc entry entryHeap).headed)
       (((Source.Model.routePrims externs smallTags).withWarmCells
         (Closing.tablesStored pointers cells value)).closeCalls P) function declaration code :=
   (refines codes).builtRuns (Closing.tablesWarm_transport _ _ _ _ _)
@@ -280,8 +344,7 @@ theorem RouteBuiltModuleCallRefines.builtRuns
     ∀ codes : Name → Value, CodePointers program context codes →
       BuiltRuns need codes (Closing.TablesWarm members program.input pointers cells value) program
         (fun entry entryHeap =>
-          contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-            (MpzGhost.withMalloc entry entryHeap).headed)
+          base (MpzGhost.withMalloc entry entryHeap).headed)
         (((Source.Model.routePrims externs smallTags).withWarmCells
           (Closing.tablesStored pointers cells value)).closeCallsAt globals P) function declaration
         code :=
@@ -300,9 +363,7 @@ theorem RouteClosuresModuleCallRefines.builtRuns {built : List Name}
             BuiltRuns need codes (Closing.TablesWarm members program.input pointers cells value)
               program
               (fun entry entryHeap =>
-                contractArrayRuntimeOver
-                  (nestedRouteBase program base (depth + 1)
-                    (MpzGhost.withMalloc entry entryHeap).headed)
+                nestedRouteBase program base (depth + 1)
                   (MpzGhost.withMalloc entry entryHeap).headed)
               ((((Source.Model.routePrims externs smallTags).withWarmCells
                 (Closing.tablesStored pointers cells value)).withApplyClosure
@@ -330,18 +391,16 @@ theorem BuiltRuns.reachedRuns
     CountedStaticReachedRunsAt codes program runtime projectionIds primitives
       (nonvoidEntries declaration.params.toList) held function declaration code :=
   fun arguments state entryState result bodyState typed bound execution
-      reserved allocation memory values reached holds =>
+      reserved allocation memory values reached holds related casted caller locals temps continuation
+      temporary =>
     -- The caller gives reachability and its premise separately. Together they imply
     -- membership in the initial class. Forget the extra fields of the final held heap.
-    (runs arguments state entryState result bodyState typed bound execution).mono
-      (fewer := fun reserved allocation state memory =>
-        ClosureStaticReached program codes reserved allocation state memory ∧
-          held state reserved allocation memory)
-      (more := AllocationStateRelation projectionIds)
-      (fun ⟨reach, h⟩ =>
-        ⟨ClosureStaticReached.heapHeld reach fun on => premise.filled on h, premise.warmed h⟩)
-      (fun final => final.1.relation projectionIds)
-      reserved allocation memory values ⟨reached, holds⟩
+    let ⟨value, finalMemory, finalAllocation, traces, steps, extension, _, frame, final, rest⟩ :=
+      runs arguments state entryState result bodyState typed bound execution reserved allocation
+        memory values ⟨ClosureStaticReached.heapHeld reached fun on => premise.filled on holds,
+          premise.warmed holds⟩ related casted caller locals temps continuation temporary
+    ⟨value, finalMemory, finalAllocation, traces, steps, extension, frame, final.1.relation projectionIds,
+      rest⟩
 
 end Claim
 

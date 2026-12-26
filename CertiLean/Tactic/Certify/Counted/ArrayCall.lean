@@ -25,11 +25,11 @@ store or a pop gives up may be any object. It gives that of the three operations
   are writes in place.
 * `ArrayLaws.callee_callRunAt`: **the call step of the six operations**, at every runtime that
   includes their contracts (`Contract.arrayWriteEntries`). The write in place of each operation is a
-  lemma of `ArrayWriteLaws` (ArrayWriteCall.lean).
+  lemma of `ArrayWriteLaws` (Array/WriteCall.lean).
 * `ArrayLaws.newCallee_callRunAt`: **the call step of the operations that make an array**, from
-  `NewArrayLaws.empty` and `NewArrayLaws.replicate` (ArrayNewCall.lean).
+  `NewArrayLaws.empty` and `NewArrayLaws.replicate` (Array/NewCall.lean).
 * `StringLaws.callee_callRunAt`: **the call step of the operations that make a string**, from
-  `StringLaws.extract` (StringNewCall.lean), at every tie with the laws of strings.
+  `StringLaws.extract` (String/NewCall.lean), at every tie with the laws of strings.
 
 All results hold for every program, world, state, memory and tie with the laws of arrays
 (`ArrayLaws`) at which the runtime releases every object (`ReleasesObjects`).
@@ -54,7 +54,7 @@ variable
 /-- **The call step of an external function from the refinement of its contract**, at every runtime
 that includes the contract. -/
 theorem RuleRefines.fundefCallRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
-    {ghost : MpzGhost} {entries : List Contract.Entry} {entry : Contract.Entry}
+    {ghost : MpzGhost} {entries : List Contract.Entry} {entry : Contract.Entry} [entry.Exact]
     (refines : RuleRefines good ids (entry.rule ghost) arguments state later result)
     (includes : ContractLayer.IncludesOf entries runtime ghost) (member : entry ∈ entries)
     {resultTyped : CertiLean.Runtime.Value → Prop} (typed : resultTyped result)

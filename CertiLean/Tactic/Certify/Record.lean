@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.Bridge
 import CertiLean.EndToEnd.Certify.CodeName
 import CertiLean.Base.Kernel
-import CertiLean.Quote.LCNF
+import CertiLean.Quote.Segments
 
 /-!
 # `certilean_record`
@@ -98,31 +98,52 @@ def quoteEnvironment (r : EnvironmentRecord) : QuoteM Expr := do
         (fun x => pure (mkOption (mkConst ``SimpleGroundExpr) (x.map quoteSimpleGroundExpr)))
         r.simpleGroundExpr?]
 
+/-- Keep the ordinary quotation for small records. The local entries count
+the bindings across all bodies, including deeply nested join points.
+Beyond a thousand bindings, compile the lists in separate functions. -/
+private def splitRecording (t : Resolve.LocalTable) : Bool :=
+  t.letDecls.length + t.params.length + t.funDecls.length > 1024
+
 /-- Quote the internalized local context. -/
 def quoteLocalTable (t : Resolve.LocalTable) : QuoteM Expr := do
   let fvarT := mkConst ``FVarId
-  let pairs {α : Type} (αT : Expr) (q : α → QuoteM Expr) (xs : List (FVarId × α)) :
+  let split := splitRecording t
+  let pairs {α : Type} (αT : Expr) (q : α → QuoteM Expr) (xs : List (FVarId × α))
+      (width : Nat := 512) :
       QuoteM Expr := do
-    return mkList (mkProd fvarT αT)
-      (← xs.mapM fun (f, x) => return mkPair fvarT αT (toExpr f) (← q x))
+    let entries ← xs.mapM fun (f, x) => return mkPair fvarT αT (toExpr f) (← q x)
+    let type := mkProd fvarT αT
+    return if split then mkSegmentedList type entries.toArray width else mkList type entries
   return mkApp3 (mkConst ``Resolve.LocalTable.mk)
     (← pairs (atImpure ``LetDecl) quoteLetDecl t.letDecls)
     (← pairs (atImpure ``Param) quoteParam t.params)
-    (← pairs (atImpure ``FunDecl) quoteFunDecl t.funDecls)
+    -- A join contains its whole body, just like a declaration below.
+    (← pairs (atImpure ``FunDecl) quoteFunDecl t.funDecls 32)
 
 /-- Quote a recording. -/
 def quoteRecording (r : Recording) : QuoteM Expr := do
   let declT := atImpure ``Decl
+  let split := splitRecording r.internalized.locals
+  -- A declaration quotes its entire body, so fewer fit in one segment.
+  let declarations (xs : Array (Decl .impure)) : QuoteM Expr := do
+    let values ← xs.mapM quoteDecl
+    if !split then return mkArray declT values
+    return mkApp2 (mkConst ``List.toArray [Level.zero]) declT (mkSegmentedList declT values 32)
   return mkAppN (mkConst ``Recording.mk) #[toExpr r.moduleName, toExpr r.declarationNames,
     ← quoteEnvironment r.environment,
-    mkArray declT (← r.localDeclarations.mapM quoteDecl),
+    ← declarations r.localDeclarations,
     mkApp2 (mkConst ``Resolve.InternalizedDeclarations.mk)
-      (mkArray declT (← r.internalized.declarations.mapM quoteDecl))
+      (← declarations r.internalized.declarations)
       (← quoteLocalTable r.internalized.locals),
     mkArray (atImpure ``Signature) (← r.otherModuleDeclarations.mapM quoteSignature),
     toExpr r.closureMaxArgs]
 
 /-! ## The command -/
+
+/-- The options under which Lean's command line elaborates a module: asynchronously. Lean numbers the auxiliary
+definitions, matchers and proofs of a declaration by a counter that every asynchronous branch of the elaboration
+advances, so that without the option the name `d._aux_3` of the compiled module can be that of another field. -/
+def commandLineOptions : Options := Elab.async.set {} true
 
 /-- Record the compiler and preparation output for `names` in module `moduleName`; with `cut`, of
 the preparation that leaves the chains of the closed terms `names` read out (`prepare`). -/

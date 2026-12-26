@@ -36,10 +36,6 @@ emits no join point, each with a fact transport, or a body ready at a weaker fac
   `CoveredJoinsReady.countedReturnRecursive` under fewer entry premises. The first theorem is its
   case at the trivial premise (`CoveredJumpsKeeps.trivial`) with no scalar field read
   (`CoveredJumpsReady`, the case `scalarReads = false`).
-* `CoveredJumpsReadyAt.countedReturnRecursiveScalar`: the simulation of a body with scalar field
-  reads, whose reset blocks allocate only constructors with no `size_t` field and fewer than eight
-  scalar bytes, under the further entry premise `ScalarHeapReady`, when no name has a signature,
-  through the laws `CoveredJumpsKeeps.scalarHeap`.
 
 It holds for every program, frame, join environment, map of owned locals, map of rooms, headroom,
 fact and lexical root.
@@ -988,49 +984,6 @@ theorem CoveredJumpsReady.countedReturnRecursive
       constructorIncludes setterIncludes objectSetHeader tagHeader setters littleEndian runs
       laws layer objectTagAbsent structural bounded ready CoveredJumpsKeeps.trivial nofun nofun
       (CountedJoinBodies.withTrue_iff.mp bodies) sourceExtends tailed
-
-omit ready in
-/-- **Soundness of `CoveredJumpsReadyAt` with scalar field reads, for all programs.** Under the
-premises of `CoveredJumpsReady.countedReturnRecursive`, when no name has a signature (`noCalls`) and
-the program has the scalar getters of the header (`getters`), a body ready with scalar field reads
-(`scalarReads = true`, so each reset block allocates only constructors with no `size_t` field and
-fewer than eight scalar bytes) from `headroom` at `fact` has the counted simulation under
-the further entry premise `ScalarHeapReady` (the scalar areas of the constructor objects related),
-when the join bodies of `env` are simulated under it (`bodies`). It is
-`CoveredJumpsReady.countedReturnRecursiveWith` at `extra := ScalarHeapReady` with the laws
-`CoveredJumpsKeeps.scalarHeap`. -/
-theorem CoveredJumpsReadyAt.countedReturnRecursiveScalar
-    (ready :
-      CoveredJumpsReadyAt certified program runtime ids.release.projection primitives
-        directContext returnType lowered.function signatures frame finalHeadroom resetCalls true
-        ownedAt roomAt env headroom fact code)
-    (noCalls : ∀ name, signatures name = none)
-    (getters : GetterMembers program)
-    (bodies :
-      CountedJoinBodiesWith program runtime primitives ids.release.projection directContext lowered
-        functionContinuation executionContinuation targetLocals rootAllocation reserved
-        rootMemory returnType 0 finalHeadroom
-        (fun declaration state =>
-          CoveredFact frame (ownedAt declaration.fvarId) state ∧
-            CountsFit (roomAt declaration.fvarId) state)
-        ScalarHeapReady sourceResult env root)
-    {sourceJoins : JoinEnv} (sourceExtends : JoinEnv.Extends sourceJoins env)
-    {clightTail : List Clight.Statement}
-    (tailed : Direct.emitJoinPoints directContext code = .ok [] → clightTail = []) :
-    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
-      ids.release.projection directContext lowered functionContinuation executionContinuation
-      targetLocals rootAllocation sourceJoins sourceResult
-      (FramedResultRelation reserved rootMemory returnType
-        (CountedResultRelation program runtime primitives ids.release.projection
-          executionContinuation.callContinuation targetLocals rootAllocation finalHeadroom))
-      code clightTail root
-      (entryPremises := [CountsReady headroom, fun _ state _ => fact state, ScalarHeapReady]) :=
-  CoveredJumpsReady.countedReturnRecursiveWith projection_eq certificate composites_eq includes
-    decrementRefinement checkedProgramInput directTarget exclusive objectLayout namesNodup
-    incrementHeader decrementHeader functionNames compatibility argumentsEnvironment header
-    constructorIncludes setterIncludes objectSetHeader tagHeader setters littleEndian runs
-    laws layer objectTagAbsent structural bounded ready (CoveredJumpsKeeps.scalarHeap noCalls)
-    (fun _ => getters) (fun _ => id) bodies sourceExtends tailed
 
 end Jumps
 

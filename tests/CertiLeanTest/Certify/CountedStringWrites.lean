@@ -39,11 +39,11 @@ certilean setShared
 certilean replaceAt
 certilean legacy
 
-example := (twice.certified.refines : HeaderRouteModuleCallRefines writes _ _ _ _ _ true)
-example := (appendInternal.certified.refines : HeaderRouteModuleCallRefines writes _ _ _ _ _ true)
-example := (pushShared.certified.refines : HeaderRouteModuleCallRefines writes _ _ _ _ _ true)
-example := (setShared.certified.refines : HeaderRouteModuleCallRefines writes _ _ _ _ _ true)
-example := (replaceAt.certified.refines : HeaderRouteModuleCallRefines writes _ _ _ _ _ true)
-example := (legacy.certified.refines : HeaderRouteModuleCallRefines writes _ _ _ _ _ true)
+example := (twice.certified.refines : ∀ gives, HeaderRouteModuleCallRefines writes _ _ _ _ _ (.tables gives))
+example := (appendInternal.certified.refines : ∀ gives, HeaderRouteModuleCallRefines writes _ _ _ _ _ (.tables gives))
+example := (pushShared.certified.refines : ∀ gives, HeaderRouteModuleCallRefines writes _ _ _ _ _ (.tables gives))
+example := (setShared.certified.refines : ∀ gives, HeaderRouteModuleCallRefines writes _ _ _ _ _ (.tables gives))
+example := (replaceAt.certified.refines : ∀ gives, HeaderRouteModuleCallRefines writes _ _ _ _ _ (.tables gives))
+example := (legacy.certified.refines : ∀ gives, HeaderRouteModuleCallRefines writes _ _ _ _ _ (.tables gives))
 
 end CertiLeanTest.Certify.CountedStringWrites

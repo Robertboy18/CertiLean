@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Simulation.Concrete.Data.GeneratedClosures
 import CertiLean.Simulation.Main.RuntimeExtension
+import CertiLean.Simulation.Concrete.Layers.ClosureSelf
 
 /-!
 # Nested applications of closures: the tower of application layers
@@ -56,6 +57,25 @@ def towerCall (program : CheckedProgram) (base : Runtime.Interface) :
 def tower (program : CheckedProgram) (base : Runtime.Interface) (n : Nat) : Runtime.Interface :=
   base.withExternalCall (towerCall program base n)
 
+/-- Extending the available external calls preserves a closure application because its callee
+still has the same execution. -/
+theorem Call.mono {external : Clight.ExternalFunction} {arguments : List Value}
+    {memory finalMemory : Memory.State} {trace : base.Trace} {result : Value}
+    (call : Call program base external arguments memory trace result finalMemory)
+    {other : Clight.ExternalFunction → List Value → Memory.State → base.Trace → Value →
+        Memory.State → Prop}
+    (sub : ∀ {e a m t v later}, base.externalCall e a m t v later → other e a m t v later) :
+    Call program (base.withExternalCall other) external arguments memory trace result finalMemory := by
+  cases call with
+  | exclusive external_eq arguments_eq length_eq call release lookup type run silent trace_eq =>
+    exact .exclusive external_eq arguments_eq length_eq call release lookup type
+      (Steps.ofRuntimeExtension (base := base) (externalCall := other) sub run) silent trace_eq
+  | shared external_eq arguments_eq length_eq direct countRead notExclusive tagRead arityRead
+      fixedCountRead calleeRead loads increments release lookup type run silent trace_eq =>
+    exact .shared external_eq arguments_eq length_eq direct countRead notExclusive tagRead
+      arityRead fixedCountRead calleeRead loads increments release lookup type
+      (Steps.ofRuntimeExtension (base := base) (externalCall := other) sub run) silent trace_eq
+
 /-- **A rule over `base` is a rule over `extend program base`**: the callee's run in
 `clightModel program base` is a run in `clightModel program (extend program base)`, whose external
 calls contain those of `base` (`Steps.ofRuntimeExtension`); the other premises do not depend on
@@ -63,18 +83,37 @@ the runtime (a runtime-model fact, no compilation claim). -/
 theorem Call.lift {external : Clight.ExternalFunction} {arguments : List Value}
     {memory finalMemory : Memory.State} {trace : base.Trace} {result : Value}
     (call : Call program base external arguments memory trace result finalMemory) :
-    Call program (extend program base) external arguments memory trace result finalMemory := by
-  cases call with
-  | exclusive external_eq arguments_eq length_eq call release lookup type run silent trace_eq =>
-    exact .exclusive external_eq arguments_eq length_eq call release lookup type
-      (Steps.ofRuntimeExtension (base := base) (externalCall := (extend program base).externalCall)
-        (fun h => Or.inl h) run) silent trace_eq
-  | shared external_eq arguments_eq length_eq direct countRead notExclusive tagRead arityRead
-      fixedCountRead calleeRead loads increments release lookup type run silent trace_eq =>
-    exact .shared external_eq arguments_eq length_eq direct countRead notExclusive tagRead
-      arityRead fixedCountRead calleeRead loads increments release lookup type
-      (Steps.ofRuntimeExtension (base := base) (externalCall := (extend program base).externalCall)
-        (fun h => Or.inl h) run) silent trace_eq
+    Call program (extend program base) external arguments memory trace result finalMemory :=
+  call.mono (other := (extend program base).externalCall) fun h => Or.inl h
+
+/-- Extend the calls of any base as little as possible so the closure-depth premise is
+satisfied. The original trace type and the original calls are preserved. -/
+theorem exists_closed_runtime (program : CheckedProgram) (base : Runtime.Interface) :
+    ∃ calls : Clight.ExternalFunction → List Value → Memory.State → base.Trace →
+        Value → Memory.State → Prop,
+      (∀ e a m t v later, base.externalCall e a m t v later → calls e a m t v later) ∧
+      (∀ depth, closureRuntime program (base.withExternalCall calls) depth =
+        base.withExternalCall calls) ∧
+      ∀ other : Clight.ExternalFunction → List Value → Memory.State → base.Trace →
+        Value → Memory.State → Prop,
+      (∀ e a m t v later, base.externalCall e a m t v later → other e a m t v later) →
+      (∀ e a m t v later, Call program (base.withExternalCall other) e a m t v later →
+        other e a m t v later) →
+        ∀ e a m t v later, calls e a m t v later → other e a m t v later := by
+  let calls := fun external arguments memory trace result later =>
+    ∀ other : Clight.ExternalFunction → List Value → Memory.State → base.Trace →
+        Value → Memory.State → Prop,
+      (∀ e a m t v later, base.externalCall e a m t v later → other e a m t v later) →
+      (∀ e a m t v later, Call program (base.withExternalCall other) e a m t v later →
+        other e a m t v later) →
+      other external arguments memory trace result later
+  refine ⟨calls, fun _ _ _ _ _ _ call _ sub _ => sub _ _ _ _ _ _ call,
+    closureRuntime_eq_self ?_, fun _ sub closed _ _ _ _ _ _ call => call _ sub closed⟩
+  intro external arguments memory trace result later call other sub closed
+  apply closed external arguments memory trace result later
+  have incl : ∀ {e a m t v m'}, calls e a m t v m' → other e a m t v m' :=
+    fun h => h other sub closed
+  exact call.mono (other := other) incl
 
 /-- **The applications of the tower are rules one level down.** When `base` has no transition for
 `lean_apply_n` at any fixed arity (`ApplyPayload`), every call of `lean_apply_n` at level `n + 1`

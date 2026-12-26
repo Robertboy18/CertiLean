@@ -61,7 +61,7 @@ def comparisonSelection (nodes : List Calls.ContractNode) (program namesNodup : 
   let (ofIntSelected, ofIntIds, scalarToInt64, ofIntSlices) ←
     Calls.ofIntSelection [] program namesNodup
   let (ofBitVecSelected, ofBitVecIds, ofBitVecMk, decIds, ofBitVecSlices) ←
-    Calls.ofBitVecSelection [] program namesNodup
+    Calls.noOfBitVecSelection program
   let selection := mkAppN (mkConst ``Closing.ContractSelection.mk)
     #[selected, ids, ofNatSelected, ofNatIds, ofIntSelected, ofIntIds, scalarToInt64,
       ofBitVecSelected, ofBitVecIds, ofBitVecMk, decIds]

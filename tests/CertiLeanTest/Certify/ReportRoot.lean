@@ -59,6 +59,21 @@ run_cmd Elab.Command.liftCoreM do
   if accepted then throwError "attached a lookalike"
   logInfo "checked safe report, physical blockers, auxiliary inventory and origin guards"
 
+/-! The functions of other modules in the C file of a certificate, and those that certify did not
+link, each with the reason. -/
+
+/-- The fields of the JSON report on linked functions, for an entry with these lists. -/
+def linkedFields (linked : Array Name) (unlinked : Array (Name × String)) : List (Option Json) :=
+  let entry : Entry := {
+    name := `f, verdict := .rejected { phase := "fixture", reason := "none" }, externs := #[]
+    others := #[], linked, unlinked }
+  ["linkedCallees", "unlinkedCallees"].map fun field => ((entry.json false).getObjVal? field).toOption
+
+#guard linkedFields #[] #[] == [none, none]
+#guard linkedFields #[`g] #[(`h, "it has no body")] == [
+  some (toJson ["g"]),
+  some (Json.arr #[Json.mkObj [("name", toJson "h"), ("reason", toJson "it has no body")]])]
+
 inductive Signal where | ready | done
 
 run_cmd Elab.Command.liftCoreM do
@@ -140,5 +155,10 @@ run_meta
   unless reported env localAlias && !reported env matcher && !reported env importedAlias &&
       !reported withoutCode localAlias do
     throwError "the splitter report does not distinguish local code from an imported matcher or missing code"
+
+-- What a shard says of all functions of its module. The digest is the one that audit/corpus/test_join_shards.py
+-- expects of the script that joins the shards.
+#guard (Selection.roster #[`f, .str `Nat "a b", .str (.num `μ 7) "x"]).compress ==
+  "{\"digest\":\"15864856598250956333\",\"number\":3}"
 
 end CertiLeanTest.ReportRoot

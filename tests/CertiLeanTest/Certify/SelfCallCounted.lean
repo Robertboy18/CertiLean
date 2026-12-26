@@ -71,6 +71,6 @@ certilean_before_passes Pairs.flatAll
 certilean Pairs.flatAll
 
 example := (Pairs.flatAll.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ (asked := []))
 
 end CertiLean.Tactic.SelfCallCountedTests

@@ -45,6 +45,8 @@ module on the contract module route).
 
 namespace CertiLean.Tactic.CertiLeanTests.ContractModuleNodes
 
+open CertiLean.CompCert.V318.Concrete.Runtime (Contract.registry Contract.NatArith.family)
+
 /-- Two optional integer bounds, a structure with a derived `BEq`. -/
 structure Bounds where
   lower : Option Int
@@ -120,6 +122,7 @@ set_option maxRecDepth 100000 in
 certilean RA.getOff
 
 example :=
-  (RA.getOff.certified.refines : EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  (RA.getOff.certified.refines : EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _
+    (asked := Contract.registry ++ Contract.NatArith.family.entries))
 
 end CertiLean.Tactic.CertiLeanTests.ContractModuleNodes

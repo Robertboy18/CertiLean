@@ -1,4 +1,5 @@
 /- Released under Apache 2.0 license as described in the file LICENSE. -/
+import CertiLean.Contract.Exact.String
 import CertiLean.Runtime.RefCount.ScalarRelease
 import CertiLean.Tactic.Certify.String.Drops
 
@@ -28,14 +29,14 @@ theorem StringTie.releaseLast {ids : ProjectionHeaderClight.Identifiers}
       StringTie allocation (s.eraseObject a) later ∧
       PayloadHeaders CertiLean.Runtime.Payload.ScalarOf true allocation (s.eraseObject a) later ∧
       ∀ block, LocalBlock locals block → memory.AgreesAt later block := by
+  have final : o.header.references.Final := by rw [single]; exact .singleThreaded
   obtain ⟨later, cold, rel, counts', keeps, frame, _⟩ :=
-    relation.exists_coldRelease counts found single
+    relation.exists_coldRelease counts found final
       (CertiLean.Runtime.ReleaseReady.scalarLast found single scalar alone).kinds
       (.scalarLast found single scalar) nofun nofun (fun _ => headers)
   have laws := StringTie.withScalarHeaders ids
   obtain ⟨strings', headers'⟩ := keeps _ laws.decrement laws.release ⟨strings, headers⟩
   obtain ⟨rc, read, encoded⟩ := (counts a o found).1
-  have final : o.header.references.Final := by rw [single]; exact .singleThreaded
   have drop : DecRefRuntimeLayer.Release memory (allocation.embedding a) later := by
     rcases final.encodes_eq encoded with rfl | rfl <;> exact .cold read (by decide) (by decide) cold
   exact ⟨later, drop, rel, counts', strings', headers', frame⟩
@@ -137,8 +138,8 @@ theorem StringTie.measureAndRelease {ids : ProjectionHeaderClight.Identifiers}
     rw [stuck] at encodes
     have source : CertiLean.Runtime.SynchronousRelease [.heap a] s [] s :=
       .tail (.stuck found stuck) (.refl _ _)
-    exact ⟨measure text, s, memory, rfl, includes.call (.entry (List.mem_singleton_self _) rfl
-      rfl ⟨_, text, rfl, ObjectReading.object holds, small, rfl, rfl⟩),
+    exact ⟨measure text, s, memory, rfl, includes.exact (List.mem_singleton_self _)
+        ⟨_, text, rfl, ObjectReading.object holds, small, rfl, rfl⟩,
       counted.call (.heapDec dec (.of_decRef count
         (CertiLean.Runtime.RcModel.decRef_of_isDropStopped encodes) (.inl ⟨rfl, rfl⟩))),
       source, ready.release read source, relation, counts, strings, headers, fun _ _ => .refl _ _⟩
@@ -146,8 +147,8 @@ theorem StringTie.measureAndRelease {ids : ProjectionHeaderClight.Identifiers}
   have scalar : o.payload.ScalarOf .string := .inl ⟨rfl, _, _, _, _, payload⟩
   obtain ⟨next, later, source, release, rest⟩ :=
     strings.dropScalar relation counts headers found refs scalar alone
-  exact ⟨measure text, next, later, rfl, includes.call (.entry (List.mem_singleton_self _) rfl rfl
-    ⟨_, text, rfl, ObjectReading.object holds, small, rfl, rfl⟩),
+  exact ⟨measure text, next, later, rfl, includes.exact (List.mem_singleton_self _)
+    ⟨_, text, rfl, ObjectReading.object holds, small, rfl, rfl⟩,
     counted.call (.heapDec dec release), source,
     ready.release read source, rest⟩
 

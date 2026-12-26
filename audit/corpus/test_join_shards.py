@@ -10,8 +10,11 @@ shards = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(shards)
 
 
-def shard(index, *names):
+def shard(index, *names, all=("a", "b", "c")):
+    """The report of the shard `index` of two, for a module with the functions `all`, each a name of one component
+    or a list of components."""
     return dict(module="M", shard=f"{index}/2", certified=len(names), notCertified=0,
+                allFunctions=dict(number=len(all), digest=shards.digest([n] if isinstance(n, str) else n for n in all)),
                 trusted=dict(axioms=["propext"], csimp=[], externs=[], initializerExterns=[],
                              tableBodies=[], otherModuleCalls=[]),
                 trustPolicy=dict(standardOnly=True, extra=[]),
@@ -31,12 +34,12 @@ class JoinShards(unittest.TestCase):
         self.assertEqual(result["trusted"]["externs"], ["x", "last"])
         self.assertEqual(result["trusted"]["tableBodies"], ["y"])
         self.assertEqual(result["certified"], 3)
-        self.assertNotIn("shard", result)
+        self.assertFalse({"shard", "allFunctions"} & result.keys())
 
     def test_world_scope(self):
         for field in ("localWorld", "closureWorld"):
             with self.subTest(field=field):
-                a, b = shard(1, "a"), shard(2, "b")
+                a, b = shard(1, "a", all="ab"), shard(2, "b", all="ab")
                 b["functions"][0][field] = {"claim": "b.world"}
                 with self.assertRaisesRegex(ValueError, "trust summary"):
                     shards.join("M", [a, b])
@@ -55,13 +58,42 @@ class JoinShards(unittest.TestCase):
         self.assertEqual(result["trusted"]["axioms"], ["Classical.choice", "Quot.sound", "propext"])
 
     def test_invalid_partitions(self):
-        for reports in ([], [shard(1)], [shard(1), shard(1)], [shard(1), shard(2, "a")],
-                        [shard(1, "a"), shard(2, "a")], [shard(1, "b"), shard(2, "a")],
-                        [shard(1), dict(shard(2), auxiliaries=[])]):
-            with self.subTest(reports=reports), self.assertRaises(ValueError):
+        none = dict(all=())
+        for reports, error in (
+                ([], "missing shards"), ([shard(1, **none)], "missing shards"),
+                ([shard(1, **none), shard(1, **none)], "duplicate shard"),
+                ([shard(1, all="a"), shard(2, "a", all="a")], "0 rows|1 rows"),
+                ([shard(1, "a", all="aa"), shard(2, "a", all="aa")], "duplicate function"),
+                ([shard(1, "b", all="ba"), shard(2, "a", all="ba")], "out of order"),
+                ([shard(1, **none), dict(shard(2, **none), auxiliaries=[])], "module checks differ")):
+            with self.subTest(error=error), self.assertRaisesRegex(ValueError, error):
                 shards.join("M", reports)
 
+    def test_all_functions(self):
+        """Shards of a module that got another function, lost one or has another name do not join."""
+        old, new = shard(1, "f", all="fg"), shard(2, "g", all="fgh")
+        with self.assertRaisesRegex(ValueError, "other functions in shard 2/2"):
+            shards.join("M", [old, new])
+        for first, second, all, error in (("f", "g", "fgh", "2 rows for 3 of 3"), ("f", "h", "fg", "not the functions")):
+            with self.subTest(all=all), self.assertRaisesRegex(ValueError, error):
+                shards.join("M", [shard(1, first, all=all), shard(2, second, all=all)])
+        self.assertEqual(len(shards.join("M", [shard(1, "f", "h", all="fgh")], ["2/2"])["functions"]), 2)
+        with self.assertRaisesRegex(ValueError, "1 rows for 2 of 3"):
+            shards.join("M", [shard(1, "f", all="fgh")], ["2/2"])
+        with self.assertRaises(KeyError):
+            shards.join("M", [{k: v for k, v in part.items() if k != "allFunctions"} for part in (old, new)])
+
+    def test_digest(self):
+        """The value that tests/CertiLeanTest/Certify/ReportRoot.lean has for the function of certify."""
+        self.assertEqual(shards.digest([["f"], ["Nat", "a b"], ["μ", 7, "x"]]), "15864856598250956333")
+        self.assertEqual(len({shards.digest([name]) for name in (["a", "b"], ["a.b"], ["a", 1], ["a", "1"])}), 4)
+
     def test_same_spelling(self):
-        a, b = shard(1, "#a.b"), shard(2, "#a.b")
+        a, b = (shard(k, "#a.b", all=("#a.b", ["#a", "b"])) for k in (1, 2))
+        with self.assertRaisesRegex(ValueError, "duplicate function"):
+            shards.join("M", [a, b])
         b["functions"][0]["nameComponents"] = ["#a", "b"]
         self.assertEqual(len(shards.join("M", [a, b])["functions"]), 2)
+        a["functions"], b["functions"] = b["functions"], a["functions"]
+        with self.assertRaisesRegex(ValueError, "not the functions"):
+            shards.join("M", [a, b])

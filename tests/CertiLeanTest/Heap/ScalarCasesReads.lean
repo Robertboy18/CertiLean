@@ -136,6 +136,6 @@ certilean_before_passes closeIfKept
 #guard_msgs (drop warning, all) in
 certilean closeIfKept
 example := (closeIfKept.certified.refines : ∀ value _typed,
-  CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _ (asked := []))
 
 end CertiLeanTest.Heap.ScalarCasesReads

@@ -162,7 +162,8 @@ theorem level_run (codes : Name → Value) (level : UInt32) (strong : UInt8) :
   obtain ⟨entryState, bodyState, bound, execution, left⟩ := level_exec listed lookup
   refine ⟨_, _, _, _, _, memory, targets, listed, lookup, complete, related, ?_⟩
   intro caller locals temps continuation temporary
-  have run := levelAfter.certified.refines_reached_complete codes _ _ _ _ _ typed bound execution
+  have run := levelAfter.certified.refines_reached_complete _
+    (.base (provided := .none) (fun _ => rfl) _) codes _ _ _ _ _ typed bound execution
     _ _ _ _ (complete.reachedFrom fun started => started.ready ids) ⟨trivial, complete⟩ related
     casts caller locals temps continuation temporary
   rwa [left] at run

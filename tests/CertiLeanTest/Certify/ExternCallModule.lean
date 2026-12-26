@@ -81,18 +81,8 @@ theorem checks : evaluation.Checks Config.lp64Facts isZero.certified.record wher
   disjoint := by decide +kernel
 
 /-- The emitted function of `isZero`, the only definition of the evaluation. -/
-def input : Closing.Input where
-  recording := isZero.certified.record
-  evaluation := evaluation
-  inlineClosure := false
-  valid := valid
-  checks := checks.defined
-  filtered := false
-  kept _ := checks.withoutDefined_eq
-  clight1 := Bool.noConfusion
-  definable := checks.definesOnly _ _
-  index := 0
-  index_lt := by decide +kernel
+noncomputable def input : Closing.Input :=
+  .ofChecks isZero.certified.record evaluation false valid checks 0 (by decide +kernel)
 
 /-- The readiness of the line route for `input`, by one kernel evaluation of
 `lineCalleeCheck`. -/
@@ -154,7 +144,7 @@ def decEqTarget : CallTarget input.program functions where
   identifier := LP64ClightContext.sourceIdentifier "lean_uint8_dec_eq"
   function := UInt8DecEqHeaderClight.function first second
   functionLookup := by simp [functions, UInt8DecEq.functions]
-  member := input.lowered_function_mem (by kernel_rfl)
+  member := input.lowered_function_mem (by kernel_rfl) rfl
   definitionNamesNodup := input.programCertificate.definitionNamesNodup
 
 /-- **The body of `isZero` is certified over `functions`**: one kernel evaluation of the body

@@ -44,6 +44,8 @@ the claim is `EndToEnd.IntArithOnceModuleCallRefines` at every value of the cell
 
 namespace CertiLeanTest.Certify.IntArithModule
 
+open CertiLean.CompCert.V318.Concrete.Runtime (Contract.registry Contract.NatArith.family Contract.IntArith.family)
+
 /-- The sum of two integers: a call of `Int.add`. -/
 @[noinline] def addPair (x y : Int) : Int := x + y
 
@@ -118,6 +120,7 @@ certilean callsBoth
 
 example :=
   (callsBoth.certified.refines :
-    ∀ value, _ → CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
+    ∀ value, _ → CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _
+    (asked := Contract.registry ++ Contract.NatArith.family.entries ++ Contract.IntArith.family.entries))
 
 end CertiLeanTest.Certify.IntArithModule

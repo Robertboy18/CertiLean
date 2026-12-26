@@ -272,17 +272,17 @@ end ByteComparisons
 
 /--
 Transparent specification of `toCInitName`, excluding only its
-private memoization cache.
+private memoization cache. The prefix is put in front by `Utf8.append`, which is `++` (`Utf8.append_eq`).
 -/
 def cInitName (environment : EmitEnvironment) (name : Name) :
     Except Error String :=
   match environment.exportName? name with
   | some (.str .anonymous exported) =>
-      .ok ("_init_" ++ exported)
+      .ok (Utf8.append "_init_" exported)
   | some _ =>
       .error (.invalidExportName name)
   | none =>
-      .ok ("_init_" ++ environment.symbolStem name)
+      .ok (Utf8.append "_init_" (environment.symbolStem name))
 
 /-- The reference mode of a constant: `simpleGround` if `isSimpleGroundDecl` holds for it, else `closedTerm` if it is a
 closed-term name, else `ordinary`. -/
@@ -567,7 +567,7 @@ def resolveFunctionSection
 /--
 Sort the local declarations `used.1` by their index among `declarationNames`, internalize them, and
 resolve the data needed by the transparent function-section constructor, with the other-module
-signatures `used.2`.
+signatures `used.2`. A declaration without an index is an error.
 -/
 def prepareUsedDeclarations
     (declarationNames : Array Name)
@@ -577,6 +577,9 @@ def prepareUsedDeclarations
   let environment ← getEnv
   let indexMap :=
     getImpureDeclIndices environment declarationNames
+  for declaration in localDeclarations do
+    unless indexMap.contains declaration.name do
+      throwError "no index of the compiled declaration {declaration.name}"
   let localDeclarations :=
     localDeclarations.qsort fun left right =>
       indexMap[left.name]! < indexMap[right.name]!

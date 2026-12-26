@@ -251,7 +251,8 @@ certilean_before_passes CountedRead.intOpsOf
 #guard_msgs (drop warning, all) in
 certilean CountedRead.intOpsOf
 example := (CountedRead.intOpsOf.certified.refines : ∀ value _typed,
-  CertiLean.EndToEnd.HeaderRouteBuiltModuleCallRefines _ _ _ _ _ _ value _ _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteBuiltModuleCallRefines _ _ _ _ _ _ value _ _ _ _ _
+    (asked := CertiLean.CompCert.V318.Concrete.Runtime.Contract.registry ++ CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntArith.family.entries))
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
@@ -349,7 +350,8 @@ example := (CountedRead.callsReadBig.certified.refines : ∀ value _typed,
 -- The premises and the runtime scope that the report states for the claim of `callsReadBig`.
 open Lean in
 /--
-info: (some #["OnceStatics.Warm caller"], "EndToEnd.dispatcher with the assumed big-number contracts")
+info: (some #["OnceStatics.Warm caller"],
+  "EndToEnd.dispatcher with the assumed big-number contracts; in a model that permits every outcome of each number contract")
 -/
 #guard_msgs in
 #eval show CoreM _ from do
@@ -373,7 +375,7 @@ example := (CountedRead.callsReadWord.certified.refines :
 open Lean in
 /--
 info: (some #[],
-  "EndToEnd.dispatcher with the assumed big-number contracts, from the initial memory and the initial source state")
+  "EndToEnd.dispatcher with the assumed big-number contracts, from the initial memory and the initial source state; in a model that permits every outcome of each number contract")
 -/
 #guard_msgs in
 #eval show CoreM _ from do
@@ -408,7 +410,8 @@ example := (CountedRead.negIndex.certified.refines : ∀ value _typed,
 -- The premises and the runtime scope that the report states for the claim of `negIndex`.
 open Lean in
 /--
-info: (some #["OnceStatics.Warm caller"], "generated-main data runtime with the assumed big-number contracts")
+info: (some #["OnceStatics.Warm caller"],
+  "generated-main data runtime with the assumed big-number contracts; in a model that permits every outcome of each number contract")
 -/
 #guard_msgs in
 #eval show CoreM _ from do

@@ -4,12 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-
 import CertiLean.EndToEnd.Closing.Once
 import CertiLean.Runtime.Header.Once
 import CertiLean.Simulation.Concrete.Body.Once.Cold
 import CertiLean.Tactic.Certify.Certify
-import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # The once read on the callee route
@@ -46,52 +44,29 @@ declared by its once cell, its slot and the prototype of its initializer, whose 
 warm claim does not read. The contract route at once reads takes `onceKeysThenMul`, whose
 recording is cut as well and whose body multiplies after the read: its claim is
 `EndToEnd.IntArithOnceCallRefines`, with the `Int.mul` a call of the Clight1 `lean_int_mul` over
-the contracts of its slow path. It takes `TotalArgs.le_total._autoParam`, the default tactic of a
-structure field with the text of `Std.Packages.LinearPreorderOfLEArgs.le_total._autoParam`
-(Init.Data.Order.PackageFactories), whose recording has 76 declarations, more than 64 and at most
-`Once.maxDeclarations`. The
-once route takes `onceScalar`, as
-`Int8.maxValueSealed` (Init.Data.Range.Polymorphic.SInt), whose body reads its closed term
-through the scalar once read `lean_uint8_once` (lean.h:3830-3835) at the IR type `UInt8`, with the
-same theorem `onceCellsCallRefines` at the slot type `uint8_t` (`onceScalar_refines` at the byte 127;
-`Certify/OnceScalar.lean` has a closed term at each of the five scalar once reads). At `onceScalar`
-it also states `f.certified.refines_cold`, the claim from a caller world whose once cell is cold or
-warm (`OnceColdCallRefines`, under the premise `OnceInitRefines` of the initializer), and
-`f.certified.refines_initial`, that claim from the initial memory of the program
-(`OnceInitialRefines`), where the kernel checks that the lowered file defines the slot as a
-1-byte global (`OnceStatics.cellsDefinedCheck`). At the object once read of `onceBinder` it
-states `f.certified.refines_cold` alone, the claim `OnceCellsCallRefines` over the source model of
-the once cells with the initializer of the closed term, under the premise `ObjectInitRefines` of
-that initializer.
-It takes `onceTactic`, a `syntax` command of the category `tactic` with the arguments of
-`Lean.Parser.Tactic.simpArith` (Init.Meta), also under `maxRecDepth 256`: the kernel's check of
-`evaluation_eq` alone stops with deep recursion under that limit, and `certilean` runs the
-kernel checks of the once route and of the steps before it under its own limit
-(`recordingRecDepth`). The once route does not take `onceThenMul`, whose body after the read of a
-closed integer through `lean_obj_once` multiplies (`Int.mul`, a node its search has no case for);
-the contract route at once reads takes it, with the claim `EndToEnd.IntArithOnceCallRefines`
-(`Closing.Input.CalleeEntryReady.intArithOnceCallRefinesOver_linked`), which holds for every body of
-the route with `Int` arithmetic after once reads, these two and `onceThenDiv` (a truncated
-quotient, `Int.tdiv`) being examples. It takes `pairBig`, whose body reads a closed integer and
-allocates a pair. The once route has no call target, so it does not take `callsPairBig`, whose
-body calls `pairBig`: the warm module route takes the module of both, with the claim
-`Closing.WarmModuleCallRefinesAt` under `Closing.TablesWarm` at the tables of the module's ground
-statics and once cells (`f.certified.tables_statics`, `f.certified.tables_cells`). It takes `staticAndClosed`, whose body reads the ground static `sevens` and a closed integer:
-`f.certified.body_ready` is certified at the ground statics `f.certified.statics` and the cells
-`f.certified.cells`, and `f.certified.refines` states `EndToEnd.WarmCallRefines` over the stored values
-of both tables (`StaticValues.storedWithCells`), compiler IR → C refinement under the premises that the caller world
-places the statics (`StaticValues.Placed`) and that the once cells read are warm
-(`OnceStatics.Warm`; `Closing.Input.CalleeEntryReady.staticOnceCellsCallRefines`). It takes
-`paren`, with the text of `Std.Format.paren` (Init.Data.Format.Basic), whose body reads two ground
-statics, the static objects of the texts, beside a closed term through `lean_obj_once`, by the
-same theorem. It does not take
-`staticThenMul`, whose body reads `sevens` and the closed integer and multiplies: this route rejects
-it before the kernel evaluation at the hole after the reads, the `Int.mul`, and the counted route
-(`Tactic.Certify.CountedRoute`), one of the last passes, certifies it. `OnceCallRefines` and
-`StaticCallRefines` are `WarmCallRefines` at the stored values and the premise of their table, by
-definition (`onceCallRefines_iff_warm`, `staticCallRefines_iff_warm`). `staticOnce_placed_warm`
-is an instance of the premise of `staticOnceCellsCallRefines`: a memory where a static is placed
-and a once cell is warm.
+the contracts of its slow path.
+
+The once route takes `onceScalar`, as `Int8.maxValueSealed` (Init.Data.Range.Polymorphic.SInt),
+whose body reads its closed term through the scalar once read `lean_uint8_once` (lean.h:3830-3835)
+at the IR type `UInt8`, with the same theorem `onceCellsCallRefines` at the slot type `uint8_t`
+(`onceScalar_refines` at the byte 127; `Certify/OnceScalar.lean` has a closed term at each of the
+five scalar once reads). At `onceScalar` it also states `f.certified.refines_cold`, the claim from a
+caller world whose once cell is cold or warm (`OnceColdCallRefines`, under the premise
+`OnceInitRefines` of the initializer), and `f.certified.refines_initial`, that claim from the
+initial memory of the program (`OnceInitialRefines`), where the kernel checks that the lowered file
+defines the slot as a 1-byte global (`OnceStatics.cellsDefinedCheck`). At the object once read of
+`onceBinder` it states `f.certified.refines_cold` alone, the claim `OnceCellsCallRefines` over the
+source model of the once cells with the initializer of the closed term, under the premise
+`ObjectInitRefines` of that initializer.
+
+`OnceRead.Tactics` has two bodies that read the syntax of a tactic, and `OnceRead.Integers` the
+bodies that read a closed integer, also beside ground statics.
+
+`OnceCallRefines` and `StaticCallRefines` are `WarmCallRefines` at the stored values and the
+premise of their table, by definition (`onceCallRefines_iff_warm`, `staticCallRefines_iff_warm`).
+`staticOnce_placed_warm` is an instance of the premise of
+`Closing.Input.CalleeEntryReady.staticOnceCellsCallRefines`: a memory where a static is placed and a
+once cell is warm.
 
 ## The warm premise of the once read at a populated frame
 
@@ -175,57 +150,6 @@ def onceKeysThenMul (n : Int) : List String × Int :=
 `onceScalar._closed_0` through the once cell `lean_uint8_once`. -/
 def onceScalar : Int8 := Int8.maxValue
 
-/-- A product with a closed integer: the body reads the closed term of the literal through
-`lean_obj_once`, then multiplies. -/
-def onceThenMul (n : Int) : Int := n * 100000000000000000000
-
-/-- The text of `Std.Time.Millisecond.Offset.toHours` (Std.Time.Time.Unit.Basic): a truncated
-quotient by a closed integer, which the body reads through `lean_obj_once`. -/
-def onceThenDiv (offset : Int) : Int := offset.tdiv 3600000
-
-/-- A pair with a closed integer: the body reads the closed term of the literal through
-`lean_obj_once` (the closed term `onceThenMul._closed_1`, which the compiler shares), then allocates
-the pair. -/
-@[noinline] def pairBig (n : Int) : Int × Int := (n, 100000000000000000000)
-
-/-- A call of `pairBig`: the body calls a function of the module whose body reads a closed term. -/
-def callsPairBig (n : Int) : Int × Int := pairBig n
-
-/-- A constant with a ground static, as `Array.replicate 3 7`. -/
-def sevens : Array Nat := Array.replicate 3 7
-
-/-- A triple of a ground static and a closed integer: the body reads `sevens` through its static
-and the closed term of the literal through `lean_obj_once`. -/
-def staticAndClosed (n : Int) : Array Nat × Int × Int := (sevens, n, 100000000000000000000)
-
-/-- A pair of a ground static and a product with a closed integer: the body reads `sevens` and the
-closed term of the literal, then multiplies. -/
-def staticThenMul (n : Int) : Array Nat × Int := (sevens, n * 100000000000000000000)
-
-/-- The text of `Std.Format.paren`: the body reads the ground statics of the texts beside the
-closed term of the nesting width. -/
-def paren (f : Std.Format) : Std.Format :=
-  Std.Format.group
-    (Std.Format.nest (String.length "(") (Std.Format.text "(" ++ f ++ Std.Format.text ")"))
-
-open Lean.Parser.Tactic in
-/-- A `syntax` command of the category `tactic` with the arguments of
-`Lean.Parser.Tactic.simpArith`. -/
-syntax (name := onceTactic) "once_tactic " optConfig (discharger)? (&" only")?
-  (" [" (simpStar <|> simpErase <|> simpLemma),* "]")? (location)? : tactic
-
-/-- A structure with a field whose default tactic has the text of the field `le_total` of
-`Std.Packages.LinearPreorderOfLEArgs`: the body of `TotalArgs.le_total._autoParam` reads the syntax
-of the tactic, the last of a chain of closed terms. -/
-structure TotalArgs where
-  le_total :
-      ∀ a b : Nat, a ≤ b ∨ b ≤ a := by
-    first
-    | exact _root_.Std.Total.total
-    | fail "Failed to automatically prove that the `LE` instance is total. \
-            Please ensure that a `Total` instance can be synthesized or \
-            manually provide the field `le_total`."
-
 end OnceRead
 
 -- The kernel's heartbeats of `evaluation_eq` and of the claim count against the command: 153
@@ -246,18 +170,6 @@ certilean OnceRead.onceAttr
 set_option maxHeartbeats 1000000 in
 certilean OnceRead.linearOfLE._auto_1
 
--- Under a recursion limit below the one the kernel's checks of the recording need.
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-set_option maxRecDepth 256 in
-set_option maxHeartbeats 1000000 in
-certilean OnceRead.onceTactic
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-set_option maxHeartbeats 2000000 in
-certilean OnceRead.TotalArgs.le_total._autoParam
-
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean OnceRead.onceLong
@@ -270,49 +182,10 @@ certilean OnceRead.onceKeysThenMul
 #guard_msgs (drop warning, all) in
 certilean OnceRead.onceScalar
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean OnceRead.onceThenMul
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean OnceRead.onceThenDiv
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean OnceRead.pairBig
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean OnceRead.callsPairBig
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean OnceRead.staticAndClosed
-
-/--
-error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of OnceRead.staticThenMul (witness read (read (hole)), without node checks): let _x.11 := Int.mul n.8 _uniq.10; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
--/
-#guard_msgs (drop warning, all) in
-certilean_before_passes OnceRead.staticThenMul
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean OnceRead.staticThenMul
-
-example := (OnceRead.staticThenMul.certified.refines : ∀ value, _ →
-  CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean OnceRead.paren
-
 #check @OnceRead.linearOfLE._auto_1.certified.refines
 #check @OnceRead.onceBinder.certified.refines
 
 #check @OnceRead.onceAttr.certified.refines
-
-#check @OnceRead.onceTactic.certified.refines
 
 #check @OnceRead.onceLong.certified.refines
 
@@ -328,20 +201,7 @@ run_meta do
         cut.size ≤ CertiLean.Tactic.Certify.Once.maxDeclarations do
       throwError "{f}: {used.size} declarations, {cut.size} without the chains"
 
-#check @OnceRead.TotalArgs.le_total._autoParam.certified.refines
-
 #check @OnceRead.onceScalar.certified.refines
-
-#check @OnceRead.pairBig.certified.refines
-
-example := (OnceRead.callsPairBig.certified.refines : ∀ value _typed,
-  CertiLean.EndToEnd.Closing.WarmModuleCallRefinesAt
-    (CertiLean.EndToEnd.Closing.TablesWarm _ _ OnceRead.callsPairBig.certified.tables_statics
-      OnceRead.callsPairBig.certified.tables_cells value) _ _ _ _ _ _ _ _)
-
-#check @OnceRead.staticAndClosed.certified.refines
-
-#check @OnceRead.paren.certified.refines
 
 -- The cold claim (`Once.refinesColdClaim`): `certilean` states `refines_cold` at the scalar
 -- once read of `onceScalar` (`lean_uint8_once`), and at the object once read of `onceBinder`
@@ -357,20 +217,6 @@ run_meta do
   unless info.type.getForallBody.getAppFn.constName? ==
       some ``CertiLean.EndToEnd.OnceInitialRefines do
     throwError "the initial claim of OnceRead.onceScalar is not an OnceInitialRefines claim"
-
--- The claim from the initial memory on the contract route at once reads (`ContractCells.add` at
--- the module of the declaration alone): at the closed integer `3600000` of `onceThenDiv`, certify
--- states `refines_initial_closed` with the head `ContractOnceClosedCellRuns`, over the `Int`
--- arithmetic runtime of its claim `IntArithOnceCallRefines`.
-open Lean in
-run_meta do
-  let some info := (← getEnv).find? `OnceRead.onceThenDiv.certified.refines_initial_closed
-    | throwError "certify stated no initial claim at the closed integer of OnceRead.onceThenDiv"
-  unless info.type.getAppFn.constName? ==
-        some ``CertiLean.EndToEnd.ContractOnceClosedCellRuns &&
-      info.type.getAppArgs[0]!.getAppFn.constName? ==
-        some ``CertiLean.Tactic.Header.IntArithRun.extend do
-    throwError "the initial claim of OnceRead.onceThenDiv is not a ContractOnceClosedCellRuns claim"
 
 open Lean in
 run_meta do
@@ -512,7 +358,7 @@ theorem onceHeap_warm :
             unfold Memory.State.validBlock
             rw [next]
             decide
-          obtain ⟨allocated, image⟩ := BlockAllocation.identity_toBlock valid
+          obtain ⟨allocated, image⟩ := BlockAllocation.identity_toBlock (digits := .witness) valid
           exact ⟨initial, stored, warmed, rfl, storeSlot, storeCell, memoryEq,
             OnceStatics.warm_singleton_of_stores slot_symbol cell_symbol (.inl rfl) (.inr rfl)
               (by decide)
@@ -639,7 +485,7 @@ theorem staticOnce_placed_warm :
                     unfold Memory.State.validBlock
                     rw [next]
                     decide
-                  obtain ⟨allocated, image⟩ := BlockAllocation.identity_toBlock valid
+                  obtain ⟨allocated, image⟩ := BlockAllocation.identity_toBlock (digits := .witness) valid
                   have relation : EmbeddedValueRelation (BlockAllocation.identity memory).embedding
                       (.heap objectAddress) (.pointer (.bit1 .one) Offset.zero) :=
                     EmbeddedValueRelation.heap_iff.mpr ⟨allocated,
@@ -713,7 +559,7 @@ theorem onceBinder_cold {memory : Memory.State}
     OnceRead.onceBinder.certified.input.programCertificate.definitionNamesNodup
     (fun identifier _ found => ⟨identifier, found⟩)
     (fun _ _ => OnceStatics.chunkSize_slotChunk_le _)
-    (fun _ _ found => OnceRead.onceBinder.certified.input.lowered_mem found)
+    (fun _ _ found final => OnceRead.onceBinder.certified.input.lowered_mem found (.inl final))
     onceBinder_cellsDefined
 
 /-- `OnceRead.onceScalar.certified.refines` at the byte 127 of `Int8.maxValue` in the slot of its
@@ -761,7 +607,7 @@ theorem onceScalar_cold {memory : Memory.State}
   OnceStatics.coldOrWarm_initialMemory_of_cellsDefinedCheck memoryEquation
     OnceRead.onceScalar.certified.input.programCertificate.definitionNamesNodup
     (fun identifier _ found => ⟨identifier, found⟩) (fun _ _ => Nat.le_refl _)
-    (fun _ _ found => OnceRead.onceScalar.certified.input.lowered_mem found)
+    (fun _ _ found final => OnceRead.onceScalar.certified.input.lowered_mem found (.inl final))
     onceScalar_cellsDefined
 
 /-- `OnceCallRefines` is `WarmCallRefines` at the stored values of the once cells and the premise

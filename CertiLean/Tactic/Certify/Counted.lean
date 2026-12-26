@@ -549,7 +549,9 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
       let otherDeclaration := mkApp (mkConst ``Closing.Input.declaration) other.input
       let paths? ← if papCallees.contains other.name then pure none else
         try pathsTree? context.header calleeNames otherDeclaration otherCode
-        catch _ => pure none
+        catch error =>
+          stepFails (ns.str s!"paths of {other.name}") error
+          pure none
       otherPaths := otherPaths.push paths?
       if let some (tree, tagged) := paths? then
         otherHeads := otherHeads.push
@@ -1233,8 +1235,8 @@ def certifyRoutes? (hooks : Module.Hooks) (context : Context) : TermElabM (Optio
           | return none
         return some (← certifyClosure hooks context increments steps rest [])
       return some (← certifyClosure hooks context increments applications tail calleeNames)
-    let note (error : Exception) : TermElabM Unit := do
-      trace[Meta.debug] "counted: {context.f}: {error.toMessageData}"
+    let ns := certileanNamespace (← getEnv) context.f
+    let note (error : Exception) : TermElabM Unit := stepFails (ns.str "counted closure route") error
     if context.line then
       let (applications, tail) ← releasesAfterApply context.header
         (← closureApplications context.header calleeNames context.codeE)
@@ -1279,7 +1281,9 @@ def certifyRoutes? (hooks : Module.Hooks) (context : Context) : TermElabM (Optio
           -- With no prefix, a tree of `Nat.sub` lets whose arms call comparisons of the contract
           -- registry (`natTreeHead?`, `NatTree.contracts`): the route of an empty prefix.
           let head ← try natTreeHead? calleeNames context.paramsE context.codeE
-            catch _ => pure none
+            catch error =>
+              note error
+              pure none
           if let some (tree, _) := head then
             unless tree.contracts.isEmpty do
               if let some outcome ← attempt? (limits := false)
@@ -1307,6 +1311,10 @@ def certifyRoutes? (hooks : Module.Hooks) (context : Context) : TermElabM (Optio
     -- a body with a partial application of another function of the C file is the counted route's
     -- (`BodyProfile.checkPap` holds at `counted = true` only).
     if increments == 0 && context.papTargetsE?.isNone then return none
+    -- `BodyProfile.dispatcher` is stated at the header of `Config.lp64Facts`, and another route can have
+    -- evaluated `f` at the inline-closure header.
+    if ← Module.inputInline context.inputE then
+      throwError "the counted route of one declaration has no profile at the inline-closure header"
     let declarations ← mkListLit (← inferType context.paramsE) [context.paramsE]
     let programE := context.programE
     let runtimeE := mkApp (mkConst ``EndToEnd.dispatcher) programE
@@ -1404,7 +1412,7 @@ def certifyRoutes? (hooks : Module.Hooks) (context : Context) : TermElabM (Optio
         of the declaration's result type."
     return some { increments, theorems := #[(context.bodyReadyName, bodyReady)] ++ claims })
     fun error => do
-      trace[Meta.debug] "counted: {context.f}: {error.toMessageData}"
+      stepFails ((certileanNamespace (← getEnv) context.f).str "counted route") error
       return none
 
 /-- The counted route for `f`: `certifyRoutes?`. At the pass `context.applies`, first the module
@@ -1416,10 +1424,10 @@ the body. At that pass the claims of the last two have the runs of the closures 
 builds as a premise (`builtHooks`). -/
 def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outcome) := do
   unless context.applies do return ← certifyRoutes? hooks context
-  let note (error : Exception) : TermElabM Unit := do
-    trace[Meta.debug] "counted: {context.f}: {error.toMessageData}"
+  let ns := certileanNamespace (← getEnv) context.f
   if context.closed?.isSome then
-    if let some outcome ← attempt? (limits := false) (certifyBuilt hooks context) note then
+    if let some outcome ← attempt? (limits := false) (certifyBuilt hooks context)
+        (stepFails (ns.str "counted route with the built closures") ·) then
       return some outcome
   let hooks := builtHooks hooks context
   if let some outcome ← certifyRoutes? hooks context then return some outcome
@@ -1436,7 +1444,9 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
     unless applied || callees.any appliesAnywhere do return none
     let increments := (← countedIncs context.codeE) + (callees.map codeCountedIncs).sum
     return some (← certifyApplied hooks context increments))
-    fun error => do note error; return none
+    fun error => do
+      stepFails (ns.str "counted route with closure applications") error
+      return none
 
 /--
 Why the counted route does not take a partial application `let x := pap g ys` of the body `code`

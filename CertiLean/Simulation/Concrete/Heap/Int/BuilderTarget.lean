@@ -88,7 +88,7 @@ theorem BodyModule.countedPrimitiveStep
   refine BodyModule.checkCall_elim checked ?_ ?_
   · intro call _ _ resultType
     have same : call.name = name := (LetValue.fap.inj (call.value_eq.symm.trans shape)).1
-    rw [CallResultType.checkModule, EmitC.Utf8.Name.bytesBEq_eq, Bool.and_eq_true,
+    rw [CallResultType.checkModule_eq, EmitC.Utf8.Name.bytesBEq_eq, Bool.and_eq_true,
       Bool.and_eq_true, List.any_eq_true] at resultType
     obtain ⟨d, mem, hit⟩ := resultType.1.2
     exact False.elim (outside (List.mem_map.mpr ⟨d, mem, (eq_of_beq hit).trans same⟩))
@@ -213,7 +213,7 @@ def BodyModule.checkBuilderInputs
 
 /-- Certify borrowed projections, warm reads and an optional computed
 temporary before a member call. The suffix premise matches
-`BodyModule.retainedApplication`. The entry invariant is the one established
+`BodyModule.retainedPresentApplication`. The entry invariant is the one established
 by `IntBuilder.Before.ofBinding` for the same suffix locals. -/
 theorem BodyModule.intBuilderPrefix
     {ds : List (LetDecl .impure)} {reads : List Name} {drops : List FVarId}

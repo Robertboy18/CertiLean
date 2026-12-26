@@ -27,7 +27,7 @@ def entries := IPOp.all.map Contract.IP.entry
 
 /-- The Clight declaration derived from each contract's signature. -/
 def callee (op : IPOp) : Clight.Fundef :=
-  RuntimeHeaderClight.externalFundef LP64ClightContext.context (Contract.IP.entry op).spec
+  (Contract.IP.entry op).fundef
 
 /-- Every address helper present in the unit must be the matching external. -/
 def Externals (prog : CheckedProgram) : Prop :=
@@ -49,11 +49,12 @@ theorem calls {prog : CheckedProgram} {ids : ProjectionHeaderClight.Identifiers}
     (fun _ _ _ _ _ step => IPOp.Step.reads step) (fun _ _ _ _ _ => id)
     (EndToEnd.tableDefines .ip callee nodup checks) closed ?_
   intro op _ _ _ _ resultTyped values s t r step typed
-  have available := ContractLayer.includesOf_union entries (DataRuntime EndToEnd.dispatcherBase prog ids) ghost
-  have included := available.one (Contract.IP.entry op) (List.mem_map_of_mem (IPOp.mem_all op))
+  have member : Contract.IP.entry op ∈ entries := List.mem_map_of_mem (IPOp.mem_all op)
   have idArgs : presentBy (IPOp.table.dropped op) values = values := by cases values <;> rfl
   rw [idArgs]
-  exact (run (op := op) included step typed).fundefCallRunAt _ _
+  exact (run (op := op) (ghost := ghost) (runtime := EndToEnd.tableRuntime entries prog ghost ids)
+    ((ContractLayer.includesOf_union entries (DataRuntime EndToEnd.dispatcherBase prog ids) ghost).mono
+      (by intro e h; cases List.mem_singleton.mp h; exact member)) step typed).fundefCallRunAt _ _
 
 end CertiLean.Tactic.Certify.IPCall
 

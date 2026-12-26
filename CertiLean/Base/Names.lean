@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean.Elab.SyntheticMVars
+module
+public import Lean.Elab.SyntheticMVars
+
+@[expose] public section
 
 /-!
 # The constant that an identifier names, private declarations of imported modules included

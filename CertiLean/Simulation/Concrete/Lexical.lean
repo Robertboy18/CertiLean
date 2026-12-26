@@ -1119,12 +1119,11 @@ records. `SourceStateTyped directContext sourceState` says that
 every live local of one source state holds a value of that generated type.
 
 The judgment is about one state. The generated-frame relation constrains only
-the source heap and the allocation frontiers
-(`GeneratedFunctionStateRelation.writeSource`), so typing cannot be read
-off it: it holds at a function entry by construction and is carried along the
-source execution. `SourceStateTyped.afterLet` proves that the
-source step of an erased or literal `let` preserves it, given the emitter's
-resolution of the destination local and the representation of its type.
+the source heap and the allocation frontiers, so typing cannot be read off it:
+it holds at a function entry by construction and is carried along the source
+execution. `SourceStateTyped.afterLet` proves that the source step of an erased
+or literal `let` preserves it, given the emitter's resolution of the destination
+local and the representation of its type.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

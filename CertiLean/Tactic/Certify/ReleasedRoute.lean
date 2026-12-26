@@ -147,8 +147,7 @@ def refinesDoc (header arrays : Bool) (ns f declaration : Name) : String :=
     the parameter types is a run of the function at the headed ghost of `MpzGhost.withMalloc`. The \
     bodies release owned objects of any kind: the premise is on the caller's memory, not on the \
     arguments. It has the counts (`WithCounts 0`), the tie of the ghost (`MpzTied`), and \
-    {DropsInitialClaim.releasedTieText} (`ReleasedTie`){reads}. The claim excludes every \
-    multi-threaded count, and every counted task, promise and external object."
+    {DropsInitialClaim.releasedTieText} (`ReleasedTie`){reads}."
 
 /-- `f.certified.refines` as the claim `f.certified.released`, when the other claims of the route
 fail after it: its name with the kernel's heartbeats. -/
@@ -175,13 +174,16 @@ def beside (ns : Name) (released : TermElabM (Array (Name × Nat)))
     (refines : TermElabM (Name × Nat)) : TermElabM (Except String (Array (Name × Nat))) := do
   let now ← IO.getNumHeartbeats
   let costs? ← attempt? (withTheReader Core.Context (boundedHeartbeats now (· / 2)) released)
+    (claimFails (ns ++ `released) ·)
   let some costs := costs? | return ← others false
   let now ← IO.getNumHeartbeats
   let rest := withTheReader Core.Context (boundedHeartbeats now fun left => left - left / 16)
     (others ((← getEnv).contains (ns ++ `refines_reached)))
   match ← attemptOr rest fun error => return .error (← error.toMessageData.toString) with
   | .ok more => return .ok (costs ++ more)
-  | .error _ => return .ok (costs.push (← refines))
+  | .error reason =>
+    noteDropped (ns.str "contract module route beside the releases") reason
+    return .ok (costs.push (← refines))
 
 /-- Why the route states no total for the claim `refinesName` when its head is one of
 `claimNames`; `none` for another claim. -/

@@ -247,14 +247,15 @@ theorem ObjectColdRead.locatedWarm (read : ObjectColdRead input)
   let initTarget :=
     (Laws.globalEnvironment input.program (dispatcher input.program)
       rootMemory).resolveFunctionMemberWithoutLocals namesNodup
-      (input.lowered_function_mem read.initDefined)
+      (input.lowered_function_mem read.initDefined
+        (Program.isModuleInitializer_of_parameters_eq_nil initParameters))
   exact LocatedRecursiveWith.onceObjectReadLetWarm
     (ids := lp64OnceIds "lean_obj_once" "lean_obj_once_cold") (statics := statics)
     (cells := cells)
     facts.valueShape read.surfaceEmission read.slotLowering facts.readName facts.notCurrent
     required callMode referenceMode parameters rfl rfl slotResolution cellResolution
     initResolution (loweredFunction ▸ facts.notLocal) namesNodup
-    (input.lowered_function_mem read.onceDefined)
+    (input.lowered_function_mem read.onceDefined rfl)
     (lp64OnceIds_separated "lean_obj_once" "lean_obj_once_cold")
     (lp64OnceIds_stateOffset "lean_obj_once" "lean_obj_once_cold" input.inlineClosure)
     named coldMember coldSeparated initTarget.symbol initTarget.findFunction initParameters

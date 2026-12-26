@@ -6,13 +6,10 @@ Authors: Robert Joseph George
 import CertiLean.Contract.Byte.Array
 
 /-!
-# The contract of `lean_byte_array_push`
+# In-place stores of `lean_byte_array_push`
 
-`ByteArray.push` is the extern `lean_byte_array_push` (declared at lean.h:1338), compiled C++ of
-the runtime, outside `lean.h`, so this module states what it does as a contract, in the style of
-`Contract.Entry`. The contract covers the branch that writes in place: on an exclusive byte array
-(`m_rc = 1`, `lean_is_exclusive`) with a free byte (`m_size < m_capacity`), the runtime stores the
-pushed byte at `m_data[m_size]`, increments `m_size` and returns the array itself.
+On an exclusive byte array with a free byte, the runtime stores the pushed
+byte at `m_data[m_size]`, increments `m_size` and returns the array itself.
 
 * `byteArrayPushStores`: the two stores of the in-place branch, the byte `b` at
   `arrayDataOffset + m_size`, then `m_size = m_size + 1` at offset 8.
@@ -21,8 +18,6 @@ pushed byte at `m_data[m_size]`, increments `m_size` and returns the array itsel
   capacity fits in 64 bits and whose `m_rc` is 1, and a byte `b` (a `uint8_t`, its zero extension
   as an `int`): the result is the array pointer and the final memory is the memory after
   `byteArrayPushStores`.
-* `byteArrayPushEntry`: the entry `lean_object * lean_byte_array_push(lean_object *, uint8_t)`
-  with that rule (the rule reads no MPZ object, so it ignores the ghost).
 * `byteArrayRep_push`: the two stores on a byte array object of `bytes` leave a byte array object
   of `bytes ++ [b]`.
 * `ByteArrayPushInPlace.result_rep`: **the meaning of the rule**: if the argument represents
@@ -30,13 +25,9 @@ pushed byte at `m_data[m_size]`, increments `m_size` and returns the array itsel
 * `byteArrayPushModel`, `byteArrayPush_model`: an implementation that meets the rule, the two
   stores after reading `m_size`, on every exclusive byte array with a free byte whose byte and size
   word are writable, at every byte.
-* The contract row of `byteArrayPushEntry` for `ByteArray.push` (`@[contract_row]`).
 
-## Not covered
-
-The branches that copy a shared byte array (`m_rc` other than 1) or grow a full one
-(`m_size = m_capacity`) are outside the contract: a call on such an array has no admitted result.
-`byteArrayRep` leaves the header open; the rule reads `m_rc` and `m_capacity` itself.
+`ByteWrite.model` in `ArrayGrow` uses this proof for both the reusable buffer and the
+fresh buffer after a copy. The registered entry there covers both branches.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
@@ -77,15 +68,6 @@ def ByteArrayPushInPlace (arguments : List Value) (memory : Memory.State) (resul
     memory.load .int32 block 0 = some (.int Word32.one) ∧
     byteArrayPushStores memory block bytes.length b = some finalMemory ∧
     result = .pointer block Offset.zero
-
-/-- The registry entry of `lean_object * lean_byte_array_push(lean_object *, uint8_t)`, with the
-rule `ByteArrayPushInPlace` at every ghost. -/
-def byteArrayPushEntry : Entry where
-  spec :=
-    ⟨"lean_byte_array_push",
-      [RuntimeHeaderClight.objectPointerType LP64ClightContext.context, ScalarClight.uint8Type],
-      RuntimeHeaderClight.objectPointerType LP64ClightContext.context⟩
-  rule _ := ByteArrayPushInPlace
 
 /-- **The stores of a push keep a byte array object.** On a byte array object of `bytes` at
 `block` whose object with one more byte fits in 64 bits, the stores `byteArrayPushStores` of a
@@ -196,10 +178,5 @@ theorem byteArrayPush_model {memory : Memory.State} {block : Block} {bytes : Lis
   refine ⟨.pointer block Offset.zero, final, ?_,
     block, bytes, capacity, b, rfl, holds, capacityRead, room, fits, exclusive, stores, rfl⟩
   simp [byteArrayPushModel, sizeRead, sized, UInt8.toUInt8_toUInt32, stores]
-
-/-! The contract row of `lean_byte_array_push`: the entry `byteArrayPushEntry`, met by
-`byteArrayPushModel` (`byteArrayPush_model`), for `ByteArray.push`. -/
-attribute [contract_row "lean_byte_array_push" byteArrayPush_model ByteArray.push]
-  byteArrayPushEntry
 
 end CertiLean.CompCert.V318.Concrete.Runtime.Contract

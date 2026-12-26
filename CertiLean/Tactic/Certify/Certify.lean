@@ -21,6 +21,7 @@ import CertiLean.Contract.Rows.Inline.NumberCalls
 import CertiLean.Contract.Rows.Inline.OfNat
 import CertiLean.Contract.Rows.Inline.Owned
 import CertiLean.Contract.Rows.Inline.ScalarUpdates
+import CertiLean.Contract.Rows.Inline.ScalarReserve
 import CertiLean.Contract.Rows.Inline.Strings
 import CertiLean.Contract.Rows.Inline.ToInt
 import CertiLean.Contract.Rows.Inline.Utf8

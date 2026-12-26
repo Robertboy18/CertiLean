@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Impure.Semantics
+module
+public import CertiLean.Impure.Semantics
+import all Lean.Compiler.LCNF.Basic
+
+@[expose] public section
 
 /-!
 # The alternative that `selectAlt?` selects

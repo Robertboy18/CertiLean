@@ -163,7 +163,8 @@ namespace Input
 variable {input : Input}
 
 /-- The primitive calls of the contract route without `Int.ofNat` (`intSelected = false`) refine
-under `WithCounts headroom good`, for every headroom and every predicate `good` that gives the tie
+under `WithCounts headroom good` at every runtime with the contracts of the registry at `ghost`
+(`contracts`), for every headroom and every predicate `good` that gives the tie
 of `ghost` at every memory that keeps every existing block (`tied`) and survives a step that keeps
 the source state and every existing block (`preserve`, the law `TieKeeps.preserve`):
 `CalleeEntryReady.contractPrimitivesRefineAt_of`, where each call keeps the counts as it keeps every
@@ -173,9 +174,10 @@ theorem CalleeEntryReady.countedPrimitivesRefineAt_of (ready : input.CalleeEntry
     (links : List (Name × Clight.Function))
     (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2) {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
-    (isScalar : IsScalarRuntimeLayer.Includes runtime)
+    (isScalar : IsScalarRuntimeLayer.Includes runtime) {ghost : MpzGhost}
+    (contracts : ContractLayer.Includes runtime ghost)
     {selection : ContractSelection} (sliced : selection.Slices input.program)
-    {intIds : NatToIntClight.Identifiers} {ghost : MpzGhost} {headroom : Nat}
+    {intIds : NatToIntClight.Identifiers} {headroom : Nat}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (tied :
       ∀ ⦃reserved : Block → Prop⦄ ⦃allocation : BlockAllocation⦄
@@ -190,10 +192,10 @@ theorem CalleeEntryReady.countedPrimitivesRefineAt_of (ready : input.CalleeEntry
           AllocationStateRelation projectionIds reserved allocation state memory →
             allocation.Extends laterAllocation → memory.PreservesExistingBlocks laterMemory →
               good laterAllocation state laterMemory) :
-    CallsRefineAt (WithCounts headroom good) input.program
-      (ContractLayer.extend runtime ghost) projectionIds [input.declaration]
-      (input.contractFunctionsTied links selection false intIds) Source.Model.prims.call :=
-  ready.contractPrimitivesRefineAt_of links linked isScalar sliced
+    CallsRefineAt (WithCounts headroom good) input.program runtime projectionIds
+      [input.declaration] (input.contractFunctionsTied links selection false intIds)
+      Source.Model.prims.call :=
+  ready.contractPrimitivesRefineAt_of links linked isScalar contracts sliced
     (fun _ _ _ _ _ relation both preserved => tied relation both.2 preserved)
     (fun _ _ _ _ _ _ relation both extension preserved =>
       ⟨both.1.preserveTarget relation extension preserved,
@@ -214,7 +216,8 @@ theorem CalleeEntryReady.countedPrimitivesRefineAt (ready : input.CalleeEntryRea
     CallsRefineAt (WithCounts 0 (MpzTied ghost entry)) input.program
       (ContractLayer.extend runtime ghost) projectionIds [input.declaration]
       (input.contractFunctionsTied links selection false intIds) Source.Model.prims.call :=
-  ready.countedPrimitivesRefineAt_of links linked isScalar sliced
+  ready.countedPrimitivesRefineAt_of links linked (isScalar.lift _)
+    (ContractLayer.includes_extend _ _) sliced
     (fun _ _ _ _ _ relation tiedNow preserved =>
       (MpzTied.of_preservesExistingBlocks framed relation tiedNow (BlockAllocation.Extends.refl _)
         preserved).2)
@@ -236,7 +239,8 @@ theorem CalleeEntryReady.countedPrimitivesRefineAt_fact (ready : input.CalleeEnt
         fact state ∧ MpzTied ghost entry allocation state memory) input.program
       (ContractLayer.extend runtime ghost) projectionIds [input.declaration]
       (input.contractFunctionsTied links selection false intIds) Source.Model.prims.call :=
-  ready.countedPrimitivesRefineAt_of links linked isScalar sliced
+  ready.countedPrimitivesRefineAt_of links linked (isScalar.lift _)
+    (ContractLayer.includes_extend _ _) sliced
     (fun _ _ _ _ _ relation both preserved =>
       (MpzTied.of_preservesExistingBlocks framed relation both.2 (BlockAllocation.Extends.refl _)
         preserved).2)

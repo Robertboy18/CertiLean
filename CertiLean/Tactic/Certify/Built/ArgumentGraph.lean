@@ -94,52 +94,54 @@ inductive ArgumentGraph (pointers : Name → Value) : CertiLean.Runtime.State �
         (if n = 0 then .uncounted else .singleThreaded n)))
 
 /-- Allocate each object with the existing runtime placement proofs. Keep
-every older block of the initial memory, even across count stores. -/
-theorem ArgumentGraph.place {s pointers} (graph : ArgumentGraph pointers s)
+every older block of the initial memory, even across count stores. This works for each table of
+digits, so a held heap can have big numbers whatever the table of the runtime is. -/
+theorem ArgumentGraph.place {s pointers} (graph : ArgumentGraph pointers s) (digits : DigitTable)
     (initial : Memory.State) :
-    ∃ a m, initial.PreservesExistingBlocks m ∧ HeapHeld .all pointers True initial.validBlock a s m := by
+    ∃ a m, a.digits = digits ∧ initial.PreservesExistingBlocks m ∧
+      HeapHeld .all pointers True initial.validBlock a s m := by
   induction graph with
   | empty =>
-    exact ⟨BlockAllocation.entry initial.nextBlock, initial, .refl _,
+    exact ⟨BlockAllocation.entry initial.nextBlock digits, initial, rfl, .refl _,
       rfl, rfl, ⟨nofun, nofun⟩, fun _ h => absurd h (Nat.not_lt_zero _), fun _ h => h, nofun⟩
   | array _ fit room ok ih =>
-    obtain ⟨a, m, kept, held⟩ := ih
+    obtain ⟨a, m, same, kept, held⟩ := ih
     obtain ⟨ws, rel⟩ := ok.words held.sourceNext_eq
     obtain ⟨_, step, good⟩ := held.exists_array fit room ok.objects rel
-    exact ⟨_, _, kept.trans step, good⟩
+    exact ⟨a.extend, _, same, kept.trans step, good⟩
   | string _ text fit ih =>
-    obtain ⟨a, m, kept, held⟩ := ih
-    obtain ⟨_, _, _, step, good⟩ := held.exists_string text fit
-    exact ⟨_, _, kept.trans step, good⟩
+    obtain ⟨a, m, same, kept, held⟩ := ih
+    obtain ⟨_, _, _, table, step, good⟩ := held.exists_string text fit
+    exact ⟨_, _, table.trans same, kept.trans step, good⟩
   | ctor _ ready ok arity nw nb ih =>
-    obtain ⟨a, m, kept, held⟩ := ih
+    obtain ⟨a, m, same, kept, held⟩ := ih
     obtain ⟨ws, rel⟩ := ok.words held.sourceNext_eq
     obtain ⟨_, step, good⟩ := held.exists_constructor ready arity rel ok.objects nw nb
-    exact ⟨_, _, kept.trans step, good⟩
+    exact ⟨a.extend, _, same, kept.trans step, good⟩
   | closure _ fit ok few pointer ih =>
-    obtain ⟨a, m, kept, held⟩ := ih
+    obtain ⟨a, m, same, kept, held⟩ := ih
     obtain ⟨ws, rel⟩ := ok.words held.sourceNext_eq
     obtain ⟨_, step, good⟩ := held.exists_closure fit few pointer rel ok.objects
-    exact ⟨_, _, kept.trans step, good⟩
+    exact ⟨a.extend, _, same, kept.trans step, good⟩
   | cell _ valid single contents ok ih =>
-    obtain ⟨a, m, kept, held⟩ := ih
+    obtain ⟨a, m, same, kept, held⟩ := ih
     obtain ⟨_, step, good⟩ :=
       held.exists_cell valid single contents ok.objects (ok.word held.sourceNext_eq)
-    exact ⟨_, _, kept.trans step, good⟩
+    exact ⟨a.extend, _, same, kept.trans step, good⟩
   | big _ n ih =>
-    obtain ⟨a, m, kept, held⟩ := ih
+    obtain ⟨a, m, same, kept, held⟩ := ih
     obtain ⟨_, step, good⟩ := held.exists_bigNumber n
-    exact ⟨_, _, kept.trans step, good⟩
+    exact ⟨a.extend, _, same, kept.trans step, good⟩
   | @count s i o before _ found single n fit ih =>
-    obtain ⟨a, m, kept, held⟩ := ih
+    obtain ⟨a, m, same, kept, held⟩ := ih
     obtain ⟨m', store⟩ := m.store_exists_of_validAccess .int32 (a.embedding i) 0
       (.int (Int32.ofNat n).toUInt32)
       ((held.objects i o found).counts.2.2 (by rw [single]; exact nofun))
     have fresh := held.avoidsReserved i (held.sourceNext_eq ▸ held.wellFormed.heapBelowNext i o found)
-    refine ⟨a, m', kept.store fresh store, held.recount found ?_ ?_ ?_ store⟩
+    refine ⟨a, m', same, kept.store fresh store, held.recount found ?_ ?_ ?_ store⟩
     · split
       · exact .inl rfl
-      · exact .inr ⟨before, n, single, rfl⟩
+      · exact .inr ⟨before, by rw [single]; rfl⟩
     · split
       · subst n; rfl
       · exact ⟨by omega, Int32.toInt_ofNat_of_lt (by omega)⟩

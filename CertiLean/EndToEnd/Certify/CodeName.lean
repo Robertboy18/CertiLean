@@ -4,9 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean.Compiler.ImplementedByAttr
-import Lean.Compiler.LCNF.Util
-import Lean.Meta.Constructions.CtorIdx
+module
+public import Lean.Compiler.ImplementedByAttr
+public import Lean.Compiler.LCNF.Util
+public import Lean.Meta.Constructions.CtorIdx
+public import Lean.Compiler.ExternAttr
+
+@[expose] public section
 
 /-! The code name of a constructor index can differ from the name of its safe specification.
 Recognize the two terms built by the pinned `Lean.Meta.Constructions.CtorIdx` generator. This

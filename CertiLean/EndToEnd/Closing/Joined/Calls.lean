@@ -344,7 +344,7 @@ theorem JoinStepsBody.of_check {extraCheck : LetDecl .impure → Bool}
 variable (input) in
 /-- The entry checks of the join route with call `let`s: the checks of `CalleeEntryReady`
 (`of_calleeEntryChecks`), which the kernel evaluates on the input with the evaluation's
-identifiers computed from character lists; the body check `joinStepsBodyWith` runs on the
+identifiers given by their digits; the body check `joinStepsBodyWith` runs on the
 input itself, at the profile and the call table of the route. -/
 def joinCallsEntryCheck : Bool :=
   input.isCode && input.functionCheck && input.calleeEntryCheck && input.namesCheck &&

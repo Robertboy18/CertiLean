@@ -132,21 +132,25 @@ inductive Error where
   deriving Repr
 
 /--
-The C name of an LCNF binder, `name.mangle (pre := "v_")`, computed by the
-kernel-evaluable transcription `Mangle.name` (equal to `Name.mangle` by `Mangle.name_eq`).
+The C name of an LCNF binder, `name.mangle (pre := "v_")` (`binderName_eq`, `Mangle.name_eq`), as the string of the
+characters `Mangle.nameCharacters`. The kernel compares such a string with a string literal character by character in a few
+steps for each.
 -/
 def binderName (name : Name) : String :=
-  Mangle.name name "v_"
+  String.ofList ('v' :: '_' :: Mangle.nameCharacters name)
 
-/-- A generated LCNF binder name starts with `v`, so it differs from every string that starts with `_`. -/
+/-- `binderName` is the mangled name with the prefix `v_`. -/
+theorem binderName_eq (name : Name) : binderName name = Mangle.name name "v_" := by
+  rw [binderName, Mangle.name, Mangle.nameAux_eq_ofList, show ("v_" : String) = String.ofList ['v', '_'] from rfl,
+    ← String.ofList_append]
+  rfl
+
+/-- A generated LCNF binder name starts with `v`, so it differs from every string that does not. -/
 theorem binderName_ne_of_head {name : Name} {value : String}
-    (head : value.toList.head? = some '_') :
+    (head : value.toList.head? ≠ some 'v') :
     binderName name ≠ value := by
-  intro equality
-  have firstCharacter :=
-    congrArg (fun value : String => value.toList.head?) equality
-  rw [head] at firstCharacter
-  simp [binderName, Mangle.name] at firstCharacter
+  rintro rfl
+  exact head (by simp [binderName_eq, Mangle.name])
 
 /--
 Generated LCNF binder names cannot collide with the boxed calling-convention
@@ -499,6 +503,20 @@ from the arguments (`runtimeFunction`). -/
 def runtimeCall (name : String) (result : SType)
     (arguments : List SExpr) : SExpr :=
   .call (runtimeFunction name result arguments) arguments result
+
+/-- The C type of the extern function that a call with `arguments` names. The module declares the function itself
+(`emitDeclarationItems`), and without parameters its declaration `T f();` is no prototype. -/
+def externFunctionType (result : SType) : List SExpr → SType
+  | [] => .unprototypedFunction result
+  | arguments => .function result (arguments.map fun argument => argument.typeOf.decayArgument)
+
+/-- The global function expression of the extern function `name` in a call with `arguments`. -/
+def externFunction (name : String) (result : SType) (arguments : List SExpr) : SExpr :=
+  .global name (externFunctionType result arguments)
+
+/-- A call of the extern function `name` with result type `result` on `arguments`. -/
+def externCall (name : String) (result : SType) (arguments : List SExpr) : SExpr :=
+  .call (externFunction name result arguments) arguments result
 
 /--
 Construct a runtime function expression from its declared C prototype rather

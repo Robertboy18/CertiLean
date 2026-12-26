@@ -30,7 +30,7 @@ def addTaggedPublication (root : Name) (evaluation : Evaluation) (recordE evalua
   let mut args := #[parts[0]!, parts[5]!, parts[6]!, parts[7]!, mkNatLit n, init, helper,
     inner, tail]
   for _ in [0:14] do
-    args := args.push (← mkEqRefl (← nextBinder head args).appArg!)
+    args := args.push (← Place.evaluatedE (← nextBinder head args))
   args := args ++ #[mkConst refined, mkConst (root ++ `refines)]
   let proof := mkAppN head (args ++ #[← mkDecideProof (← nextBinder head args), computes])
   let claim ← addTheorem (root ++ `refines_published_tagged) (← inferType proof) proof

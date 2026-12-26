@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Contract.Owned.BigOwners
+import CertiLean.Tactic.Certify.CheckedDecl
 import CertiLean.Tactic.Certify.Module
 
 /-!
@@ -240,7 +241,9 @@ def add (hooks : Module.Hooks) (ns f : Name) (declaration : Decl .impure)
           `Nat` and `Int` parameters, and the tests of their bodies and of `accepted` decided by \
           the kernel.")
   let try? (owners : List Name) (room : Nat := 0) : TermElabM (Option Nat) :=
-    attemptOr (attempt owners room) fun _ => return none
+    attemptOr (attempt owners room) fun error => do
+      claimFails (ns ++ `owned_big) error
+      return none
   if let some heartbeats ← try? [] then return some heartbeats
   let room := match declaration.value with | .code code => incrementRoom code | .extern _ => 0
   if 0 < room then

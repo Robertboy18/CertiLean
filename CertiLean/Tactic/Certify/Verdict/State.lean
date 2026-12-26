@@ -111,7 +111,7 @@ structure Evaluated extends Frame, Kept where
   evaluation : Evaluation
   /-- Whether the header is taken without the declarations that the unit defines. -/
   filtered : Bool
-  /-- The evaluation with its identifiers folded from character lists. -/
+  /-- The evaluation with its identifiers given by their digits. -/
   evaluationBits : Expr
   /-- `evaluationE = evaluationBits`. -/
   evaluationBits_eq : Expr

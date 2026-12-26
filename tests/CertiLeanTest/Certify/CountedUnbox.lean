@@ -46,15 +46,15 @@ certilean double
 #guard_msgs (drop warning, all) in
 certilean single
 
-example := (foldWord.certified.refines : HeaderRouteClosuresModuleCallRefines
+example := (foldWord.certified.refines : ∀ gives, HeaderRouteClosuresModuleCallRefines
   { drops := true, closures := true, tags := false, scalars := true, arrays := false }
-  _ _ _ _ _ _ _ _ _ _ _ _ true)
+  _ _ _ _ _ _ _ _ _ _ _ _ (.tables gives))
 
-example := (choose.certified.refines : HeaderRouteModuleCallRefines
-  { drops := false, closures := false, tags := true, scalars := true, arrays := false } _ _ _ _ _ true)
+example := (choose.certified.refines : ∀ gives, HeaderRouteModuleCallRefines
+  { drops := false, closures := false, tags := true, scalars := true, arrays := false } _ _ _ _ _ (.tables gives))
 
-example := (word.certified.refines : HeaderRouteModuleCallRefines
-  { drops := false, closures := false, tags := true, scalars := true, arrays := false } _ _ _ _ _ true)
+example := (word.certified.refines : ∀ gives, HeaderRouteModuleCallRefines
+  { drops := false, closures := false, tags := true, scalars := true, arrays := false } _ _ _ _ _ (.tables gives))
 
 /-- A heap read needs both scalar memory and the contracts, even at an otherwise full profile. -/
 example {program : Concrete.CheckedProgram} {runtime : Concrete.Runtime.Interface}

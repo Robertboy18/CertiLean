@@ -33,7 +33,8 @@ def StaticGraphRuns (codes : Name → Value) (input : Closing.Input) (plan : Sta
   (∃ initial first, Global.initialMemory input.program.input = some initial ∧
     StaticWorld input.program.input items codes plan first initial ∧
     GroundStatics.Placed input.program.input statics reserved first initial) ∧
-  GraphCalls .all True codes reserved plan.state input.program runtime prims fn decl body
+  ∀ digits : DigitTable,
+    GraphCalls .all True codes reserved digits plan.state input.program runtime prims fn decl body
 
 /-- At the verified code map, each static object is held and its pointer global is outside
 the heap. Use the same placement through the construction of every caller graph. -/
@@ -57,12 +58,11 @@ theorem BuiltRuns.staticGraphs {input : Closing.Input} {plan : StaticPlan}
   obtain ⟨memory, init, allocation, worlds⟩ := input.staticWorld sound
   have world := worlds codes coded
   obtain ⟨placed, outside⟩ := input.staticWorld_placed init world reads
-  refine ⟨⟨memory, allocation, init, world, placed⟩, runs.onGraphs (w := allocation) (m := memory)
-    ?_ HeapHeld.of_all ?_⟩
+  refine ⟨⟨memory, allocation, init, world, placed⟩, fun digits => runs.onGraphs
+    (w := allocation.withDigits digits) (m := memory) ?_ HeapHeld.of_all ?_⟩
   · exact TieHeld.heapHeld (projectionIds := dispatcherIds)
       ⟨world.relation fun source below inside => (outside _ inside).2 source below rfl,
-        world.countsReady 0, world.routeTie .all True
-          (MpzGhost.withMalloc allocation plan.state.heap).headed⟩
+        world.countsReady 0, world.routeTie .all True digits.ghost⟩
       fun block inside => (outside block inside).1
   · intro a m ext kept
     have placed' := GroundStatics.placed_iff.mp placed

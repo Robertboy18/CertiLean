@@ -831,7 +831,7 @@ theorem of_lineCalleeCheck (checked : input.lineCalleeCheck = true) : input.Line
 
 /--
 `of_lineCalleeCheck` with the test run on the input with an evaluation equal to its own
-(`withEvaluation`), whose source identifiers the certifier computes from character lists.
+(`withEvaluation`), whose source identifiers the certifier gives by their digits.
 -/
 theorem of_lineCalleeCheck_of_evaluation_eq {evaluation : Evaluation}
     (evaluation_eq : input.evaluation = evaluation)

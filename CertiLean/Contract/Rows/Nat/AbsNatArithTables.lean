@@ -201,10 +201,7 @@ theorem CalleeEntryReady.countedDropsNatArithNatAbsTablesModuleCallRefines_linke
               (MpzGhost.withMalloc entry entryHeap).headed)
             (MpzGhost.withMalloc entry entryHeap).headed)
           (MpzGhost.withMalloc entry entryHeap).headed :=
-        ⟨fun call => by
-          cases call with
-          | entry member external_eq trace_eq rule =>
-              exact Or.inl (Or.inl (Or.inr (.entry member external_eq trace_eq rule)))⟩
+        ((ContractLayer.includesOf_union _ _ _).lift _).lift _
       have intContracts : ContractLayer.IncludesOf Contract.IntArith.family.entries
           (ContractLayer.extend
             (NatArithRun.extend
@@ -215,10 +212,7 @@ theorem CalleeEntryReady.countedDropsNatArithNatAbsTablesModuleCallRefines_linke
               (MpzGhost.withMalloc entry entryHeap).headed)
             (MpzGhost.withMalloc entry entryHeap).headed)
           (MpzGhost.withMalloc entry entryHeap).headed :=
-        ⟨fun call => by
-          cases call with
-          | entry member external_eq trace_eq rule =>
-              exact Or.inl (Or.inl (Or.inl (Or.inr (.entry member external_eq trace_eq rule))))⟩
+        (((ContractLayer.includesOf_union _ _ _).lift _).lift _).lift _
       exact (ready.countedNatArithIntPrimitivesRefineAt links linked lifted.isScalar sliced
           intSliced natSliced notExtern (route := MpzGhost.mallocHeaded_route entry entryHeap)).or
         (targets.callsRefineAt_countedRoute (route := MpzGhost.mallocHeaded_route entry entryHeap)

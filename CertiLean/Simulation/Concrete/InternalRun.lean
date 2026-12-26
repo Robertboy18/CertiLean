@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Main.RuntimeExtension
-import CertiLean.CompCert.V318.Semantics.DeterministicCalls
+import CertiLean.CompCert.V318.Semantics.DeterministicExternal
 
 /-!
 # Clight executions that call no external function
@@ -21,6 +21,8 @@ import CertiLean.CompCert.V318.Semantics.DeterministicCalls
 * `InternalSteps.follows`: when the steps from the states that are not `CallsExternal` are
   deterministic (`StepFunctional`), every finite execution from the source of an internal
   execution either stops on it or passes through its target.
+* `Steps.internal_of_callsInto`: every finite execution of a call of a function of `S` is internal when
+  the functions of `S` call only each other and functions whose calls return by internal executions.
 * `Continuation.eq_stop_of_rebase_eq`: only `stop` rebases onto `base` as `base` itself.
 * `Concrete.Runtime.Interface.silent runtime`: `runtime` with no external call.
   `Concrete.InternalSteps.ofSilent`: a finite execution of `clightModel program runtime.silent`
@@ -138,6 +140,50 @@ theorem InternalSteps.follows (hmodel : StepFunctional model functionEntry)
     | cons internal hstep' tail =>
       obtain ⟨-, rfl⟩ := Step.unique hmodel internal hstep' hstep
       exact ih tail
+
+/-- **A call of functions whose other calls return internally is internal.** The functions of `S` call
+only each other and the functions of `T` (`CallsInto`), and each call of a function of `T` on arguments
+cast to its parameter types has an internal execution to its return (`returns`). Then every finite
+execution of a call of a function of `S` is internal. From every state of it an internal execution
+leads to a state of the calls of `S` (`CallsState`), and a step follows this execution or starts the one
+of the next call of `T`. -/
+theorem Steps.internal_of_callsInto (hmodel : StepFunctional model functionEntry)
+    {S : Clight.Function → Prop} {T : Clight.Fundef → Prop} {callee : Clight.Expr → Bool}
+    (closed : CallsInto model functionEntry S T callee)
+    (returns : ∀ {fundef : Clight.Fundef} {arguments : List model.Value}, T fundef →
+      CastArguments model fundef arguments → ∀ memory, ∃ traces value final,
+        InternalSteps model functionEntry (.calling fundef arguments .stop memory) traces
+          (.returning value .stop final))
+    {function : Clight.Function} (member : S function) {arguments : List model.Value}
+    {memory : model.Memory} {traces : List model.Trace} {target : State model}
+    (steps : Steps model functionEntry (.calling (.internal function) arguments .stop memory) traces
+      target) :
+    InternalSteps model functionEntry (.calling (.internal function) arguments .stop memory) traces
+      target := by
+  suffices ∀ {source target : State model} {traces : List model.Trace},
+      Steps model functionEntry source traces target →
+        (∃ rest next, InternalSteps model functionEntry source rest next ∧
+          CallsState functionEntry S callee .stop next) →
+        InternalSteps model functionEntry source traces target from
+    this steps ⟨_, _, .refl _,
+      .calling member (Continuation.IsCall.callsWithinTo_self (bottom := .stop) trivial)⟩
+  intro source target traces steps
+  induction steps with
+  | refl => exact fun _ => .refl _
+  | cons hstep _ ih =>
+    rintro ⟨rest, next, run, inside⟩
+    cases run with
+    | cons internal hstep' tail =>
+      obtain ⟨-, rfl⟩ := Step.unique hmodel internal hstep' hstep
+      exact .cons internal hstep (ih ⟨_, _, tail, inside⟩)
+    | refl =>
+      refine .cons inside.not_callsExternal hstep (ih ?_)
+      rcases inside.step closed
+          (fun _ _ equal => by subst equal; exact Step.not_returning_stop hstep) hstep with
+        inside | ⟨fundef, arguments, continuation, memory, rfl, found, cast, within, call⟩
+      · exact ⟨_, _, .refl _, inside⟩
+      · obtain ⟨traces, value, final, run⟩ := returns found cast memory
+        exact ⟨_, _, run.rebase call, .returning within call⟩
 
 /-- Only `stop` rebases onto `base` as `base` itself. -/
 theorem Continuation.eq_stop_of_rebase_eq {continuation base : Continuation model}

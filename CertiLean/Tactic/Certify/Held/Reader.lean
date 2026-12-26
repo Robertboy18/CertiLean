@@ -42,6 +42,9 @@ theorem RouteTie.restrictTo {more need : RouteConfig} {code : Name → Value} {s
   stringAreas h s := tied.stringAreas (le.drops h) (le.stringWrites s)
   floatArrays h := tied.floatArrays (le.floats h)
   arrayWrites h := tied.arrayWrites (le.writes h)
+  externals h := tied.externals (le.handles h)
+  cellWrites h := tied.cellWrites (le.cells h)
+  tasks h := tied.tasks (le.tasks h)
 
 /-- The three optional storage families must also be available after startup. -/
 def RouteConfig.storesFor (more need : RouteConfig) : Bool :=
@@ -66,8 +69,8 @@ theorem BuiltMemory.restrictTo {need more : RouteNeeds} {codes : Name → Value}
     (start : BuiltMemory more codes program warm reserved world state memory) :
     BuiltMemory need codes program warm reserved world state memory := by
   have held := start.1.tieHeld dispatcherIds
-  refine ⟨TieHeld.heapHeld (projectionIds := dispatcherIds) (entry := world)
-    (ghost := MpzGhost.withMalloc world state.heap) ?_ start.1.reservedValid, start.2⟩
+  refine ⟨TieHeld.heapHeld (projectionIds := dispatcherIds) (digits := world.digits) (entry := world) ?_
+    start.1.reservedValid, start.2⟩
   exact ⟨held.relation, held.counts, held.tied.restrictTo le nofun⟩
 
 /-- Project the invariants of a filled heap without changing its allocation,
@@ -89,7 +92,9 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.TieHeld.forReaderAt
   obtain ⟨⟨hs, hf⟩, hb⟩ := (Bool.and_eq_true _ _).mp checked |>.imp (Bool.and_eq_true _ _).mp id
   exact ⟨held.relation, held.counts, held.tied.restrictTo
     ⟨fun _ => rfl, fun _ => rfl, fun _ => rfl, fun h => same.symm.trans h,
-      fun _ => rfl, fun _ => rfl, fun _ => rfl, enabled hs, enabled hf⟩ (enabled hb)⟩
+      fun _ => rfl, fun _ => rfl, fun _ => rfl, enabled hs, enabled hf, fun _ => rfl, fun _ => rfl,
+      fun _ => rfl⟩
+    (enabled hb)⟩
 
 /-- The same projection for the closure-free initial heap. -/
 theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.TieHeld.forReader
@@ -119,8 +124,8 @@ theorem ReaderAtCodes.Ready.atFilled {after : ReaderAtCodes} {need : RouteConfig
       ⟨{ RouteNeeds.filled scalars with stringWrites := strings, floats }, bytes⟩ need = true) :
     after.Ready ⟨{ RouteNeeds.filled scalars with stringWrites := strings, floats }, bytes⟩
       program context ids cells := by
-  intro codes atCodes value reserved ghost entry world state memory typed caller framed held valid
-  exact reader codes atCodes typed caller framed (held.forReaderAt same checked) valid
+  intro codes atCodes value reserved entry world state memory typed caller held valid
+  exact reader codes atCodes typed caller (held.forReaderAt same checked) valid
 
 /-- A reader verified with fewer switches runs after initialization with the
 same scalar layout. No body checks or hypotheses on the source run are added. -/
@@ -134,8 +139,8 @@ theorem AfterCells.FromTie.atFilled {after : AfterCells} {need : RouteConfig}
       ⟨{ RouteNeeds.filled scalars with stringWrites := strings, floats }, bytes⟩ need = true) :
     after.FromTie ⟨{ RouteNeeds.filled scalars with stringWrites := strings, floats }, bytes⟩
       program ids cells := by
-  intro value reserved ghost entry world state memory typed framed held valid
-  exact reader typed framed (held.forReader same checked) valid
+  intro value reserved entry world state memory typed held valid
+  exact reader typed (held.forReader same checked) valid
 
 /-- Even readers that never touch closures may reuse their original proof.
 The full heap supplies caller readiness before the projection to the reader. -/
@@ -145,7 +150,7 @@ theorem RouteTablesModuleCallRefinesOver.atFilled {need : RouteConfig}
     {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {P : List (Decl .impure)}
     {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}
-    {externs smallTags scalars : Bool}
+    {externs : Source.Model.Externs} {smallTags scalars : Bool}
     (refines : ∀ value : Name → SourceValue,
       (∀ cell ∈ cells, GeneratedValueType (value cell.1) cell.2.1) →
         RouteTablesModuleCallRefinesOver need base program ids members pointers cells
@@ -158,9 +163,9 @@ theorem RouteTablesModuleCallRefinesOver.atFilled {need : RouteConfig}
       externs smallTags scalars).FromTie
         ⟨{ RouteNeeds.filled scalars with stringWrites := strings, floats }, bytes⟩
           program ids cells := by
-  intro value reserved ghost entry world state memory typed framed held valid
+  intro value reserved entry world state memory typed held valid
   refine ⟨fun on => held.tied.scalarHeap on, fun codes => ?_⟩
   exact (refines value typed codes).runsAfterWith same (held.caller rfl codes)
-    framed (held.forReader same checked) valid
+    (held.forReader same checked) valid
 
 end CertiLean.EndToEnd

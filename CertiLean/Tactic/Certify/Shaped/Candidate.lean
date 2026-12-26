@@ -300,7 +300,9 @@ cache lacks one of them. Lean's compiler fills the cache when it compiles the ty
 (`compileInductives`); certify's environment has, for a type of the module it certifies, the
 layouts of certify's compilation of the module (`CertiLeanCertify.addDependencies`). -/
 def ctorLayouts? (typeInfo : InductiveVal) : CoreM (Option (List CtorLayout)) :=
-  try some <$> typeInfo.ctors.mapM getCtorLayout catch _ => pure none
+  try some <$> typeInfo.ctors.mapM getCtorLayout catch error =>
+    stepFails (typeInfo.name.str "layouts") error
+    return none
 
 /-- The type whose tag function `ctorIdx` gives the tags of the values of the inductive type
 `typeInfo`: the type itself when it has one; for the type `T._impl` that Lean's

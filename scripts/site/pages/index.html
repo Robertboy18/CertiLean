@@ -2,9 +2,20 @@
 <p class="byline">Robert Joseph George · Caltech</p>
 <h1>CertiLean</h1>
 <p class="sub">Does the compiled program do what we proved in Lean?</p>
-<p id="kernels">An AI can write a Lean proof, and anyone can check it with Lean’s kernel or an independent implementation like <a href="https://arxiv.org/abs/2403.14064">Lean4Lean</a> or <a href="https://lean-lang.org/doc/reference/latest/External-Kernels/">Nanoda</a>. But Lean is also a programming language. Once we ship a program written in Lean, we’re relying on its compiler too.</p>
-<p><strong>CertiLean checks the C emitted by Lean’s own compiler.</strong> The goal is to prove that the optimizations, memory management and code generation preserve the behavior of the program we proved correct.</p>
+<p id="kernels">Lean’s kernel can check a proof about a function. What happens when we compile that function and run it?</p>
+<p><strong>CertiLean checks the C emitted by Lean’s own compiler, one function at a time.</strong> For supported functions we can prove that the compiled call returns the Lean result on every represented input. For selected calls the proof reaches <a href="assembly.html">x86-64 assembly</a>.</p>
+<div class="buttons"><a class="btn primary" href="start.html">Check a function</a><a class="btn" href="names-A.html">Find a result</a><a class="btn" href="#what-does-certified_decide-prove">Try certified_decide</a></div>
 </section>
+
+<section class="coverage" id="census" aria-label="Init and Std coverage">
+<div class="score"><strong>{{num:green}}</strong><span>of {{num:names}} green</span></div>
+<div><p>In <a href="progress.html">Init and Std</a>, green means Lean checked the reported claim under its runtime, memory and callback conditions. Some claims start at the compiler’s final intermediate code.</p>
+<p>Across green and assumed results, <strong>{{num:level3}}</strong> have a <a href="#proofs">Lean source → C proof</a>. The census measures revision {{block:census}}. Assembly results are separate.</p></div>
+</section>
+<details class="more"><summary>Breakdown by proof conditions</summary>
+{{block:stats}}
+<p><a href="how.html#verdicts">How to read the results</a> · <a href="progress.html#graph">See module dependencies</a></p>
+</details>
 
 <h2 id="example">What does <code>x + 1</code> compile to?</h2>
 <p>Take the largest <code>UInt32</code>, <code>4294967295</code>. Adding one in Lean gives zero. The C that Lean emits calls a helper in <code>lean.h</code>. Does that call wrap around in exactly the same way?</p>
@@ -48,15 +59,34 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <p><strong>Lean source → assembly</strong> goes further for selected calls. For <a href="assembly.html"><code>identity 7</code></a>, the only behavior in the x86-64 model is to terminate with an empty trace and return <code>7</code>. Assembling and linking the binary are still outside that proof.</p>
 </figure>
 
-<section id="census" aria-label="Coverage">
-<p>Of the <a href="progress.html">{{num:names}} eligible functions in Init and Std</a>, <strong>{{num:level3}}</strong> have a Lean source → C proof. The green count includes other <a href="how.html#proof-scope">kinds of certificates</a>. Assembly proofs are tracked separately.</p>
-<details class="more"><summary>Full breakdown by proof conditions</summary>
-{{block:stats}}
-<p><a href="how.html#verdicts">How to interpret the results</a></p>
+<section id="applications">
+<h2 id="what-does-certified_decide-prove">Can I replace <code>native_decide</code>?</h2>
+<p>Try changing the tactic name. With <code>native_decide</code>, Lean accepts the result of a compiled run as an axiom. With <code>certified_decide</code>, Lean’s kernel checks a proof of the proposition.</p>
+<div class="code"><pre><code><span class="kw">import</span> CertiLean
+
+<span class="kw">example</span> : (4294967295 : UInt32) + 1 = 0 := <span class="kw">by</span>
+  certified_decide</code></pre></div>
+<p>The kernel can evaluate this example directly. The tactic can also use symbolic evaluation or rewriting. If those fail, it tries to certify the compiled decision. Use <code>certified_decide +fast</code> to skip that last step.</p>
+<div class="coverage">
+<div class="score"><strong>{{num:src:proved}}</strong><span>of {{num:src:eligible}} goals proved</span></div>
+<div><p>We tried {{num:src:public}} public goals accepted by <code>native_decide</code>. The benchmark excludes false Lean statements and goals for which partial or opaque operations leave us without a known proof.</p>
+<p>At <strong>{{num:src:replaced}} of {{num:src:uses}} uses</strong> of <code>native_decide</code>, the default tactic proved every sampled goal at that location. This count includes locations with excluded goals.</p></div>
+</div>
+<div class="buttons"><a class="btn primary" href="{{blob:audit/decide/native/results.md}}#replacement-by-project">Results by project</a><a class="btn" href="{{blob:audit/decide/native/results.md}}">Runs and timings</a><a class="btn" href="{{blob:audit/comparator/README.md}}">Check with Comparator</a></div>
+<h3>How much does checking the proof cost?</h3>
+<p>On the same {{num:src:timed}} public goals solved by all three tactics, median CPU time was <strong>{{num:src:native_ms}} ms</strong> for <code>native_decide</code>, <strong>{{num:src:default_ms}} ms</strong> for <code>certified_decide</code> and <strong>{{num:src:fast_ms}} ms</strong> with <code>+fast</code>. These times include the tactic and kernel check. They exclude imports and <a href="{{blob:audit/decide/native/results.md}}#cost">failed attempts</a>.</p>
+<p class="source-note">The default and <code>+fast</code> runs measured revision <code>5e4f218745</code>. The default succeeded entirely through Lean proofs. In a separate run on earlier code, forcing the C route with <code>(share := 0)</code> proved {{num:src:compiled}} of the eligible goals.</p>
+<details><summary>How fast was the newer build?</summary>
+<p>In a <a href="{{blob:audit/decide/native/paired.md}}">separate timing run</a>, both certified modes proved {{num:src:paired_solved}} of {{num:src:paired_total}} public goals, including {{num:src:heldout_solved}} of {{num:src:heldout_total}} held-out goals. These goals use only standard library imports and come from files also used during development. Each proof stayed within Lean’s three standard axioms.</p>
+<p>Across the sample, median elapsed time was {{num:src:paired_native}} ms for <code>native_decide</code>, {{num:src:paired_default}} ms for <code>certified_decide</code> and {{num:src:paired_fast}} ms with <code>+fast</code>. The proofs used direct evaluation, symbolic evaluation or rewriting.</p>
+<p>Median elapsed time per held-out goal was {{num:src:heldout_native}} ms for <code>native_decide</code>, {{num:src:heldout_default}} ms for <code>certified_decide</code> and {{num:src:heldout_fast}} ms with <code>+fast</code>. These times include proof checking and exclude imports. The larger benchmark above measures CPU time on a different processor.</p>
+<p>Both certified modes stopped on the separate JSON controls. Parsing and pretty-printing reach partial definitions that the kernel cannot unfold. <a href="{{blob:audit/decide/native/results.md}}#every-goal">Look up a goal in the full benchmark</a>.</p>
 </details>
 </section>
 
-<h2 id="history">A little history</h2>
+<h2>Where does this lead?</h2>
+<p>Today we check individual compilations. The <a href="roadmap.html">long-term goal</a> is a theorem about Lean’s production compiler for every program in a specified language, including the ones nobody has written yet.</p>
+<details id="history"><summary>A little history of compiler verification and proof checking</summary>
 <ol class="history">
 <li><time>1998</time><div><a href="https://weizmann.esploro.exlibrisgroup.com/esploro/outputs/conferenceProceeding/Translation-validation/993262143603596">Translation validation</a> asks whether a particular compilation preserved the meaning of its input. Pnueli, Siegel and Singerman’s idea lets us keep using an evolving compiler and check each new output.</div></li>
 <li><time>2006</time><div>In his <a href="https://xavierleroy.org/bibrefs/Leroy-compcert-06.html">work on CompCert</a>, Xavier Leroy showed how to prove a compiler back end correct for every program it successfully translates. CertiLean draws on both approaches.</div></li>
@@ -64,8 +94,4 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <li><time>2024</time><div><a href="https://deepmind.google/blog/ai-solves-imo-problems-at-silver-medal-level/">AlphaProof</a> used Lean to solve Olympiad problems. The same year, Mario Carneiro described <a href="https://arxiv.org/abs/2403.14064">Lean4Lean</a>, an independent typechecker written in Lean. Proof search and proof checking can happen in completely different systems.</div></li>
 <li><strong>Today</strong><div><a href="compare.html">LeanExe</a> compiles a first-order subset of Lean to WebAssembly with correctness proofs. Our goal is to verify the compiler that ships with Lean. We’re starting with the C it emits and working back toward the source.</div></li>
 </ol>
-
-<h2 id="applications">Why this matters for Lean programs</h2>
-<p>Imagine an agent rewrites a numerical routine to reuse a buffer. You’ve already proved an error bound for the original algorithm. To keep that bound, you’d like to prove the rewrite gives the same result, then check that compilation preserves it. That second proof has to account for what happens when two references point to the same buffer, as well as how the machine rounds each operation.</p>
-<p id="what-does-certified_decide-prove">Compilation also matters inside Lean. With <code>native_decide</code>, a proof can depend on the result of a compiled computation. For some goals, <a href="{{blob:README.md}}#what-does-certified_decide-prove"><code>certified_decide</code></a> can instead give the kernel a proof of why that computation returns <code>true</code>.</p>
-<p>Today we check individual compilations. The <a href="roadmap.html">long-term goal</a> is a theorem about Lean’s production compiler that applies to every program in a specified language, including the ones nobody has written yet.</p>
+</details>

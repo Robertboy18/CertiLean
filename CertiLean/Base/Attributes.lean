@@ -4,8 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean.LabelAttribute
-import Lean.Meta.Tactic.Simp.RegisterCommand
+module
+public import Lean.LabelAttribute
+public import Lean.Meta.Tactic.Simp.RegisterCommand
+public meta import Lean.LabelAttribute
+public meta import Lean.Meta.Tactic.Simp.RegisterCommand
+
+@[expose] public section
 
 /-!
 # Attributes of the tactic library

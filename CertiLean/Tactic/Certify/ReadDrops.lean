@@ -127,62 +127,6 @@ theorem DropsKeeps.readDropModuleCallWith (funded shared : Bool)
   cases Option.some.inj (lookup.symm.trans found)
   exact callee.parameters_length
 
-/-- Retain the original entry conditions when no increment budget is used. -/
-theorem DropsKeeps.readDropModuleCallAt (shared : Bool)
-    {fuel : Nat} (checked : readDropModuleCheckAt shared P fuel = true)
-    {ghost : MpzGhost} (includes : ContractLayer.IncludesOf arrayEntries runtime ghost)
-    (defines :
-      ∀ (op : ArrayOp) (identifier : Clight.Ident) (fundef : Clight.Fundef),
-        LP64ClightContext.context.identifier op.symbol = some identifier →
-          (identifier, .function fundef) ∈ program.input.definitions → fundef = callee op)
-    (changes : definesOps (fun op => !keptOp op) program = false)
-    (primitiveRuns : CallsRefineOn (readDropPre P) (WithCounts 0 (readDropTie program good)) program runtime
-      projectionIds P functions prims.call)
-    (notExtern : ∀ d ∈ P, d.name ∉ Source.primNames)
-    (notArray : ∀ op : ArrayOp, functions op.name = none)
-    {d : Decl .impure} (member : d ∈ P) {code : Code .impure} (value : d.value = .code code)
-    {function : Clight.Function} (mapped : functions d.name = some function) :
-    ∀ args state entry result final,
-      ParametersTyped d.params.toList args →
-      readDropPre P d.name args state →
-      bindParams (CertiLean.Runtime.model (prims.withArrayCalls.closeCalls P)) d.params.toList args
-        (Source.Model.enter state) = some entry →
-      Exec (CertiLean.Runtime.model (prims.withArrayCalls.closeCalls P)) .empty entry code
-        (.returned result final) →
-      ClightCallRunAt (WithCounts 0 (readDropTie program good)) program runtime projectionIds function
-        (GeneratedValueType · d.type) (nonvoidEntries d.params.toList args) state
-        (Source.Model.leave state final) result :=
-  keeps.readDropModuleCallWith checkedProgramInput callees false shared checked includes defines changes
-    primitiveRuns notExtern notArray member value mapped
-
-/-- Recover the module theorem for certificates with an occurrence budget. -/
-theorem DropsKeeps.readDropModuleCall
-    {fuel : Nat} (checked : readDropModuleCheck P fuel = true)
-    {ghost : MpzGhost} (includes : ContractLayer.IncludesOf arrayEntries runtime ghost)
-    (defines :
-      ∀ (op : ArrayOp) (identifier : Clight.Ident) (fundef : Clight.Fundef),
-        LP64ClightContext.context.identifier op.symbol = some identifier →
-          (identifier, .function fundef) ∈ program.input.definitions → fundef = callee op)
-    (changes : definesOps (fun op => !keptOp op) program = false)
-    (primitiveRuns : CallsRefineOn (readDropPre P) (WithCounts 0 (readDropTie program good)) program runtime
-      projectionIds P functions prims.call)
-    (notExtern : ∀ d ∈ P, d.name ∉ Source.primNames)
-    (notArray : ∀ op : ArrayOp, functions op.name = none)
-    {d : Decl .impure} (member : d ∈ P) {code : Code .impure} (value : d.value = .code code)
-    {function : Clight.Function} (mapped : functions d.name = some function) :
-    ∀ args state entry result final,
-      ParametersTyped d.params.toList args →
-      readDropPre P d.name args state →
-      bindParams (CertiLean.Runtime.model (prims.withArrayCalls.closeCalls P)) d.params.toList args
-        (Source.Model.enter state) = some entry →
-      Exec (CertiLean.Runtime.model (prims.withArrayCalls.closeCalls P)) .empty entry code
-        (.returned result final) →
-      ClightCallRunAt (WithCounts 0 (readDropTie program good)) program runtime projectionIds function
-        (GeneratedValueType · d.type) (nonvoidEntries d.params.toList args) state
-        (Source.Model.leave state final) result :=
-  keeps.readDropModuleCallAt checkedProgramInput callees false checked includes defines changes
-    primitiveRuns notExtern notArray member value mapped
-
 end
 
 end CertiLean.CompCert.V318.Concrete.Runtime
@@ -265,37 +209,6 @@ theorem CalleeEntryReady.readDropCallRefinesWith (funded shared : Bool)
   intro name _ _ _ _ call _ called
   rw [(ready.functions_unmapped notArray).1 name (Source.Model.Prim.mem_primNames call.2)] at called
   cases called
-
-end
-
-section
-
-variable {input : Input} (ready : input.CalleeEntryReady)
-    (body : input.CalleeBody) {nodup : (input.program.input.definitions.map Prod.fst).Nodup}
-    (externals : (ArrayCallees.ofNodup input.program nodup).Externals)
-    (notArray : input.declaration.name ∉ Source.Model.ArrayOp.all.map Source.Model.ArrayOp.name)
-    (bodyReady : ∀ ghost : MpzGhost,
-      CalleeBodyReadyWith input.programCertificate input.program (arrayRuntime input.program ghost)
-        dispatcherIds [input.declaration]
-        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
-        input.functions (ready.callee body input.program (arrayRuntime input.program ghost))
-        true [] [] false true input.code)
-
-include ready body externals notArray bodyReady
-
-/-- Specialize the singleton proof to calls without an increment budget. -/
-theorem CalleeEntryReady.readDropCallRefinesAt (shared : Bool)
-    (fuel : Nat) (checked : readDropModuleCheckAt shared [input.declaration] fuel = true)
-    (changes : definesOps (fun op => !keptOp op) input.program = false) :
-    ReadDropCallRefines input.program input.function input.declaration input.code :=
-  ready.readDropCallRefinesWith body externals notArray dispatcherIds bodyReady false shared fuel checked changes
-
-/-- The original singleton theorem uses one root per occurrence. -/
-theorem CalleeEntryReady.readDropCallRefines
-    (fuel : Nat) (checked : readDropModuleCheck [input.declaration] fuel = true)
-    (changes : definesOps (fun op => !keptOp op) input.program = false) :
-    ReadDropCallRefines input.program input.function input.declaration input.code :=
-  ready.readDropCallRefinesAt body externals notArray bodyReady false fuel checked changes
 
 end
 

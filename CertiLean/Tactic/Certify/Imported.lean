@@ -119,13 +119,11 @@ def source? (m : Name) : IO (Option System.FilePath) := do
 
 /-- The environment after the last command of the module `m`, elaborated from the source text
 `input` of the file `path` with its imports, the main module `m`, the package `package?` and
-asynchronous elaboration as in the Lean CLI, and the messages of the elaboration. -/
+the options of Lean's command line (`commandLineOptions`), and the messages of the elaboration. -/
 def elaborate (m : Name) (package? : Option PkgId) (path : System.FilePath) (input : String) :
     IO (Environment × MessageLog) := do
-  -- The CLI elaborates asynchronously. Changing this option can renumber
-  -- generated matchers and proofs, changing the kernel value of their caller.
   -- IO.processCommands gathers diagnostics from the nested snapshot tasks.
-  let options := Elab.async.set {} true
+  let options := commandLineOptions
   let inputCtx := Parser.mkInputContext input path.toString
   let (header, parserState, messages) ← Parser.parseHeader inputCtx
   let header : HeaderSyntax := header

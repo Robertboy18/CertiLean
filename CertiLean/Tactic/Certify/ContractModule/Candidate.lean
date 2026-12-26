@@ -11,7 +11,7 @@ import CertiLean.Tactic.Certify.Array.Header
 import CertiLean.Tactic.Certify.SelfTail
 import CertiLean.Tactic.Certify.ReleasedRoute
 import CertiLean.Tactic.Certify.Contract.OnceShaped
-import CertiLean.Tactic.Certify.MixedDec
+import CertiLean.Contract.Rows.Nat.CallDropsModule
 
 /-!
 # The candidates of the contract module route
@@ -324,7 +324,7 @@ passes `ContractLine.check [] []` (a body may call a member), or every body pass
 (`Closing.Input.CalleeEntryReady.deepSetsModuleCallRefinesOver_linked`, with the Nat arithmetic
 `deepSetsNatArithModuleCallRefinesOver_linked`), and one of them calls a comparison of the contract
 registry or an arithmetic operation (`ContractHeader.callsContract`), with `registry` (the pass
-`Verdict.Last.registry`) an `ofNat`, `ofInt` or `ofBitVec` conversion of the registry
+`Verdict.Last.registry`) an `ofNat` or `ofInt` conversion of the registry
 (`Contract.callsRegistry`), `Int.ofNat` (`Module.codeCalls`) or, with drops, a remainder of the
 `Int` arithmetic of `lean.h` (`callsIntRemainder`), also without drops at either header when a body
 reads a closed term through a once cell and none calls `Int.ofNat` or another function of `Int`

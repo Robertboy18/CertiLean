@@ -69,7 +69,7 @@ example := (versionOf?.certified.refines :
 open Lean in
 /--
 info: (some #[],
-  "EndToEnd.dispatcher with the assumed big-number contracts, from the initial memory and the initial source state")
+  "EndToEnd.dispatcher with the assumed big-number contracts, from the initial memory and the initial source state; in a model that permits every outcome of each number contract")
 -/
 #guard_msgs in
 #eval show CoreM _ from do
@@ -110,7 +110,7 @@ example := (dayOf?.certified.refines :
 open Lean in
 /--
 info: (some #[],
-  "EndToEnd.dispatcher with the assumed big-number contracts, from the initial memory and the initial source state")
+  "EndToEnd.dispatcher with the assumed big-number contracts, from the initial memory and the initial source state; in a model that permits every outcome of each number contract")
 -/
 #guard_msgs in
 #eval show CoreM _ from do
@@ -137,7 +137,7 @@ example := (nestedOf?.certified.refines :
 open Lean in
 /--
 info: (some #[],
-  "EndToEnd.dispatcher with the assumed big-number contracts, from the initial memory and the initial source state")
+  "EndToEnd.dispatcher with the assumed big-number contracts, from the initial memory and the initial source state; in a model that permits every outcome of each number contract")
 -/
 #guard_msgs in
 #eval show CoreM _ from do

@@ -18,7 +18,7 @@ output, under the RC-off pass configuration of `CertiLean.Source.DropRC`, record
 recorded root has a closed run in the source semantics that returns `boolVal (decide p)`; the
 equational content is the `Step` proofs, the guard contributes structural well-formedness and
 fragment membership only, and nothing here is about the emitted C; the statements of
-`certificate10.topHalf` and `certificate7.topHalf` are examples in `CertiLeanTest.Source.Guard`.
+`certificate10.topHalf` and `certificate7.topHalf` are examples in `CertiLeanTest.Source.HeapChanges`.
 One family of specifications covers both checks, so the body of `isEven` is proved once
 (`step_isEven`). Termination is checked at each compiled call: the rank is (level of the callee in
 the compiled call graph, `Nat` argument). The results are `Model.Certificate`s, so the frame,

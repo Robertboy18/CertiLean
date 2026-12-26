@@ -8,14 +8,16 @@ description: Use CertiLean to prove that the C code Lean's compiler emits for a 
 CertiLean answers one question per function: **does the C that Lean's compiler emits do what Lean's compiler says it
 does?** Compiler IR → C: the C, read as CompCert Clight, matches the function's impure LCNF. Lean source → C: it computes the Lean
 definition itself. The `Asm/` package carries certified programs down to x86-64 assembly through CompCert4Lean.
-Every theorem is checked by Lean's kernel, with only `propext`, `Classical.choice` and `Quot.sound`.
+Every theorem is checked by Lean's kernel. The library and plain `certified_decide` use only `propext`,
+`Classical.choice` and `Quot.sound`. A proof by the opt-in `certified_decide +native` of the `Asm` package has one more
+axiom, `<root>.native.observed`, about its own run.
 
 The rules for changes are in [AGENTS.md](../../../AGENTS.md); read it first. This skill is the workflow.
 
 ## Set up (once)
 
 ```bash
-lake build                       # the library (Lean 4.37.0 via elan, no Mathlib)
+lake build                       # the library and CertiLeanExamples (Lean 4.37.0 via elan, no Mathlib)
 lake test                        # the regression tests
 lake exe certify <Module>        # a verdict for every function of a module of this package
 ```
@@ -39,8 +41,8 @@ certilean addOne
 ```
 
 The theorems land under `addOne.certified` (`refines` for compiler IR → C, `total` for Lean source → C when it gets there). For a
-closed decidable goal, `by certified_decide` first lets Lean's kernel evaluate `decide p` and then proves it from the
-certified C of `decide p`; `(share := 0)` skips the kernel's evaluation. For the C code
+closed decidable goal, `by certified_decide` first looks for a proof in Lean (kernel evaluation, symbolic evaluation,
+rewriting) and then for one from the certified C of `decide p`; `(share := 0)` skips the first part. For the C code
 it tries Clight replay first when the root and a separate callee both allocate closures.
 Otherwise it starts with the ordinary total-correctness routes. Replay checks the linked
 program under a modeled runtime from the entry memory specified in both theorems.

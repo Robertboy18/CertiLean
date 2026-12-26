@@ -122,8 +122,8 @@ theorem release_of_one :
     by decide, by decide⟩
 
 /--
-With a thread-shared child count of -1 the count becomes 0, the child is pushed and the loop
-frees both blocks.
+With a thread-shared child count of -1 the child is pushed, no count is written and the loop frees
+both blocks.
 -/
 theorem release_of_neg_one :
     ∃ final, ColdRelease (heap (-1)) parentBlock final ∧
@@ -134,9 +134,7 @@ theorem release_of_neg_one :
         (.intro (tag := 0) (objectFields := 1) (by read_heap) (by decide)
           (by read_heap) (by decide)
           (.next (by decide) (by decide)
-            (.threaded (block := childBlock) (rc := -1)
-              (by read_heap) (by decide) (by decide) (by decide)
-              (Option.eq_some_of_isSome (by decide)))
+            (.threadedLast (block := childBlock) (by read_heap))
             .done)
           (Option.eq_some_of_isSome (by decide)))
         (.next (block := childBlock)
@@ -175,7 +173,7 @@ theorem release_of_neg_two :
           (by read_heap) (by decide)
           (.next (by decide) (by decide)
             (.threaded (block := childBlock) (rc := -2)
-              (by read_heap) (by decide) (by decide) (by decide)
+              (by read_heap) (by decide) (by decide) (by decide) (by decide)
               (Option.eq_some_of_isSome (by decide)))
             .done)
           (Option.eq_some_of_isSome (by decide)))
@@ -301,7 +299,7 @@ theorem not_coldRelease {memory : Memory.State} {tag : Nat}
       | scalar release _ =>
           cases release with
           | intro scalarKind tagRead sized _ =>
-              rcases scalarKind with rfl | rfl
+              rcases scalarKind with rfl | rfl | rfl
               · have read : tag = 249 := same (by decide) tagRead
                 obtain ⟨_, capacity, _⟩ := sized
                 rw [(kind.resolve_left (by omega)).2.2] at capacity
@@ -310,6 +308,8 @@ theorem not_coldRelease {memory : Memory.State} {tag : Nat}
                 obtain ⟨_, _, _, capacity, _⟩ := sized
                 rw [(kind.resolve_left (by omega)).2.2] at capacity
                 cases capacity
+              · have read : tag = 254 := same (by decide) tagRead
+                omega
       | array release _ =>
           cases release with
           | intro tagRead sizeRead drops sized _ =>
@@ -441,7 +441,7 @@ theorem not_coldRelease_of_undercounted :
             decide
           unfold Memory.dereference at tagRead
           rw [tagWord] at tagRead
-          rcases scalarKind with rfl | rfl <;>
+          rcases scalarKind with rfl | rfl | rfl <;>
             exact absurd (Value.int.inj (Option.some.inj tagRead)) (by decide)
   | array release _ =>
       cases release with
@@ -491,8 +491,10 @@ theorem not_coldRelease_of_undercounted :
       exact absurd above (by decide)
   | neverFreed count _ notOne _ =>
       exact notOne (DecRef.CountAt.unique bOne count).symm
-  | threaded count _ notOne _ _ =>
+  | threaded count _ notOne _ _ _ =>
       exact notOne (DecRef.CountAt.unique bOne count).symm
+  | threadedLast count =>
+      exact absurd (DecRef.CountAt.unique bOne count) (by decide)
   | last _ =>
   cases rest with
   | next read fresh drop rest =>
@@ -509,15 +511,14 @@ theorem not_coldRelease_of_undercounted :
   | neverFreed count _ _ frozen =>
       cases DecRef.CountAt.unique cShared count
       exact absurd frozen (by decide)
-  | threaded count _ _ _ store =>
-  cases DecRef.CountAt.unique cShared count
+  | threaded count _ _ _ notLast _ =>
+      exact absurd (DecRef.CountAt.unique cShared count).symm notLast
+  | threadedLast _ =>
   cases rest with
   | next read fresh _ _ =>
-  have agreement := Memory.State.store_agreesAt_of_ne (observedBlock := parentBlock)
-    (by decide) store
   have field2 : undercounted.load .int64 parentBlock (Int.ofNat (8 + 8 * (0 + 1 + 1))) =
       some (.pointer cBlock 0) := by decide
-  rw [← agreement.load, field2] at read
+  rw [field2] at read
   cases read
   exact absurd fresh (by decide)
 
@@ -945,11 +946,11 @@ theorem release_of_scalarArray :
       final.load .int32 parentBlock 0 = none :=
   ⟨⟨_,
     .released (rc := 1) (by read_heap) (by decide)
-      (.scalar (.intro (.inr rfl) (by read_heap) ⟨1, 8, by read_heap, by decide, by decide⟩
+      (.scalar (.intro (.inr (.inl rfl)) (by read_heap) ⟨1, 8, by read_heap, by decide, by decide⟩
         (Option.eq_some_of_isSome (by decide))) .done),
     by decide⟩, _,
     .released (rc := 1) (by read_heap) (by decide)
-      (.scalar (.intro (.inr rfl) (by read_heap) ⟨0x88, 8, by read_heap, by decide, by decide⟩
+      (.scalar (.intro (.inr (.inl rfl)) (by read_heap) ⟨0x88, 8, by read_heap, by decide, by decide⟩
         (Option.eq_some_of_isSome (by decide))) .done),
     by decide⟩
 

@@ -139,7 +139,7 @@ certilean_before_passes setWord
 #guard_msgs (drop warning, all) in
 certilean setWord
 example := (setWord.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ (asked := []))
 
 /-- The pair `p` with its flag negated. -/
 def flip (p : Nat × Bool) : Nat × Bool := (p.1, !p.2)

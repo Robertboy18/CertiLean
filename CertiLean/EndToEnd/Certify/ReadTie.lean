@@ -33,8 +33,8 @@ drops: increments, non-final decrements and releases.
   `ReadTie.dropsKeeps` and `DropsKeeps.and` these are the premises of `DropsKeeps.dropsCallRun` at
   a tie beside the read tie.
 * `ReadTie.keepsIncrementZero_and`: a tie `other` kept by increments and the read tie together are
-  kept by increments; `readOp`: the reads and the owned reads `Array.uget`, `Array.getInternal` and
-  `Thunk.get`;
+  kept by increments; `readOp`: the reads and the owned reads `Array.uget`, `Array.getInternal`,
+  `Array.get!Internal` and `Thunk.get`;
   `definesOps_readOp_of_keptOp`: a program that defines only the reads defines only `readOp`;
   `ReadTie.readCallee_callRunAt` and `ReadTie.tableCallsRefineAt_of_reads`: the calls of the table
   refine there in a program that defines no operation outside `readOp`.
@@ -427,8 +427,9 @@ theorem ReadTie.keepsIncrementZero_and {reading : ObjectReading}
       ReadTie.keepsIncrementZero strings relation small step effect tied.2⟩
 
 /-- The reads of the table under the counts: the reads that keep the state (`keptOp`) and the
-owned reads `getInternal`, `uget` and `thunkGet`, which give the caller a reference. -/
-def readOp (op : ArrayOp) : Bool := keptOp op || op matches .getInternal | .uget | .thunkGet
+owned reads `getInternal`, `uget`, `getBang` and `thunkGet`, which give the caller a reference. -/
+def readOp (op : ArrayOp) : Bool :=
+  keptOp op || op matches .getInternal | .uget | .getBang | .thunkGet
 
 /-- **A program that defines only the reads of the table defines only the reads under the
 counts.** `definesOps` finds no operation outside `keptOp` only if it finds none outside
@@ -448,7 +449,8 @@ theorem definesOps_readOp_of_keptOp {program : CheckedProgram}
 
 /-- **The call step of every read of the table under the counts and the read tie.** The reads that
 keep the state (`keptOp`, `keptCallee_callRunAt`) and the owned reads
-`getInternal`, `uget` and `thunkGet` (`getOwnedExternal_callRunAt`, `ugetOwnedExternal_callRunAt`,
+`getInternal`, `uget`, `getBang` and `thunkGet` (`getOwnedExternal_callRunAt`,
+`ugetOwnedExternal_callRunAt`, `getBangOwnedExternal_callRunAt`,
 `ThunkCall.thunkGetExternal_callRunAt`, at `ReadTie.keepsIncrementZero_and`) have a
 `FundefCallRunAt` of their callee under the counts, every tie `other` kept by increments and the
 read tie. -/
@@ -474,6 +476,7 @@ theorem ReadTie.readCallee_callRunAt {reading : ObjectReading}
       (fun string => fun tied => (tied.2.2.2 (used string)).1) step typed
   have fget := includes.one Contract.arrayFgetEntry (by simp [arrayEntries])
   have uget := includes.one Contract.arrayUgetEntry (by simp [arrayEntries])
+  have getBang := includes.one Contract.arrayGetBangEntry (by simp [arrayEntries])
   have thunk := includes.one Contract.thunkGetEntry (by simp [arrayEntries])
   cases op <;> first | exact absurd rfl kept | exact absurd read (by decide) | skip
   case getInternal =>
@@ -486,6 +489,11 @@ theorem ReadTie.readCallee_callRunAt {reading : ObjectReading}
     exact (ugetOwnedExternal_callRunAt (fun tied => tied.2.1)
       (ReadTie.keepsIncrementZero_and otherKeeps strings) uget found payload below got increment
       typed).fundefCallRunAt _ _
+  case getBang =>
+    obtain ⟨_, _, _, _, _, _, _, _, rfl, found, payload, below, got, -, increment⟩ := step
+    exact (getBangOwnedExternal_callRunAt (fun tied => tied.2.1)
+      (ReadTie.keepsIncrementZero_and otherKeeps strings) getBang found payload below got increment
+      _ typed).fundefCallRunAt _ _
   case thunkGet =>
     obtain ⟨_, _, _, _, rfl, found, payload, -, increment⟩ := step
     exact (ThunkCall.thunkGetExternal_callRunAt (fun tied => (tied.2.2 (used rfl)).2)
@@ -494,8 +502,8 @@ theorem ReadTie.readCallee_callRunAt {reading : ObjectReading}
 
 /-- **The reads of the `Array` table refine under the counts and the read tie, owned reads
 included.** In every program that defines no operation of the table other than the reads and the
-owned reads `getInternal`, `uget` and `thunkGet` (`changes`), the calls of the table refine under
-the counts, every tie `other` kept by increments and the read tie (`TableCallsRefineAt.of_runs` at
+owned reads `getInternal`, `uget`, `getBang` and `thunkGet` (`changes`), the calls of the table
+refine under the counts, every tie `other` kept by increments and the read tie (`TableCallsRefineAt.of_runs` at
 `ReadTie.readCallee_callRunAt`). -/
 theorem ReadTie.tableCallsRefineAt_of_reads [reading : ObjectReading]
     {other : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
@@ -585,7 +593,7 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.ReadTie.arrayCallsRefineAt
 For a framed ghost `ghost` (`framed`) and an entry world `entry`, a checked program assembled from
 `certified` (`checkedProgramInput`) whose definitions at the identifiers of the C names of the
 operations of the table are their callees (`defines`) and that defines no operation of the table
-other than the reads and the owned reads `getInternal` and `uget` (`changes`, `readOp`), a runtime
+other than the reads and the owned reads (`changes`, `readOp`), a runtime
 that includes the contracts of `arrayEntries` at a ghost `tables` (`includes`), a module `P` each of
 whose declarations has a generated callee emitted in the context of `resolved`, whose lowered
 function `functions` maps its name to, with a body certified at `counted = true` and at `drops` over

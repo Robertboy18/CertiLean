@@ -60,8 +60,8 @@ example : ToClight.lookupNumber Prod.fst 5 1 [(65522, 3), (1, 2), (1, 4)] =
 example : ToClight.lookupNumber id 5 1 [65522] = none := rfl
 
 /-- A trailing zero is part of the name. -/
-example : ToClight.byteNumber [97] ≠ ToClight.byteNumber [97, 0] := by
-  rw [Ne, ToClight.byteNumber_inj]
+example : Utf8.number [97] ≠ Utf8.number [97, 0] := by
+  rw [Ne, Utf8.number_inj]
   decide
 
 /-- Whether `definition` lowers in the LP64 context to a function whose parameters and variables

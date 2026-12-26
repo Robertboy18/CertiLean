@@ -387,6 +387,26 @@ theorem clightCallRunAt
       exact ⟨admits, intOf_of_intReps ties reps related⟩)
     keeps grows built typed
 
+/-- An integer operation that builds a result preserves the tie at any route ghost. -/
+theorem clightCallRunAt_route {op : Source.Model.IntOp} (kept : ∀ vs, op.retained? vs = none)
+    {function : Clight.Function} {entry : BlockAllocation} {ghost : MpzGhost} [route : ghost.Route entry]
+    (returns : ReturnsEval program runtime ghost op function)
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {resultTyped : CertiLean.Runtime.Value → Prop} {vs : List CertiLean.Runtime.Value}
+    {result : CertiLean.Runtime.Value} {state finalState : CertiLean.Runtime.State}
+    (step : Source.Model.Prim op.name vs state finalState result)
+    (typed : resultTyped result) :
+    ClightCallRunAt (MpzTied ghost entry) program runtime
+      projectionIds function resultTyped vs state finalState result :=
+  clightCallRunAt kept returns
+    (fun _ _ _ _ relation tied preserved =>
+      NatArithRun.mpzTied_reads Contract.IntArith.family relation tied preserved)
+    (MpzTied.of_preservesExistingBlocks route.framed)
+    (fun _ _ allocates _ _ _ _ _ relation tied extension laterNext preserved reading _ _ => by
+      subst allocates
+      exact NatArithRun.mpzTied_grows rfl relation tied extension laterNext preserved reading)
+    step typed
+
 /--
 **The non-vacuity of `clightCallRunAt`: its premises hold at the ghost of the route.** At the
 memory-reading invariant `MpzTied (MpzGhost.withWord entry entryHeap) entry` and the ghost
@@ -406,14 +426,7 @@ theorem clightCallRunAt_mpzTied {op : Source.Model.IntOp} (kept : ∀ vs, op.ret
     (typed : resultTyped result) :
     ClightCallRunAt (MpzTied (MpzGhost.withWord entry entryHeap) entry) program runtime
       projectionIds function resultTyped vs state finalState result :=
-  clightCallRunAt kept returns
-    (fun _ _ _ _ relation tied preserved =>
-      NatArithRun.mpzTied_reads Contract.IntArith.family relation tied preserved)
-    (MpzTied.of_preservesExistingBlocks (MpzGhost.withWord_framed entry entryHeap))
-    (fun _ _ allocates _ _ _ _ _ relation tied extension laterNext preserved reading _ _ => by
-      subst allocates
-      exact NatArithRun.mpzTied_grows rfl relation tied extension laterNext preserved reading)
-    step typed
+  clightCallRunAt_route kept returns step typed
 
 /-- The Clight function `function` of an operation of the source table: every name whose
 canonical name (`Source.canonical`) is the extern of the operation maps to `function`, and no other

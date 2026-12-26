@@ -54,7 +54,7 @@ theorem ArgumentsArrayRuns.graph {good program runtime ids primitives function d
     (runs : ArgumentsArrayRuns good program runtime ids primitives function d code) :
     ArrayImageRuns good program runtime ids primitives function d code := by
   intro pointers s graph initial
-  obtain ⟨a, m, kept, held⟩ := graph.place initial
+  obtain ⟨a, m, -, kept, held⟩ := graph.place .witness initial
   refine ⟨a, m, kept, held.relation ids, ?_⟩
   intro ghost args entry result last typed bind run values rel casts caller locals temps cont tmp
   exact runs ghost args s entry result last typed bind run initial.validBlock a m values

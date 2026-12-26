@@ -19,8 +19,6 @@ persistent in the state, the local can instead join the owned locals of the cove
 use (`CoveredFact.write_persistentShared`), so the covered body after it may pass it to calls at
 any position, store it in constructor fields or return it.
 
-* `CountedLocatedRecursiveWith.of_imp`: a counted simulation at a fact is one at every stronger
-  fact.
 * `PersistentReadReady … pointers cells headroom owned code`: `code` is a body of
   `CoveredReadReady` after a run of ground reads of the entries of `pointers` and once reads of the
   entries of `cells`, each of which adds its local to the owned locals, of object projections
@@ -35,7 +33,7 @@ any position, store it in constructor fields or return it.
   calls of the names of the signatures run from the source states where the fact holds.
 
 The counted call of a generated function whose body is `PersistentReadReady` is
-`PersistentReadReady.countedClightCallReturnAboveWith` (`Heap/CoveredReadKeeping.lean`).
+`PersistentReadReady.countedClightCallReturnAboveWith` (`Heap/Covered/ReadKeeping.lean`).
 
 These hold for every program, function, table of statics and cells and covered body.
 -/
@@ -68,20 +66,6 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resultRelation :
       ExecResult (Runtime.model primitives) →
         ClightSemantics.State (clightModel program runtime) → Prop}
-
-/-- A counted simulation of `code` at `fact` is one at every stronger fact `stronger`. -/
-theorem CountedLocatedRecursiveWith.of_imp {headroom : Nat}
-    {fact stronger : CertiLean.Runtime.State → Prop} {code : Code .impure}
-    (implies : ∀ state, stronger state → fact state)
-    (recursive :
-      CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
-        functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-        sourceJoins sourceResult resultRelation headroom fact code) :
-    CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
-      functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-      sourceJoins sourceResult resultRelation headroom stronger code := by
-  intro valid avoids below unreserved _ _ _ _ _ located counts holds
-  exact recursive valid avoids below unreserved located counts (implies _ holds)
 
 /--
 `PersistentReadReady … returnType caller signatures frame finalHeadroom pointers cells headroom

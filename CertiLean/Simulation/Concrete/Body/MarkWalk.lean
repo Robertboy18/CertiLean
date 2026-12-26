@@ -20,8 +20,9 @@ worklist, the source state and the memory, and proves the step of each kind of o
 * `MarksBlock input blocks memory block children`: with the store of 0 at the count word, one step
   of the walk pops a pointer to `block` and pushes words related to `children`.
 * `EmbeddedConstructorBlockRelation.marksBlock`, `ClosureBlockRelation.marksBlock`,
-  `marksBlock_of_tagRead`: the blocks of constructors, of closures with fewer than `2 ^ 16` fixed
-  arguments (`m_num_fixed` has 16 bits), and of scalar arrays, strings and big numbers.
+  `marksBlock_of_tagRead`, `marksBlock_of_task`: the blocks of constructors, of closures with fewer
+  than `2 ^ 16` fixed arguments (`m_num_fixed` has 16 bits), of scalar arrays, strings and big
+  numbers, and of finished tasks.
 * `MarkPersistentRun.walk`: the walk follows every source run under an invariant `good` that gives
   the step of each object and survives it.
 * `MarkReach heap sources address`: the walk from the worklist `sources` can visit `address`. A walk
@@ -144,15 +145,13 @@ theorem ClosureBlockRelation.marksBlock {code : Name → Value} {function : Name
       Option.bind_some, length]
     exact pushTrailingFields_eq loads rest
 
-/-- **The walk marks the block of an object without children** (a scalar array, a string or a big
-number, by the `m_tag` byte of its header) and pushes nothing. -/
-theorem marksBlock_of_tagRead {blocks : SourceAddress → Block} {tag : Nat}
+/-- A read of the `m_tag` byte of a header gives the header word at byte 4 with this tag. -/
+private theorem headerWord_of_tagRead {tag : Nat}
     (read : Memory.dereference ProjectionHeaderClight.signedIntType memory block
       Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int (UInt32.ofNat tag)))
-    (low : 248 ≤ tag) (high : tag ≤ 250) (unmarked : Unmarked input memory block) :
-    MarksBlock input blocks memory block [] := by
-  intro stored store rest
-  obtain ⟨_, nonzero, counted⟩ := unmarked.counted
+    (small : tag < 256) :
+    ∃ word, memory.load .int32 block 4 = some (.int word) ∧
+      (Memory.extractBitfield .i32 .unsigned 24 8 word).toNat = tag := by
   have packedOffset : Int.ofNat (Layout.packedHeaderOffset).toNat = 4 := by decide
   unfold Memory.dereference at read
   simp only [Memory.dereferenceLocation, Memory.State.loadPointer_eq,
@@ -162,12 +161,40 @@ theorem marksBlock_of_tagRead {blocks : SourceAddress → Block} {tag : Nat}
     · rename_i word loaded
       have field : Memory.extractBitfield .i32 .unsigned 24 8 word = UInt32.ofNat tag :=
         Value.int.inj (Option.some.inj read)
-      have value : (Memory.extractBitfield .i32 .unsigned 24 8 word).toNat = tag := by
-        rw [field, UInt32.toNat_ofNat_of_lt' (by simp only [UInt32.size]; omega)]
-      exact ⟨[], .nil, .atom counted nonzero unmarked.heap loaded
-        ⟨by rw [value]; exact low, by rw [value]; exact high⟩ store⟩
+      exact ⟨word, loaded, by
+        rw [field, UInt32.toNat_ofNat_of_lt' (by simp only [UInt32.size]; omega)]⟩
     · cases read
   · cases read
+
+/-- **The walk marks the block of an object without children** (a scalar array, a string or a big
+number, by the `m_tag` byte of its header) and pushes nothing. -/
+theorem marksBlock_of_tagRead {blocks : SourceAddress → Block} {tag : Nat}
+    (read : Memory.dereference ProjectionHeaderClight.signedIntType memory block
+      Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int (UInt32.ofNat tag)))
+    (low : 248 ≤ tag) (high : tag ≤ 250) (unmarked : Unmarked input memory block) :
+    MarksBlock input blocks memory block [] := by
+  intro stored store rest
+  obtain ⟨_, nonzero, counted⟩ := unmarked.counted
+  obtain ⟨_, header, value⟩ := headerWord_of_tagRead read (by omega)
+  exact ⟨[], .nil, .atom counted nonzero unmarked.heap header
+    ⟨by rw [value]; exact low, by rw [value]; exact high⟩ store⟩
+
+/-- **The walk marks the block of a task that has finished** with a value whose word is `word` and
+pushes this word. It is not null, so `lean_task_get` gives it back and does not wait. -/
+theorem marksBlock_of_task {blocks : SourceAddress → Block} {value : SourceValue} {word : Value}
+    (read : Memory.dereference ProjectionHeaderClight.signedIntType memory block
+      Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
+      (.int (UInt32.ofNat CertiLean.Runtime.SpecialTag.task.encode)))
+    (load : memory.load .int64 block 8 = some word) (related : ValueRelation blocks value word)
+    (object : value.IsObject) (unmarked : Unmarked input memory block) :
+    MarksBlock input blocks memory block [value] := by
+  intro stored store rest
+  obtain ⟨_, nonzero, counted⟩ := unmarked.counted
+  obtain ⟨_, header, tag⟩ := headerWord_of_tagRead read (by decide)
+  have kept : stored.load .int64 block 8 = some word :=
+    (Memory.State.load_store_other_same_block store (.inl (by decide))).trans load
+  exact ⟨[word], .cons related .nil,
+    .task counted nonzero unmarked.heap header tag store kept (related.ne_null object)⟩
 
 end Blocks
 

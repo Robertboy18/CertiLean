@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.Closing.Counted.Initial
 import CertiLean.EndToEnd.Closing.Counted.Trees
 import CertiLean.EndToEnd.Closing.Counted.Placement
+import CertiLean.Tactic.Certify.Answers
 import CertiLean.Tactic.Certify.Module
 
 /-!
@@ -72,15 +73,14 @@ def addScalarEntry (hooks : Module.Hooks) (refinesName : Name)
 `lemmaName` at the reached claim and the initial world. -/
 def addTrees (hooks : Module.Hooks) (reachedName : Name) (foundE : Expr) (lemmaName : Name) :
     TermElabM (Array (Name × Nat)) := do
-  let trees ← mkAppM lemmaName #[mkConst reachedName, foundE]
+  let trees ← mkAppM lemmaName #[← Answers.constE reachedName, foundE]
   let .forallE _ signature _ _ ← inferType trees
     | throwError "counted: expected the tree parameter check"
   let some (_, check, _) := signature.eq?
     | throwError "counted: expected an equality for the tree parameters"
   let yes := mkConst ``Bool.true
-  unless (Kernel.isDefEq (← getEnv) (← getLCtx) check yes).toOption == some true do
-    return #[]
   let treesName := reachedName.getPrefix ++ `refines_trees
+  unless ← kernelEqual treesName check yes do return #[]
   let value := mkApp trees (← mkEqRefl yes)
   let cost ← hooks.addTheorem treesName (← inferType value) value
     s!"For every forest of buildable argument trees, one per source parameter, \

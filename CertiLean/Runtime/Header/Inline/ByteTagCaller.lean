@@ -26,7 +26,7 @@ these types that run (`UnaryCall`) from the widened byte to `savedValue`,
 from `savedValue` to `resultValue`, and from `savedValue` to an undefined result, in `boxCount`,
 `tagCount` and `decCount` silent steps, then the function returns `resultValue` in
 `29 + boxCount + tagCount + decCount` silent steps and keeps every existing block.
-`ByteTagCaller.original_steps`, in the module `OriginalByteTag`, instantiates the callees with
+`ByteTagCaller.original_steps`, in `Original/ByteTag.lean`, instantiates the callees with
 `lean_box`, `lean_obj_tag_nat` and `lean_dec`.
 -/
 

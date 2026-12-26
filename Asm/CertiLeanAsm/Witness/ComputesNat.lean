@@ -10,7 +10,7 @@ import CertiLean.Tactic.Certify.Certify
 /-!
 # The assembly of a call of a function with a `Nat` result computes its tagged word
 
-`computes_witness` (`CertiLean.Entry`) takes the row `nat` from the `Nat` type of the call and
+`computes_witness` (`CertiLeanAsm.Entry`) takes the row `nat` from the `Nat` type of the call and
 checks that `f.certified.returnsValue` states the result scalar `.uint64 (taggedWord (f x₁ … xₖ))`,
 the tagged word `2 * n + 1` that Lean returns as a `lean_object *`. At a function certified by
 `certilean` below it adds every premise of `computes_nat`, each checked by the kernel, and

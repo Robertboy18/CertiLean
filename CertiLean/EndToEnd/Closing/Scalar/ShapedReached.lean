@@ -10,7 +10,7 @@ import CertiLean.Simulation.Concrete.Body.Counted.ScalarShapedModule
 # The counted scalar shaped claims at memories reached from an initial world with statics
 
 `CountedScalarShapedCallRefines` and `CountedScalarShapedModuleCallRefines`
-(`Simulation/Concrete/Body/Counted/ScalarShapedCall.lean`, `CountedScalarShapedModule.lean`: the
+(`Simulation/Concrete/Body/Counted/ScalarShapedCall.lean`, `ScalarShapedModule.lean`: the
 counted shaped bodies with scalar or `size_t` field reads) conclude a
 `CountedClightCallReturnAt` at headroom 0 from every caller memory that is related to the source
 state, has its counts (`CountsReady 0`) and relates the scalar areas of the constructor objects of

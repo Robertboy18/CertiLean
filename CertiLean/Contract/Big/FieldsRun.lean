@@ -23,11 +23,9 @@ the frontier of its first state (`FieldsKeptBelow`), on top of the big numbers t
   and the heap fields below the frontier of its first state (`CertiLean.Exec.keepsSetFree`);
 * `Primitives.KeepsBigFields.closedCall`: so do the primitives whose calls are closed calls of
   declarations with bodies that have no `del` and no `oset`;
-* `State.KeepsBigBelow.fieldsBig`: the steps of such runs keep the invariant
-  `State.HeapBelowNext ∧ State.DropsBig drops ∧ State.FieldsBig projected`;
-  `State.BigFieldParams`, `State.FieldsBig.of_enter_bindParams`: the entry of a callee has
-  `State.FieldsBig projected` from arguments whose objects at the projected parameters have only
-  big numbers in their heap fields.
+* `State.BigFieldParams`: the objects of the arguments at the projected parameters have only big
+  numbers in their heap fields; `State.FieldsBig.of_bindParams`: binding the parameters to such
+  arguments gives `State.FieldsBig projected`.
 -/
 
 namespace CertiLean.Runtime
@@ -342,18 +340,6 @@ theorem Primitives.KeepsBigFields.closedCall {primitives : Primitives}
   exact ⟨{ primitivesKeep with call := fun called => (keepsCalls called).1 },
     { fieldsKeep with call := fun called => (keepsCalls called).2 }⟩
 
-/-- A step that keeps the big numbers below the frontier and the locals (`State.KeepsBigBelow`) and
-the heap fields below the frontier (`FieldsKeptBelow`) keeps the heap below its frontier,
-`State.DropsBig drops` and `State.FieldsBig projected` (`State.DropsBig.of_kept`,
-`State.FieldsBig.of_kept`). -/
-theorem State.KeepsBigBelow.fieldsBig {state later : State} (keeps : state.KeepsBigBelow later)
-    (fields : state.HeapBelowNext → FieldsKeptBelow state later) {drops projected : List FVarId}
-    (fact : state.HeapBelowNext ∧ state.DropsBig drops ∧ state.FieldsBig projected) :
-    later.HeapBelowNext ∧ later.DropsBig drops ∧ later.FieldsBig projected :=
-  have kept := keeps fact.1
-  ⟨kept.1, fact.2.1.of_kept (fun objectId _ => kept.2.2 objectId) kept.2.1,
-    fact.2.2.of_kept (fun objectId _ => kept.2.2 objectId) kept.2.1 (fields fact.1)⟩
-
 /-- `state.BigFieldParams projected parameters arguments`: every argument of `arguments` that binds
 a parameter of `parameters` with the name of a local of `projected` (in the order of `List.zip`) is
 `State.BigFieldsAt` in `state` at each of its heap addresses. -/
@@ -382,18 +368,5 @@ theorem State.FieldsBig.of_bindParams {primitives : Primitives} {projected : Lis
         exact arguments (parameter, value) List.mem_cons_self ⟨objectId, member, same⟩ heap
       · intro pair member named address heap
         exact arguments pair (List.mem_cons_of_mem _ member) named heap
-
-/-- **The entry of a callee has the heap fields at the projected locals.** Binding parameters to
-arguments that are `State.BigFieldParams projected` in `state`, in the fresh frame
-`Source.Model.enter state` (no local), gives `State.FieldsBig projected`
-(`State.FieldsBig.of_bindParams`). -/
-theorem State.FieldsBig.of_enter_bindParams {primitives : Primitives} {projected : List FVarId}
-    {parameters : List (Param .impure)} {arguments : List Value} {state bound : State}
-    (binding :
-      CertiLean.bindParams (model primitives) parameters arguments
-        (Source.Model.enter state) = some bound)
-    (big : state.BigFieldParams projected parameters arguments) : bound.FieldsBig projected :=
-  State.FieldsBig.of_bindParams binding
-    (fun _ _ _ read => by simp [Source.Model.enter, State.read] at read) big
 
 end CertiLean.Runtime

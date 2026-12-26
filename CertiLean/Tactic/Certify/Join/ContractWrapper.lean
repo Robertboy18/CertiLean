@@ -312,7 +312,7 @@ def wrapperClaim? (hooks : Module.Hooks) (module : Module.Context) (index j : Na
           (calleeNs ++ `inline_closure, memberInline)] ++ memberCosts ++
           #[(readyName, fReady), (inlineName, inline), (ns ++ `refines, refines)] })
     fun error => do
-      trace[Meta.debug] "wrapper: {f}: {error.toMessageData}"
+      stepFails (ns.str "wrapper route on the contract route of the member") error
       return none
 
 end CertiLean.Tactic.Certify.JoinShaped

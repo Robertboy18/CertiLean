@@ -31,8 +31,8 @@ functions as one relation per depth:
   (`MatchedApplyClosure.keeps`);
 * `BodyCall.keepInPlace`, `keepInPlace_gradedCalls`, `gradedCalls_reads`, `gradedCalls_results`: the
   calls of bodies and the calls at every depth keep these facts, keep the locals of the caller and
-  return objects when the given calls do. `keepInPlace_nestedCalls`, `nestedCalls_reads` and
-  `nestedCalls_results` are the instances at one relation;
+  return objects when the given calls do. `nestedCalls_reads` and `nestedCalls_results` are the
+  instances at one relation;
 * `worldCalls functions foreign depth`: the calls of a set of functions beside calls `foreign` of
   other functions. The closures that a run of a function applies are those that its module builds or
   calls one depth below, so at depth 0 there are only the calls of `foreign`
@@ -316,11 +316,6 @@ theorem gradedCalls_results {calls : Nat → SourceCalls} {depth : Nat}
     (fun _ _ _ _ _ _ _ _ _ _ _ _ object _ => object) called
 
 variable {call : Name → List SourceValue → State → State → SourceValue → Prop}
-
-/-- `keepInPlace_gradedCalls` at one relation for all depths. -/
-theorem keepInPlace_nestedCalls (keeps : primitives.KeepsInPlace) (calls : KeepInPlace call) :
-    ∀ depth, KeepInPlace (nestedCalls primitives globals P built call depth) :=
-  fun _ => keepInPlace_gradedCalls keeps fun _ _ => calls
 
 /-- `gradedCalls_reads` at one relation for all depths. -/
 theorem nestedCalls_reads

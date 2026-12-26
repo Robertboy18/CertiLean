@@ -9,6 +9,8 @@ import CertiLean.Contract.Certify.Arithmetic.Range
 import CertiLean.EndToEnd.Claim.ObjectCall
 import CertiLean.Simulation.Claim.TotalNat
 import CertiLean.EndToEnd.Certify.CodeName
+import CertiLean.Base.Dropped
+import CertiLean.Base.PowerOfTwo
 
 /-!
 # Lean source → C correctness for the certified scalar bodies and module results
@@ -811,6 +813,12 @@ def readbackLemmas : MetaM SimpTheorems := do
         (← mkExpectedTypeHint (mkConst name) stated)
   return theorems
 
+/-- The simprocs of the rewritings with `readbackLemmas`: the default ones, and the step that writes the
+shifts of the compiler for products and quotients by a literal power of two
+(`PowerOfTwo.shiftStep`). -/
+def readbackSimprocs : MetaM Simp.SimprocsArray :=
+  return #[PowerOfTwo.withShifts (← Meta.Simp.getSimprocs)]
+
 /-- Whether `name` is unfolded by `normalizedLeaf`: a definition of the module `module` (`none`
 for the current module), which is neither a matcher, an instance, a projection nor compiled by
 structural or well-founded recursion. -/
@@ -826,9 +834,9 @@ def unfoldsInReadback (env : Environment) (module : Option ModuleIdx) (name : Na
 
 /-- A proof of the leaf equation `goal` of the readback of `f`: the right side, with the
 definitions of the module of `f` unfolded (`unfoldsInReadback`, by `deltaExpand`, which the
-kernel checks by `δ`), is rewritten by `simp` with `readbackLemmas` and the default simprocs
-(`zeta`, `iota`, ground literal arithmetic, `if` on decided conditions) to `r`, and the left side
-is `r` by `Eq.refl` (checked by the kernel). Without a rewrite, `reflLeaf`. -/
+kernel checks by `δ`), is rewritten by `simp` with `readbackLemmas` and `readbackSimprocs`
+(`zeta`, `iota`, ground literal arithmetic, `if` on decided conditions, shifts for powers of two) to
+`r`, and the left side is `r` by `Eq.refl` (checked by the kernel). Without a rewrite, `reflLeaf`. -/
 def normalizedLeaf (f : Name) (goal : Expr) : MetaM Expr := do
   let some (type, left, right) := goal.eq? | throwError "not an equation: {goal}"
   let .const _ [level] := goal.getAppFn | throwError "not an equation: {goal}"
@@ -838,7 +846,7 @@ def normalizedLeaf (f : Name) (goal : Expr) : MetaM Expr := do
   let config : Meta.Simp.Config := { zeta := true, beta := true, iota := true, decide := false }
   let context ← Meta.Simp.mkContext config (simpTheorems := #[← readbackLemmas])
     (congrTheorems := ← getSimpCongrTheorems)
-  let (result, _) ← simp expanded context (simprocs := #[← Meta.Simp.getSimprocs])
+  let (result, _) ← simp expanded context (simprocs := ← readbackSimprocs)
   let some proof := result.proof? | reflLeaf goal
   -- `Eq.trans (Eq.refl r : left = r) (proof : right = r).symm`
   return mkApp6 (mkConst ``Eq.trans [level]) type left result.expr right
@@ -1185,6 +1193,7 @@ def singleValued? (type : Expr) : Elab.TermElabM (Option Expr) := do
       return none
     return some proof
   catch _ =>
+    -- No record: a type with more than one value has no such proof.
     saved.restore
     return none
 
@@ -1375,7 +1384,9 @@ def namesClosedProof? (programE externalsE : Expr) (candidates : List (List Expr
       (mkConst ``Bool.true)
     let checked? ← try
         some <$> mkAuxLemmaSync [] checkType trueEq
-      catch _ => pure none
+      catch error =>
+        stepFails (.mkSimple "closed C names") error
+        pure none
     if let some checkName := checked? then
       return some (namesE, mkConst checkName)
   return none
@@ -1488,7 +1499,9 @@ def moduleObjectTotalTheorem? (signature : ParameterSignature) (encodingE : Expr
     if boxed then
       boxProof? ← try
           some <$> mkConst <$> mkAuxLemmaSync [] boxDomain (← reflLeaf boxDomain)
-        catch _ => pure none
+        catch error =>
+          stepFails (.mkSimple "boxing of a UInt32") error
+          pure none
       if boxProof?.isNone then break
     let externalsE ← if boxed then mkAppM ``List.cons #[mkStrLit "lean_box_uint32", baseExternalsE]
       else pure baseExternalsE

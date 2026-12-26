@@ -9,7 +9,7 @@ import CertiLean.Simulation.Concrete.Heap.Covered.ReadImage
 /-!
 # Covered calls with big-number leaves on the arguments of a heap image
 
-The analogue of `CoveredModule.returning_of_imageArguments` (`Heap/CoveredImage.lean`) for a module
+The analogue of `CoveredModule.returning_of_imageArguments` (`Heap/Covered/Image.lean`) for a module
 whose bodies may begin with `let`s of modeled externs with big-number results
 (`CoveredLeafModule`), from the caller worlds of a premise `above`, keeping a premise `extra`, for
 all programs:
@@ -38,10 +38,11 @@ open CertiLean.EmitC.Simulation
 open CertiLean.Simulation.Concrete.Heap
 open CertiLean.Source.Ownership.Invariant (ImageUnshared)
 
-/-- Every world extends the world of no object at the first block, `BlockAllocation.entry .one`:
-it maps no address, and every block is at least the first one (`Positive.toNat_pos`). -/
-theorem BlockAllocation.entry_one_extends (allocation : BlockAllocation) :
-    (BlockAllocation.entry .one).Extends allocation :=
+/-- Every world extends the world of no object at the first block, `BlockAllocation.entry .one`, at
+every table of digits: it maps no address, and every block is at least the first one
+(`Positive.toNat_pos`). -/
+theorem BlockAllocation.entry_one_extends {digits : DigitTable} (allocation : BlockAllocation) :
+    (BlockAllocation.entry .one digits).Extends allocation :=
   BlockEmbedding.Extends.mk (Nat.zero_le _) (Clight.Positive.toNat_pos _)
     (fun below => absurd below (Nat.not_lt_zero _)) (fun _ _ => Clight.Positive.toNat_pos _)
 
@@ -64,9 +65,9 @@ theorem HeapImage.source_ties (ghost : MpzGhost) (image : HeapImage)
 /-- The tie `MpzTied ghost (BlockAllocation.entry .one)` of every ghost holds at the source state
 of every heap image, in every world and memory (`BlockAllocation.entry_one_extends`,
 `HeapImage.source_ties`). -/
-theorem HeapImage.source_mpzTied (ghost : MpzGhost) (image : HeapImage)
+theorem HeapImage.source_mpzTied {digits : DigitTable} (ghost : MpzGhost) (image : HeapImage)
     (allocation : BlockAllocation) (memory : Memory.State) :
-    MpzTied ghost (BlockAllocation.entry .one) allocation image.source memory :=
+    MpzTied ghost (BlockAllocation.entry .one digits) allocation image.source memory :=
   ⟨BlockAllocation.entry_one_extends allocation,
     HeapImage.source_ties ghost image allocation memory⟩
 

@@ -7,9 +7,9 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Decide
 
 /-!
-# Tests for `certified_decide` (kernel mode)
+# Tests for `certified_decide` (the root route)
 
-With `certified.kernelShare 0`, which skips Lean's kernel decision, `certified_decide` proves `10 < 2 ^ 5`, `True` and `¬ (2 ^ 5 < 10)`, which have no fixed-width
+With `certified.kernelShare 0`, which skips the attempts in Lean, `certified_decide` proves `10 < 2 ^ 5`, `True` and `¬ (2 ^ 5 < 10)`, which have no fixed-width
 integer literal, from the total correctness claims of their roots, with the axioms `propext`,
 `Classical.choice` and `Quot.sound` only; the proof of `10 < 2 ^ 5` is
 `Source.Claim.TotalCorrect.of_totalCorrect_true` applied to `root.certified.total` and
@@ -22,11 +22,12 @@ specialization `List.all._at_.….spec_0`, on which the routes of `certify` give
 `certified_decide` proves it by checked Clight replay of the closed call (`Decide.replayRoot?`),
 with `root.certified.total` and `root.observed` from `Replay.total` at the execution equation
 `root.certified.execution` that the kernel checks, and rejects `[1, 2, 3].all (· < 2) = true`, whose
-replay returns `false`. The false propositions are rejected in the default order, after Lean's
-kernel decision gave no proof. It rejects a goal with a free variable and a goal with no `Decidable` instance. The tactic has no
-native mode. No declaration of this file or of the roots it adds is an axiom. The goals whose
-roots call other functions, on the call route, are in `CertiLeanTest.Decide.KernelCalls`, a
-module of its own so that the two build in parallel.
+replay returns `false`. `CertiLeanTest.Decide.Reasons` has false propositions that are refuted in
+Lean, as the default order does before any C code. It rejects a goal with a free variable and a goal with no
+`Decidable` instance. No declaration of this file or of the roots it adds is an axiom. The goals
+whose roots call other functions, on the call route, are in `CertiLeanTest.Decide.KernelCalls`, a
+module of its own so that the two build in parallel. The mode `+native` is `CertiLeanAsm.Native`,
+in the package of the directory Asm, and is tested there (`CertiLeanAsm.Witness.Native`).
 -/
 
 namespace CertiLean.Tactic.DecideTests
@@ -60,7 +61,7 @@ theorem uint8_facts : (3 : UInt8) < 5 ∧ (7 : UInt8) ≠ 2 := by certified_deci
 
 -- The proof of `uint8_facts` is `Replay.of_checkRounds` applied to the total correctness claim of its
 -- decision function, whose parameters are the four literals, and to the checked run on them. It
--- does not use the kernel route's observation.
+-- does not use the root route's observation.
 run_meta do
   let .thmInfo info ← getConstInfo ``uint8_facts | throwError "uint8_facts is not a theorem"
   let root := ``uint8_facts ++ `certified_decide_1_1
@@ -90,16 +91,16 @@ theorem not_lt_fact : ¬ (2 ^ 5 < 10) := by certified_decide
 #print axioms not_lt_fact
 
 /--
-error: certified_decide: the proposition is false: the certified program of the root CertiLean.Tactic.DecideTests._example.certified_decide_1 returns false (the kernel checks its level-3 claim for the constant false)
+error: certified_decide: the proposition is false: the certified program of the root CertiLean.Tactic.DecideTests._example.certified_decide_1 returns false (the kernel checks the total correctness claim for the constant false)
 -/
 #guard_msgs in
-example : 10 > 2 ^ 5 := by certified_decide
+example : 10 > 2 ^ 5 := by certified_decide (share := 0)
 
 /--
-error: certified_decide: the proposition is false: the C function of its decision function CertiLean.Tactic.DecideTests._example.certified_decide_1, certified at level 3, returns false on its literals (the kernel checks the run `CertiLean.Tactic.DecideTests._example.certified_decide_1.certified.run`)
+error: certified_decide: the proposition is false: the C function of its decision function CertiLean.Tactic.DecideTests._example.certified_decide_1, certified with total correctness, returns false on its literals (the kernel checks the run `CertiLean.Tactic.DecideTests._example.certified_decide_1.certified.run`)
 -/
 #guard_msgs in
-example : (3 : UInt8) = 4 := by certified_decide
+example : (3 : UInt8) = 4 := by certified_decide (share := 0)
 
 set_option certified.kernelShare 0 in
 /-- The root of this goal is certified by checked Clight replay only. -/
@@ -126,10 +127,10 @@ run_meta do
           throwError "{claim} is not a replay claim: it does not use {used}"
 
 /--
-error: certified_decide: the proposition is false: the certified program of the root CertiLean.Tactic.DecideTests._example.certified_decide_1 returns false
+error: certified_decide: the proposition is false: the certified program of the root CertiLean.Tactic.DecideTests._example.certified_decide_1 returns false (the kernel checks the total correctness claim for the constant false)
 -/
 #guard_msgs in
-example : [1, 2, 3].all (· < 2) = true := by certified_decide
+example : [1, 2, 3].all (· < 2) = true := by certified_decide (share := 0)
 
 /--
 error: certified_decide: the proposition has free variables:

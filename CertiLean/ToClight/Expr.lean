@@ -133,18 +133,14 @@ class LoweringRelation (relation : State → State → Prop) : Prop where
 
 /-- A relation closed under string registration at `context`: it relates every state to the
 state with one new entry and generated string `(value, identifier)`, where `identifier` is the
-resolved name `__stringlit_N` at the next string index `N`. -/
+resolved name of the literal (`stringSymbol value`). -/
 class RegisterClosed (context : Context) (relation : State → State → Prop) : Prop where
   register :
     ∀ (state : State) (value : String) (identifier : Clight.Ident),
-      context.identifier ("__stringlit_" ++ state.stringTable.nextIndex.repr) =
-          some identifier →
+      context.identifier (stringSymbol value) = some identifier →
         relation state {
           state with
-          stringTable := {
-            nextIndex := state.stringTable.nextIndex + 1
-            entries := (value, identifier) :: state.stringTable.entries
-          }
+          stringTable := { entries := (value, identifier) :: state.stringTable.entries }
           newStrings := (value, identifier) :: state.newStrings
         }
 
@@ -236,7 +232,7 @@ theorem freshTemporary_preservesRelation
 
 /--
 Registering a string either reuses an inherited entry (the state is unchanged) or adds the pair of
-the value and the resolved name `__stringlit_N` to the registry and to the generated strings, which
+the value and its resolved name (`stringSymbol`) to the registry and to the generated strings, which
 `RegisterClosed` relates to the input state.
 -/
 theorem registerString_preservesRelation
@@ -255,18 +251,13 @@ theorem registerString_preservesRelation
       cases lowered
       exact LoweringRelation.refl initialState
   | none =>
-      cases hidentifier :
-          context.identifier
-            ("__stringlit_" ++
-              initialState.stringTable.nextIndex.repr) with
+      cases hidentifier : context.identifier (stringSymbol value) with
       | none =>
           simp [hfind, resolveIdentifier,
             hidentifier] at lowered
           change
             Except.error
-                (Error.missingIdentifier
-                  ("__stringlit_" ++
-                    initialState.stringTable.nextIndex.repr)) =
+                (Error.missingIdentifier (stringSymbol value)) =
               Except.ok (result, finalState) at lowered
           cases lowered
       | some identifier =>
@@ -350,18 +341,13 @@ theorem registerString_run_eq (context : Context) (value : String)
       cases lowered
       exact ⟨initialState.stringTable, initialState.newStrings, rfl⟩
   | none =>
-      cases hidentifier :
-          context.identifier
-            ("__stringlit_" ++
-              initialState.stringTable.nextIndex.repr) with
+      cases hidentifier : context.identifier (stringSymbol value) with
       | none =>
           simp [hfind, resolveIdentifier,
             hidentifier] at lowered
           change
             Except.error
-                (Error.missingIdentifier
-                  ("__stringlit_" ++
-                    initialState.stringTable.nextIndex.repr)) =
+                (Error.missingIdentifier (stringSymbol value)) =
               Except.ok (result, finalState) at lowered
           cases lowered
       | some identifier =>

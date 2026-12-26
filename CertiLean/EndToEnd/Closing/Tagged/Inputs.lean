@@ -67,9 +67,10 @@ theorem TaggedInputs.ready {tys} (xs : TaggedInputs tys) (state : CertiLean.Runt
       · exact ⟨trivial, _, .tagged _ x.payload.isLt, trivial⟩
       · exact ih.2.2 _ rest
 
-/-- The same reached memory serves every vector of small arguments. The
-checked cell initializers are preserved and the ABI and source binding
-requirements follow from the argument construction. -/
+/-- The same reached memory serves every vector of small arguments, and it
+has a world at every table of digits. The checked cell initializers are
+preserved and the ABI and source binding requirements follow from the
+argument construction. -/
 theorem CountedClosedCellRuns.tagged
     {program : CheckedProgram}
     {runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface}
@@ -86,10 +87,11 @@ theorem CountedClosedCellRuns.tagged
     (signature : treeParameters declaration.params.toList (function.parameters.map Prod.snd) = true)
     (arity : types.length = declaration.params.toList.length) :
     CellsInitializedAt program runtime cells inits value ∧
-    ∃ address allocation state memory,
+    ∀ digits : DigitTable, ∃ address allocation state memory,
       let reserved := Closing.groundCellReserved program.input pointers address cells
       let stored := Closing.groundCellValue pointers address value
       let p := CertiLean.Runtime.model (primitives stored)
+      allocation.digits = digits ∧
       (∀ codeMap, ClosureStaticReached program codeMap reserved allocation state memory) ∧
       Closing.TablesWarm members program.input pointers cells stored reserved allocation memory ∧
       ∀ inputs : TaggedInputs types, ∃ targets entry,
@@ -103,11 +105,17 @@ theorem CountedClosedCellRuns.tagged
             ClightCallReturns program (runtime allocation state.heap) ids reserved reserved
               function targets caller locals temps continuation temporary memory allocation
               (GeneratedValueType · declaration.type) (Source.Model.leave state bodyState) result := by
-  obtain ⟨⟨address, allocation, objects, memory, _, reached, warm, run⟩, initialized⟩ := claim
+  obtain ⟨⟨address, first, objects, memory, _, reached, warm, run⟩, initialized⟩ := claim
+  refine ⟨initialized, fun digits => ?_⟩
+  -- The same world at the table `digits`.
+  let allocation := first.withDigits digits
   let state := GroundStatics.initialSourceOf allocation.sourceNext objects
-  refine ⟨initialized, address, allocation, state, memory, ?_⟩
+  have reached : ∀ codes, ClosureStaticReached program codes
+      (Closing.groundCellReserved program.input pointers address cells) allocation state memory :=
+    fun codes => (reached codes).withDigits fun started => started.withDigits digits
+  refine ⟨address, allocation, state, memory, ?_⟩
   intro reserved stored p
-  refine ⟨reached, warm, ?_⟩
+  refine ⟨rfl, reached, warm, ?_⟩
   intro inputs
   obtain ⟨len, reps, ready⟩ := inputs.ready state allocation
   obtain ⟨typed, targets, related, casts⟩ :=

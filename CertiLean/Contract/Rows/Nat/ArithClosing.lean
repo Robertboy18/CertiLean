@@ -118,6 +118,42 @@ def contractFunctionsNat (links : List (Name × Clight.Function)) (selection : C
     (input.contractFunctionsTied links selection intSelected intIds name).or
       (NatArithRun.selectedFunctions natSelected name)
 
+/-- Close the selected Nat arithmetic functions under a single route ghost. Taking
+`entry.digits.ghost` gives the headed digit-table model, including slow-path allocations. -/
+theorem CalleeEntryReady.natArithCallAtRoute (ready : input.CalleeEntryReady)
+    (body : input.CalleeBody) (links : List (Name × Clight.Function))
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2) {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (isScalar : IsScalarRuntimeLayer.Includes runtime)
+    {selection : ContractSelection} (sliced : selection.Slices input.program)
+    {intSelected : Bool} {intIds : NatToIntClight.Identifiers}
+    (intSliced : intSelected = true → Contract.IntOfNat.Slice input.program intIds)
+    {natSelected : List NatArithClight.Kind}
+    (natSliced : ∀ kind ∈ natSelected, NatArithRun.Slice input.program kind)
+    (noMod : NatArithClight.Kind.mod ∉ natSelected)
+    (entry : BlockAllocation) (ghost : MpzGhost) [route : ghost.Route entry]
+    (layer : ContractLayer.IncludesOf Contract.layerRegistry runtime ghost)
+    (contracts : ContractLayer.IncludesOf Contract.NatArith.family.entries runtime ghost)
+    (bodyReady :
+      CalleeBodyReady input.programCertificate input.program
+        runtime projectionIds [input.declaration]
+        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
+        (input.contractFunctionsNat links selection intSelected intIds natSelected)
+        (ready.callee body input.program
+          runtime)
+        input.code)
+    {excluded : List Name}
+    (line : ContractLine.check excluded [input.declaration] input.code = true) :
+    ContractCallRefinesAt entry ghost runtime input.program projectionIds input.function
+      input.declaration input.code := by
+  exact ready.contractCallAtRoute body links linked isScalar sliced intSliced
+    route.framed (fun _ => route) layer
+    (NatArithRun.selectedAtRoute isScalar
+      (layer.mono Contract.mem_layerRegistry_of_mem_registry) contracts noMod natSliced fun d member kind _ =>
+        ready.canonical_ne (f := (NatArithRun.kindOp kind).source)
+          (by cases kind <;> decide +kernel) d member)
+    bodyReady line
+
 /--
 **The body of a declaration refines under its closed calls and the contracts, the Nat arithmetic
 of `lean.h` included (compiler IR → C refinement under the contract scope and the contracts of
@@ -161,24 +197,11 @@ theorem CalleeEntryReady.natArithCallRefinesOver_linked (ready : input.CalleeEnt
     {excluded : List Name}
     (line : ContractLine.check excluded [input.declaration] input.code = true) :
     ContractCallRefinesOver (NatArithRun.extend base) input.program projectionIds input.function
-      input.declaration input.code := by
-  intro entry entryHeap
-  have lifted : IsScalarRuntimeLayer.Includes
-      (NatArithRun.extend base (MpzGhost.withWord entry entryHeap)) :=
-    isScalar.lift _
-  have contracts : ContractLayer.IncludesOf Contract.NatArith.family.entries
-      (ContractLayer.extend (NatArithRun.extend base (MpzGhost.withWord entry entryHeap))
-        (MpzGhost.withWord entry entryHeap)) (MpzGhost.withWord entry entryHeap) :=
-    ⟨fun call => by
-      cases call with
-      | entry member external_eq trace_eq rule =>
-          exact Or.inl (Or.inr (.entry member external_eq trace_eq rule))⟩
-  exact ready.contractCallRunAt_with body links linked lifted sliced intSliced
-    (MpzGhost.withWord_framed entry entryHeap) (fun _ => ⟨entryHeap, rfl⟩)
-    (NatArithRun.callsRefineAt_selected (lifted.lift _)
-      (ContractLayer.includes_extend _ _) contracts noMod natSliced fun d member kind _ =>
-        ready.canonical_ne (f := (NatArithRun.kindOp kind).source)
-          (by cases kind <;> decide +kernel) d member)
+      input.declaration input.code :=
+  fun entry entryHeap => ready.natArithCallAtRoute body links linked
+    ((isScalar.lift _).lift _) sliced intSliced
+    natSliced noMod entry (MpzGhost.withWord entry entryHeap)
+    (ContractLayer.includesOf_extend _ _) ((ContractLayer.includesOf_union _ _ _).lift _)
     (bodyReady entry entryHeap) line
 
 /-- **`NatArithCallRefines` (compiler IR → C refinement under the contract scope and the contracts of
@@ -319,7 +342,7 @@ theorem mem_of_sliceHeaderDefinitions {input : Closing.Input}
   | false =>
       have full := mem_of_lookup lookup
       rw [← input.header_of_unfiltered filtered] at full
-      exact List.mem_append_left _ (List.mem_append_right _ full)
+      exact input.programCertificate.headerDefinition_mem full
   | true =>
       have lp64 := input.clight1 filtered
       have absent := List.all_eq_true.mp (kept.resolve_left (by simp [filtered])) _ member
@@ -350,13 +373,13 @@ theorem Slice.ofInput {input : Closing.Input} {kind : NatArithClight.Kind}
     Slice input.program kind :=
   have header := mem_of_sliceHeaderDefinitions kept
   { namesNodup
-    isScalarMember := Closing.Input.lowered_mem isScalarLookup
+    isScalarMember := Closing.Input.lowered_mem isScalarLookup (.contract (by decide))
     unboxMember := ⟨_, header _ (.head _)⟩
-    bigMember := Closing.Input.lowered_mem bigLookup
+    bigMember := Closing.Input.lowered_mem bigLookup (.named (by cases kind <;> decide))
     usizeToNatMember := header _ (.tail _ (.head _))
     boxMember := header _ (.tail _ (.tail _ (.head _)))
     bigUSizeToNatMember := header _ (.tail _ (.tail _ (.tail _ (.head _))))
     overflowMember := fun isMul =>
-      Closing.Input.lowered_mem (overflowLookup.resolve_left (· isMul)) }
+      Closing.Input.lowered_mem (overflowLookup.resolve_left (· isMul)) (.named (by decide)) }
 
 end CertiLean.Tactic.Header.NatArithRun

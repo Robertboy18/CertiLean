@@ -709,14 +709,15 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (header : Bool := 
   let valuesE ← Module.forallMem inputType valueP (← members.toList.mapM fun member => do
     return (member.input, ← mkAppM ``Closing.Input.CalleeEntryReady.value
       #[← mkAppM ``Closing.Input.LineCalleeReady.toCalleeEntryReady #[member.ready]]))
-  -- `notExtern` and `notArray`, decided by the kernel, and `notLinked` by `rfl`.
+  -- `notExtern` from the entry facts, `notArray` decided by the kernel, and `notLinked` by `rfl`.
   let notIn (names : Expr) : MetaM Expr :=
     withLocalDeclD `member inputType fun member => do
       let name ← mkAppM ``Signature.name
         #[← mkAppM ``Decl.toSignature #[mkApp (mkConst ``Closing.Input.declaration) member]]
       mkLambdaFVars #[member] (mkNot (← mkAppM ``Membership.mem #[names, name]))
-  let notExternE ← mkDecideProof (← Module.forallMemType inputType
-    (← notIn (mkConst ``Source.primNames)) membersE)
+  let notExternE ← Module.notExterns
+    (← Module.forallMemType inputType (← notIn (mkConst ``Source.primNames)) membersE)
+    (members.toList.map fun member => (member.input, member.ready))
   let opNames ← mkAppM ``List.map
     #[mkConst ``Source.Model.ArrayOp.name, mkConst ``Source.Model.ArrayOp.all]
   let notArrayE ← mkDecideProof (← Module.forallMemType inputType (← notIn opNames) membersE)

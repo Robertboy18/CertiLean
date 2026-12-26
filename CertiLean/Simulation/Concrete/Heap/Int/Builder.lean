@@ -315,7 +315,7 @@ open CertiLean.EmitC CertiLean.EmitC.SemanticBridge CertiLean.EmitC.Simulation
 
 /-- A source count bound can provide the headroom for a checked segment
 at a call site which supplies only the ordinary count words. This applies
-to `BodyModule.retainedFieldsOnDrops` and arbitrary source invariants. -/
+to `BodyModule.retainedFieldsOnDropsWithBase` and arbitrary source invariants. -/
 theorem LocatedRecursiveWith.withCountsOfFit
     {program : CheckedProgram} {runtime : Runtime.Interface} {primitives : Primitives}
     {projectionIds : ProjectionHeaderClight.Identifiers} {context : Direct.Context}

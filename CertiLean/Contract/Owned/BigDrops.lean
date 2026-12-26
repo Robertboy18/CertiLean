@@ -336,7 +336,8 @@ theorem CalleeEntryReady.countedDropsOwnedBigCallRefinesFrom_linked (ready : inp
           countedBigArguments_of_bigCallArguments callAccepted holds.2 evaluated)
         (Nat.le_refl 0) called)
     (fun _ _ owned borrowed =>
-      ready.countedModulePrimitivesRefineAt_of notExtern links linked isScalar sliced
+      ready.countedModulePrimitivesRefineAt_of notExtern links linked (isScalar.lift _)
+        (ContractLayer.includes_extend _ _) sliced
         (good := fun allocation state memory =>
           (CertiLean.Runtime.OwnedLocalsReady owned borrowed state ∧ state.DropsBig bigs) ∧
             MpzTied (MpzGhost.withWord entry entryHeap).headed entry allocation state memory)

@@ -4,8 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.RefCount.Machine
-import CertiLean.Runtime.Release
+module
+public import CertiLean.Runtime.RefCount.Machine
+public import CertiLean.Runtime.Release
+
+@[expose] public section
 
 /-!
 # Logical reference counts and the 32-bit `m_rc` field

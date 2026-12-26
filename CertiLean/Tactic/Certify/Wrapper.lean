@@ -1200,7 +1200,9 @@ def certifyOne? (hooks : Module.Hooks) (candidate? : Option Candidate) (module :
       let heartbeats ← if prefixLeaves.contains k || (k == j && candidate.join) then
           JoinedModule.addEntryReady hooks module name otherReady otherInput
         else try Module.addLineReady hooks module name otherReady otherInput
-          catch _ => throwError "the member {name} is not of the line route"
+          catch error =>
+            stepFails otherReady error
+            throwError "the member {name} is not of the line route"
       memberCosts := memberCosts.push (otherReady, heartbeats)
       members := members.push
         { name := name, input := otherInput, ready := mkConst otherReady
@@ -1639,7 +1641,7 @@ def certifyOne? (hooks : Module.Hooks) (candidate? : Option Candidate) (module :
           #[(inlineName, inline), (bodyReadyName, bodyReady)] ++ checkedTheorems ++
           #[(refinesName, refines)] ++ ((typed?.map (·.2.2)).getD #[]) })
     fun error => do
-      trace[Meta.debug] "wrapper: {f}: {error.toMessageData}"
+      stepFails (ns.str "wrapper route") error
       return none
 
 /-- The wrapper route for a candidate `candidate` whose callee `g` is itself a wrapper of the
@@ -1873,7 +1875,7 @@ def certifyWrapped? (hooks : Module.Hooks) (candidate : Candidate) (module : Mod
           #[(inlineName, inline), (bodyReadyName, bodyReady), (refinesName, refines)] ++
           ((typed?.map (·.2.2)).getD #[]) })
     fun error => do
-      trace[Meta.debug] "wrapper: {f}: {error.toMessageData}"
+      stepFails (ns.str "route of a wrapper of a wrapper") error
       return none
 
 /-- The wrapper route for the candidate `candidate?` (see the module documentation), with the

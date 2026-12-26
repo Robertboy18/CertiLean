@@ -10,7 +10,7 @@ import CertiLeanExamples.Examples
 /-!
 # A scoped instance of the namespace of `entry_witness`
 
-`entry_witness` (`CertiLean.Entry`) adds its declarations inside its namespace, where the scoped
+`entry_witness` (`CertiLeanAsm.Entry`) adds its declarations inside its namespace, where the scoped
 instances of that namespace are active. One test, one example: the namespace
 `CertiLean.EntryScoped` exists before the command and has a scoped instance of high priority that
 reads the numeral `3 : UInt32` as `5`; the arguments, the result and the word of the checked entry

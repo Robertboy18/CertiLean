@@ -1,6 +1,7 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
+import CertiLean.Contract.Exact.Scalar
 import CertiLean.Tactic.Certify.PayloadTie
 import CertiLean.Contract.Scalar.Reads
 
@@ -84,30 +85,38 @@ theorem run (k : ScalarKind) (idx : ScalarIndex)
     obtain rfl := arguments idx rest
     have valid := relation.sourceWellFormed.validObjects a o found
     rw [CertiLean.Runtime.HeapObject.Valid, payload] at valid
-    exact ⟨_, value, memory, allocation, includes.call (.entry (List.mem_singleton_self _) rfl rfl
+    exact ⟨_, value, memory, allocation, includes.exact (List.mem_singleton_self _)
       ⟨_, _, indices, rfl, tied tie a o found n c bytes payload, small,
-        reads (ScalarKind.length valid.2.2.2.2.2), rfl⟩),
+        reads (ScalarKind.length valid.2.2.2.2.2), rfl⟩,
       BlockAllocation.Extends.refl allocation, Memory.State.PreservesReservedBlocks.refl _ _,
       relation, tie, related allocation, typed⟩
 
-/-- Reading `m_size` returns a tagged count for both element formats. -/
-theorem size (k : ScalarKind) (symbol : String)
+/-- Reading `m_size` returns the count in either form for both element formats. -/
+theorem size (k : ScalarKind) (form : ScalarIndex) (symbol : String)
     (tied : ∀ {allocation s m}, good allocation s m → PayloadTie (Held k) allocation s m)
-    (includes : ContractLayer.IncludesOf [Contract.ScalarArray.entry k .boxed symbol
-      (RuntimeHeaderClight.objectPointerType LP64ClightContext.context) 0
-      (Contract.ScalarArray.size k)] runtime ghost)
+    (includes : ContractLayer.IncludesOf [Contract.ScalarArray.sizeEntry k form symbol] runtime ghost)
     (found : state.heap a = some o) (payload : o.payload = .scalarArray k.width n c bytes)
-    (small : n < Source.Model.bound) (typed : resultTyped (.tagged n)) :
+    (small : n < form.limit) (typed : resultTyped (form.source n)) :
     ExternalCallRunAt good program runtime projectionIds
-      (Contract.ScalarArray.entry k .boxed symbol
-        (RuntimeHeaderClight.objectPointerType LP64ClightContext.context) 0
-        (Contract.ScalarArray.size k)).external parameterTypes resultTyped [.heap a] state state
-      (.tagged n) :=
-  run k .boxed (indices := []) (value := .long (taggedWord n)) tied includes found payload
+      (Contract.ScalarArray.sizeEntry k form symbol).external parameterTypes resultTyped [.heap a]
+      state state (form.source n) :=
+  run k form (indices := []) (value := form.encode n) tied includes found payload
     (fun _ h => absurd h List.not_mem_nil)
     (fun h => by simp only [Contract.ScalarArray.size, h, ite_eq_left small])
-    (fun _ => ⟨.tagged _ (by rw [CertiLean.Runtime.smallNatBound_lean64]; exact small), trivial⟩)
+    (fun _ => by
+      cases form with
+      | boxed => exact ⟨.tagged _ (by rw [CertiLean.Runtime.smallNatBound_lean64]; exact small), trivial⟩
+      | word => exact ⟨.usize _, trivial⟩)
     typed
+
+/-- A runtime with the contract of `lean_sarray_size` has it at the arrays of each format. -/
+theorem includes_size (k : ScalarKind)
+    (includes : ContractLayer.IncludesOf [Contract.scalarArraySizeEntry] runtime ghost) :
+    ContractLayer.IncludesOf [Contract.ScalarArray.sizeEntry k .word "lean_sarray_size"] runtime
+      ghost :=
+  .of_calls fun member _ _ _ _ rule => by
+    obtain rfl := List.mem_singleton.mp member
+    exact includes.exact (entry := Contract.scalarArraySizeEntry) (.head _) ⟨k, rule⟩
 
 /-- An in-bounds index returns the selected scalar with all bits preserved. -/
 theorem get (k : ScalarKind) (idx : ScalarIndex) (symbol : String) (resultType : Clight.CType)

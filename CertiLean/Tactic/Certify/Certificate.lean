@@ -241,6 +241,7 @@ namespace Certificate
 /-- The value of the constant `term` names, when it is an identifier of a definition. -/
 def definitionValue? (term : Term) : CommandElabM (Option Expr) := do
   unless term.raw.isIdent do return none
+  -- No record: the command elaborates a term that is no constant and gives the error.
   try
     let name ← liftCoreM <| realizeGlobalConstNoOverload term
     return (← getEnv).find? name |>.bind (·.value?)
@@ -458,14 +459,12 @@ def generateDefinition (kind name : Name) (doc? : Option String)
             `Program.assembled` of the LP64 helpers, `header` and the lowered unit." (← `(command|
           noncomputable def $id :
               Program.Certificate moduleName declarationNames output resolved
-                runtime clightContext $header $main where
-            clight := clight
-            strings := strings
-            program := Program.assembled lp64Helpers $header clight.lowered strings $main
-            assemble_eq :=
-              Program.assemble_eq_ok lp64Helpers_eq
+                runtime clightContext $header $main :=
+            .ofUnit clight strings
+              (Program.assembled lp64Helpers $header clight.lowered strings $main)
+              (Program.assemble_eq_ok lp64Helpers_eq
                 (Program.nodup_of_prelude prelude_nodup (by identifiers_nodup) lowered_disjoint)
-                (by decide +kernel)))
+                (by decide +kernel))))
       else
         let main := argumentOr `main (named `main)
         add "The complete-program certificate of the generated C file `output`." (← `(command|
@@ -924,8 +923,7 @@ def generate (kind name : Name) (doc? : Option String) (argument? : Name → Opt
               Option.some (.function (.internal ($lowered).function)) := by
           first
           | rw [($(named `checked_input))]
-            apply Program.Certificate.lookup_lowered $(named `programCertificate)
-            kernel_rfl
+            apply Program.Certificate.lookup_lowered $(named `programCertificate) <;> kernel_rfl
           | kernel_rfl))]
   | `function_mem =>
       let identifier := argumentOr `identifier

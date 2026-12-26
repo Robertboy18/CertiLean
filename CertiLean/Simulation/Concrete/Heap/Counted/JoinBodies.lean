@@ -39,12 +39,6 @@ simulations of certified callee bodies do (`CalleeBodyReadyWith.countedReturnRec
   `env` and its continuation does under the join bodies of `env.insert declaration`:
   `CountedLocatedRecursiveWith.joinPoint` at the inserted source join environment.
 
-* `CalleeBodyReadyWith.countedJoinBodyRecursive`: a join body certified by `CalleeBodyReadyWith`
-  has the simulation that `CountedJoinBodies.insert` takes at every lexical root, from its counted
-  simulation to a return (which `CalleeBodyReadyWith.countedReturnRecursiveAbove` gives at every
-  returned source result): a certified body emits no join point, so its lowered join points are
-  empty.
-
 They hold for every program, join environment, jump, continuation, headroom, source result and
 lexical root.
 -/
@@ -696,66 +690,5 @@ theorem joinPoint
     (nextRecursive (bodies.insert fresh bodyRecursive) (sourceExtends.insert declaration))
 
 end CountedJoinBodies
-
-namespace CalleeBodyReadyWith
-
-/--
-**A certified body as a counted join body.** The body `declaration.value` of a join declaration
-certified by `CalleeBodyReadyWith … tails false` (`ready`) that has the counted simulation to a
-return (`CountedReturnRecursive`) from `headroom` to `finalHeadroom` at the fact `True` and the
-source result `sourceResult` under every execution continuation and source join environment
-(`simulation`, which `countedReturnRecursiveAbove` gives at every returned source result) has the
-simulation of a body that `CountedJoinBodies.insert` and `CountedJoinBodies.joinPoint` take
-(`bodyRecursive`), followed by the lowered join points of every emitted lowering of the body, with
-lexical entries anchored at every root `root`: a certified body emits no join point
-(`emitJoinPoints_eq`), so the lowered join points are empty
-(`EmittedCodeLowering.clightJoins_eq_nil`), and `CountedLocatedRecursiveWith.anchor` anchors
-`simulation` at `root`. Compiler IR → C refinement, for every program and body.
--/
-theorem countedJoinBodyRecursive
-    {moduleName : Name} {declarationNames : Array Name} {output : String}
-    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {P : List (Decl .impure)} {readyPrimitives : Runtime.Primitives}
-    {functions : Name → Option Clight.Function} {callee : GeneratedCallee program runtime}
-    {counted : Bool} {pointers : List (Name × Clight.Ident)}
-    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {tails : Bool}
-    {declaration : FunDecl .impure}
-    (ready :
-      CalleeBodyReadyWith certified program runtime projectionIds P readyPrimitives functions
-        callee counted pointers cells tails false declaration.value)
-    {continuation : ClightSemantics.Continuation (clightModel program runtime)}
-    (simulation :
-      ∀ ⦃executionContinuation : ClightSemantics.Continuation (clightModel program runtime)⦄
-        ⦃sourceJoins : JoinEnv⦄,
-        CountedReturnRecursive program runtime primitives projectionIds callee.directContext
-          callee.lowered functionContinuation executionContinuation targetLocals rootAllocation
-          reserved rootMemory returnType sourceJoins sourceResult headroom finalHeadroom
-          (fun _ => True) declaration.value)
-    (root : Option LexicalRoot) :
-    ∀ ⦃bodyContinuation : ClightSemantics.Continuation (clightModel program runtime)⦄,
-      bodyContinuation.callContinuation = continuation.callContinuation →
-        ∀ {surfaceBody : Surface.Statement}
-          {bodyInitialState bodyFinalState : ToClight.State}
-          {clightBodies : List Clight.Statement}
-          (bodyLowering :
-            SingletonEmittedCodeLowering callee.directContext
-              LP64ClightContext.context declaration.value surfaceBody
-              bodyInitialState bodyFinalState clightBodies)
-          ⦃sourceJoins : JoinEnv⦄, JoinEnv.Extends sourceJoins env →
-            CountedReturnRecursive program runtime primitives projectionIds
-              callee.directContext callee.lowered functionContinuation bodyContinuation
-              targetLocals rootAllocation reserved rootMemory returnType sourceJoins
-              sourceResult headroom finalHeadroom (fun _ => True)
-              declaration.value root bodyLowering.lowering.clightJoins := by
-  intro bodyContinuation _ surfaceBody bodyInitialState bodyFinalState clightBodies bodyLowering
-    sourceJoins _
-  rw [bodyLowering.lowering.clightJoins_eq_nil ready.emitJoinPoints_eq]
-  exact CountedLocatedRecursiveWith.anchor (@simulation bodyContinuation sourceJoins) root
-
-end CalleeBodyReadyWith
 
 end CertiLean.CompCert.V318.Concrete.Runtime

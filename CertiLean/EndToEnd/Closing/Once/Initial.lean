@@ -49,18 +49,18 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 
 /-- **The entry state of the once claims at the initial memory `memory` of a certify input.** The
 initial source state with no object is related to `memory` in the world `BlockAllocation.entry`
-at its frontier, with the blocks of all global symbols as the reserved set
+at its frontier, at every table of digits, with the blocks of all global symbols as the reserved set
 (`AllocationStateRelation.ofInitialSource`), and every table of once cells `statics` that passes
 `OnceStatics.cellsDefinedCheck` on the lowered definitions at the chunks `chunk`, each at least
 as wide as the slot chunk of the stored value of its cell (`fits`), is cold or warm with every
 source cell empty, in every world (`OnceStatics.coldOrWarm_initialMemory_of_cellsDefinedCheck`). -/
 theorem onceInitialWorld (input : Input) {memory : Memory.State}
     (initialized : Global.initialMemory input.program.input = some memory) :
-    AllocationStateRelation dispatcherIds
+    (∀ digits, AllocationStateRelation dispatcherIds
         (fun block => ∃ identifier,
           (Global.ofProgram input.program.input).findSymbol identifier = some block)
-        (BlockAllocation.entry memory.nextBlock)
-        (GroundStatics.initialSource 0 fun _ => "") memory ∧
+        (BlockAllocation.entry memory.nextBlock digits)
+        (GroundStatics.initialSource 0 fun _ => "") memory) ∧
       ∀ {statics : OnceStatics} {chunk : Lean.Name → Clight.MemoryChunk}
         (allocation : BlockAllocation),
         (∀ entry ∈ statics.cells, Memory.chunkSize (OnceStatics.slotChunk (statics.value entry.1)) ≤
@@ -71,10 +71,10 @@ theorem onceInitialWorld (input : Input) {memory : Memory.State}
           (fun block => ∃ identifier,
             (Global.ofProgram input.program.input).findSymbol identifier = some block)
           allocation memory :=
-  ⟨AllocationStateRelation.ofInitialSource (fun _ below => absurd below (Nat.not_lt_zero _)) rfl _,
+  ⟨fun _ => AllocationStateRelation.ofInitialSource (fun _ below => absurd below (Nat.not_lt_zero _)) rfl _,
     fun _ fits checked => OnceStatics.coldOrWarm_initialMemory_of_cellsDefinedCheck initialized
       input.programCertificate.definitionNamesNodup (fun identifier _ found => ⟨identifier, found⟩)
-      fits (fun _ _ found => input.lowered_mem found) checked⟩
+      fits (fun _ _ found final => input.lowered_mem found (.inl final)) checked⟩
 
 namespace ScalarColdRead
 
@@ -167,7 +167,7 @@ theorem OnceInitialWith.of_cellsDefinedCheck {input : Closing.Input} {table : On
   exact ⟨memory, initialized, _, BlockAllocation.entry memory.nextBlock,
     fun _ ⟨_, symbol⟩ => Global.initialMemory_findSymbol_validBlock
       input.programCertificate.definitionNamesNodup initialized symbol,
-    fun identifier _ found => ⟨identifier, found⟩, rfl, ⟨_, relation⟩, cold _ fits checked,
+    fun identifier _ found => ⟨identifier, found⟩, rfl, ⟨_, relation _⟩, cold _ fits checked,
     holds⟩
 
 /-- **The cold claim at the initial memory.** For a certify input, the cold claim of a body over a

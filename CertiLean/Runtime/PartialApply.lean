@@ -4,8 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Closure
-import CertiLean.Runtime.Model
+module
+public import CertiLean.Runtime.Closure
+public import CertiLean.Runtime.Model
+
+@[expose] public section
 
 /-!
 # The concrete partial application

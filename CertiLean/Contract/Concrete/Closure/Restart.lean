@@ -24,8 +24,7 @@ that premise by the runs of the calls of the induction over the closed calls of 
   module `[f.callee.declaration]` whose kept arguments are `ArgumentsReady` (with closures) and
   whose arguments have the constructor spines of `spines` (`ParametersSpines`) is a run of the
   lowered body from `_start` (`SelfTailCallee.StartRunsAt`), with the counts (`CountsReady 0`) and
-  the closure blocks at the entry and at the return; `ClosureCasesReadyOn.startRunsAt` is its case
-  `exits := false`.
+  the closure blocks at the entry and at the return.
 
 The self tail calls restart the body at `_start` (`SelfTailCallee.restartAt_of_callsPre`): the
 arguments that a site passes are moved out of the owned locals (`movedArguments`), so their values
@@ -281,34 +280,6 @@ theorem startRunsAtExits
               primitives projectionIds name arguments state finalState result :=
   startPathRuns (wide := false) exits checkedProgramInput applications resultsObjects f
     baseContext_eq codePointers keep (fun h => nomatch h) ready primitiveCalls
-
-/--
-**The runs of the closed calls of a self tail callee certified by the closure cases.**
-
-Let `program` be assembled from `certified` (`checkedProgramInput`), the closure applications of
-`primitives` refine the external call of `lean_apply_n` at `code` and headroom 0
-(`applications`) and return objects (`resultsObjects`), and `f` a self tail callee emitted in the
-context of the function section (`baseContext_eq`), at which `code` maps every function of `paps`
-to the block of its emitted C function (`codePointers`), whose body is certified by
-`ClosureCasesReadyOn … paps applies [] true spines` on the owned locals of the parameters that
-`keep` selects, no borrowed local and no tagged or shared local, and whose name no
-primitive call of `base` answers (`primitiveCalls`). Then every closed call of the module
-`[f.callee.declaration]` over `base` (`Source.closedCall`), from a state where the arguments of the
-parameters that `keep` selects are `ArgumentsReady` with closures and the arguments have the spines
-of `spines` (`ParametersSpines`), is in `f.StartRunsAt` at every root frame of the declaration's
-type, with the entry premise of the counts at headroom 0 (`CountsReady 0`) and the closure blocks
-of `code`: the lowered body runs from `_start` to a return of a related value, with the counts and
-the closure blocks in the final world.
-
-It is `startRunsAtExits` at `exits := false`. For every program.
--/
-theorem startRunsAt :
-    type_of% (startRunsAtExits (applies := applies) (spines := spines)
-        (functions := functions) (P := P) false checkedProgramInput applications resultsObjects f
-        baseContext_eq codePointers keep) :=
-  startRunsAtExits (applies := applies) (spines := spines)
-    (functions := functions) (P := P) false checkedProgramInput applications resultsObjects f
-    baseContext_eq codePointers keep
 
 end
 

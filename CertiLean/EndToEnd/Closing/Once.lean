@@ -139,16 +139,14 @@ namespace Closing.Input
 variable {input : Input}
 
 /--
-The kernel's check of the once read `declaration` of `input` of the closed term `name` through the
-once read `once` with the cold path `onceCold`, whose slot, cell and initializer have the
-identifiers `slot`, `cell` and `init`: the value of `declaration` is `name` applied to no argument,
-of a type whose closed-term read is `once`; `name` is not the declaration of `input`, and the
-emitter context of `input` finds it as an ordinary closed-term reference without parameters whose
-C names `c`, `c_once` and `_init_c` the LP64 context resolves to `slot`, `cell` and `init`; none
-of these and `once` is a parameter or a variable of the lowered function; and the lowered file
-defines `init`, found by `List.lookup`.
+The part of the kernel's check `onceReadCheck` on the body and the emitter context: the value of
+`declaration` is `name` applied to no argument, of a type whose closed-term read is `once`; `name`
+is not the declaration of `input`, and the emitter context of `input` finds it as an ordinary
+closed-term reference without parameters whose C names `c`, `c_once` and `_init_c` the LP64 context
+resolves to `slot`, `cell` and `init`; and none of these and `once` is a parameter or a variable of
+the lowered function.
 -/
-def onceReadCheck (input : Input) (declaration : LetDecl .impure) (name : Name)
+def onceNamesCheck (input : Input) (declaration : LetDecl .impure) (name : Name)
     (once onceCold : String) (slot cell init : Clight.Ident) : Bool :=
   match declaration.value with
   | .fap callee arguments =>
@@ -169,9 +167,19 @@ def onceReadCheck (input : Input) (declaration : LetDecl .impure) (name : Name)
           | .error _ => false) &&
         [(lp64OnceIds once onceCold).once, slot, cell, init].all (fun identifier =>
           decide (identifier ∉
-            (input.function.parameters ++ input.function.variables).map Prod.fst)) &&
-        (input.evaluation.lowered.definitions.lookup init).isSome
+            (input.function.parameters ++ input.function.variables).map Prod.fst))
   | _ => false
+
+/--
+The kernel's check of the once read `declaration` of `input` of the closed term `name` through the
+once read `once` with the cold path `onceCold`, whose slot, cell and initializer have the
+identifiers `slot`, `cell` and `init`: `onceNamesCheck`, and the lowered file defines `init`, found
+by `List.lookup`.
+-/
+def onceReadCheck (input : Input) (declaration : LetDecl .impure) (name : Name)
+    (once onceCold : String) (slot cell init : Clight.Ident) : Bool :=
+  input.onceNamesCheck declaration name once onceCold slot cell init &&
+    (input.evaluation.lowered.definitions.lookup init).isSome
 
 /-- The facts of a passing `onceReadCheck`. -/
 structure OnceReadFacts (input : Input) (declaration : LetDecl .impure) (name : Name)
@@ -197,13 +205,14 @@ theorem of_onceReadCheck {declaration : LetDecl .impure} {name : Name}
     {once onceCold : String} {slot cell init : Clight.Ident}
     (checked : input.onceReadCheck declaration name once onceCold slot cell init = true) :
     input.OnceReadFacts declaration name once onceCold slot cell init := by
-  unfold onceReadCheck at checked
+  rw [onceReadCheck, Bool.and_eq_true] at checked
+  obtain ⟨checked, initDefined⟩ := checked
+  unfold onceNamesCheck at checked
   split at checked
   · rename_i callee arguments value
     simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true', List.all_eq_true,
       Array.isEmpty_iff] at checked
-    obtain ⟨⟨⟨⟨⟨⟨⟨rfl, rfl⟩, readName⟩, notCurrent⟩, notOwn⟩, infoCheck⟩, notLocal⟩,
-      initDefined⟩ := checked
+    obtain ⟨⟨⟨⟨⟨⟨rfl, rfl⟩, readName⟩, notCurrent⟩, notOwn⟩, infoCheck⟩, notLocal⟩ := checked
     refine ⟨value, readName, notCurrent, notOwn, ?_, notLocal,
       Option.isSome_iff_exists.mp initDefined⟩
     split at infoCheck

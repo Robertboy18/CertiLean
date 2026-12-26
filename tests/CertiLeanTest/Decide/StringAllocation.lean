@@ -23,7 +23,7 @@ proved, see `CertiLean/Runtime/Concrete/String.lean`).
   (`exists_stringAllocationMemory_of_literal`) a fresh string with `m_rc = 1`, the header word
   `0xf9000000`, `m_size = m_capacity = 3`, `m_length = 2`, the bytes 104 and 105 and the byte 0
   after them, and the call is one of `StringRuntimeLayer.extend base` for every runtime interface
-  `base` (`StringRuntimeLayer.string_external_of_stringAllocationMemory`).
+  `base` (`StringRuntimeLayer.Call.string`).
 * three `example`s: the member offsets of `stringAllocationMemory` are those of the pinned
   `lean.h` (`LeanHeader.constants`), the 8-byte header store writes the cells of `m_rc = 1` and of
   `stringHeaderWord`, and the tag byte of `stringHeaderWord` is `LeanString`;
@@ -105,8 +105,7 @@ theorem literal_hi (base : Runtime.Interface) (memory : Memory.State) :
   rw [stringHeaderWord_eq] at headed
   exact ⟨literal, finalMemory, argumentMemory, allocated, counted, headed, sized, capacity,
     lengthRead, data, stringAllocationMemory_terminatorRead allocated,
-    StringRuntimeLayer.string_external_of_stringAllocationMemory argumentMemory
-      ⟨by rw [byteCount]; rfl, by rw [characterCount]; rfl⟩ allocated⟩
+    .inr (.string argumentMemory ⟨by rw [byteCount]; rfl, by rw [characterCount]; rfl⟩ allocated)⟩
 
 /-- The model reads the source after the allocation and the header stores: from `Memory.empty`,
 the 1-byte source at offset 0 of `Memory.empty.nextBlock` is not readable, yet

@@ -21,6 +21,8 @@ runtime:
   `UIntN.ofNat`, which calls it at every kind.
 * `bigIntTo kind`: `lean_intN_of_big_int(b_lean_obj_arg a)` returns the low bits of a big integer,
   as a value of the signed type. It changes no memory and borrows its argument.
+
+`entries` has the contracts of `bigIntTo` and `bigUInt64`, which the initializers of constants use.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.BigWord
@@ -91,5 +93,9 @@ theorem bigIntTo_rule {kind : Source.ScalarKind} {ghost : MpzGhost} {m : Memory.
 def intName (kind : Source.ScalarKind) : Lean.Name := kind.ofIntName
 
 attribute [contract_family OfNat.kinds bigIntTo_rule called_by intName] bigIntTo
+
+/-- The contracts of `lean_intN_of_big_int` at every kind and of `lean_big_uint64_to_nat`. -/
+def entries : List Entry :=
+  OfNat.kinds.map bigIntTo ++ bigUInt64.entries
 
 end CertiLean.CompCert.V318.Concrete.Runtime.Contract.BigWord

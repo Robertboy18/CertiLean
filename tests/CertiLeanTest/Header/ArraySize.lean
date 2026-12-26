@@ -200,6 +200,7 @@ def singleWorld (memory : Memory.State) (block : Block) (valid : memory.validBlo
     BlockAllocation where
   sourceNext := 1
   targetNext := memory.nextBlock
+  digits := .witness
   embedding :=
     { toBlock := fun _ => block
       maps_below := fun _ => valid

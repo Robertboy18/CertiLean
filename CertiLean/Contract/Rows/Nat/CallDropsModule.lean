@@ -77,10 +77,7 @@ def extend (base : Concrete.Runtime.Interface) (ghost : MpzGhost) : Concrete.Run
 theorem includesOf_extend (base : Concrete.Runtime.Interface) (ghost : MpzGhost) :
     ContractLayer.IncludesOf Contract.NatCall.family.entries
       (ContractLayer.extend (extend base ghost) ghost) ghost :=
-  ⟨fun call => by
-    cases call with
-    | entry member external_eq trace_eq rule =>
-        exact Or.inl (Or.inr (.entry member external_eq trace_eq rule))⟩
+  (ContractLayer.includesOf_union _ _ _).lift _
 
 /-- The calls that refine over the contract layer of `NatArithRun.extend base ghost` refine over
 that of `extend base ghost`, which has the same traces and more external calls
@@ -233,7 +230,7 @@ of the table. It is `countedDropsModuleCallRefinesOverNats` at the frame law
 `MpzGhost.withMalloc_framed`: the primitive calls are
 `CalleeEntryReady.countedNatArithIntPrimitivesRefineAt` over the larger runtime
 (`NatExternal.callsRefineAt_extend`, `dataRuntimeIncludes_dispatcher`), and the calls of the table
-refine by `NatExternal.natCallsRefineAtWith` at the counts beside the tie
+refine by `NatExternal.natCallsRefineAt` at the counts beside the tie
 (`CallInvariant.withCounts`) and the contracts of the table (`NatExternal.includesOf_extend`). It
 holds for every program and every module.
 -/
@@ -299,7 +296,7 @@ theorem CalleeEntryReady.countedDropsNatCallModuleCallRefines_linked
       exact notExtern entry entryMember)
     natFunctions
     (fun _ _ _ closed _ _ =>
-      NatExternal.natCallsRefineAtWith NatExternal.CallInvariant.withCounts
+      NatExternal.natCallsRefineAt NatExternal.CallInvariant.withCounts
         (NatExternal.includesOf_extend _ _) (NatExternal.defines_of_externals nodup externals)
         closed)
     member value mapped
@@ -399,7 +396,7 @@ theorem CalleeEntryReady.countedDropsNatCallModuleTailsCallRefines_linked
       exact notExtern entry entryMember)
     natFunctions
     (fun _ _ _ closed _ _ =>
-      NatExternal.natCallsRefineAtWith NatExternal.CallInvariant.withCounts
+      NatExternal.natCallsRefineAt NatExternal.CallInvariant.withCounts
         (NatExternal.includesOf_extend _ _) (NatExternal.defines_of_externals nodup externals)
         closed)
     member value mapped
@@ -428,6 +425,6 @@ noncomputable def BodyProfile.natCallAt (program : CheckedProgram) (globals : Gl
       (Source.Model.prims.withPartialApply globals) :=
   { BodyProfile.contractOver program globals
       ((((EndToEnd.dataRuntimeIncludes_dispatcher program).lift _).lift _).lift _) with
-    natCalls := some ⟨definitionNamesNodup⟩ }
+    natCalls := some (.all definitionNamesNodup) }
 
 end CertiLean.CompCert.V318.Concrete.Runtime

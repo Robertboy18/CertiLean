@@ -608,11 +608,6 @@ theorem incrementArguments_evaluate
               (model := clightModel program runtime) (locals := targetLocals)
               (temps := targetTemps) (memory := memory)))
 
-/-- A tagged word is odd. -/
-theorem taggedWord_mod_two (payload : Nat) : taggedWord payload % 2 = 1 := by
-  apply UInt64.toNat_inj.mp
-  simp [taggedWord, UInt64.toNat_mod, UInt64.toNat_ofNat]
-
 /-- A value related to a tagged scalar is its tagged word. -/
 theorem ValueRelation.eq_long_of_tagged
     {blocks : SourceAddress → Block}

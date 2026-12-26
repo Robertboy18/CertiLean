@@ -60,7 +60,7 @@ The scalar `if` and `switch` and the persistent `inc` and `dec` keep the state, 
 (`LocatedRecursiveWith.append_entryPremises`).
 
 The call `let` at `LeafCovered` is `LocatedEntryRelation.coveredKindCallLetRecursiveWith` at
-`Payload.Leaf` (`Heap/CoveredFact.lean`): its entry premise at that kind is the one of
+`Payload.Leaf` (`Heap/Covered/Fact.lean`): its entry premise at that kind is the one of
 `LeafCovered`, by definition. Not proved here: the switch of `CoveredFact` to
 `State.LeafCascade`.
 -/

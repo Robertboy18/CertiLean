@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Contract.Rows.Claim
 import CertiLean.Contract.Rows.Table
+import CertiLean.Tactic.Axioms
 
 /-!
 # Tests for total correctness of the header functions
@@ -68,7 +69,7 @@ run_meta do
     let name := `CertiLeanTest.Header.Claim.total ++ row.computes
     addDecl <| .thmDecl
       { name, levelParams := (← getConstInfo row.computes).levelParams, type, value }
-    for ax in ← collectAxioms name do
+    for ax in ← CertiLean.Tactic.Axioms.of name do
       unless axioms.contains ax do
         axioms := axioms.push ax
   IO.println s!"{rows.size} header rows at level 3, axioms: {axioms.toList}"

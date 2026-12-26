@@ -21,8 +21,8 @@ counts agree with the number of owning references.
 `need` and `strings` choose the parts, with the switches of the tie of a counted body (`RouteTie`):
 the scalar fields are asked only when a body reads one, for example. `RouteNeeds.all` and `True` ask
 every part that the route knows. Some contents are in no part: scalar array elements whose width is
-neither one nor eight bytes, the closure of a thunk that no release frees, and the state of tasks, promises and
-external objects.
+neither one nor eight bytes, the closure of a thunk that no release frees, the state of tasks and promises,
+and which C++ object an external object points to.
 
 * `ObjectHeld.transport`: an object is held in every later world and memory that keep its block.
 * `HeapHeld.step`: a heap stays held through any change after which every object is an old one at a
@@ -33,14 +33,19 @@ external objects.
   relation, the counts and the tie `RouteTie`, at the same switches.
 * `TieHeld.heapHeld`: conversely these facts give a held heap. So a held heap is exactly what a
   counted body asks, object by object.
+* `StepsTo.heapHeld`: what a call of the runtime makes of a held heap under the tie of the route is
+  a held heap.
 * `HeapHeld.of_all`: a heap held in every part is held at every choice of the parts.
 
 A release leaves persistent and drop-stopped objects in place. It decrements a single-threaded
 count above one. At one it frees the object and releases its owned references, whose targets may
 survive. For a negative count above the drop-stop threshold, Lean atomically adds one and frees
 the object if the old count was −1 (Lean 4.37, object.cpp:472–487). When `need.drops` is true,
-`HeapObject.Released` excludes exact thread-shared counts and single-threaded tasks, promises
-and external objects. The `.uncounted` and `.stuck` cases do not restrict the payload kind.
+`HeapObject.Released` asks that the C loop frees a counted object if a release of the source model
+can free it: a closure has fewer than `2 ^ 16` fixed arguments and an array fewer than `2 ^ 64`
+elements. It asks nothing of a task, a promise and an external object of a class that is not plain
+(`PlainClass`), whose last release has no step in the source model, and nothing of an object that is
+persistent or stuck.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -57,7 +62,7 @@ open CertiLean.Tactic.Certify.ByteArrayCall (ByteArrayHeld byteArrayHeld_agrees)
 /-- **The C object of a source object**, in the parts that `need` and `strings` choose. `block` holds
 in `memory` the object of `lean.h` of `object`, at the world `allocation` and with the C functions
 `code` of the closures. The count, the header and the object fields of a constructor object and the
-header of a big number are always asked. -/
+layout and the digits of a big number are always asked. -/
 structure ObjectHeld (need : RouteNeeds) (code : Name → Value) (strings : Prop)
     (allocation : BlockAllocation) (object : CertiLean.Runtime.HeapObject) (memory : Memory.State)
     (block : Block) : Prop where
@@ -70,13 +75,17 @@ structure ObjectHeld (need : RouteNeeds) (code : Name → Value) (strings : Prop
     object.payload = .constructor objectFields usizeFields scalarBytes →
       EmbeddedConstructorBlockRelation ids allocation.embedding object.header objectFields
         usizeFields scalarBytes memory block
-  /-- Even a persistent big number needs the size word at −8 and freeable storage in
-  `MpzHeader`. This excludes compact read-only MPZ objects and does not check GMP limbs. -/
-  bigNumber : ∀ value, object.payload = .mpz value → MpzHeader memory block
-  /-- No release frees the object, or the C loop of the release frees its kind, and the words that
-  the loop reads are at the block. -/
+  /-- **A big number is an `mpz_object` with this value**: the block has the header and the size that `malloc 24`
+  gives, and the pointer at byte 16 leads to a place where the table of the world has the digits of the value
+  (`DigitTable.ghost`). Even a persistent number needs the size word at −8 and freeable storage (`MpzHeader`), so
+  this excludes compact read-only numbers. The digits themselves are not in the memory of the model. -/
+  bigNumber : ∀ value, object.payload = .mpz value →
+    allocation.digits.ghost.mpzOf memory block = some value
+  /-- The C loop of the release frees the object if it is counted and a release of the source model
+  can free it, and the words that the loop reads are at the block. -/
   released : need.drops = true → ReleasedObjects.Fresh allocation object memory block true
-  /-- A string or a scalar array that is not persistent has the header that `free` reads. -/
+  /-- A string, a scalar array, a file or a lock that is not persistent has the header that its
+  release reads, a file and a lock with the word of a plain class at byte 8. -/
   headers : need.drops = true → ∀ kind, object.payload.ScalarOf kind →
     object.header.references ≠ .uncounted → SpecialHeader kind memory block
   /-- A closure has its C function, its arity and its fixed arguments. -/
@@ -109,6 +118,13 @@ structure ObjectHeld (need : RouteNeeds) (code : Name → Value) (strings : Prop
   /-- An array that is not persistent can be written. -/
   writes : need.writes = true → object.header.references ≠ .uncounted →
     ArrayWrites object.payload memory block
+  /-- An external object has the word of its class and a pointer to some C++ object. -/
+  externals : need.handles = true → ExternalHeld object.payload memory block
+  /-- A reference that is not persistent can be written. -/
+  cells : need.cells = true → object.header.references ≠ .uncounted →
+    RefWrites object.payload memory block
+  /-- A task or a promise with a count has its header and its words. -/
+  tasks : need.tasks = true → HeldTask allocation object memory block
 
 variable {need : RouteNeeds} {strings : Prop} {projectionIds : ProjectionHeaderClight.Identifiers}
   {code : Name → Value} {reserved : Block → Prop} {allocation later : BlockAllocation}
@@ -166,10 +182,14 @@ theorem ObjectHeld.of_all (held : ObjectHeld .all code True allocation object me
   stringCaps := fun _ _ => held.stringCaps rfl rfl
   stringAreas := fun _ _ => held.stringAreas rfl rfl
   writes := fun _ => held.writes rfl
+  externals := fun _ => held.externals rfl
+  cells := fun _ => held.cells rfl
+  tasks := fun _ => held.tasks rfl
 
-/-- **An object is held in every later world and memory that keep its block.** -/
+/-- **An object is held in every later world and memory that keep its block**, when the worlds have the same table of
+digits. -/
 theorem ObjectHeld.transport (held : ObjectHeld need code strings allocation object memory block)
-    (extension : allocation.Extends later)
+    (extension : allocation.Extends later) (digits : later.digits = allocation.digits)
     (frontier : memory.nextBlock.toNat ≤ laterMemory.nextBlock.toNat)
     (agreement : memory.AgreesAt laterMemory block) :
     ObjectHeld need code strings later object laterMemory block := by
@@ -182,7 +202,9 @@ theorem ObjectHeld.transport (held : ObjectHeld need code strings allocation obj
       counts := ?_
       constructor := fun ids _ _ _ payload =>
         (held.constructor ids _ _ _ payload).transportAt extension valid agreement
-      bigNumber := fun value payload => header (held.bigNumber value payload)
+      bigNumber := fun value payload => by
+        rw [digits, allocation.digits.ghost_framed.agrees agreement]
+        exact held.bigNumber value payload
       released := fun on => ⟨(held.released on).1,
         HeldContainer.blockFact.transport extension agreement (held.released on).2⟩
       headers := fun on kind select counted => header (held.headers on kind select counted)
@@ -197,7 +219,10 @@ theorem ObjectHeld.transport (held : ObjectHeld need code strings allocation obj
         Tactic.Certify.ScalarArrayCall.held_agrees .float (held.floatArrays on) agreement
       stringCaps := fun d w => stringCaps_reads.agrees (held.stringCaps d w) agreement
       stringAreas := fun d w c => stringAreas_reads.agrees (held.stringAreas d w c) agreement
-      writes := fun on counted => arrayWrites_reads.agrees (held.writes on counted) agreement }
+      writes := fun on counted => arrayWrites_reads.agrees (held.writes on counted) agreement
+      externals := fun on => externalHeld_reads.agrees (held.externals on) agreement
+      cells := fun on counted => refWrites_reads.agrees (held.cells on counted) agreement
+      tasks := fun on => HeldTask.blockFact.transport extension agreement (held.tasks on) }
   · obtain ⟨⟨rc, count, encodes⟩, fits, writable⟩ := held.counts
     refine ⟨⟨rc, ?_, encodes⟩, fits, fun counted => ?_⟩
     · unfold DecRef.CountAt at count ⊢
@@ -233,9 +258,11 @@ namespace HeapHeld
 
 /-- **A heap stays held through every change that keeps or makes objects.** After it each object of
 the heap is an older one, at a block that the memory change keeps, or it is held at its block. The
-later world extends the earlier one, with the frontiers of the later state and memory. -/
+later world extends the earlier one, with the same table of digits and with the frontiers of the later state and
+memory. -/
 theorem step (held : HeapHeld need code strings reserved allocation state memory)
-    (extension : allocation.Extends later) (sourceNext : laterState.next = later.sourceNext)
+    (extension : allocation.Extends later) (digits : later.digits = allocation.digits)
+    (sourceNext : laterState.next = later.sourceNext)
     (targetNext : laterMemory.nextBlock = later.targetNext)
     (wellFormed : laterState.WellFormed RuntimeLimits.lean64)
     (objects : ∀ address object, laterState.heap address = some object →
@@ -267,7 +294,7 @@ theorem step (held : HeapHeld need code strings reserved allocation state memory
       have same : later.embedding address = allocation.embedding address :=
         extension.toBlock_eq below
       rw [same]
-      exact (held.objects address object old).transport extension bound agreement
+      exact (held.objects address object old).transport extension digits bound agreement
     · exact new
 
 /-- A heap held in every part is held at every choice of the parts. -/
@@ -279,12 +306,12 @@ theorem of_all (held : HeapHeld .all code True reserved allocation state memory)
 change of the memory keeps every older block. -/
 theorem allocate (held : HeapHeld need code strings reserved allocation state memory)
     (valid : object.Valid RuntimeLimits.lean64) (extension : allocation.Extends later)
-    (sourceNext : state.next + 1 = later.sourceNext)
+    (digits : later.digits = allocation.digits) (sourceNext : state.next + 1 = later.sourceNext)
     (targetNext : laterMemory.nextBlock = later.targetNext)
     (kept : memory.PreservesExistingBlocks laterMemory)
     (new : ObjectHeld need code strings later object laterMemory (later.embedding state.next)) :
     HeapHeld need code strings reserved later (state.allocate object).1 laterMemory :=
-  held.step extension sourceNext targetNext (state.allocate_wellFormed object held.wellFormed valid)
+  held.step extension digits sourceNext targetNext (state.allocate_wellFormed object held.wellFormed valid)
     fun address found lookup => by
       rcases CertiLean.Runtime.Heap.insert_cases lookup with ⟨rfl, rfl⟩ | old
       · exact .inr new
@@ -301,7 +328,7 @@ theorem other (held : HeapHeld need code strings reserved allocation state memor
       (allocation.weakenTarget laterMemory.nextBlock bound) state laterMemory :=
   have bound : allocation.targetNext.toNat ≤ laterMemory.nextBlock.toNat :=
     held.targetNext_eq ▸ frontier
-  ⟨bound, held.step (allocation.weakenTarget_extends _ bound) held.sourceNext_eq rfl
+  ⟨bound, held.step (allocation.weakenTarget_extends _ bound) rfl held.sourceNext_eq rfl
     held.wellFormed fun address object found => .inl ⟨found, agrees address object found⟩⟩
 
 /-- The pointer to the block of an object of the heap is the C value of its address. -/
@@ -338,7 +365,7 @@ theorem update (held : HeapHeld need code strings reserved allocation state memo
       (allocation.embedding address)) :
     HeapHeld need code strings reserved allocation (state.replaceObject address replacement)
       laterMemory :=
-  held.step (.refl _) held.sourceNext_eq (frontier.trans held.targetNext_eq)
+  held.step (.refl _) rfl held.sourceNext_eq (frontier.trans held.targetNext_eq)
     (state.replaceObject_wellFormed address previous replacement held.wellFormed found valid)
     fun other object lookup => by
       rcases CertiLean.Runtime.State.replaceObject_heap_some lookup with
@@ -353,7 +380,7 @@ theorem erase (held : HeapHeld need code strings reserved allocation state memor
     (frontier : laterMemory.nextBlock = memory.nextBlock)
     (agrees : ∀ block, block ≠ allocation.embedding address → memory.AgreesAt laterMemory block) :
     HeapHeld need code strings reserved allocation (state.eraseObject address) laterMemory :=
-  held.step (.refl _) held.sourceNext_eq (frontier.trans held.targetNext_eq)
+  held.step (.refl _) rfl held.sourceNext_eq (frontier.trans held.targetNext_eq)
     (state.eraseObject_wellFormed address held.wellFormed) fun other object lookup =>
       have ⟨different, old⟩ := CertiLean.Runtime.State.eraseObject_heap_some lookup
       .inl ⟨old, held.keepsOthers found agrees other object different old⟩
@@ -370,8 +397,8 @@ theorem relation (held : HeapHeld need code strings reserved allocation state me
     (held.objects address object found).constructor projectionIds _ _ _ payload
 
 /-- **What a counted body asks of its caller holds at every held heap**, at the same switches: the
-state relation, the counts, and the tie at the ghost that a claim takes from the world and the heap
-of the call, with this world as the entry. -/
+state relation, the counts, and the tie at the ghost that a claim takes from the world of the call
+(`MpzGhost.withMalloc`), with this world as the entry. -/
 theorem tieHeld (held : HeapHeld need code strings reserved allocation state memory)
     (projectionIds : ProjectionHeaderClight.Identifiers) :
     TieHeld projectionIds reserved 0
@@ -380,9 +407,8 @@ theorem tieHeld (held : HeapHeld need code strings reserved allocation state mem
   relation := held.relation projectionIds
   counts := fun address object found => (held.objects address object found).counts
   tied :=
-    { mpz := ⟨.refl allocation, fun address object value below found payload => by
-        simp only [MpzGhost.headed, (held.objects address object found).bigNumber value payload,
-          ↓reduceIte, MpzGhost.withMalloc_ties allocation state.heap memory below found payload]⟩
+    { mpz := ⟨.refl allocation, fun address object value _ found payload =>
+        (held.objects address object found).bigNumber value payload⟩
       released := fun on =>
         ⟨fun address object found => ((held.objects address object found).released on).1,
           fun address object found => ((held.objects address object found).released on).2⟩
@@ -414,19 +440,24 @@ theorem tieHeld (held : HeapHeld need code strings reserved allocation state mem
       stringAreas := fun d w address object found counted =>
         (held.objects address object found).stringAreas d w (counted rfl)
       arrayWrites := fun on address object found counted =>
-        (held.objects address object found).writes on (counted rfl) }
+        (held.objects address object found).writes on (counted rfl)
+      externals := fun on address object found _ =>
+        (held.objects address object found).externals on
+      cellWrites := fun on address object found counted =>
+        (held.objects address object found).cells on (counted rfl)
+      tasks := fun on address object found => (held.objects address object found).tasks on }
 
 end HeapHeld
 
 /-- **The facts that a counted body carries are a heap of C objects**, at every choice of the parts
-and at the headed ghost of any entry: the state relation, the counts and the tie give each object of
-the heap at its block. So a memory at which a call ended with these facts is again one from which
-the next call can start. -/
-theorem TieHeld.heapHeld {ghost : MpzGhost} {entry : BlockAllocation}
-    (held : TieHeld projectionIds reserved 0 (RouteTie need code strings ghost.headed entry)
+and at the ghost of any table of digits: the state relation, the counts and the tie give each object of
+the heap at its block, in the world with this table. So a memory at which a call ended with these facts
+is again one from which the next call can start, with the table of the first one. -/
+theorem TieHeld.heapHeld {digits : DigitTable} {entry : BlockAllocation}
+    (held : TieHeld projectionIds reserved 0 (RouteTie need code strings digits.ghost entry)
       allocation state memory)
     (reservedValid : ∀ block, reserved block → memory.validBlock block) :
-    HeapHeld need code strings reserved allocation state memory where
+    HeapHeld need code strings reserved (allocation.withDigits digits) state memory where
   sourceNext_eq := held.relation.sourceNext_eq
   targetNext_eq := held.relation.targetNext_eq
   wellFormed := held.relation.sourceWellFormed
@@ -443,7 +474,7 @@ theorem TieHeld.heapHeld {ghost : MpzGhost} {entry : BlockAllocation}
         counts := held.counts address object found
         constructor := fun ids _ _ _ payload =>
           (held.relation.constructors address object _ _ _ found payload).anyIds ids
-        bigNumber := fun value payload => tied.mpz.2.mpzHeader below found payload
+        bigNumber := fun value payload => tied.mpz.2 below found payload
         released := fun on => ⟨(tied.released on).1 address object found,
           (tied.released on).2 address object found⟩
         headers := fun on kind select counted =>
@@ -459,6 +490,21 @@ theorem TieHeld.heapHeld {ghost : MpzGhost} {entry : BlockAllocation}
         floatArrays := fun on => tied.floatArrays on address object found
         stringCaps := fun d w => tied.stringCaps d w address object found nofun
         stringAreas := fun d w c => tied.stringAreas d w address object found fun _ => c
-        writes := fun on counted => tied.arrayWrites on address object found fun _ => counted }
+        writes := fun on counted => tied.arrayWrites on address object found fun _ => counted
+        externals := fun on => tied.externals on address object found nofun
+        cells := fun on counted => tied.cellWrites on address object found fun _ => counted
+        tasks := fun on => tied.tasks on address object found }
+
+/-- **What a call of the runtime makes of a held heap is a held heap**, when it leaves the relation,
+the counts and the tie of the route (`StepsTo`), at every choice of the parts and at the ghost of any
+table of digits, in the world with this table. -/
+theorem StepsTo.heapHeld {projectionIds : ProjectionHeaderClight.Identifiers} {digits : DigitTable}
+    {entry : BlockAllocation}
+    (steps : StepsTo (WithCounts 0 (RouteTie need code strings digits.ghost entry)) projectionIds
+      reserved allocation memory later laterState laterMemory)
+    (reservedValid : ∀ block, reserved block → memory.validBlock block) :
+    HeapHeld need code strings reserved (later.withDigits digits) laterState laterMemory :=
+  TieHeld.heapHeld ⟨steps.relation, steps.tied.1, steps.tied.2⟩ fun block inside =>
+    steps.frame.validBlock (reservedValid block inside)
 
 end CertiLean.CompCert.V318.Concrete.Runtime

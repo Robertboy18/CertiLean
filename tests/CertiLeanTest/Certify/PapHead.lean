@@ -307,7 +307,7 @@ certilean_before_passes spTwo
 #guard_msgs (drop warning, all) in
 certilean spTwo
 example := (spTwo.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteBuiltModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteBuiltModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ (asked := []))
 
 /-- The instance of `StateRefT'.instAlternativeOfMonad` restated: its callee calls that instance
 and branches before its partial applications, so its head does not release before partial
@@ -359,7 +359,9 @@ certilean_before_passes papThenSucc
 #guard_msgs (drop warning, all) in
 certilean papThenSucc
 example := (papThenSucc.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ _ .none false
+    (asked := CertiLean.CompCert.V318.Concrete.Runtime.Contract.registry ++
+      CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.family.entries))
 
 /-- The shape of `List.forM`: the callee `forMC._redArg` is one `cases` block on the list whose
 `cons` arm partially applies the recursive lambda, applies `f` to the head and applies `bind` to

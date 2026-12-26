@@ -11,9 +11,9 @@ import CertiLean.Contract.Runtime.CalledExternals
 
 `Source.Claim.callsClosedCheck` and `Source.Claim.calledExternalsCheck` look up identifiers in the
 definitions of a program by `List.lookup` and test membership by `List.contains`, which compare two
-`Clight.Positive` by the derived `DecidableEq`: the kernel walks the bits of both identifiers at
+`Clight.Positive` bit by bit: the kernel walks the bits of both identifiers at
 each comparison, again for each lookup, and an identifier of the generated program is long
-(`sourceIdentifier` appends 21 bits per character). This module gives the same checks with every
+(`sourceIdentifier` appends eight bits per byte). This module gives the same checks with every
 identifier compared through its number `Clight.Positive.toNat`, by `Nat.beq`: the kernel computes
 the number of each identifier once (its cache), and compares two numbers by GMP, as
 `natNodupCheck` does for the distinct names of `Closing.Input.check`. Each check is proved equal to

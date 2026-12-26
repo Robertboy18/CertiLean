@@ -5,6 +5,8 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Contract.ColdTests
+import CertiLean.Contract.Exact.Scalar
+import CertiLean.Contract.Exact.String
 import CertiLean.Contract.ShapedHeaders
 import CertiLean.Contract.Rows.Inline.Marks
 import CertiLean.Contract.Rows.Inline.OfNat
@@ -284,8 +286,7 @@ end ObjectBody
 
 /-- A function of the runtime library, at the name of its contract. -/
 def coldFunction (entry : Contract.Entry) : Clight.Ident × Clight.GlobDef :=
-  (cName entry.spec.name, .function
-    (RuntimeHeaderClight.externalFundef LP64ClightContext.context entry.spec))
+  (cName entry.spec.name, .function entry.fundef)
 
 /-- The value of a Boolean result. -/
 theorem related_bool (allocation : BlockAllocation) (b : Bool) :
@@ -383,8 +384,8 @@ theorem bytesEq_refines {test : ByteArray → ByteArray → Bool}
             by decide +kernel⟩ (live found) (live found') (sized (live found) holds)
           (sized (live found') holds') (same := decide (bytes = bytes')) (fun same => ?_)
           (fun differ => decide_eq_false fun same => differ (by rw [same]))
-          fun sizes later kept => ⟨_, contracts.call (.entry (List.mem_singleton_self _) rfl rfl
-            ⟨_, _, bytes, bytes', rfl, ?_, ?_, ?_, ?_, rfl, rfl⟩)⟩), ?_⟩
+          fun sizes later kept => ⟨_, contracts.exact (List.mem_singleton_self _)
+            ⟨_, _, bytes, bytes', rfl, ?_, ?_, ?_, ?_, rfl, rfl⟩⟩), ?_⟩
       · have held := holds'
         rw [← same] at held
         exact decide_eq_true (Source.Claim.byteArrayRep.functional memory bytes bytes' _ holds held)
@@ -480,8 +481,8 @@ theorem stringLt_refines : Refines (.of _ StringLt StringLt.within) Objects stri
           ⟨within.nodup, within.callee (.head _), by decide +kernel⟩
           (.cons (.first object_same) (fun _ => rfl)
             (.cons (.second (by decide +kernel) object_same) (fun _ => rfl) .nil))
-          fun later kept => ⟨_, contracts.call (.entry (List.mem_singleton_self _) rfl rfl
-            ⟨_, _, text, text', rfl, ?_, ?_, rfl, rfl⟩)⟩, related_bool _ _⟩
+          fun later kept => ⟨_, contracts.exact (List.mem_singleton_self _)
+            ⟨_, _, text, text', rfl, ?_, ?_, rfl, rfl⟩⟩, related_bool _ _⟩
       · exact @StringSize.stringRep_holds_preserved ObjectReading.constant _ _ kept _
           (relation.heapBlockValid found) _ holds
       · exact @StringSize.stringRep_holds_preserved ObjectReading.constant _ _ kept _
@@ -531,8 +532,8 @@ theorem intNonneg_refines :
             setting.data.isScalar
             ⟨setting.within.nodup, callee (.tail _ (.tail _ (.tail _ (.head _)))),
               by decide +kernel⟩
-            fun later kept => ⟨_, setting.contracts.call (.entry (List.mem_singleton_self _) rfl rfl
-              (Contract.bigNonneg_rule (passed later kept)))⟩
+            fun later kept => ⟨_, setting.contracts.exact (List.mem_singleton_self _)
+              (Contract.bigNonneg_rule (passed later kept))⟩
       obtain ⟨final, kept, run⟩ := reads.meets
       refine ⟨_, final, kept, ?_, run⟩
       have same : (Int.decNonneg i).decide = decide (0 ≤ i) :=

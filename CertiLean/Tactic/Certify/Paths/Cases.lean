@@ -59,9 +59,6 @@ inductive PathsTree where
   | projection (declaration next objectId index : Expr) (rest : PathsTree)
   | increment (objectId count check next : Expr) (rest : PathsTree)
 
-/-- The default `PathsTree`: a `leaf` of default expressions with no steps. -/
-instance : Inhabited PathsTree := ⟨.leaf default #[] default⟩
-
 /-- The steps of a body `code` that is not a block of a tree, and the body after them: its
 closure applications and the steps around them with `cases` blocks in the arms of `cases` blocks
 (`closureApplications` at `nested`, with the leading releases of the arms of a final block,

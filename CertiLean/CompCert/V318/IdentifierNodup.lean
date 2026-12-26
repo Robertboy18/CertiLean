@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Clight
+module
+public import CertiLean.CompCert.V318.Clight
+
+@[expose] public section
 
 /-!
 # Duplicate-free identifier lists, decided on natural numbers
@@ -12,7 +15,7 @@ import CertiLean.CompCert.V318.Clight
 CompCert identifiers are binary `positive`s (`Clight.Positive`), whose derived `DecidableEq`
 compares two identifiers constructor by constructor. The kernel spends tens of seconds deciding
 `List.Nodup` of the hundred or so global names of an assembled program that way, because
-`LP64ClightContext.sourceIdentifier` encodes each character in 21 bits and most names share long
+`LP64ClightContext.sourceIdentifier` encodes each byte in eight bits and most names share long
 runs of equal bits. `Clight.Positive.nodup_of_map_toNat` reduces the question to the
 natural-number values of the identifiers, which the kernel computes once per identifier and
 compares with its built-in arithmetic. The tactic `identifiers_nodup` closes a goal

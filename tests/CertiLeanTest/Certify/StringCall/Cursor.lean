@@ -43,7 +43,7 @@ error: certilean: G (residual): callee: the body validator leaves 1 hole in the 
 certilean_before_passes Cursor.offMod
 
 /--
-info: contract: the counted route states no total; CertiLeanTest.Certify.StringCall.Cursor.offMod.certified.refines holds under the counts, the contracts of the registry comparisons and of the Nat and the `Int` arithmetic and the tie of the route (`EndToEnd.HeaderRouteModuleCallRefines`, with closed terms `EndToEnd.HeaderRouteTablesModuleCallRefines`, with closures `EndToEnd.HeaderRouteBuiltModuleCallRefines` or `EndToEnd.HeaderRouteClosuresModuleCallRefines`)
+info: contract: the counted route states no total; the parameter c has the type Cursor, which is not Bool, an unsigned integer type or an enumeration
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``Cursor.offMod
@@ -53,7 +53,9 @@ info: contract: the counted route states no total; CertiLeanTest.Certify.StringC
 certilean Cursor.offMod
 
 example := (Cursor.offMod.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ .none false
+    (asked := CertiLean.CompCert.V318.Concrete.Runtime.Contract.registry ++
+      CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.family.entries))
 
 /--
 info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]

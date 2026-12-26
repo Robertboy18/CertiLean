@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Rows.Generate
+module
+public import CertiLean.Runtime.Rows.Generate
+
+@[expose] public meta section
 
 /-!
 # The signed header rows, generated from the signed types and the operations

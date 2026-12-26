@@ -78,8 +78,8 @@ certilean_before_passes instBEqCode.beq
 #guard_msgs (drop warning, all) in
 certilean instBEqCode.beq
 example := (instBEqCode.beq.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+  ∀ gives, CertiLean.EndToEnd.HeaderRouteModuleCallRefines
     { drops := false, closures := false, tags := true, scalars := true, arrays := true }
-    _ _ _ _ _ true)
+    _ _ _ _ _ (.tables gives))
 
 end CertiLeanTest.Certify.StringFieldEq

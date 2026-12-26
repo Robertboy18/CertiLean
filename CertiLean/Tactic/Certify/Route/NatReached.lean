@@ -28,7 +28,7 @@ theorem ReleasedNumbers.grows {ghost : MpzGhost} :
   refine ⟨ReleasedObjects.keepsAllocation false rel heap ext next same ?_ objects,
     PayloadHeaders.keepsAllocation rel heap ext next same ?_ headers, code,
     EmbeddedClosureHeapRelation.keepsAllocation code rel heap ext next same ?_ closures⟩
-  · exact .inr (.inr ⟨1, rfl, .inr (.inr (.inl ⟨rfl, _, rfl⟩))⟩)
+  · exact .of_cascades (.inr (.inr (.inl ⟨rfl, _, rfl⟩)))
   · intro kind select
     exact False.elim (CertiLean.Runtime.Payload.ScalarOf.not_mpz select)
   · intro f arity args h
@@ -153,10 +153,7 @@ theorem CalleeEntryReady.absNumbers {input : Input}
   have ints : ContractLayer.IncludesOf Contract.IntArith.family.entries runtime ghost :=
     ((((IntArithRun.includesOf_extend _ _).lift _).lift _).lift _)
   have abs : ContractLayer.IncludesOf Contract.NatAbs.family.entries runtime ghost :=
-    ⟨fun call => by
-      cases call with
-      | entry member external_eq trace_eq rule =>
-          exact Or.inl (Or.inl (Or.inr (.entry member external_eq trace_eq rule)))⟩
+    ((ContractLayer.includesOf_union _ _ _).lift _).lift _
   have framed := (MpzGhost.withMalloc_framed entry heap).headed
   have laws := ReleasedNumbers.tables (entry := entry) framed
   exact (ready.natIntArithPrimitivesRefineAtTable links linked
@@ -295,7 +292,7 @@ theorem numberReached {input : Input} {members : List Input}
           (fun _ _ _ _ _ call => call) closed⟩
     obtain ⟨nodup, externals, _⟩ := enabled rfl
     refine ⟨TableCallsRefineAt.of_closedCall (T := Source.Model.ArrayOp.table) ?_ closed,
-      NatExternal.natCallsRefineAtWith ((ReleasedNumbers.tables framed).callInvariant _)
+      NatExternal.natCallsRefineAt ((ReleasedNumbers.tables framed).callInvariant _)
         (NatExternal.includesOf_extend (base ghost) ghost)
         (NatExternal.defines_of_externals nodup externals) closed⟩
     intro op _ _ _ _ call

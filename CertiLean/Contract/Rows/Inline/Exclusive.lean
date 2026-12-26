@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Source.Claim.OwnerCall
 import CertiLean.Contract.Rows.Inline.Objects
 import CertiLean.Contract.Rows.Inline.UpdateBodies
 
@@ -59,11 +60,6 @@ def isExclusiveObj : Code where
   callees := Inline.isScalar :: isExclusive
   fields := [countField]
   dropped := [true]
-
-/-- Whether an object with the count has one owner. -/
-def _root_.CertiLean.Runtime.RefCount.exclusive : CertiLean.Runtime.RefCount → Bool
-  | .singleThreaded 1 => true
-  | _ => false
 
 /-- The word 1 encodes the count of an object with one owner and no other count. -/
 theorem exclusive_of_encodes {references : CertiLean.Runtime.RefCount} {rc : Int32}
@@ -131,11 +127,47 @@ theorem isExclusiveObj_heap {program : CheckedProgram} {runtime : Runtime.Interf
 
 /-- The calls of `isExclusiveUnsafe`, with the type argument `t`: a scalar object is exclusive, and
 an object of the heap is when it has one owner. -/
-def IsExclusive : Step := fun arguments state finalState result =>
-  ∃ t v, arguments = [t, v] ∧ finalState = state ∧
-    ((∃ n, v = .tagged n ∧ result = .scalar (.uint8 1)) ∨
-      ∃ a o, v = .heap a ∧ state.heap a = some o ∧
-        result = .scalar (.uint8 o.header.references.exclusive.toUInt8))
+def IsExclusive : Step := Source.Model.OwnerOp.Step .exclusive
+
+/-- The external spelling of the inline test. A heap result is determined by
+the count word loaded from the given memory, including when it is not one. -/
+inductive ExclusiveCall : List Value → Memory.State → Value → Memory.State → Prop
+  | tagged {m : Memory.State} {w : UInt64} (odd : w % 2 = 1) :
+      ExclusiveCall [.long w] m (.int 1) m
+  | heap {m : Memory.State} {b : Block} {count : UInt32} (valid : m.validBlock b)
+      (load : m.load .int32 b 0 = some (.int count)) :
+      ExclusiveCall [.pointer b Offset.zero] m (Scalar.valueOfBool (count == 1)) m
+
+/-- Each admitted external result is computed by the inline Clight body. -/
+theorem ExclusiveCall.reads {program : CheckedProgram} {runtime : Runtime.Interface}
+    (within : isExclusiveObj.In program) (layer : IsScalarRuntimeLayer.Includes runtime)
+    {args m word out} (call : ExclusiveCall args m word out) :
+    Reads program runtime m ObjectBody.isExclusiveObj args word ∧ out = m := by
+  cases call with
+  | tagged odd => exact ⟨isExclusiveObj_tagged within layer odd, rfl⟩
+  | heap valid load => exact ⟨isExclusiveObj_heap within layer valid load, rfl⟩
+
+/-- The argument tie and the stored counts suffice to choose the exact C
+answer. Nothing about the payload, reachability or uniqueness is assumed. -/
+theorem exclusive_result {ids : ProjectionHeaderClight.Identifiers}
+    {args state finalState result reserved allocation memory values}
+    (step : IsExclusive args state finalState result)
+    (relation : AllocationStateRelation ids reserved allocation state memory)
+    (counts : CountsReady 0 allocation state memory)
+    (related : allocation.ArgumentsRelation (presentBy isExclusiveObj.dropped args) values) :
+    ∃ word, ExclusiveCall values memory word memory ∧ allocation.ValueRelation result word := by
+  obtain ⟨_, _, rfl, -, call⟩ := step
+  rcases call with ⟨n, rfl, rfl⟩ | ⟨a, o, rfl, found, rfl⟩
+  · obtain ⟨_, rfl, none⟩ := tagged_argument related
+    cases none
+    exact ⟨_, .tagged (taggedWord_mod_two n), .uint8 _, trivial⟩
+  · obtain ⟨_, rfl, none⟩ := heap_argument related
+    cases none
+    obtain ⟨⟨rc, count, encodes⟩, -⟩ := counts a o found
+    have call := ExclusiveCall.heap (relation.heapBlockValid found) count
+    rw [exclusive_of_encodes encodes] at call
+    refine ⟨_, call, ?_, trivial⟩
+    cases o.header.references.exclusive <;> exact .uint8 _
 
 /-- **`lean_is_exclusive_obj` implements `isExclusiveUnsafe`.** -/
 @[inline_row isExclusiveUnsafe]
@@ -143,21 +175,10 @@ theorem isExclusiveObj_refines :
     Refines (.given ``isExclusiveUnsafe IsExclusive) Objects isExclusiveObj :=
   refines_of_reads objects_keep (fun ⟨_, _, _, same, _⟩ => same)
     (by
-      rintro program runtime ids ghost within data - _ state _ _ ⟨t, v, rfl, -, call⟩ reserved
-        allocation memory values relation tied related
-      rcases call with ⟨n, rfl, rfl⟩ | ⟨a, o, rfl, found, rfl⟩
-      · obtain ⟨_, rfl, none⟩ := tagged_argument related
-        cases none
-        exact ⟨_, isExclusiveObj_tagged within data.isScalar (taggedWord_mod_two n), .uint8 _,
-          trivial⟩
-      · obtain ⟨_, rfl, none⟩ := heap_argument related
-        cases none
-        obtain ⟨⟨rc, count, encodes⟩, -⟩ := tied.2 trivial a o found
-        have reads := isExclusiveObj_heap (runtime := runtime) within data.isScalar
-          (relation.heapBlockValid found) count
-        rw [exclusive_of_encodes encodes] at reads
-        refine ⟨_, reads, ?_, trivial⟩
-        cases o.header.references.exclusive <;> exact .uint8 _)
+      intro program runtime ids ghost within data _ args state finalState result step
+        reserved allocation memory values relation tied related
+      obtain ⟨v, call, held⟩ := exclusive_result step relation (tied.2 trivial) related
+      exact ⟨v, (call.reads within data.isScalar).1, held⟩)
     (by simp [isExclusiveObj])
     (Sample.covers (by decide +kernel) (by decide +kernel) Sample.tied
       ⟨[.tagged 0, .heap 0], _, _, ⟨_, _, rfl, rfl, .inr ⟨0, _, rfl, rfl, rfl⟩⟩, by passes⟩)

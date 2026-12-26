@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Model
+module
+public import CertiLean.Runtime.Model
+public import Lean.Runtime
+
+@[expose] public section
 
 /-!
 # Literals in the runtime model
@@ -338,12 +342,15 @@ The objects that `lean_mark_persistent` of Lean 4.37 pushes on its worklist when
 object, in field order, read from the machine code of `lean_mark_persistent` in `object.cpp.o` of
 `lib/lean/libleanrt.a` (`object.cpp` is not installed): the `m_other` object fields of a
 constructor, the `m_num_fixed` fixed arguments of a closure, the `m_size` elements of an array,
-and nothing for scalar arrays, strings and natural numbers. The other kinds have no rule.
+the value of a finished task (`lean_task_get`), and nothing for scalar arrays, strings and natural
+numbers. The other kinds have no rule. For an unfinished task the walk waits until another thread
+has computed its value, and a thunk, a reference or a promise can change after the walk.
 -/
 def Payload.persistentChildren? : Payload → Option (List Value)
   | .constructor objectFields _ _ => some objectFields
   | .closure _ _ fixedArgs => some fixedArgs
   | .array _ _ elements => some elements
+  | .task (.finished value) => some [value]
   | .scalarArray .. | .string .. | .mpz _ => some []
   | .promise _ | .thunk .. | .task _ | .ref _ | .external .. | .structArray | .reserved => none
 

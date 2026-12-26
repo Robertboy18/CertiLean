@@ -73,10 +73,9 @@ and initializer:
   `Closing.Input.CalleeEntryReady.onceObjectCasesCallRefines`: the same claim for a body that is a
   tree of byte `cases` (`ByteCasesTree`) whose leaves start with object once reads of reads of the
   table, the reads of one leaf of distinct cells, as in `let x := c; return x` in each arm.
-* `Closing.Input.CalleeEntryReady.onceObjectInitCasesCallRefinesAt` and
-  `Closing.Input.CalleeEntryReady.onceObjectInitCasesCallRefines`: at depth 0, with initializers
+* `Closing.Input.CalleeEntryReady.onceObjectInitCasesCallRefinesAt`: at depth 0, with initializers
   meeting `ObjectInitRefines`, the claim `OnceCellsCallRefinesAt` at depth 1 over the cells of the
-  reads, and from it the claim of certify `OnceCellsCallRefines`, at such a tree.
+  reads, at such a tree.
 * `Closing.Input.CalleeEntryReady.ScalarReadsLeaf` and
   `Closing.Input.CalleeEntryReady.onceColdCasesCallRefines`: the scalar cold claim
   `OnceColdCallRefines` at a tree of byte `cases` whose leaves start with scalar once reads.
@@ -766,14 +765,15 @@ theorem ObjectColdRead.locatedRunsWith (read : ObjectColdRead input) {depth : Na
   let initTarget :=
     (Laws.globalEnvironment input.program (onceColdDispatcherAt input.program depth)
       rootMemory).resolveFunctionMemberWithoutLocals namesNodup
-      (input.lowered_function_mem read.initDefined)
+      (input.lowered_function_mem read.initDefined
+        (Program.isModuleInitializer_of_parameters_eq_nil initReads.1))
   exact LocatedRecursiveWith.onceObjectInitReadLet
     (ids := lp64OnceIds "lean_obj_once" "lean_obj_once_cold") (statics := statics)
     (inner := ⟨inner, statics.value⟩) (cells := cells) (innerCells := innerCells)
     facts.valueShape read.surfaceEmission read.slotLowering facts.readName facts.notCurrent
     required callMode referenceMode parameters rfl rfl slotResolution cellResolution
     initResolution (loweredFunction ▸ facts.notLocal) namesNodup
-    (input.lowered_function_mem read.onceDefined)
+    (input.lowered_function_mem read.onceDefined rfl)
     (lp64OnceIds_separated "lean_obj_once" "lean_obj_once_cold")
     (lp64OnceIds_stateOffset "lean_obj_once" "lean_obj_once_cold" input.inlineClosure)
     named coldMember coldSeparated initTarget.symbol initTarget.findFunction initReads
@@ -1596,46 +1596,6 @@ theorem CalleeEntryReady.onceObjectInitCasesCallRefinesAt (ready : input.CalleeE
     simp
   rw [noInner, List.append_nil] at refines
   exact refines
-
-/--
-**The body of a declaration whose `cases` arms start with object once reads of initializers that
-read no once cell refines under its closed calls (compiler IR → C refinement).** Let the body `input.code` be a
-tree of `cases` on byte locals (`ByteCasesTree`) whose leaves are `let`s of object once reads of
-`reads` followed by a certified body at the runtime of depth 1
-(`CalleeEntryReady.ObjectReadsLeaf` at depth 0, with no inner cells), with the initializer of
-each read `read` meeting `ObjectInitRefines` at the source run `initRun read`. Then the claim of
-certify `OnceCellsCallRefines` holds over the table of the reads: it is
-`CalleeEntryReady.onceObjectCasesCallRefines` at depth 0 (`InitRunsWith.of_objectInitRefines`)
-over the table of the reads alone (`OnceCellsCallRefinesAt.cells`). The reads of different leaves
-may read the same cells. Every program, tree, chain of reads and initializer.
--/
-theorem CalleeEntryReady.onceObjectInitCasesCallRefines (ready : input.CalleeEntryReady)
-    (body : input.CalleeBody) (links : List (Name × Clight.Function))
-    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2)
-    (reads : List (ObjectColdRead input))
-    (tree :
-      ByteCasesTree input.directContext (ready.ObjectReadsLeaf body links 0 reads (fun _ => []))
-        input.code)
-    (unlinked : ∀ read ∈ reads, links.lookup read.name = none)
-    (value : Name → SourceValue)
-    (valueFacts :
-      ∀ read ∈ reads, GeneratedValueType (value read.name) read.declaration.type ∧
-        CertiLean.Runtime.Value.IsObject (value read.name))
-    {inits :
-      Name → Option (CertiLean.Runtime.State → CertiLean.Runtime.State → SourceValue → Prop)}
-    (initRun :
-      ObjectColdRead input → CertiLean.Runtime.State → CertiLean.Runtime.State →
-        SourceValue → Prop)
-    (initFound : ∀ read ∈ reads, inits read.name = some (initRun read))
-    (initsAt : ∀ name, (inits name).isSome = true → ∃ read ∈ reads, read.name = name)
-    (init :
-      ∀ read ∈ reads,
-        ObjectInitRefines input.program read.initFunction (initRun read) read.declaration.type) :
-    OnceCellsCallRefines input.program
-      ⟨reads.map (fun read => (read.name, read.slot, read.cell)), value⟩
-      inits input.function input.declaration input.code :=
-  OnceCellsCallRefinesAt.cells (ready.onceObjectInitCasesCallRefinesAt body links linked reads tree
-    unlinked value valueFacts initRun initFound initsAt init)
 
 /-- The leaves of the `cases` tree of `CalleeEntryReady.onceColdCasesCallRefines`: a chain of
 scalar once reads `leafReads` of `reads`, pairwise of distinct cells (`ScalarColdRead.Apart`),

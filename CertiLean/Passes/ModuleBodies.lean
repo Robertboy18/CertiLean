@@ -1,8 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Runtime.Closed
-import CertiLean.Runtime.PartialApply
+module
+public import CertiLean.Runtime.Closed
+public import CertiLean.Runtime.PartialApply
+
+@[expose] public section
 
 /-!
 # Lifting body rewrites to mutually recursive modules

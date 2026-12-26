@@ -25,8 +25,7 @@ application are in their range (`CountsFit 0`) by the C relation of its final st
 * `CallsKeepReady`: calls that keep a worklist ready; `CallsKeepReadyOn kept`: the same where the
   arguments may also hold values that meet `kept`, such as big numbers, beside the worklist
   (`CallsKeepReady.on` with no such value). The exclusive applications of such calls keep their
-  values ready beside those values (`MatchedApplyClosure.keepsReadyOn_exclusive`,
-  `MatchedApplyClosure.keepsReady_exclusive`).
+  values ready beside those values (`MatchedApplyClosure.keepsReadyOn_exclusive`).
 
 `Closure/OwnedApplyCalls.lean` proves both premises at the matched applications of every call
 relation from premises on its calls.
@@ -253,22 +252,5 @@ theorem MatchedApplyClosure.keepsReadyOn_exclusive
   exact calls called (fixedArgs ++ ready) big frame
     (by rw [List.append_assoc]; exact perm.append_left fixedArgs)
     (fun value member => releases release value (bigs value member)) moved
-
-/-- An exclusive application of calls that keep worklists ready keeps its values ready
-(`keepsReadyOn_exclusive` with no further values). -/
-theorem MatchedApplyClosure.keepsReady_exclusive
-    {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
-      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
-    (calls : CallsKeepReady call) {closure : CertiLean.Runtime.Value}
-    {values : List CertiLean.Runtime.Value} {state finalState : CertiLean.Runtime.State}
-    {result : CertiLean.Runtime.Value}
-    (applied :
-      CertiLean.Runtime.exclusiveApplyClosure call closure values state finalState result)
-    (frame : List CertiLean.Runtime.Value)
-    (ready : CertiLean.Runtime.ArgumentsReady (closure :: values ++ frame) state true) :
-    CertiLean.Runtime.ArgumentsReady (result :: frame) finalState true :=
-  keepsReadyOn_exclusive calls.on (fun _ _ _ _ _ _ none => none) applied values [] frame
-    (by rw [List.append_nil])
-    (fun _ member => nomatch member) ready
 
 end CertiLean.CompCert.V318.Concrete.Runtime

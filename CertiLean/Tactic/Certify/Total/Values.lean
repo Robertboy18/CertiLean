@@ -745,8 +745,13 @@ def calleeGeneratedTotal? (f ns totalName refinesName : Name) (parameters : List
       | .ok (some { type, value, scope }) =>
         return some (← addTheorem totalName type value (calleeTotalDoc f ns refinesName scope),
           scope)
-      | _ => return none)
-    (fun _ => return none) (keep := Option.isSome)
+      | .ok none => return none
+      | .error reason =>
+        noteDropped (totalName.appendAfter " (at every runtime)") reason
+        return none)
+    (fun error => do
+      stepFails (totalName.appendAfter " (at every runtime)") error
+      return none) (keep := Option.isSome)
 
 /-- For the refinement `refinesE` of the module route (`Closing.moduleCallRefines_linked` or
 `Closing.moduleCallRefines` applied to the ready callees of the members, as `Module.certify` gives
@@ -823,7 +828,8 @@ def moduleGeneratedTotal? (f ns totalName refinesName : Name) (parameters : List
       | .ok { type, value, scope } =>
         return some (← addTheorem totalName type value (moduleTotalDoc f ns refinesName scope),
           scope)
-      | .error _ =>
+      | .error reason =>
+        noteDropped (totalName.appendAfter " (at every runtime)") reason
         before.restore
         let image ← imageTotal? totalName
           (fun normalize => withLocalDeclD `base interfaceType fun baseE => do
@@ -832,7 +838,12 @@ def moduleGeneratedTotal? (f ns totalName refinesName : Name) (parameters : List
           (moduleImageTotalDoc f ns refinesName · (generated := true))
         match image with
         | .ok (some outcome) => return some outcome
-        | _ => return none)
-    (fun _ => return none) (keep := Option.isSome)
+        | .ok none => return none
+        | .error reason =>
+          noteDropped (totalName.appendAfter " (at every runtime)") reason
+          return none)
+    (fun error => do
+      stepFails (totalName.appendAfter " (at every runtime)") error
+      return none) (keep := Option.isSome)
 
 end CertiLean.Tactic.Certify

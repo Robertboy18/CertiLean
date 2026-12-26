@@ -48,15 +48,16 @@ theorem TableKeeps.consumed {ghost : MpzGhost} {entry : BlockAllocation}
       laws.jump relation heap_eq extension frontier agrees held.2⟩
 
 /-- **The calls of the number table refine under the counts and every tie with the laws of the tables
-that survives a decrement and an erasure**, at every ghost of the route, in every program with
-distinct definition names that passes the checks of the table: `Number.callsRefineAt` at that
-tie. -/
+that survives a decrement and an erasure**, at every ghost of the route, in every program that
+contains a `unit` with distinct definition names that passes the checks of the table, for the calls
+of the C functions of `unit`: `Number.callsRefineAt` at that tie. -/
 theorem TableKeeps.numberCallsRefineAt {ghost : MpzGhost} {entry : BlockAllocation}
     [ghost.Route entry]
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (laws : TableKeeps ghost entry good) (decrement : KeepsDecrement good)
-    (erase : KeepsErase good) {program : CheckedProgram} {runtime : Runtime.Interface}
-    (nodup : (program.input.definitions.map Prod.fst).Nodup) (checks : Number.Checks program)
+    (erase : KeepsErase good) {unit program : CheckedProgram}
+    (contains : program.input.Contains unit.input) {runtime : Runtime.Interface}
+    (nodup : (unit.input.definitions.map Prod.fst).Nodup) (checks : Number.Checks unit)
     (isScalar : IsScalarRuntimeLayer.Includes runtime)
     (layer : ContractLayer.Includes runtime ghost)
     (contracts : ContractLayer.IncludesOf Number.contracts runtime ghost)
@@ -69,8 +70,9 @@ theorem TableKeeps.numberCallsRefineAt {ghost : MpzGhost} {entry : BlockAllocati
           (primitives.withTable Source.Model.NumberOp.table).call Source.Model.enter
           Source.Model.leave name arguments state finalState result) :
     TableCallsRefineAt Source.Model.NumberOp.table (WithCounts 0 good) program runtime projectionIds
-      P primitives directContext caller R :=
-  Number.callsRefineAt (laws.callInvariant projectionIds) (fun _ => laws.consumed decrement erase)
+      P primitives directContext caller R (definitions := unit.input.definitions) :=
+  Number.callsRefineAt contains (laws.callInvariant projectionIds)
+    (fun _ => laws.consumed decrement erase)
     nodup checks isScalar layer contracts closed
 
 end CertiLean.CompCert.V318.Concrete.Runtime

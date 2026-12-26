@@ -192,7 +192,8 @@ theorem RefCountRuntimeLayer.FieldDrop.preservesReadOnlyBlocks {memory later : M
   | shared _ _ store => exact Memory.State.preservesReadOnlyBlocks_store store
   | last _ => exact Memory.State.PreservesReadOnlyBlocks.refl _
   | neverFreed _ _ _ _ => exact Memory.State.PreservesReadOnlyBlocks.refl _
-  | threaded _ _ _ _ store => exact Memory.State.preservesReadOnlyBlocks_store store
+  | threaded _ _ _ _ _ store => exact Memory.State.preservesReadOnlyBlocks_store store
+  | threadedLast _ => exact Memory.State.PreservesReadOnlyBlocks.refl _
 
 /-- `dec` on the object fields of a constructor preserves the read-only blocks. -/
 theorem RefCountRuntimeLayer.FieldDrops.preservesReadOnlyBlocks {block : Block}
@@ -560,12 +561,11 @@ theorem Certificate.hasPermission_writable_of_const
       (lowered.1, .variable globalVariable) ∈ certificate.clight.lowered.definitions := by
     rw [← definition_eq]
     exact loweredMember
+  obtain ⟨_, defined, links⟩ := certificate.loweredDefinition_links variableMember
+  obtain ⟨_, rfl, -, readonly, -⟩ := links.variable_eq
   obtain ⟨block, symbol, valid, notWritable⟩ :=
-    initialMemory_hasPermission_writable_readonly (readonly_eq.trans const_eq)
-      (Program.assemble_definitionNamesNodup _ _ _ _ _ _ certificate.assemble_eq)
-      (Program.assemble_loweredDefinition_mem _ _ _ _ _ _ variableMember
-        certificate.assemble_eq)
-      initialized
+    initialMemory_hasPermission_writable_readonly ((readonly.trans readonly_eq).trans const_eq)
+      certificate.definitionNamesNodup defined initialized
   exact ⟨lowered.1, block, identifier_eq, symbol, valid, notWritable⟩
 
 end CertiLean.EmitC.Program

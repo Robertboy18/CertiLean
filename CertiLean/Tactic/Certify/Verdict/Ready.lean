@@ -92,9 +92,9 @@ def inputClosing (selection : BodySelection) (object joinDataHeader joinShapedCa
 
 /-- The readiness theorem `f.certified.ready` of the body `selection` of `f` (`ns` is `f.certified`),
 whose input is `inputE`: its statement, its proof, its docstring and the parts of its check that
-`falseReadinessParts` names when the kernel rejects it. The proof is the kernel's reduction of the
-check of the route to `true` on the input with the evaluation's identifiers computed from character
-lists (`evaluationBits`, with the equation `evaluationBitsEq`): `Closing.Input.objectCheck` on the
+`falseReadinessParts` names when the kernel rejects it. The proof uses the evaluation
+`evaluationBits`, with the equation `evaluationBitsEq`. Selection may compute the equivalent
+indexed name checks (`Closing.Input.of_indexedNames`). The check is `Closing.Input.objectCheck` on the
 object-tag route (`object`), and otherwise, by the route that S selects, the check of the line
 route, of the line route after partial applications, of the callee route, the entry check of the
 join route with call `let`s (also for `joinShapedCalls`, the join route with object `cases` and
@@ -121,20 +121,16 @@ def readyClaim (f ns : Name) (selection : BodySelection) (object joinShapedCalls
         #[inputE, objectFragmentE, evaluationBits, evaluationBitsEq,
           mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)],
       s!"The body of `{f}` is ready for the fragment `{objectText}` of the object-tag \
-        closing theorem (`Closing.Input.ObjectReady`), from the kernel's reduction of \
-        `Closing.Input.objectCheck` to `true` on the input with the evaluation's \
-        identifiers computed from character lists.", objectReadinessParts)
+        closing theorem (`Closing.Input.ObjectReady`). \
+        The kernel checks `Closing.Input.objectCheck` for this input.", objectReadinessParts)
   else if line then
     (mkApp (mkConst ``Closing.Input.LineCalleeReady) inputE,
-      mkAppN (mkConst ``Closing.Input.of_lineCalleeCheck_of_evaluation_eq)
-        #[inputE, evaluationBits, evaluationBitsEq,
-          mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)],
+      Module.lineReadyProof inputE,
       s!"The body of `{f}` is ready for the line route of the validator \
         (`Closing.Input.LineCalleeReady`): its parameters are scalars of the rows or objects \
         and its body is of the line route (`Closing.LineReady`) with the globals \
-        `Closing.lineGlobals`, from the kernel's reduction of \
-        `Closing.Input.lineCalleeCheck` to `true` on the input with the evaluation's \
-        identifiers computed from character lists.", calleeReadinessParts)
+        `Closing.lineGlobals`. \
+        The kernel checks `Closing.Input.lineCalleeCheck` for this input.", calleeReadinessParts)
   else if papLine then
     (mkApp (mkConst ``Closing.Input.PapLineCalleeReady) inputE,
       mkAppN (mkConst ``Closing.Input.of_papLineCalleeCheck_of_evaluation_eq)
@@ -144,9 +140,8 @@ def readyClaim (f ns : Name) (selection : BodySelection) (object joinShapedCalls
         applications (`Closing.Input.PapLineCalleeReady`): its parameters are scalars of the \
         rows or objects and its body is of the line route after increments and partial \
         applications (`Closing.PapLineReady`), or a tree of `cases` blocks whose leaves are such \
-        bodies (`Closing.PapCasesReady`), with the globals `Closing.lineGlobals`, from the \
-        kernel's reduction of `Closing.Input.papLineCalleeCheck` to `true` on the input with \
-        the evaluation's identifiers computed from character lists.", calleeReadinessParts)
+        bodies (`Closing.PapCasesReady`), with the globals `Closing.lineGlobals`. \
+        The kernel checks `Closing.Input.papLineCalleeCheck` for this input.", calleeReadinessParts)
   else if callee then
     (mkApp (mkConst ``Closing.Input.CalleeReady) inputE,
       mkAppN (mkConst ``Closing.Input.of_calleeCheck_of_evaluation_eq)
@@ -155,10 +150,8 @@ def readyClaim (f ns : Name) (selection : BodySelection) (object joinShapedCalls
       s!"The body of `{f}` is ready for the validator route of the closing theorem \
         (`Closing.Input.CalleeReady`): its parameters are scalars of the rows or objects and \
         its body is of the fragment `casesLine` after increments, field projections, `UInt32` \
-        unboxes, partial applications and constructors (`Closing.ProjectedLineReady`), from \
-        the kernel's \
-        reduction of `Closing.Input.calleeCheck` to `true` on the input with the evaluation's \
-        identifiers computed from character lists.", calleeReadinessParts)
+        unboxes, partial applications and constructors (`Closing.ProjectedLineReady`). \
+        The kernel checks `Closing.Input.calleeCheck` for this input.", calleeReadinessParts)
   else if joinCalls || joinShapedCalls then
     (mkApp (mkConst ``Closing.Input.CalleeEntryReady) inputE,
       mkAppN (mkConst ``Closing.Input.of_joinCallsEntryCheck_of_evaluation_eq)
@@ -167,9 +160,8 @@ def readyClaim (f ns : Name) (selection : BodySelection) (object joinShapedCalls
       s!"The declaration of `{f}` has the entry facts of the join route with call `let`s \
         (`Closing.Input.CalleeEntryReady`): it has a body, it is an active function of the \
         emitter context, its parameters are scalars of the rows or objects and its names are \
-        distinct, from the kernel's reduction of `Closing.Input.joinCallsEntryCheck` to \
-        `true` on the input with the evaluation's identifiers computed from character \
-        lists.", joinCallsReadinessParts)
+        distinct. \
+        The kernel checks `Closing.Input.joinCallsEntryCheck` for this input.", joinCallsReadinessParts)
   else if joinShaped then
     Verdict.joinShapedReady f (ns ++ `shapes) inputE evaluationBits evaluationBitsEq
   else if joinSteps then
@@ -181,9 +173,8 @@ def readyClaim (f ns : Name) (selection : BodySelection) (object joinShapedCalls
         (`Closing.Input.JoinStepsReady`): it declares join points, `JoinBodyReady.check` \
         accepts it with no leaf and the `let` step check `JoinLetStep.check`, it passes \
         `Closing.joinLexicalCheck`, and its parameters are \
-        scalars of the rows or objects, from the kernel's reduction of \
-        `Closing.Input.joinStepsCheck` to `true` on the input with the evaluation's \
-        identifiers computed from character lists.", joinStepsReadinessParts)
+        scalars of the rows or objects. \
+        The kernel checks `Closing.Input.joinStepsCheck` for this input.", joinStepsReadinessParts)
   else if joins then
     (mkApp (mkConst ``Closing.Input.JoinsReady) inputE,
       mkAppN (mkConst ``Closing.Input.of_joinsCheck_of_evaluation_eq)
@@ -191,17 +182,15 @@ def readyClaim (f ns : Name) (selection : BodySelection) (object joinShapedCalls
           mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)],
       s!"The body of `{f}` is ready for the join route of the closing theorem \
         (`Closing.Input.JoinsReady`): it declares join points, `JoinBodyReady.check` accepts \
-        it with no leaf and it passes `Closing.joinLexicalCheck`, from the kernel's reduction of \
-        `Closing.Input.joinsCheck` to `true` on the input with the evaluation's identifiers \
-        computed from character lists.", joinsReadinessParts)
+        it with no leaf and it passes `Closing.joinLexicalCheck`. \
+        The kernel checks `Closing.Input.joinsCheck` for this input.", joinsReadinessParts)
   else
     (mkApp2 (mkConst ``Closing.Input.Ready) inputE fragmentE,
       mkAppN (mkConst ``Closing.Input.of_check_of_evaluation_eq)
         #[inputE, fragmentE, evaluationBits, evaluationBitsEq,
           mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)],
       s!"The body of `{f}` is ready for the fragment `{fragment.text}` of the closing \
-        theorem (`Closing.Input.Ready`), from the kernel's reduction of \
-        `Closing.Input.check` to `true` on the input with the evaluation's identifiers \
-        computed from character lists.", readinessParts)
+        theorem (`Closing.Input.Ready`). \
+        The kernel checks `Closing.Input.check` for this input.", readinessParts)
 
 end CertiLean.Tactic.Certify.Verdict

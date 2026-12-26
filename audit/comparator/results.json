@@ -1,0 +1,1333 @@
+{
+ "code": "352158feb75ebb4b",
+ "results": [
+  {
+   "task": "11773-0",
+   "mode": "default",
+   "theorems": [
+    "Replacement.issue11773_15",
+    "Replacement.issue11773_29"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "11773-0",
+   "mode": "fast",
+   "theorems": [
+    "Replacement.issue11773_15",
+    "Replacement.issue11773_29"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "ack",
+   "mode": "default",
+   "theorems": [
+    "T11_005.ack127"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "ack",
+   "mode": "fast",
+   "theorems": [
+    "T11_005.ack127"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "array_isEqvAux-0",
+   "mode": "default",
+   "theorems": [
+    "Replacement.array_isEqvAux_20",
+    "Replacement.array_isEqvAux_30",
+    "Replacement.array_isEqvAux_33",
+    "Replacement.array_isEqvAux_36",
+    "Replacement.array_isEqvAux_39",
+    "Replacement.array_isEqvAux_42",
+    "Replacement.array_isEqvAux_45",
+    "Replacement.array_isEqvAux_48"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "array_isEqvAux-0",
+   "mode": "fast",
+   "theorems": [
+    "Replacement.array_isEqvAux_20",
+    "Replacement.array_isEqvAux_30",
+    "Replacement.array_isEqvAux_33",
+    "Replacement.array_isEqvAux_36",
+    "Replacement.array_isEqvAux_39",
+    "Replacement.array_isEqvAux_42",
+    "Replacement.array_isEqvAux_45",
+    "Replacement.array_isEqvAux_48"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "array_isEqvAux-1",
+   "mode": "default",
+   "theorems": [
+    "Replacement.array_isEqvAux_51",
+    "Replacement.array_isEqvAux_54",
+    "Replacement.array_isEqvAux_57"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "array_isEqvAux-1",
+   "mode": "fast",
+   "theorems": [
+    "Replacement.array_isEqvAux_51",
+    "Replacement.array_isEqvAux_54",
+    "Replacement.array_isEqvAux_57"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "from-c",
+   "mode": "c",
+   "theorems": [
+    "CertiLean.Tactic.DecideTests.pow_lt",
+    "CertiLean.Tactic.DecideTests.uint8_facts",
+    "CertiLean.Tactic.DecideTests.all_fact"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "gcd",
+   "mode": "default",
+   "theorems": [
+    "ProjectEulerSolutions.P5.gcd19"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "gcd",
+   "mode": "fast",
+   "theorems": [
+    "ProjectEulerSolutions.P5.gcd19"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "multiples",
+   "mode": "default",
+   "theorems": [
+    "ProjectEuler1.multiples43",
+    "ProjectEuler1.multiples69"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "multiples",
+   "mode": "fast",
+   "theorems": [
+    "ProjectEuler1.multiples43",
+    "ProjectEuler1.multiples69"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "rangePolymorphic-0",
+   "mode": "default",
+   "theorems": [
+    "Replacement.rangePolymorphic_100",
+    "Replacement.rangePolymorphic_101",
+    "Replacement.rangePolymorphic_107",
+    "Replacement.rangePolymorphic_108",
+    "Replacement.rangePolymorphic_109",
+    "Replacement.rangePolymorphic_110",
+    "Replacement.rangePolymorphic_111",
+    "Replacement.rangePolymorphic_112"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "rangePolymorphic-0",
+   "mode": "fast",
+   "theorems": [
+    "Replacement.rangePolymorphic_100",
+    "Replacement.rangePolymorphic_101",
+    "Replacement.rangePolymorphic_107",
+    "Replacement.rangePolymorphic_108",
+    "Replacement.rangePolymorphic_109",
+    "Replacement.rangePolymorphic_110",
+    "Replacement.rangePolymorphic_111",
+    "Replacement.rangePolymorphic_112"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "rangePolymorphic-1",
+   "mode": "default",
+   "theorems": [
+    "Replacement.rangePolymorphic_113",
+    "Replacement.rangePolymorphic_115",
+    "Replacement.rangePolymorphic_116",
+    "Replacement.rangePolymorphic_117",
+    "Replacement.rangePolymorphic_118",
+    "Replacement.rangePolymorphic_119",
+    "Replacement.rangePolymorphic_120",
+    "Replacement.rangePolymorphic_121"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "rangePolymorphic-1",
+   "mode": "fast",
+   "theorems": [
+    "Replacement.rangePolymorphic_113",
+    "Replacement.rangePolymorphic_115",
+    "Replacement.rangePolymorphic_116",
+    "Replacement.rangePolymorphic_117",
+    "Replacement.rangePolymorphic_118",
+    "Replacement.rangePolymorphic_119",
+    "Replacement.rangePolymorphic_120",
+    "Replacement.rangePolymorphic_121"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "rangePolymorphic-2",
+   "mode": "default",
+   "theorems": [
+    "Replacement.rangePolymorphic_123",
+    "Replacement.rangePolymorphic_124",
+    "Replacement.rangePolymorphic_125",
+    "Replacement.rangePolymorphic_126",
+    "Replacement.rangePolymorphic_127",
+    "Replacement.rangePolymorphic_128",
+    "Replacement.rangePolymorphic_129",
+    "Replacement.rangePolymorphic_131"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "rangePolymorphic-2",
+   "mode": "fast",
+   "theorems": [
+    "Replacement.rangePolymorphic_123",
+    "Replacement.rangePolymorphic_124",
+    "Replacement.rangePolymorphic_125",
+    "Replacement.rangePolymorphic_126",
+    "Replacement.rangePolymorphic_127",
+    "Replacement.rangePolymorphic_128",
+    "Replacement.rangePolymorphic_129",
+    "Replacement.rangePolymorphic_131"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "rangePolymorphic-3",
+   "mode": "default",
+   "theorems": [
+    "Replacement.rangePolymorphic_132",
+    "Replacement.rangePolymorphic_133",
+    "Replacement.rangePolymorphic_134",
+    "Replacement.rangePolymorphic_135",
+    "Replacement.rangePolymorphic_136",
+    "Replacement.rangePolymorphic_137",
+    "Replacement.rangePolymorphic_139",
+    "Replacement.rangePolymorphic_140"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "rangePolymorphic-3",
+   "mode": "fast",
+   "theorems": [
+    "Replacement.rangePolymorphic_132",
+    "Replacement.rangePolymorphic_133",
+    "Replacement.rangePolymorphic_134",
+    "Replacement.rangePolymorphic_135",
+    "Replacement.rangePolymorphic_136",
+    "Replacement.rangePolymorphic_137",
+    "Replacement.rangePolymorphic_139",
+    "Replacement.rangePolymorphic_140"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "rangePolymorphic-4",
+   "mode": "default",
+   "theorems": [
+    "Replacement.rangePolymorphic_141",
+    "Replacement.rangePolymorphic_142",
+    "Replacement.rangePolymorphic_143",
+    "Replacement.rangePolymorphic_146",
+    "Replacement.rangePolymorphic_152",
+    "Replacement.rangePolymorphic_153",
+    "Replacement.rangePolymorphic_154",
+    "Replacement.rangePolymorphic_155"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "rangePolymorphic-4",
+   "mode": "fast",
+   "theorems": [
+    "Replacement.rangePolymorphic_141",
+    "Replacement.rangePolymorphic_142",
+    "Replacement.rangePolymorphic_143",
+    "Replacement.rangePolymorphic_146",
+    "Replacement.rangePolymorphic_152",
+    "Replacement.rangePolymorphic_153",
+    "Replacement.rangePolymorphic_154",
+    "Replacement.rangePolymorphic_155"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "rangePolymorphic-5",
+   "mode": "default",
+   "theorems": [
+    "Replacement.rangePolymorphic_156",
+    "Replacement.rangePolymorphic_157",
+    "Replacement.rangePolymorphic_158",
+    "Replacement.rangePolymorphic_159",
+    "Replacement.rangePolymorphic_161",
+    "Replacement.rangePolymorphic_162",
+    "Replacement.rangePolymorphic_163",
+    "Replacement.rangePolymorphic_164"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "rangePolymorphic-5",
+   "mode": "fast",
+   "theorems": [
+    "Replacement.rangePolymorphic_156",
+    "Replacement.rangePolymorphic_157",
+    "Replacement.rangePolymorphic_158",
+    "Replacement.rangePolymorphic_159",
+    "Replacement.rangePolymorphic_161",
+    "Replacement.rangePolymorphic_162",
+    "Replacement.rangePolymorphic_163",
+    "Replacement.rangePolymorphic_164"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "rangePolymorphic-6",
+   "mode": "default",
+   "theorems": [
+    "Replacement.rangePolymorphic_165",
+    "Replacement.rangePolymorphic_166",
+    "Replacement.rangePolymorphic_167",
+    "Replacement.rangePolymorphic_168",
+    "Replacement.rangePolymorphic_170",
+    "Replacement.rangePolymorphic_171",
+    "Replacement.rangePolymorphic_172",
+    "Replacement.rangePolymorphic_173"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "rangePolymorphic-6",
+   "mode": "fast",
+   "theorems": [
+    "Replacement.rangePolymorphic_165",
+    "Replacement.rangePolymorphic_166",
+    "Replacement.rangePolymorphic_167",
+    "Replacement.rangePolymorphic_168",
+    "Replacement.rangePolymorphic_170",
+    "Replacement.rangePolymorphic_171",
+    "Replacement.rangePolymorphic_172",
+    "Replacement.rangePolymorphic_173"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "rangePolymorphic-7",
+   "mode": "default",
+   "theorems": [
+    "Replacement.rangePolymorphic_174",
+    "Replacement.rangePolymorphic_175",
+    "Replacement.rangePolymorphic_176",
+    "Replacement.rangePolymorphic_177",
+    "Replacement.rangePolymorphic_179",
+    "Replacement.rangePolymorphic_180",
+    "Replacement.rangePolymorphic_181",
+    "Replacement.rangePolymorphic_182"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "rangePolymorphic-7",
+   "mode": "fast",
+   "theorems": [
+    "Replacement.rangePolymorphic_174",
+    "Replacement.rangePolymorphic_175",
+    "Replacement.rangePolymorphic_176",
+    "Replacement.rangePolymorphic_177",
+    "Replacement.rangePolymorphic_179",
+    "Replacement.rangePolymorphic_180",
+    "Replacement.rangePolymorphic_181",
+    "Replacement.rangePolymorphic_182"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "rangePolymorphic-8",
+   "mode": "default",
+   "theorems": [
+    "Replacement.rangePolymorphic_183",
+    "Replacement.rangePolymorphic_184",
+    "Replacement.rangePolymorphic_185",
+    "Replacement.rangePolymorphic_186",
+    "Replacement.rangePolymorphic_188",
+    "Replacement.rangePolymorphic_189",
+    "Replacement.rangePolymorphic_190",
+    "Replacement.rangePolymorphic_191"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "rangePolymorphic-8",
+   "mode": "fast",
+   "theorems": [
+    "Replacement.rangePolymorphic_183",
+    "Replacement.rangePolymorphic_184",
+    "Replacement.rangePolymorphic_185",
+    "Replacement.rangePolymorphic_186",
+    "Replacement.rangePolymorphic_188",
+    "Replacement.rangePolymorphic_189",
+    "Replacement.rangePolymorphic_190",
+    "Replacement.rangePolymorphic_191"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "rangePolymorphic-9",
+   "mode": "default",
+   "theorems": [
+    "Replacement.rangePolymorphic_192",
+    "Replacement.rangePolymorphic_193",
+    "Replacement.rangePolymorphic_194"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "rangePolymorphic-9",
+   "mode": "fast",
+   "theorems": [
+    "Replacement.rangePolymorphic_192",
+    "Replacement.rangePolymorphic_193",
+    "Replacement.rangePolymorphic_194"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "sint_conversions-0",
+   "mode": "default",
+   "theorems": [
+    "Replacement.sint_conversions_1",
+    "Replacement.sint_conversions_3",
+    "Replacement.sint_conversions_5",
+    "Replacement.sint_conversions_7",
+    "Replacement.sint_conversions_11",
+    "Replacement.sint_conversions_13",
+    "Replacement.sint_conversions_15",
+    "Replacement.sint_conversions_17"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "sint_conversions-0",
+   "mode": "fast",
+   "theorems": [
+    "Replacement.sint_conversions_1",
+    "Replacement.sint_conversions_3",
+    "Replacement.sint_conversions_5",
+    "Replacement.sint_conversions_7",
+    "Replacement.sint_conversions_11",
+    "Replacement.sint_conversions_13",
+    "Replacement.sint_conversions_15",
+    "Replacement.sint_conversions_17"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "sint_conversions-1",
+   "mode": "default",
+   "theorems": [
+    "Replacement.sint_conversions_21",
+    "Replacement.sint_conversions_23",
+    "Replacement.sint_conversions_25",
+    "Replacement.sint_conversions_27",
+    "Replacement.sint_conversions_30",
+    "Replacement.sint_conversions_32",
+    "Replacement.sint_conversions_34",
+    "Replacement.sint_conversions_36"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "sint_conversions-1",
+   "mode": "fast",
+   "theorems": [
+    "Replacement.sint_conversions_21",
+    "Replacement.sint_conversions_23",
+    "Replacement.sint_conversions_25",
+    "Replacement.sint_conversions_27",
+    "Replacement.sint_conversions_30",
+    "Replacement.sint_conversions_32",
+    "Replacement.sint_conversions_34",
+    "Replacement.sint_conversions_36"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "sint_conversions-2",
+   "mode": "default",
+   "theorems": [
+    "Replacement.sint_conversions_40",
+    "Replacement.sint_conversions_43",
+    "Replacement.sint_conversions_46",
+    "Replacement.sint_conversions_49"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "sint_conversions-2",
+   "mode": "fast",
+   "theorems": [
+    "Replacement.sint_conversions_40",
+    "Replacement.sint_conversions_43",
+    "Replacement.sint_conversions_46",
+    "Replacement.sint_conversions_49"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "string_slice-0",
+   "mode": "default",
+   "theorems": [
+    "Replacement.string_slice_267",
+    "Replacement.string_slice_268",
+    "Replacement.string_slice_269"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "string_slice-0",
+   "mode": "fast",
+   "theorems": [
+    "Replacement.string_slice_267",
+    "Replacement.string_slice_268",
+    "Replacement.string_slice_269"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "tree",
+   "mode": "default",
+   "theorems": [
+    "tree29"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "tree",
+   "mode": "fast",
+   "theorems": [
+    "tree29"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "triples",
+   "mode": "default",
+   "theorems": [
+    "triples25"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "triples",
+   "mode": "fast",
+   "theorems": [
+    "triples25"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "trivial_uint-0",
+   "mode": "default",
+   "theorems": [
+    "Replacement.trivial_uint_18",
+    "Replacement.trivial_uint_20",
+    "Replacement.trivial_uint_22",
+    "Replacement.trivial_uint_24",
+    "Replacement.trivial_uint_29"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  },
+  {
+   "task": "trivial_uint-0",
+   "mode": "fast",
+   "theorems": [
+    "Replacement.trivial_uint_18",
+    "Replacement.trivial_uint_20",
+    "Replacement.trivial_uint_22",
+    "Replacement.trivial_uint_24",
+    "Replacement.trivial_uint_29"
+   ],
+   "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "judgement": "accepted",
+   "sandboxed": true,
+   "compare_statements": "success",
+   "check_axioms": "success",
+   "kernels": {
+    "Lean default": "success",
+    "Lean paranoid": "success",
+    "con-leche": "success",
+    "con-ron": "success",
+    "lean4lean": "success",
+    "nanoda": "success"
+   }
+  }
+ ]
+}

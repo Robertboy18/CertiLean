@@ -126,6 +126,22 @@ theorem negativeFast_model {ghost : MpzGhost} {m : Memory.State} {x result : Val
     · contradiction
   · contradiction
 
+/-- The successful inline path satisfies the negative-successor contract itself:
+the positive integer fits a tag, so no block is needed for the temporary. -/
+theorem negativeFast_rule {ghost : MpzGhost} {m : Memory.State} {x result : Value} {n : Nat}
+    (read : ghost.natOf m x = some n) (fast : negativeFast x = some result) :
+    negative.Rule () ghost [x] m result m := by
+  obtain ⟨domain, returns⟩ := negativeFast_model read fast
+  refine ⟨_, domain, ?_⟩
+  rcases NatCall.representation read with ⟨small, rfl⟩ | ⟨_, _, rfl⟩
+  · rw [negativeFast_tagged small] at fast
+    split at fast
+    · refine ⟨m, .refl _, ?_, returns⟩
+      unfold negativeFrontier
+      exact (ite_eq_right fun pair => pair.1 (by unfold IntSmall; omega)).symm
+    · contradiction
+  · contradiction
+
 /-- The scalar shortcut fails exactly when the positive intermediate needs
 an MPZ. Negation brings its boundary value back into the tagged range.
 For every larger input the result also needs an MPZ. -/

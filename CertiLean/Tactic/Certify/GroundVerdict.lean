@@ -133,7 +133,7 @@ def groundBatchRecording (targets : Array Name) : CoreM Recording := do
 The ground route on the simple ground declarations `targets` at once: `certifyGround` with
 `verdict` on the `Recording` constant `recordName`, whose value is `recording`, a recording that
 has all of them (`groundBatchRecording`, added under `groundBatchRecordName`). The kernel evaluates
-the pipeline on the recording once (`groundEvaluation_eq` under `recordName.getPrefix`), and the
+the pipeline on the recording once (`groundEvaluation_eq` under the recording namespace), and the
 route adds `x.certified.groundRefines` for each `x` of `targets` it certifies; `groundVerdict?` then
 certifies `x` from it without kernel work. The statements are those of the route on `x` alone,
 with the program and the declarations of the larger recording. The targets with

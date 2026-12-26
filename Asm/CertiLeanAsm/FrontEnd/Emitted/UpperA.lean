@@ -9,11 +9,11 @@ import CertiLeanAsm.FrontEnd.Emitted
 import CertiLeanAsm.FrontEnd.Witness.UpperA
 
 /-!
-# Emitter-facing instances of CertiLean.FrontEnd.Witness.UpperA
+# Emitter-facing instances of CertiLeanAsm.FrontEnd.Witness.UpperA
 
-`emitted_witness` (`CertiLean.FrontEnd.Emitted`) at each witness of
-`CertiLean.FrontEnd.Witness.UpperA`: in its namespace, `covered`, the coverage check of the reading
-of the C unit that Lean's emitter prints for the recording (evaluated by the kernel), and
+`emitted_witness` (`CertiLeanAsm.FrontEnd.Emitted`) at each witness of
+`CertiLeanAsm.FrontEnd.Witness.UpperA`: in its namespace, `covered`, the coverage check of the
+reading of the C unit that Lean's emitter prints for the recording (evaluated by the kernel), and
 `behavesE`, the statement of its `behaves` proved by `Emitted.headline` (`Emitted.headlineCalls` for
 an entry checked with calls) at `readSource` and `covered`. Each instance covers one program:
 - `Witness.letterA.behavesE`.

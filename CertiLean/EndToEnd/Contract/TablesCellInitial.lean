@@ -14,7 +14,7 @@ import CertiLean.EndToEnd.Closing.Counted.Initial
 discharges the caller premises of the contract module route at the world of the initial memory
 whose objects are the string and constructor objects of the ground statics, when the module reads
 no once cell. This file does the same for a module that reads once cells too, at the memory of
-`Closing.Input.cellsInitialWorld` (Closing/WarmCellInitial.lean): the initial memory with the
+`Closing.Input.cellsInitialWorld` (Closing/Warm/CellInitial.lean): the initial memory with the
 value of each cell stored into its slot and the state 1 into its cell, where the cells are warm,
 the statics stay placed at the values of the cells, the world stays related to its source state
 and every reserved block (`Closing.groundCellReserved`) is valid. The ghost `MpzGhost.withWord` of

@@ -23,9 +23,9 @@ What is proved, for all programs:
   function of the program at its block, so `id` is a step relocation from the program to the
   extended one at every runtime interface (`StepRelocation.ofAppend` is the case of one definition).
 * `returnsAtCalls`: along every identity step relocation, a call that returns from every memory and
-  call continuation (`ReturnsAtCalls`) returns in the target program too. A continuation of the
-  target is related to its retyping (`retype`, `retype_related`), and the identity renumbering
-  relates a frame and a continuation only to themselves (`frame_eq`, `continuation_eq`).
+  call continuation (`ReturnsAtCalls`) returns in the target program too. The run to the empty
+  continuation moves along the relocation (`StepRelocation.returning`) and is then a run to every
+  call continuation of the target.
 * `runs_of_returns`: if the call of the function of a pipeline input returns the result
   (`Returns`), the member, entry-name, parameter-type and word facts of the entry checks hold, and
   `freshCheck` holds at the program of the input, then every checked program of the entry program
@@ -105,8 +105,7 @@ theorem relocation {program program' : CheckedProgram} {runtime : Runtime.Interf
     unfold Global.ofProgram Global.ofDefinitions
     rw [publicNames, definitions, List.foldl_append]
   refine StepRelocation.ofFunctionEntry1 composites (fun identifier block found => ?_)
-    (fun block function found => ?_)
-    (StepRelocation.refl program runtime (Clight1FunctionEntry program runtime)).externalCall
+    (fun block function found => ?_) (externalCall_relocate_id runtime)
   · have named : identifier ∈ program.input.definitions.map Prod.fst :=
       Global.foldl_findSymbol_some_implies_name_mem _ _ identifier block rfl found
     rw [appended, Global.foldl_findSymbol_of_name_not_mem _ _ _ fun appendedName => by
@@ -123,92 +122,16 @@ theorem relocation {program program' : CheckedProgram} {runtime : Runtime.Interf
         rw [appended, Global.foldl_findDefinition_of_below _ _ _ (below block stored defined)]
         exact found
 
-/-- The identity renumbering relates a frame only to itself: its local variables and its
-temporaries are those of the frame. -/
-theorem frame_eq {locals relocatedLocals : ClightSemantics.LocalEnvironmentData Block}
-    {temps relocatedTemps : Clight.Ident → Option Value}
-    (frame : FrameRelocation id locals relocatedLocals temps relocatedTemps) :
-    relocatedLocals = locals ∧ relocatedTemps = temps := by
-  have lookup : relocatedLocals.lookup = locals.lookup := funext fun identifier => by
-    show relocatedLocals identifier = locals identifier
-    rw [frame.locals]
-    cases locals identifier <;> rfl
-  have elements : relocatedLocals.elements = locals.elements := by
-    rw [frame.elements]
-    simp
-  refine ⟨?_, funext fun identifier => ?_⟩
-  · cases relocatedLocals
-    cases locals
-    simp only at lookup elements
-    subst lookup elements
-    rfl
-  · rw [frame.temps]
-    cases temps identifier <;> simp [Value.relocate_id]
-
 variable {program program' : CheckedProgram} {runtime : Runtime.Interface}
-
-/-- The identity renumbering relates a continuation of `program` to at most one continuation of
-`program'`. -/
-theorem continuation_eq {continuation : ClightSemantics.Continuation (clightModel program runtime)}
-    {left right : ClightSemantics.Continuation (clightModel program' runtime)}
-    (relatedLeft : ContinuationRelocation id program program' runtime continuation left)
-    (relatedRight : ContinuationRelocation id program program' runtime continuation right) :
-    left = right := by
-  induction relatedLeft generalizing right with
-  | stop => cases relatedRight; rfl
-  | sequence _ _ inductionHypothesis =>
-      cases relatedRight with
-      | sequence _ rest => rw [inductionHypothesis rest]
-  | loopBody _ _ _ inductionHypothesis =>
-      cases relatedRight with
-      | loopBody _ _ rest => rw [inductionHypothesis rest]
-  | loopIncrement _ _ _ inductionHypothesis =>
-      cases relatedRight with
-      | loopIncrement _ _ rest => rw [inductionHypothesis rest]
-  | switch _ inductionHypothesis =>
-      cases relatedRight with
-      | switch rest => rw [inductionHypothesis rest]
-  | call _ _ frame _ inductionHypothesis =>
-      cases relatedRight with
-      | call _ _ frame' rest =>
-          obtain ⟨rfl, rfl⟩ := frame_eq frame
-          obtain ⟨rfl, rfl⟩ := frame_eq frame'
-          rw [inductionHypothesis rest]
-
-/-- A continuation of the model of `program'` as a continuation of the model of `program` at the
-same runtime interface: the same statements and frames, constructor by constructor. -/
-def retype : ClightSemantics.Continuation (clightModel program' runtime) →
-    ClightSemantics.Continuation (clightModel program runtime)
-  | .stop => .stop
-  | .sequence next rest => .sequence next (retype rest)
-  | .loopBody body increment rest => .loopBody body increment (retype rest)
-  | .loopIncrement body increment rest => .loopIncrement body increment (retype rest)
-  | .switch rest => .switch (retype rest)
-  | .call result function locals temps rest => .call result function locals temps (retype rest)
-
-/-- The identity renumbering relates the retyping of every continuation of `program'` to it. -/
-theorem retype_related
-    (continuation : ClightSemantics.Continuation (clightModel program' runtime)) :
-    ContinuationRelocation id program program' runtime (retype continuation) continuation := by
-  induction continuation with
-  | stop => exact .stop
-  | sequence next _ inductionHypothesis => exact .sequence next inductionHypothesis
-  | loopBody body increment _ inductionHypothesis =>
-      exact .loopBody body increment inductionHypothesis
-  | loopIncrement body increment _ inductionHypothesis =>
-      exact .loopIncrement body increment inductionHypothesis
-  | switch _ inductionHypothesis => exact .switch inductionHypothesis
-  | call result function locals temps _ inductionHypothesis =>
-      exact .call result function (FrameRelocation.refl locals temps) inductionHypothesis
 
 /-- **A returning call moves along an identity step relocation (every pair of programs).** If `id`
 is a step relocation from `program` to `program'` at the runtime interface `runtime` (for example
 `relocation`, appended fresh definitions) and the call of `function` on the Clight values of
 `arguments` returns the Clight value of `result` in `program` from every memory and every call
-continuation (`ReturnsAtCalls`), then it does so in `program'`: from the call continuation
-`continuation` of `program'`, the run in `program` from its retyping (`retype`) moves along the
-relocation (`StepRelocation.steps`) to a run that returns to `continuation.callContinuation`, at
-the same memories. -/
+continuation (`ReturnsAtCalls`), then it does so in `program'`: the run in `program` to the empty
+continuation moves along the relocation (`StepRelocation.returning`), at the same memories, and a
+run to the empty continuation is one to every call continuation
+(`ClightSemantics.Steps.rebase`). -/
 theorem returnsAtCalls {function : Clight.Function} {arguments : List CertiLean.Runtime.Scalar}
     {result : CertiLean.Runtime.Scalar}
     (relocation : StepRelocation id program program' runtime
@@ -216,18 +139,12 @@ theorem returnsAtCalls {function : Clight.Function} {arguments : List CertiLean.
     (returns : ReturnsAtCalls program runtime function arguments result) :
     ReturnsAtCalls program' runtime function arguments result := by
   intro memory continuation call
-  obtain ⟨traces, finalMemory, run⟩ := returns memory (retype continuation) (by
-    cases continuation <;> first | exact trivial | exact call.elim)
-  have related := StateRelocation.calling (.internal function) (arguments.map scalarValue)
-    (retype_related (program := program) continuation) (Memory.State.Relocates.refl memory)
-  erw [Value.map_relocate_id] at related
-  obtain ⟨target, steps, targetRelated⟩ := relocation.steps related run
-  cases targetRelated with
-  | returning value rest relocates =>
-      obtain rfl := relocates.eq_of_id
-      obtain rfl := continuation_eq rest (retype_related continuation).callContinuation
-      rw [Value.relocate_id] at steps
-      exact ⟨traces, _, steps⟩
+  obtain ⟨traces, finalMemory, run⟩ := returns memory .stop trivial
+  have moved := relocation.returning rfl run
+  rw [Clight.Fundef.renameLocals_refl] at moved
+  refine ⟨traces, finalMemory, ?_⟩
+  rw [ClightSemantics.Continuation.callContinuation_of_isCall call]
+  exact moved.rebase call
 
 /-- The linked function used by a scalar entry. Both facts concern the same checked program
 as the return theorem; neither a matching signature nor a separately assembled body suffices. -/
@@ -555,8 +472,7 @@ theorem runsCalls {input : Clight.ProgramInput} {callee entry temp : Clight.Iden
     obtain ⟨⟨⟨⟨⟨⟨⟨member, entryFresh⟩, parameterTypes⟩, ran⟩, wordChecked⟩, rfl⟩, rfl⟩, rfl⟩ :=
       checked
     exact runs_of_returns (Returns.of_computes fun _ => EntryCheck.Calls.callRun_sound
-        (fun found => closingInput.lowered_function_mem
-          (EntryCheck.Calls.lookup_of_loweredFunction found))
+        EntryCheck.Calls.loweredFunction_mem
         (Program.Certificate.definitionNamesNodup closingInput.programCertificate) ran)
       member entryFresh parameterTypes wordChecked fresh
   next => cases checked

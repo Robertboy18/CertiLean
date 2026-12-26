@@ -217,14 +217,11 @@ The complete-program certificate of the generated C file `output`: its program i
 -/
 noncomputable def programCertificate :
     Program.Certificate moduleName declarationNames output resolved
-      runtime clightContext header main where
-  clight := clight
-  strings := strings
-  program := Program.assembled lp64Helpers header loweredUnit strings main
-  assemble_eq :=
-    Program.assemble_eq_ok lp64Helpers_eq
+      runtime clightContext header main :=
+  .ofUnit clight strings (Program.assembled lp64Helpers header loweredUnit strings main)
+    (Program.assemble_eq_ok lp64Helpers_eq
       (Program.nodup_of_prelude prelude_nodup (by identifiers_nodup) (by decide +kernel))
-      (by decide +kernel)
+      (by decide +kernel))
 
 /--
 The checked program of an assembled program `input` whose composite types are those of

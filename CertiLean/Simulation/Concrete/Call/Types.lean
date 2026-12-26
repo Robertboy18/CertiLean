@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EmitC.KeyTrie.Members
 import CertiLean.Simulation.Concrete.Call.Arguments
 import CertiLean.Simulation.Let.Proj
 
@@ -153,13 +154,37 @@ section ByteComparisons
 
 attribute [local instance high] EmitC.Utf8.Name.bytesBEq
 
+/-- All declarations of a name, in module order. The kernel shares this
+index across both checks and every call of the same module. -/
+noncomputable def namedDeclarations (P : List (Decl .impure)) (name : Name) :
+    List (Decl .impure) :=
+  KeyTrie.grouped (·.name) Name.index P name
+
+/-- Compiled code scans the module directly for an isolated lookup. -/
+def filterDeclarations (P : List (Decl .impure)) (name : Name) : List (Decl .impure) :=
+  P.filter fun d => d.name == name
+
+/-- Indexing preserves every match, including repeated declarations and
+collisions between distinct names. -/
+@[csimp] theorem namedDeclarations_eq : namedDeclarations = filterDeclarations := by
+  funext P name
+  simp only [namedDeclarations, filterDeclarations, KeyTrie.grouped_eq]
+
 /-- The Boolean check that the arguments `arguments` of a call of `name` have the parameter types
 of every declaration of the module `P` named `name` (`CallParameterTypes.check`). The names are
 compared by the UTF-8 bytes of their components (`EmitC.Utf8.Name.bytesBEq`). -/
 def CallParameterTypes.checkModule (directContext : Direct.Context) (P : List (Decl .impure))
     (name : Name) (arguments : List (Arg .impure)) : Bool :=
-  P.all fun d =>
-    !(d.name == name) || CallParameterTypes.check directContext arguments d.params.toList
+  (namedDeclarations P name).all fun d =>
+    CallParameterTypes.check directContext arguments d.params.toList
+
+/-- The indexed parameter check has exactly the result of the full scan. -/
+theorem CallParameterTypes.checkModule_eq (directContext : Direct.Context)
+    (P : List (Decl .impure)) (name : Name) (arguments : List (Arg .impure)) :
+    CallParameterTypes.checkModule directContext P name arguments =
+      P.all fun d => !(d.name == name) ||
+        CallParameterTypes.check directContext arguments d.params.toList := by
+  rw [checkModule, namedDeclarations_eq, filterDeclarations, List.all_filter]
 
 end ByteComparisons
 
@@ -168,7 +193,7 @@ theorem CallParameterTypes.of_checkModule {directContext : Direct.Context}
     {P : List (Decl .impure)} {name : Name} {arguments : List (Arg .impure)}
     (checked : CallParameterTypes.checkModule directContext P name arguments = true) :
     ∀ d ∈ P, d.name = name → CallParameterTypes directContext arguments d.params.toList := by
-  rw [CallParameterTypes.checkModule, EmitC.Utf8.Name.bytesBEq_eq] at checked
+  rw [CallParameterTypes.checkModule_eq, EmitC.Utf8.Name.bytesBEq_eq] at checked
   intro d member named
   have entry := List.all_eq_true.mp checked d member
   rw [named, beq_self_eq_true, Bool.not_true, Bool.false_or] at entry
@@ -183,9 +208,19 @@ declaration named `name` and that every declaration of `P` named `name` has a re
 the Surface C representation of `type`. The names are compared by the UTF-8 bytes of their
 components (`EmitC.Utf8.Name.bytesBEq`). -/
 def CallResultType.checkModule (P : List (Decl .impure)) (name : Name) (type : Expr) : Bool :=
-  (Direct.ofImpureType? type).isSome && P.any (fun d => d.name == name) &&
-    P.all fun d =>
-      !(d.name == name) || decide (Direct.ofImpureType? d.type = Direct.ofImpureType? type)
+  let ds := namedDeclarations P name
+  (Direct.ofImpureType? type).isSome && ds.any (fun _ => true) &&
+    ds.all fun d => decide (Direct.ofImpureType? d.type = Direct.ofImpureType? type)
+
+/-- The result check still needs at least one matching declaration and tests
+the return type of every match. -/
+theorem CallResultType.checkModule_eq (P : List (Decl .impure)) (name : Name) (type : Expr) :
+    CallResultType.checkModule P name type =
+      ((Direct.ofImpureType? type).isSome && P.any (fun d => d.name == name) &&
+      P.all fun d => !(d.name == name) ||
+        decide (Direct.ofImpureType? d.type = Direct.ofImpureType? type)) := by
+  simp only [checkModule, namedDeclarations_eq, filterDeclarations, List.any_filter,
+    List.all_filter, Bool.and_true]
 
 end ByteComparisons
 
@@ -194,7 +229,7 @@ named `name` (`ModuleResultTyped`) has the generated type `type`. -/
 theorem CallResultType.of_checkModule {P : List (Decl .impure)} {name : Name} {type : Expr}
     (checked : CallResultType.checkModule P name type = true) (result : Runtime.Value)
     (typed : ModuleResultTyped P name result) : GeneratedValueType result type := by
-  rw [CallResultType.checkModule, EmitC.Utf8.Name.bytesBEq_eq, Bool.and_eq_true, Bool.and_eq_true,
+  rw [CallResultType.checkModule_eq, EmitC.Utf8.Name.bytesBEq_eq, Bool.and_eq_true, Bool.and_eq_true,
     List.any_eq_true, Option.isSome_iff_exists] at checked
   obtain ⟨⟨⟨surfaceType, emitted⟩, d, member, named⟩, all⟩ := checked
   obtain ⟨declaration, declarationMember, declarationNamed, declarationTyped⟩ :=

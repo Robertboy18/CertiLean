@@ -174,6 +174,11 @@ partial def nameOf (name : Expr) : MetaM Name := do
   let reduced ← withTransparency .all <| whnf name
   match reduced.getAppFnArgs with
   | (``Name.anonymous, #[]) => return .anonymous
+  | (``Name.num, #[pre, index]) =>
+      -- Private externs carry a numeric discriminator between their module and user names.
+      let some i ← withTransparency .all <| getNatValue? index
+        | throwError "{name} does not reduce to a name"
+      return .num (← nameOf pre) i
   | (``Name.str, #[pre, part]) =>
       let .lit (.strVal part) ← withTransparency .all <| whnf part
         | throwError "{name} does not reduce to a name"

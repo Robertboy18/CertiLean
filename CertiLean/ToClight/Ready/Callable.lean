@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EmitC.KeyTrie.Members
+import CertiLean.EmitC.ModuleInitializer
 import CertiLean.EmitC.Resolve
 import CertiLean.Impure.Fuel
 import CertiLean.ToClight.Function
@@ -17,7 +19,9 @@ expression type. This module checks the exact emitted Surface-C translation
 unit and retains a matching callable occurrence for every `.pap` in every
 internalized body.
 
-An internal definition is always usable. A declaration is usable only when
+An internal definition is usable unless it initializes the module
+(`Surface.FunctionDefinition.InitializesModule`), which no partial application does: another file of
+the same module may define this function differently. A declaration is usable only when
 its name is not in `ToClight.definedFunctionNames` of the complete unit (no
 definition of the unit and no function of `ToClight.headerFunctionNames` has
 that name), matching the declaration-shadowing rule of checked Clight lowering.
@@ -51,7 +55,8 @@ inductive SurfaceOccurrence
       (argumentEmission :
         info.argumentTypes =
           .ok (definition.parameters.map (fun parameter =>
-            parameter.type))) :
+            parameter.type)))
+      (ordinary : ¬ definition.InitializesModule) :
       SurfaceOccurrence definitionNames info items
   | external
       {items : List Surface.ExternalItem}
@@ -129,9 +134,14 @@ private def checkSurfaceOccurrenceIn
               definition.parameters.map
                   (fun parameter => parameter.type) =
                 arguments then
-            some (.internal definition (sub _ (by simp)) name_eq
-              (by simpa [result_eq] using resultEmission)
-              (by simpa [arguments_eq] using argumentEmission))
+            if ordinary : definition.InitializesModule then
+              (checkSurfaceOccurrenceIn definitionNames info
+                resultEmission argumentEmission allItems items
+                (fun item' member => sub item' (List.mem_cons_of_mem _ member)))
+            else
+              some (.internal definition (sub _ (by simp)) name_eq
+                (by simpa [result_eq] using resultEmission)
+                (by simpa [arguments_eq] using argumentEmission) ordinary)
           else
             (checkSurfaceOccurrenceIn definitionNames info
               resultEmission argumentEmission allItems items
@@ -189,26 +199,55 @@ private def checkSurfaceOccurrenceIn
 
 end ByteComparisons
 
-/-- Check one function table entry against the exact emitted unit. -/
-def checkSurfaceOccurrence
+/-- The bucket key only prunes impossible candidates. All surviving names,
+types and shadowing still pass through the complete occurrence check. -/
+private def symbolKey (s : String) : Nat :=
+  s.utf8ByteSize
+
+/-- A callable item has the key of its C name. -/
+private def itemKey : Surface.ExternalItem → Nat
+  | .functionDefinition f => symbolKey f.name
+  | .functionDeclaration f => symbolKey f.name
+  | _ => 0
+
+/-- Supply a table of candidate lists made from the actual items. -/
+private def candidates (items : List Surface.ExternalItem) :
+    Nat → { xs : List Surface.ExternalItem // xs ⊆ items } :=
+  let byName := KeyTrie.grouped itemKey id items
+  fun key => ⟨byName key, by
+    unfold byName
+    rw [KeyTrie.grouped_eq]
+    exact fun _ h => (List.mem_filter.mp h).1⟩
+
+/-- The entire unit determines whether a declaration is shadowed. -/
+private abbrev Definitions (unit : Surface.TranslationUnit) :=
+  Thunk ({ names : List String // names = ToClight.definedFunctionNames unit.items } ×
+    (Nat → { xs : List Surface.ExternalItem // xs ⊆ unit.items }))
+
+/-- Share the definitions and candidate table at every closure site. -/
+private def definitions (unit : Surface.TranslationUnit) : Definitions unit :=
+  Thunk.mk fun _ => (⟨ToClight.definedFunctionNames unit.items, rfl⟩, candidates unit.items)
+
+/-- Search the actual items using this unit's complete definition list. -/
+private def occurrence
     (info : Direct.FunctionInfo)
-    (unit : Surface.TranslationUnit) :
-    Option
-      (SurfaceOccurrence
-        (ToClight.definedFunctionNames unit.items)
-        info unit.items) :=
+    (unit : Surface.TranslationUnit) (names : Definitions unit) :
+    Option (SurfaceOccurrence (ToClight.definedFunctionNames unit.items) info unit.items) :=
   match resultEmission : info.resultType with
-  | .error _ =>
-      none
-  | .ok _result =>
-      match argumentEmission : info.argumentTypes with
-      | .error _ =>
-          none
-      | .ok _arguments =>
-          checkSurfaceOccurrenceIn
-            (ToClight.definedFunctionNames unit.items)
-            info resultEmission argumentEmission unit.items unit.items
-            (fun _ member => member)
+  | .error _ => none
+  | .ok _ =>
+    match argumentEmission : info.argumentTypes with
+    | .error _ => none
+    | .ok _ =>
+      let found := names.get.2 (symbolKey info.cName)
+      names.get.1.property ▸ checkSurfaceOccurrenceIn
+        names.get.1.val info resultEmission argumentEmission unit.items found.val
+        (fun _ member => found.property member)
+
+/-- Check one function table entry against the exact emitted unit. -/
+def checkSurfaceOccurrence (info : Direct.FunctionInfo) (unit : Surface.TranslationUnit) :
+    Option (SurfaceOccurrence (ToClight.definedFunctionNames unit.items) info unit.items) :=
+  occurrence info unit (definitions unit)
 
 /-- The resolved function entry and callable Surface-C occurrence for one site. -/
 structure CallableEntry
@@ -225,7 +264,7 @@ structure CallableEntry
 
 private def checkCallableEntry
     (context : Direct.Context)
-    (unit : Surface.TranslationUnit)
+    (unit : Surface.TranslationUnit) (names : Definitions unit)
     (functionName : Name) :
     Except CheckError (CallableEntry context unit functionName) :=
   match requireFunctionEmission :
@@ -233,7 +272,7 @@ private def checkCallableEntry
   | .error _ =>
       .error (.missingFunction functionName)
   | .ok info =>
-      match checkSurfaceOccurrence info unit with
+      match occurrence info unit names with
       | none =>
           .error (.missingCallableOccurrence functionName)
       | some occurrence =>
@@ -255,11 +294,11 @@ def LetValueReady
 
 private def checkLetValue
     (context : Direct.Context)
-    (unit : Surface.TranslationUnit) :
+    (unit : Surface.TranslationUnit) (names : Definitions unit) :
     (value : LetValue .impure) →
       Except CheckError (LetValueReady context unit value)
   | .pap functionName _ =>
-      checkCallableEntry context unit functionName
+      checkCallableEntry context unit names functionName
   | .lit _ | .erased | .fvar _ _ | .ctor _ _
   | .oproj _ _ | .uproj _ _ | .sproj _ _ _
   | .fap _ _ | .reset _ _ | .reuse _ _ _ _
@@ -378,34 +417,33 @@ private def checkAltsWithFuel
         checkAltsWithFuel fuel context unit checkCode alternatives
       return .cons headReady tailReady
 
-/-- Total proof-producing traversal of every impure LCNF code constructor. -/
-def checkCodeWithFuel :
+/-- Check all code constructors against one list of shadowing definitions. -/
+private def checkCode (unit : Surface.TranslationUnit) (names : Definitions unit) :
     (fuel : Nat) →
     (context : Direct.Context) →
-    (unit : Surface.TranslationUnit) →
     (code : Code .impure) →
       Except CheckError (CodeReady context unit code)
-  | 0, _, _, _ =>
+  | 0, _, _ =>
       .error .outOfFuel
-  | fuel + 1, context, unit, code => do
+  | fuel + 1, context, code => do
       match hcode : code with
       | .let declaration next =>
           let valueReady ←
-            checkLetValue context unit declaration.value
+            checkLetValue context unit names declaration.value
           let nextReady ←
-            checkCodeWithFuel fuel context unit next
+            checkCode unit names fuel context next
           return hcode.symm ▸ .letDecl valueReady nextReady
       | .jp declaration next =>
           let bodyReady ←
-            checkCodeWithFuel fuel context unit declaration.value
+            checkCode unit names fuel context declaration.value
           let nextReady ←
-            checkCodeWithFuel fuel context unit next
+            checkCode unit names fuel context next
           return hcode.symm ▸ .joinPoint bodyReady nextReady
       | .jmp _ _ =>
           return hcode.symm ▸ .jump
       | .cases cases =>
           let recurse := fun nested =>
-            checkCodeWithFuel fuel context unit nested
+            checkCode unit names fuel context nested
           let alternatives ←
             checkAltsWithFuel fuel context unit recurse
               cases.alts.toList
@@ -416,32 +454,38 @@ def checkCodeWithFuel :
           return hcode.symm ▸ .unreachable
       | .oset _ _ _ next =>
           let nextReady ←
-            checkCodeWithFuel fuel context unit next
+            checkCode unit names fuel context next
           return hcode.symm ▸ .objectSet nextReady
       | .uset _ _ _ next =>
           let nextReady ←
-            checkCodeWithFuel fuel context unit next
+            checkCode unit names fuel context next
           return hcode.symm ▸ .usizeSet nextReady
       | .sset _ _ _ _ _ next =>
           let nextReady ←
-            checkCodeWithFuel fuel context unit next
+            checkCode unit names fuel context next
           return hcode.symm ▸ .scalarSet nextReady
       | .setTag _ _ next =>
           let nextReady ←
-            checkCodeWithFuel fuel context unit next
+            checkCode unit names fuel context next
           return hcode.symm ▸ .setTag nextReady
       | .inc _ _ _ _ next =>
           let nextReady ←
-            checkCodeWithFuel fuel context unit next
+            checkCode unit names fuel context next
           return hcode.symm ▸ .increment nextReady
       | .dec _ _ _ _ _ next =>
           let nextReady ←
-            checkCodeWithFuel fuel context unit next
+            checkCode unit names fuel context next
           return hcode.symm ▸ .decrement nextReady
       | .del _ next =>
           let nextReady ←
-            checkCodeWithFuel fuel context unit next
+            checkCode unit names fuel context next
           return hcode.symm ▸ .delete nextReady
+
+/-- Total proof-producing traversal of every impure LCNF code constructor. -/
+def checkCodeWithFuel (fuel : Nat) (context : Direct.Context)
+    (unit : Surface.TranslationUnit) (code : Code .impure) :
+    Except CheckError (CodeReady context unit code) :=
+  checkCode unit (definitions unit) fuel context code
 
 /--
 Callable readiness of an impure declaration value: `CodeReady context unit code` for a body
@@ -468,7 +512,7 @@ structure DeclReady
 
 private def checkDecl
     (baseContext : Direct.Context)
-    (unit : Surface.TranslationUnit)
+    (unit : Surface.TranslationUnit) (names : Definitions unit)
     (declaration : Decl .impure) :
     Except CheckError (DeclReady baseContext unit declaration) :=
   let context :=
@@ -482,8 +526,7 @@ private def checkDecl
       }
   | .code code => do
       let ready ←
-        checkCodeWithFuel (codeFuel code + 1)
-          context unit code
+        checkCode unit names (codeFuel code + 1) context code
       return {
         value := by
           simpa [DeclValueReady, hvalue] using ready
@@ -517,15 +560,15 @@ theorem DeclarationsReady.declReady_of_mem {baseContext : Direct.Context}
 
 private def checkDeclarations
     (baseContext : Direct.Context)
-    (unit : Surface.TranslationUnit) :
+    (unit : Surface.TranslationUnit) (names : Definitions unit) :
     (declarations : List (Decl .impure)) →
       Except CheckError
         (DeclarationsReady baseContext unit declarations)
   | [] =>
       .ok .nil
   | declaration :: declarations => do
-      let headReady ← checkDecl baseContext unit declaration
-      let tailReady ← checkDeclarations baseContext unit declarations
+      let headReady ← checkDecl baseContext unit names declaration
+      let tailReady ← checkDeclarations baseContext unit names declarations
       return .cons headReady tailReady
 
 /--
@@ -548,7 +591,7 @@ def check
     (unit : Surface.TranslationUnit) :
     Except CheckError (Certificate resolved runtime unit) := do
   let declarations ←
-    checkDeclarations (resolved.context runtime) unit
+    checkDeclarations (resolved.context runtime) unit (definitions unit)
       resolved.internalized.declarations.toList
   return { declarations }
 

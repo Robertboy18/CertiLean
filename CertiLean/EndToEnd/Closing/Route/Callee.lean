@@ -145,13 +145,25 @@ theorem of_routeCalleeCheck (checked : input.routeCalleeCheck = true) : input.Ro
     selfCalls := selfCallsReady_of_selfCallsCheck selfCalls }
 
 /-- `of_routeCalleeCheck` with the test run on the input with an evaluation equal to its own
-(`withEvaluation`), whose source identifiers the certifier computes from character lists. -/
+(`withEvaluation`), whose source identifiers the certifier gives by their digits. -/
 theorem of_routeCalleeCheck_of_evaluation_eq {evaluation : Evaluation}
     (evaluation_eq : input.evaluation = evaluation)
     (checked : (input.withEvaluation evaluation evaluation_eq).routeCalleeCheck = true) :
     input.RouteCalleeReady := by
   have ready := of_routeCalleeCheck _ checked
   rwa [withEvaluation_eq] at ready
+
+/-- An input that is ready for the counted route is ready for the line route when its body is one of the line route
+(`lineCheck`): the other facts of the two are the same. The check runs on an evaluation equal to that of the input. -/
+theorem RouteCalleeReady.lineCalleeReady {input : Input} (ready : input.RouteCalleeReady) {evaluation : Evaluation}
+    (evaluation_eq : input.evaluation = evaluation)
+    (checked :
+      let checkedInput := input.withEvaluation evaluation evaluation_eq
+      lineCheck (lineGlobals checkedInput.directContext checkedInput.code) (checkedInput.cParameters.map (·.fvarId))
+        checkedInput.code = true) :
+    input.LineCalleeReady := by
+  rw [withEvaluation_eq] at checked
+  exact { ready with body := LineReady.of_lineCheck checked }
 
 /-- Check each member against the same local names. Sharing this argument across
 the conjunction lets the kernel check the recording's distinct names once. -/

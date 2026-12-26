@@ -186,10 +186,7 @@ theorem sliceRuntime_includes (base : Interface) (entry : BlockAllocation)
     (entryHeap : CertiLean.Runtime.Heap) :
     ContractLayer.IncludesOf Contract.NatDivExact.family.entries
       (sliceRuntime base entry entryHeap) (MpzGhost.withWord entry entryHeap) :=
-  ⟨fun call => by
-    cases call with
-    | entry member external_eq trace_eq rule =>
-        exact Or.inr (.entry member external_eq trace_eq rule)⟩
+  ContractLayer.includesOf_union _ _ _
 
 /-- **The satisfiability instance of `Slice.divExactReturns`.** At `sliceProgram` and
 `sliceRuntime base entry entryHeap`, `lp64Function`, whose `lean_unbox` is the header's external,

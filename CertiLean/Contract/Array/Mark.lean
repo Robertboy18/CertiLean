@@ -40,6 +40,13 @@ theorem returns {m : Memory.State} {src dst : Block} (source : Clear m src) (tar
     Call [.pointer src Offset.zero, .pointer dst Offset.zero] m (.pointer dst Offset.zero) m :=
   ⟨src, dst, rfl, source, target, rfl, rfl⟩
 
+/-- The call returns the destination, and the memory stays as it is. -/
+instance entry_exact : entry.Exact := .of_one fun first second => by
+  obtain ⟨src, dst, rfl, -, -, rfl, rfl⟩ := first
+  obtain ⟨src', dst', same, -, -, rfl, rfl⟩ := second
+  obtain ⟨-, rfl⟩ : src = src' ∧ dst = dst' := by simpa using same
+  exact ⟨rfl, rfl⟩
+
 /-- Every admitted call runs the actual inline Clight body with exactly the stated
 memory and result. The source carrier proves the branch test. -/
 theorem runs {program : CheckedProgram} {runtime : Runtime.Interface}

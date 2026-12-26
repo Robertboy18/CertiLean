@@ -80,10 +80,7 @@ theorem CalleeEntryReady.countedIntArithPrimitivesRefineAt (ready : input.Callee
   have lifted : IsScalarRuntimeLayer.Includes (IntArithRun.extend base ghost) := isScalar.lift _
   have family : ContractLayer.IncludesOf Contract.IntArith.family.entries
       (ContractLayer.extend (IntArithRun.extend base ghost) ghost) ghost :=
-    ⟨fun call => by
-      cases call with
-      | entry member external_eq trace_eq rule =>
-          exact Or.inl (Or.inr (.entry member external_eq trace_eq rule))⟩
+    (ContractLayer.includesOf_union _ _ _).lift _
   exact callsRefineAt_contractModuleFunctions_or
     (extra := IntArithRun.selectedFunctions arithSelected)
     ((ready.countedModulePrimitivesRefineAt notExtern links linked lifted sliced (intIds := intIds)

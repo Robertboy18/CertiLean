@@ -23,6 +23,8 @@ the string operation together.
 
 namespace CertiLean.Tactic.GroundScopeTests
 
+open CertiLean.CompCert.V318.Concrete.Runtime (Contract.registry)
+
 /-- A string constant: a static `lean_string_object` and a pointer global to it in the C file. -/
 def greeting : String := "hello"
 
@@ -55,9 +57,9 @@ certilean_before_passes pickTag
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean pickTag
-example := fun value typed => (pickTag.certified.refines value typed :
+example := fun gives value typed => (pickTag.certified.refines gives value typed :
   EndToEnd.HeaderRouteTablesModuleCallRefines
     { drops := true, closures := false, tags := true, scalars := false, arrays := true }
-    _ _ _ _ _ _ _ _ _ true)
+    _ _ _ _ _ _ _ _ _ (.tables gives) (asked := Contract.registry))
 
 end CertiLean.Tactic.GroundScopeTests

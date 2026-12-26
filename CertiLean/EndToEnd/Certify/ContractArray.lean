@@ -372,8 +372,9 @@ theorem CalleeEntryReady.contractArrayCallRunAt (ready : input.CalleeEntryReady)
       Contract.OfBitVec.ofBitVecFunctions, Bool.cond_true, Bool.cond_false, comparison, ofNat,
       intOfNat, ofInt, ofBitVec, Option.filter_none, Option.map_none,
       (ready.functions_unmapped notArray).2 op, unlinked op, extraUnmapped op, Option.or_none]
-  have contractRuns := ready.contractPrimitivesRefineAt_of links linked isScalar sliced
-    (intSelected := false) (intIds := intIds) (ghost := ghost)
+  have contractRuns := ready.contractPrimitivesRefineAt_of links linked isScalar
+    (contracts.mono Contract.mem_layerRegistry_of_mem_registry) sliced
+    (intSelected := false) (intIds := intIds)
     (good := fun allocation state memory => MpzTied ghost entry allocation state memory ∧
       RouteTie (StringsDefined input.program) allocation state memory)
     (fun _ _ _ _ _ relation tied preserved =>
@@ -382,7 +383,6 @@ theorem CalleeEntryReady.contractArrayCallRunAt (ready : input.CalleeEntryReady)
     (fun _ _ _ _ _ _ relation tied extension preserved =>
       keeps.preserve tied relation extension preserved)
     fun selected => nomatch selected
-  rw [ContractLayer.extend_eq_of_includes contracts] at contractRuns
   have primitiveRuns := CallsRefineAt.orCalls (others := fun _ => none)
     (extra := Source.Model.ArrayOp.table.Call) (contractRuns.or extraRuns)
     (CallsRefineAt.of_eq_none fun _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ => rfl)

@@ -39,6 +39,7 @@ the claims name every part of the tie that a body asks for, and no other.
 namespace CertiLeanTest.Certify.CountedRoute
 
 open Lean
+open CertiLean.CompCert.V318.Concrete.Runtime (Contract.registry Contract.IntArith.family)
 open CertiLean.EndToEnd
 
 /-- Puts `n` in place of a smaller head. -/
@@ -52,19 +53,20 @@ def raise (n : Nat) (x : List Nat) : List Nat :=
 certilean raise
 
 example := (raise.certified.refines : HeaderRouteModuleCallRefines
-  { drops := true, closures := false, tags := true, scalars := false, arrays := false } _ _ _ _ _)
+  { drops := true, closures := false, tags := true, scalars := false, arrays := false } _ _ _ _ _
+    (asked := Contract.registry))
 
 /-- `raise` at every reached memory: no premise on the arguments. -/
 example : ∃ runtime projectionIds model view,
     CountedReachedRuns raise.certified.program runtime projectionIds model view
       raise.certified.function raise.certified.declaration raise.certified.code (fun _ _ => True) :=
-  ⟨_, _, _, _, raise.certified.refines_reached⟩
+  ⟨_, _, _, _, raise.certified.refines_reached _ (.least _ _ _)⟩
 
 /-- `raise` on every list of argument trees, from the initial memory of its program. -/
 example : ∃ runtime projectionIds model,
     CountedTreeRuns raise.certified.program runtime projectionIds model raise.certified.function
       raise.certified.declaration raise.certified.code :=
-  ⟨_, _, _, raise.certified.refines_trees⟩
+  ⟨_, _, _, raise.certified.refines_trees _ (.least _ _ _)⟩
 
 /-- Puts `n` in front of the first element that is larger. -/
 def insertSorted (n : Nat) : List Nat → List Nat
@@ -75,7 +77,7 @@ def insertSorted (n : Nat) : List Nat → List Nat
 #guard_msgs (drop warning, all) in
 certilean insertSorted
 
-example := (insertSorted.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _)
+example := (insertSorted.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ (asked := Contract.registry))
 
 /-- Adds `k` to every element. -/
 def addAll (k : Int) : List Int → List Int
@@ -86,7 +88,8 @@ def addAll (k : Int) : List Int → List Int
 #guard_msgs (drop warning, all) in
 certilean addAll
 
-example := (addAll.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _)
+example := (addAll.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _
+  (asked := Contract.registry ++ Contract.IntArith.family.entries))
 
 /-- The tail when the head is small, a closed list otherwise. -/
 def orDefault : List Nat → List Nat
@@ -103,7 +106,7 @@ example : ∃ runtime projectionIds model view members pointers inits value,
     CountedClosedCellRuns orDefault.certified.program runtime projectionIds model view members
       pointers [] inits value orDefault.certified.function orDefault.certified.declaration
       orDefault.certified.code (fun _ _ => True) :=
-  ⟨_, _, _, _, _, _, _, _, orDefault.certified.refines_initial_cells⟩
+  ⟨_, _, _, _, _, _, _, _, orDefault.certified.refines_initial_cells _ (.least _ _ _)⟩
 
 /-- Drops the head when it is `n`, and puts `n` in its place otherwise. -/
 def dropHead (n : Nat) (x : List Nat) : List Nat :=
@@ -126,7 +129,7 @@ def joined (n : Nat) (x : List Nat) : List Nat :=
 #guard_msgs (drop warning, all) in
 certilean joined
 
-example := (joined.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _)
+example := (joined.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ (asked := Contract.registry))
 
 /-- Drops the elements below `n`, with a new head on each step. -/
 def skip (n : Nat) (x : List Nat) (acc : List Nat) : List Nat :=
@@ -138,7 +141,7 @@ def skip (n : Nat) (x : List Nat) (acc : List Nat) : List Nat :=
 #guard_msgs (drop warning, all) in
 certilean skip
 
-example := (skip.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _)
+example := (skip.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ (asked := Contract.registry))
 
 /-- `skip` with a state token, which the C function does not take. -/
 def skipIO (n : Nat) (x : List Nat) (acc : List Nat) : BaseIO (List Nat) :=
@@ -150,7 +153,7 @@ def skipIO (n : Nat) (x : List Nat) (acc : List Nat) : BaseIO (List Nat) :=
 #guard_msgs (drop warning, all) in
 certilean skipIO
 
-example := (skipIO.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _)
+example := (skipIO.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ (asked := Contract.registry))
 
 /-! ## Candidates and rejections -/
 
@@ -200,12 +203,16 @@ objects, at a memory that is not reached: the counts and the parts of its tie. -
 def dropsAndTags : Array String :=
   #["CountsReady entry",
     "MpzTied caller (every big number has its value and its header at its block)",
-    "ReleasedObjects caller (every object is uncounted, stuck, or a single-threaded constructor \
-      object, closure, big number, string, scalar array, object array, thunk or reference, the last \
-      three with their children at their blocks and an object array in a block of the size computed \
-      from its capacity)",
-    "PayloadHeaders caller (every counted string and scalar array has its header at its block, its \
-      capacity can be read, and the block has the size computed from it)",
+    "ReleasedObjects caller (every object array, thunk and reference whose count is a number has its \
+      header and its children at its block, an object array of fewer than 2^64 elements in a block of \
+      the size computed from its capacity, and every closure whose count is a number has fewer than \
+      2^16 fixed arguments; the source model has no last release of a task, a promise or an \
+      event-loop handle, so the claim says nothing about a run that makes one; the steps are those of \
+      the calling thread, and docs/TRUST.md (Other threads) says why other threads can change a shared \
+      count between them)",
+    "PayloadHeaders caller (every string and scalar array that is not persistent has its header at its \
+      block, its capacity can be read, and the block has the size computed from it; every file or lock \
+      that is not persistent has its header and the word of a plain class at its block)",
     "EmbeddedClosureHeapRelation caller (every closure is at its block, at the code map of the \
       claim)",
     "OtherHeaders caller (every object that is no constructor object has its tag at its block)"]
@@ -218,7 +225,8 @@ run_meta do
     throwError "raise.certified.refines: {general.1.1}"
   -- No premise at the reached memories, and the parts of the tie at any other memory.
   let reached := report ``raise.certified.refines_reached
-  unless reached.1.1 == some #[] && reached.2 == some ⟨"ClosureEntryReached", dropsAndTags⟩ do
+  unless reached.1.1 == some #[] &&
+      reached.2 == some { predicate := "ClosureEntryReached", others := dropsAndTags } do
     throwError "raise.certified.refines_reached: {reached.1.1}"
   unless (report ``orDefault.certified.refines_initial_cells).1.1 == some #[] do
     throwError "orDefault.certified.refines_initial_cells has premises"

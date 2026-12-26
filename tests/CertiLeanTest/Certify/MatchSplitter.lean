@@ -239,9 +239,10 @@ certilean_before_passes twoLike.match_1.splitter
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean twoLike.match_1.splitter
+open CertiLean.CompCert.V318.Concrete.Runtime in
 example := (twoLike.match_1.splitter.certified.refines :
   EndToEnd.HeaderRouteClosuresModuleCallRefines
     { drops := true, closures := true, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ _ _ _ _ _ _ _)
+    _ _ _ _ _ _ _ _ _ _ _ _ (asked := Contract.registry ++ Contract.NatArith.family.entries))
 
 end CertiLean.Tactic.MatchSplitterTests

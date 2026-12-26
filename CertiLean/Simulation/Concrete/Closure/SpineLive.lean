@@ -16,19 +16,14 @@ application adds its written local to the live ones.
 
 * `LiveSpines spines owned borrowed source`: every local of `spines` that is among `owned` or
   `borrowed` holds a spine value at its positions in `source`.
-* `LiveSpines.of_localsSpines`: `LocalsSpines` gives it, at the entry of a call for example.
-* `LiveSpines.caseTagBounded`, `LiveSpines.objectTag`: the value of a live local of the list is a
-  tagged scalar below `2^32` or a heap value, and a constructor value.
-* `LiveSpines.mono`, `LiveSpines.of_reads`, `LiveSpines.write`: fewer live locals, the same heap and
-  values of the locals, or the write of a local outside the list.
+* `LiveSpines.objectTag`: the value of a live local of the list is a constructor value.
+* `LiveSpines.mono`, `LiveSpines.write`: fewer live locals, or the write of a local outside the
+  list.
 * `SpineConstructors.of_constructors`, `LiveSpines.of_constructors`: a step that keeps every
   constructor object of the heap as it was and the values of the locals, such as the decrement of
   a shared local.
-* `LiveSpines.projection`, `LiveSpines.increment`, `LiveSpines.release`,
-  `LiveSpines.applyClosure_erased`: the steps of a closure body, each at its new owned and borrowed
-  locals.
-* `ParametersSpines.of_liveSpines`: the values of arguments that are live locals of the list, at a
-  call.
+* `LiveSpines.projection`, `LiveSpines.increment`, `LiveSpines.release`: the steps of a closure
+  body, each at its new owned and borrowed locals.
 * `spinesPassed`, `spinesPassed_sound`, `ParametersSpines.of_spinesPassed`: a check of the arguments
   of a call against the spine locals of the callee, and the spine values it gives.
 * `spinesProjected`, `spinesProjected_sound`: a check of the premise of `LiveSpines.projection`.
@@ -53,21 +48,6 @@ def LiveSpines (spines : List (FVarId × List Nat)) (owned borrowed : List FVarI
   ∀ x indices, (x, indices) ∈ spines → x ∈ owned ∨ x ∈ borrowed →
     ∀ value, source.read x = some value → SpineConstructors indices source value
 
-/-- `LocalsSpines` gives `LiveSpines` at every list of owned and borrowed locals. -/
-theorem LiveSpines.of_localsSpines {spines : List (FVarId × List Nat)}
-    {owned borrowed : List FVarId} {source : CertiLean.Runtime.State}
-    (holds : LocalsSpines spines source) : LiveSpines spines owned borrowed source :=
-  fun x indices member _ => holds x indices member
-
-/-- The value of a live local of `spines` is a tagged scalar below `2^32` or a heap value. -/
-theorem LiveSpines.caseTagBounded {spines : List (FVarId × List Nat)}
-    {owned borrowed : List FVarId} {source : CertiLean.Runtime.State} {x : FVarId}
-    {indices : List Nat} {value : CertiLean.Runtime.Value}
-    (holds : LiveSpines spines owned borrowed source) (member : (x, indices) ∈ spines)
-    (live : x ∈ owned ∨ x ∈ borrowed) (read : source.read x = some value) :
-    value.ObjectCaseTagBounded :=
-  (holds x indices member live value read).caseTagBounded
-
 /-- The value of a live local of `spines` is a constructor value (`ObjectTagDiscriminant`). -/
 theorem LiveSpines.objectTag {spines : List (FVarId × List Nat)}
     {owned borrowed : List FVarId} {source : CertiLean.Runtime.State} {x : FVarId}
@@ -84,13 +64,6 @@ theorem LiveSpines.mono {spines : List (FVarId × List Nat)}
     (holds : LiveSpines spines owned borrowed source) :
     LiveSpines spines owned' borrowed' source :=
   LivePaths.mono (wide := false) live holds
-
-/-- `LiveSpines` holds at every state with the same heap and the same values of the locals. -/
-theorem LiveSpines.of_reads {spines : List (FVarId × List Nat)}
-    {owned borrowed : List FVarId} {state later : CertiLean.Runtime.State}
-    (heap_eq : later.heap = state.heap) (same : ∀ x, later.read x = state.read x)
-    (holds : LiveSpines spines owned borrowed state) : LiveSpines spines owned borrowed later :=
-  LivePaths.of_reads (wide := false) heap_eq same holds
 
 /-- A spine value stays one in a state that keeps every constructor object of the heap as it was,
 such as the state after the decrement of a shared local (`SharedValues.decrement`). -/
@@ -168,46 +141,6 @@ theorem LiveSpines.release {spines : List (FVarId × List Nat)} {closures : Bool
     LiveSpines spines (owned.erase objectId) [] later :=
   LivePaths.release (wide := false) ready member read release holds
 
-/-- **A closure application.** Under `ApplicationsKeepFrameShapes`, an application of the owned
-closure `closure` to the values of the consumed owned locals `consumed` and erased values, which
-keeps the values of the locals, followed by the write of its result to `resultId`, named like no
-local of `spines` (`fresh`), keeps `LiveSpines` at the owned locals `resultId :: rest`
-(`SpineConstructors.applyClosure_erased`). -/
-theorem LiveSpines.applyClosure_erased {spines : List (FVarId × List Nat)}
-    {applyClosure : CertiLean.Runtime.Value → List CertiLean.Runtime.Value →
-      CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
-    {owned borrowed consumed rest : List FVarId} {closure resultId : FVarId}
-    {state finalState : CertiLean.Runtime.State}
-    {closureValue result : CertiLean.Runtime.Value}
-    {values extra : List CertiLean.Runtime.Value}
-    (keeps : ApplicationsKeepFrameShapes applyClosure)
-    (ready : CertiLean.Runtime.OwnedLocalsReady owned borrowed state true)
-    (perm : owned.Perm (closure :: consumed ++ rest))
-    (read : state.read closure = some closureValue)
-    (reads : values.Perm (consumed.filterMap state.read ++ extra))
-    (erased : ∀ value ∈ extra, value = .erased)
-    (apply : applyClosure closureValue values state finalState result)
-    (kept : ∀ fvarId, finalState.read fvarId = state.read fvarId)
-    (fresh : ∀ x indices, (x, indices) ∈ spines → x.name ≠ resultId.name)
-    (holds : LiveSpines spines owned borrowed state) :
-    LiveSpines spines (resultId :: rest) [] (finalState.write resultId result) :=
-  LivePaths.applyClosure_erased (wide := false) keeps ready perm read reads erased apply kept fresh holds
-
-/-- **The arguments of a call.** When every argument paired with a parameter that has positions
-`indices` in `spines'` is a live local with `indices` in `spines` (`passed`), the values of the
-arguments, in a state with `LiveSpines spines owned borrowed`, have `ParametersSpines spines'`. -/
-theorem ParametersSpines.of_liveSpines {primitives : CertiLean.Runtime.Primitives}
-    {spines spines' : List (FVarId × List Nat)} {owned borrowed : List FVarId}
-    {state : CertiLean.Runtime.State} {parameters : List (Param .impure)}
-    {arguments : List (Arg .impure)} {values : List CertiLean.Runtime.Value}
-    (holds : LiveSpines spines owned borrowed state)
-    (evaluated : EvalArgs (CertiLean.Runtime.model primitives) state arguments values)
-    (passed : ∀ parameter argument, (parameter, argument) ∈ parameters.zip arguments →
-      ∀ indices, (parameter.fvarId, indices) ∈ spines' →
-        ∃ x, argument = .fvar x ∧ (x, indices) ∈ spines ∧ (x ∈ owned ∨ x ∈ borrowed)) :
-    ParametersSpines spines' state parameters values :=
-  ParameterPaths.of_livePaths (wide := false) holds evaluated passed
-
 /-- `spinesPassed spines' spines live parameters arguments`: every argument paired with a parameter
 that has positions `indices` in `spines'` is a local of `live` with `indices` in `spines`. It checks
 the arguments of a call against the spine locals of the callee. -/
@@ -266,7 +199,7 @@ theorem ParameterPaths.of_spinesPassed {wide : Bool} {primitives : CertiLean.Run
 
 /-- **The arguments of a call, by the check.** In a state with `LiveSpines spines owned borrowed`,
 the values of arguments that pass `spinesPassed spines' spines (owned ++ borrowed)` have
-`ParametersSpines spines'` (`ParametersSpines.of_liveSpines`, `spinesPassed_sound`). -/
+`ParametersSpines spines'` (`ParameterPaths.of_spinesPassed`). -/
 theorem ParametersSpines.of_spinesPassed {primitives : CertiLean.Runtime.Primitives}
     {spines spines' : List (FVarId × List Nat)} {owned borrowed : List FVarId}
     {state : CertiLean.Runtime.State} {parameters : List (Param .impure)}

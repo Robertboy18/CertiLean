@@ -44,6 +44,8 @@ of each side of the route:
 
 namespace CertiLean.Tactic.JoinContractTests
 
+open CertiLean.CompCert.V318.Concrete.Runtime (Contract.registry Contract.NatArith.family Contract.IntArith.family)
+
 /-- Bounds, in the shape of `Lean.Omega.Constraint`. -/
 structure Constraint where
   lowerBound : Option Int
@@ -188,7 +190,7 @@ certilean satShift
 example := fun value typed => (satShift.certified.refines value typed :
   EndToEnd.HeaderRouteTablesModuleCallRefines
     { drops := true, closures := false, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ _ _ _ _)
+    _ _ _ _ _ _ _ _ _ (asked := Contract.registry ++ Contract.IntArith.family.entries))
 
 /-- `pick x` with a weight at least `UInt32.size`. -/
 def pickBig (x : UInt8) : Nat :=
@@ -202,6 +204,12 @@ error: certilean: S (selection): no fragment accepts the body of CertiLean.Tacti
   line: join point _jp.2 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes pickBig
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean pickBig
+example := (pickBig.certified.refines : EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _
+  (asked := Contract.registry ++ Contract.NatArith.family.entries))
 
 end CertiLean.Tactic.JoinContractTests

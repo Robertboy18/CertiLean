@@ -10,10 +10,11 @@ import CertiLean.Tactic.Certify.Certify
 
 The C of a function that reads a byte array calls `lean_byte_array_size` (`ByteArray.size`),
 `lean_byte_array_fget` (`ByteArray.get`), `lean_string_validate_utf8` (`ByteArray.validateUTF8`),
+`lean_byte_array_hash` (`ByteArray.hash`),
 `lean_sarray_dec_eq` (`ByteArray.decEq`) or `lean_byte_array_dec_lt` (`ByteArray.decidableLT`),
 runtime functions. `certilean` certifies `byteAt` (`a.get i h`,
 the shape of `ByteArray.Iterator.curr'`, whose proof argument the C call drops), `byteCount`
-(`a.size`), `isUtf8` (`a.validateUTF8`), and `sameBytes` and `belowBytes` (the bodies of the
+(`a.size`), `isUtf8` (`a.validateUTF8`), `hashBytes` (`a.hash`), and `sameBytes` and `belowBytes` (the bodies of the
 instances `ByteArray.instDecidableEq` and `ByteArray.instDecidableLT`) on the array route at the
 reads of a byte array: the generated theorem `f.certified.refines` is `EndToEnd.ByteArrayCallRefines` over the generated
 program, function, declaration and body, at the source model with the calls of the table of the
@@ -71,6 +72,22 @@ theorem isUtf8_byteArrayCallRefines :
     CertiLean.EndToEnd.ByteArrayCallRefines isUtf8.certified.program isUtf8.certified.function
       isUtf8.certified.declaration isUtf8.certified.code :=
   isUtf8.certified.refines
+
+/-- The borrowed argument and the unboxed `uint64_t` result must pass the whole route. -/
+def hashBytes (a : @& ByteArray) : UInt64 := a.hash
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean hashBytes
+
+/-- The certificate uses the byte-array runtime contract for every argument. -/
+example : CertiLean.EndToEnd.ByteArrayCallRefines hashBytes.certified.program
+    hashBytes.certified.function hashBytes.certified.declaration hashBytes.certified.code :=
+  hashBytes.certified.refines
+
+/-- No indexed call has the one-argument signature of `lean_byte_array_hash`. -/
+example (bytes : List UInt8) (i : Nat) (is : List Nat) :
+    CertiLean.CompCert.V318.Concrete.Runtime.Contract.byteArrayHashRead bytes (i :: is) = none := rfl
 
 /-- Whether two byte arrays are equal: its compiled body is the call of `ByteArray.decEq`, whose
 `Decidable` result is a `uint8_t` in C. -/
@@ -151,5 +168,24 @@ search with node checks under BodyProfile.byteWrite leaves 1 hole (witness value
 -/
 #guard_msgs (drop warning, all) in
 certilean afterWrite
+
+/-- Compare any two borrowed slices, including slices of a common backing array. -/
+def sameSlice (a b : @& ByteSlice) : Bool := ByteSlice.beq a b
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean sameSlice
+
+/-- A slice comparison uses the byte read table and its unchanged memory invariant. -/
+example : CertiLean.EndToEnd.ByteArrayCallRefines sameSlice.certified.program
+    sameSlice.certified.function sameSlice.certified.declaration sameSlice.certified.code :=
+  sameSlice.certified.refines
+
+open CertiLean.Source.Model CertiLean.CompCert.V318.Concrete.Runtime.Contract
+  CertiLean.Tactic.Certify.ByteArrayCall in
+#assert_axioms SliceRead.At.allocate SliceRead.At.unique SliceRead.bytes SliceRead.Step.beq
+  SliceRead.Step.unique Slice.Holds.read_eq Slice.compare_eq Slice.model_spec sliceHolds sliceCompare
+
+#assert_axioms CertiLean.Source.Model.ByteArrayOp.ScanStep.allocate
 
 end CertiLeanTest.Certify.ByteArrayRoute

@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.EndToEnd.Closing.Counted.Trees
+import CertiLean.EndToEnd.Runtime.IncludesOn
 import CertiLean.Source.Claim.Represent
 
 /-! # Total correctness for counted bodies on argument trees
@@ -13,7 +14,9 @@ of its trees and related, cast arguments. `CountedReachedRuns.totalCorrect_of_tr
 `TotalCorrect` over these inputs at call continuations, with the outputs of a memory
 representation `M`, from closed external calls, functional externals, a result representation
 that transports to `M`, and the source premise that every laid-out input has a terminating
-execution whose result represents `f a`.
+execution whose result represents `f a`. The runs may be at one runtime for each entry world and
+heap, as those of the counted route are. The claim is at one runtime that has the calls of all of
+them at the external functions that the function calls (`Runtime.Interface.IncludedOn`).
 -/
 
 namespace CertiLean.EndToEnd
@@ -21,11 +24,13 @@ namespace CertiLean.EndToEnd
 open Lean Lean.Compiler.LCNF
 open CompCert.V318 Concrete Concrete.Runtime Concrete.Laws EmitC Source.Claim
 
-variable {A B : Type} {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
+variable {A B : Type} {program : CheckedProgram}
+    {base : BlockAllocation → CertiLean.Runtime.Heap → Concrete.Runtime.Interface}
     {ids : ProjectionHeaderClight.Identifiers} {primitives : CertiLean.Runtime.Primitives}
     {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}
-    (runs : CountedReachedRuns program (fun _ _ => runtime) ids primitives
+    (runs : CountedReachedRuns program base ids primitives
       (nonvoidEntries declaration.params.toList) function declaration code)
+    (runtime : Concrete.Runtime.Interface)
     (found : ∃ memory, Global.initialMemory program.input = some memory ∧
       ∃ address allocation objects,
         GroundValueInitialWorld program [] [] [] memory address allocation objects)
@@ -45,15 +50,20 @@ def CountedReachedRuns.treeInputs :
     allocation.ArgumentsRelation (nonvoidEntries declaration.params.toList args) x.arguments ∧
     ArgumentsCasted program runtime x.memory (function.parameters.map Prod.snd) x.arguments
   covers a := by
-    obtain ⟨state, args, allocation, memory, targets, _, layout, reached, typed, related, casts, -⟩ :=
-      runs.treeRuns found signature pointers (trees a) (arity a) (builds a)
-    exact ⟨⟨targets, memory, .stop⟩, state, args, allocation, layout, reached, typed, related, casts⟩
+    obtain ⟨state, args, allocation, memory, targets, _, -, layout, reached, typed, related, casts,
+      -⟩ := runs.treeRuns found signature pointers (trees a) (arity a) (builds a) .witness
+    exact ⟨⟨targets, memory, .stop⟩, state, args, allocation, layout, reached, typed, related,
+      casts.transfer⟩
 
 /-- Total correctness for a counted body on buildable argument trees. A terminating source
 execution with a transportable result suffices for every represented Clight call.
 The reached entry supplies the counts, even when the returned value aliases an input. -/
 theorem CountedReachedRuns.totalCorrect_of_trees
     {S : Clight.Function → Prop} {E : Clight.ExternalFunction → Prop} {callee : Clight.Expr → Bool}
+    (included : ∀ allocation heap, (base allocation heap).IncludedOn E runtime)
+    (closedAt : ∀ allocation heap, ClightSemantics.ExternalCallsClosed
+      (clightModel program (base allocation heap))
+      (Clight1FunctionEntry program (base allocation heap)) S E callee)
     (closed : ClightSemantics.ExternalCallsClosed (clightModel program runtime)
       (Clight1FunctionEntry program runtime) S E callee)
     (functional : ClightSemantics.ExternalsFunctional (clightModel program runtime) E)
@@ -68,7 +78,7 @@ theorem CountedReachedRuns.totalCorrect_of_trees
         Exec (CertiLean.Runtime.model primitives) .empty entry code (.returned result bodyState) ∧
         R.holds (Source.Model.leave state bodyState) (f a) result) :
     TotalCorrect (clightMemorySystem program runtime function)
-      ((runs.treeInputs found signature pointers trees arity builds).atCalls fun _ _ h => h)
+      ((runs.treeInputs runtime found signature pointers trees arity builds).atCalls fun _ _ h => h)
       (M.outputs program runtime) f := by
   refine ReturnsCorrectly.totalCorrect
     (fun _ _ hx => clightMemorySystem_deterministic_of_externalCallsClosed closed functional
@@ -79,9 +89,10 @@ theorem CountedReachedRuns.totalCorrect_of_trees
   obtain ⟨result, bodyState, execution, holds⟩ := source a state args entry layout typed bound
   obtain ⟨target, final, extended, traces, steps, _, relation, value, _⟩ :=
     runs args state entry result bodyState typed trivial bound execution pointers allocation
-      x.memory x.arguments reached.entry related casts function
+      x.memory x.arguments reached.entry related casts.transfer function
       (ClightSemantics.emptyLocalEnvironment _) (fun _ => none) .stop .one
   obtain ⟨_, returned⟩ := steps.returning_of_callReturn
+  obtain ⟨_, returned⟩ := (included allocation state.heap).steps (closedAt _ _) member returned
   exact ⟨(target, final),
     clightMemorySystem_ends_of_externalCallsSteps closed hk
       (.internal (.calling (continuation := .stop) member

@@ -56,7 +56,7 @@ certilean_before_passes Outer.setB
 #guard_msgs (drop warning, all) in
 certilean Outer.setB
 example := (Outer.setB.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ (asked := []))
 
 /--
 error: certilean: S (selection): callee: the validator route takes the bodies of the fragment casesLine after increments, field projections, UInt32 unboxes, partial applications and constructors: join point resetjp.6 is not a let, a cases block on a byte or a return
@@ -69,6 +69,6 @@ certilean_before_passes Outer.setA
 #guard_msgs (drop warning, all) in
 certilean Outer.setA
 example := (Outer.setA.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ (asked := []))
 
 end CertiLeanTest.Heap.ResetNestedDepth

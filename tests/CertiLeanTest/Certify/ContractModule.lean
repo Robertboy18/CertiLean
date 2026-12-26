@@ -29,26 +29,13 @@ evaluation of `BodyModule.validate` under the contract profile. The callees are 
   the bodies of the module is `Closing.Input.contractModuleLines`.
 * A member module with a `Times`-shaped member: `sameTimes` compares two `Times`, a call of the
   member `instDecidableEqTimes.decEq`, and is certified with it at the inline-closure header.
-* The negative: `timesLong` calls `instDecidableEqTimes.decEq` and `isLong`, whose body calls
-  `String.length` (`lean_string_length`), an operation of the `Array` table with no header row:
-  `isLong` alone is certified on the contract route at the reads of the table
-  (`EndToEnd.ArrayContractCallRefines`), but the contract profile has no row for it. Every body of
-  the module of `timesLong` passes the line check, so the route tries the module at the
-  inline-closure header and does not take it; `timesLong` stays not certified at G (residual),
-  and its rejection keeps the route's error (`ContractModule.keptFailure`): the witness of the
-  member `isLong` has holes under the contract profile. `intLong`, the same with two integers,
-  is decided under the LP64 header: its rejection by the contract route of a single declaration
-  keeps the module route's error (`ContractModule.rejection`).
-* A self call: `sumWhile` calls `Nat.decEq`, the inline `lean_nat_dec_eq` of `lean.h`, and itself
-  outside tail position, and calls no other function of its C file. The contract route of a single
-  declaration does not take it (`ContractLine.check` rejects a full application of the
-  declaration), and this route certifies it as the module of its definition alone
-  (`Module.callsItself`): `sumWhile.certified.refines` is `EndToEnd.ContractModuleCallRefines` over
-  `[sumWhile]`. `zerosWhile`, the same self call building a list, also allocates a constructor
-  with a field (`List.cons`) and boxes one with none (`List.nil`, `lean_box(0)`). `sumTo`, a sum
-  of naturals with the same self call, decrements its `Nat` locals (`dec`, not persistent): the
-  route certifies it with drops and the Nat arithmetic of `lean.h` (`Nat.add`), at
-  `EndToEnd.Closing.Input.CountedDropsNatArithModuleCallRefines` over `[sumTo]`.
+* Modules that read the `Array` table: `isLong` calls `String.length` (`lean_string_length`), an
+  operation of that table with no header row, and is certified alone on the contract route at the
+  reads of the table (`EndToEnd.ArrayContractCallRefines`). `timesLong` calls
+  `instDecidableEqTimes.decEq` and `isLong`, and `intLong`, the same with two integers, calls
+  `Int.decEq` and `isLong`: the contract module route at the reads of the table certifies both.
+
+`ContractModule.SelfCalls` has the modules of one definition that calls itself.
 -/
 
 namespace CertiLean.Tactic.ContractModuleTests
@@ -163,56 +150,5 @@ tie, at every entry world and entry heap. -/
 example : CertiLean.EndToEnd.ArrayContractCallRefines isLong.certified.program
     isLong.certified.function isLong.certified.declaration isLong.certified.code :=
   isLong.certified.refines
-
-/-- The sum `x + (x - 1) + ... + 1` (modulo `2 ^ 32`) while the natural `n` is not `0`: a call of
-`Nat.decEq` and a self call outside tail position. -/
-partial def sumWhile (n : Nat) (x : UInt32) : UInt32 :=
-  if n == 0 || x == 0 then 0 else sumWhile n (x - 1) + x
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean sumWhile
-
-/-- `sumWhile.certified.refines` is the claim of the route under the LP64 header, over the module of
-`sumWhile` alone. -/
-example :
-    CertiLean.EndToEnd.ContractModuleCallRefines sumWhile.certified.program
-      (List.map CertiLean.EndToEnd.Closing.Input.declaration [sumWhile.certified.input])
-      sumWhile.certified.function sumWhile.certified.declaration sumWhile.certified.code :=
-  sumWhile.certified.refines
-
-/-- The list of `x` zeros while the natural `n` is not `0`: a call of `Nat.decEq`, a self call
-outside tail position, `List.cons` and `List.nil`. -/
-partial def zerosWhile (n : Nat) (x : UInt32) : List Nat :=
-  if n == 0 || x == 0 then [] else 0 :: zerosWhile n (x - 1)
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean zerosWhile
-
-/-- `zerosWhile.certified.refines` is the claim of the route under the LP64 header, over the module
-of `zerosWhile` alone. -/
-example :
-    CertiLean.EndToEnd.ContractModuleCallRefines zerosWhile.certified.program
-      (List.map CertiLean.EndToEnd.Closing.Input.declaration [zerosWhile.certified.input])
-      zerosWhile.certified.function zerosWhile.certified.declaration zerosWhile.certified.code :=
-  zerosWhile.certified.refines
-
-/-- The sum `0 + 1 + ... + n`: a call of `Nat.decEq`, a self call outside tail position and
-decrements of `Nat` locals. -/
-def sumTo : Nat → Nat
-  | 0 => 0
-  | n + 1 => sumTo n + (n + 1)
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean sumTo
-
-/-- The claim of `sumTo` at its module, from arguments that are big numbers. -/
-example :
-    CertiLean.EndToEnd.Closing.Input.CountedDropsNatArithModuleCallRefines sumTo.certified.program
-      (List.map CertiLean.EndToEnd.Closing.Input.declaration [sumTo.certified.input])
-      sumTo.certified.function sumTo.certified.declaration sumTo.certified.code :=
-  sumTo.certified.refines
 
 end CertiLean.Tactic.ContractModuleTests

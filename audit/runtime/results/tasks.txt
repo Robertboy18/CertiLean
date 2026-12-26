@@ -1,0 +1,16 @@
+Lean (version 4.37.0, x86_64-unknown-linux-gnu, commit 8ace68f13a4e75a6379035dc8cb6366221ca8c1d, Release)
+managed:
+lean_mark_mt: 790098 checks
+lean_mark_persistent: 799982 checks
+promises: 708 checks
+new tasks: 1020 checks
+calls that wait: 732 checks
+states of tasks: 18 checks
+the event loop: 381 checks
+closures that run at once: 11 checks
+1591819 checks, 0 mismatches
+alone:
+lean_mark_mt: 790098 checks
+lean_mark_persistent: 799982 checks
+closures that run at once: 4 checks
+1590084 checks, 0 mismatches

@@ -146,6 +146,19 @@ def ByteGlobal
     globalVariable.initializers = byteInitializers bytes ∧
     globalVariable.volatile = false
 
+/-- A byte global with at least one byte is a definition, not a declaration. -/
+theorem ByteGlobal.isFinal {own : Clight.Function → Bool}
+    {definition : Clight.Ident × Clight.GlobDef} {bytes : List UInt8}
+    (byteGlobal : ByteGlobal definition bytes) (nonempty : bytes ≠ []) :
+    definition.2.isFinal own = true := by
+  obtain ⟨globalVariable, definition_eq, initializers_eq, -⟩ := byteGlobal
+  rw [definition_eq]
+  unfold Clight.GlobDef.isFinal
+  rw [initializers_eq]
+  cases bytes with
+  | nil => exact absurd rfl nonempty
+  | cons => rfl
+
 /-- The initializer size of `byteInitializers bytes` is the number of bytes. -/
 @[simp]
 theorem byteInitializers_size

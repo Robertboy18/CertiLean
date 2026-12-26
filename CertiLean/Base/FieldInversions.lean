@@ -4,9 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean.Elab.Command
-import Lean.Meta.Tactic.Assumption
-import Lean.Meta.Tactic.Cases
+module
+public import Lean.Elab.Command
+public import Lean.Meta.Tactic.Assumption
+public import Lean.Meta.Tactic.Cases
+public meta import Lean.Elab.Command
+public meta import Lean.Meta.Tactic.Assumption
+public meta import Lean.Meta.Tactic.Cases
+
+@[expose] public meta section
 
 /-!
 # Generated premise inversions of inductive predicates

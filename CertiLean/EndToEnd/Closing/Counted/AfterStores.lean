@@ -33,7 +33,7 @@ theorem ReachedFrom.bind {start next : BlockAllocation → CertiLean.Runtime.Sta
 /-- The cells hold the results of the checked initializer functions. From a single
 reached world with those stores, place closures and constructor arguments and write
 scalar fields without touching reserved blocks. Every resulting world has warm tables
-and supports the call at the same source values. -/
+and supports the call at the same source values. The start exists at every table of digits. -/
 def AfterStores (program : CheckedProgram)
     (runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers)
@@ -45,11 +45,12 @@ def AfterStores (program : CheckedProgram)
     (function : Clight.Function) (declaration : Decl .impure) (code : Code .impure)
     (pre : List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop) : Prop :=
   CellsInitializedAt program runtime cells inits cellValue ∧
-  ∃ (address : Name → SourceAddress) (start : BlockAllocation)
+  ∀ digits : DigitTable, ∃ (address : Name → SourceAddress) (start : BlockAllocation)
     (objects : SourceAddress → CertiLean.Runtime.HeapObject) (stored : Memory.State),
     let initial := GroundStatics.initialSourceOf start.sourceNext objects
     let reserved := Closing.groundCellReserved program.input pointers address cells
     let values := Closing.groundCellValue pointers address cellValue
+    start.digits = digits ∧
     (∀ entry ∈ cells, values entry.1 = cellValue entry.1) ∧
     (∀ codes, ClosureStaticReached program codes reserved start initial stored) ∧
     ∀ codes allocation state memory,
@@ -89,8 +90,15 @@ theorem CountedClosedCellRuns.afterStores
       inits cellValue function declaration code pre) :
     AfterStores program runtime projectionIds primitives entries members pointers cells
       inits cellValue function declaration code pre := by
-  obtain ⟨⟨address, start, objects, stored, same, reached, warm, runs⟩, initialized⟩ := closed
-  refine ⟨initialized, address, start, objects, stored, same, reached, ?_⟩
+  obtain ⟨⟨address, first, objects, stored, same, reached, warm, runs⟩, initialized⟩ := closed
+  refine ⟨initialized, fun digits => ?_⟩
+  -- The same start at the table `digits`.
+  let start := first.withDigits digits
+  have reached : ∀ codes, ClosureStaticReached program codes
+      (Closing.groundCellReserved program.input pointers address cells) start
+      (GroundStatics.initialSourceOf start.sourceNext objects) stored := fun codes =>
+    (reached codes).withDigits fun started => started.withDigits digits
+  refine ⟨address, start, objects, stored, rfl, same, reached, ?_⟩
   intro codes allocation state memory later
   have held := later.warm (Closing.tablesWarm_transport members program.input pointers cells
     (Closing.groundCellValue pointers address cellValue)) (projectionIds := projectionIds)

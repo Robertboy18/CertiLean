@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Release
+module
+public import CertiLean.Runtime.Release
+
+@[expose] public section
 
 /-!
 # Fields that a release keeps alive

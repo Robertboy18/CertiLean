@@ -19,7 +19,7 @@ the functions of the report on certificates with each kind of tie:
 * `ByteArray.set!`: the array has one owner and its elements can be written. The first is in the
   domain, from the source step, and the second is a premise;
 * `Array.markLinear`: the same for the header of the object;
-* `ByteArray.get!`: a step of its own, with no premise;
+* `ByteArray.get!`: a step of its own, with the premise on the byte arrays of the caller;
 * `UInt8.ofNatLT` and `Char.ofNatAux`: the calls of the Lean function itself, whose proof is erased.
   The domain is what it proves;
 * `Float.toFloat32`: a step that the claim gives, since the function is opaque in Lean. The
@@ -39,7 +39,6 @@ open Lean Meta CertiLeanCertify
 
 certilean ByteArray.set!
 certilean ByteArray.get!
-certilean Array.markLinear
 certilean UInt8.ofNatLT
 certilean Char.ofNatAux
 certilean Float.toFloat32
@@ -65,14 +64,14 @@ def occurs (part text : String) : Bool :=
 /-- The certificates. -/
 def expected : List Expected := [
   { function := ``Nat.land, scope := "under the MPZ tie at every ghost of the route" },
-  { function := ``ByteArray.uget, scope := "under the scalar array tie (ScalarKind.byte)" },
+  { function := ``ByteArray.uget, premises := ["PayloadTie (ScalarArrayCall.Held .byte) caller"] },
   { function := ``Array.size, premises := ["ArrayCall.ArrayTie caller",
       "StringCall.StringTie caller", "ThunkCall.ThunkTie caller", "CountsReady caller"] },
-  { function := ``ByteArray.set!, premises := ["ObjectsTie ("]
-    scope := "under the scalar array tie (ScalarKind.byte)"
+  { function := ``ByteArray.set!
+    premises := ["PayloadTie (ScalarArrayCall.Held .byte) caller", "ObjectsTie ("]
     domain := ["singleThreaded 1", "i < n"] },
   { function := ``Array.markLinear, premises := ["ObjectsTie ("], domain := ["singleThreaded 1"] },
-  { function := ``ByteArray.get!, scope := "under the scalar array tie (ScalarKind.byte)"
+  { function := ``ByteArray.get!, premises := ["PayloadTie (ScalarArrayCall.Held .byte) caller"]
     domain := ["arguments = "] },
   { function := ``UInt8.ofNatLT, scope := "under the MPZ tie at every ghost of the route"
     domain := ["n < UInt8.size (Step.guarded)"] },

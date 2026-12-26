@@ -13,8 +13,8 @@ import CertiLean.Program.InitMem.Clight1
 /-!
 # Located literal lets at EmptyByte's program and header
 
-The statements quantify over all their original literals and base runtimes. For strings and
-natural literals outside the word interval they exercise the generic dispatchers on the shipped
+The statements quantify over all their original literals and all runtimes with the calls of these
+literals. For strings and natural literals outside the word interval they exercise the generic dispatchers on the shipped
 Clight1 header, the program environment, the source literal refinement, the final string table
 and the `unreachable` child. The rooted instance uses the program's initial memory.
 
@@ -87,15 +87,19 @@ private theorem noLiteralEntry
 
 /--
 At the initial-memory frame, every located natural or string literal let followed by `unreachable`
-has the stated simulation on the original literal stack, with no extra entry premise.
+has the stated simulation at every runtime with the calls of these literals (`calls`, `strings`), with
+no extra entry premise.
 -/
 theorem rootedLiteralLet
-    (base : Runtime.Interface) (globals : GlobalInfo)
+    (runtime : Runtime.Interface) (globals : GlobalInfo)
+    (calls : ∀ (value : Nat) memory pointer, LiteralStringArgumentMemory memory pointer (toString value) →
+      CstrToNatCall runtime memory pointer value fun _ => True)
+    (strings : Includes StringRuntimeLayer.Call runtime)
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel checked (LiteralRuntimeLayer.extend base))}
+      ClightSemantics.Continuation (clightModel checked runtime)}
     {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel checked (LiteralRuntimeLayer.extend base))}
+      ClightSemantics.LocalEnvironment (clightModel checked runtime)}
     {rootAllocation : BlockAllocation}
     {sourceJoins : JoinEnv}
     {sourceResult :
@@ -105,12 +109,12 @@ theorem rootedLiteralLet
     (returnType type : Expr) {literal : LitValue}
     (allocating : (∃ value, literal = .nat value) ∨ ∃ value, literal = .str value) :
     LocatedRecursiveWith (some ⟨memory.validBlock, memory, returnType⟩) none checked
-      (LiteralRuntimeLayer.extend base) (Source.Model.prims.withPartialApply globals) projectionIds
+      runtime (Source.Model.prims.withPartialApply globals) projectionIds
       directContext lowered functionContinuation executionContinuation targetLocals rootAllocation
       sourceJoins sourceResult
       (RootFrame.resultRelation (some ⟨memory.validBlock, memory, returnType⟩)
-        (ResultRelationAt (FrameReady checked (LiteralRuntimeLayer.extend base) targetLocals)
-          checked (LiteralRuntimeLayer.extend base) (Source.Model.prims.withPartialApply globals)
+        (ResultRelationAt (FrameReady checked runtime targetLocals)
+          checked runtime (Source.Model.prims.withPartialApply globals)
           projectionIds executionContinuation.callContinuation targetLocals rootAllocation))
       (.let (literalDeclaration literal) (.unreach type)) [] := by
   classical
@@ -122,28 +126,30 @@ theorem rootedLiteralLet
     Clight1.LiteralRuntimeHeader.certificate_of_build _ _ _ Config.lp64Facts.header_eq
   obtain ⟨unreachable⟩ := unreachableHeader
   have rooted := Global.ProgramRooted.atInitial initialized rootAllocation
-  exact LocatedRecursiveWith.allocatingLiteralLetRootedOfWordBoundary (literal := literal)
-    (LiteralRuntimeLayer.includes_extend base).1 (LiteralRuntimeLayer.includes_extend base).2 rooted
+  exact LocatedRecursiveWith.allocatingLiteralLetRootedOfWordBoundary (literal := literal) rooted
     (programEnvironment _ functionContinuation) literalHeader
     (prims_withPartialApply_literalRefinement globals) finalMember
     (fun value shape lower upper => (word ⟨value, shape, lower, upper⟩).elim)
     (fun value shape lower upper => (word ⟨value, shape, lower, upper⟩).elim)
-    rfl allocating rfl trivial
+    (fun value _ _ => calls value) (fun _ _ => strings) rfl allocating rfl trivial
     (LocatedRecursiveWith.drop_frameReady rooted
       (LocatedRecursiveWith.unreachable_at (programEnvironment _ functionContinuation) unreachable
         type))
 
 /--
 At every frame, every located natural literal let followed by `unreachable` has the stated
-simulation on the original decimal layer, at the extra entry premise `FrameReady`.
+simulation at every runtime with a call on the digits of each number (`calls`), at the extra entry
+premise `FrameReady`.
 -/
 theorem natLiteralLetInstance
-    (base : Runtime.Interface) (globals : GlobalInfo)
+    (runtime : Runtime.Interface) (globals : GlobalInfo)
+    (calls : ∀ (value : Nat) memory pointer, LiteralStringArgumentMemory memory pointer (toString value) →
+      CstrToNatCall runtime memory pointer value fun _ => True)
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel checked (CstrToNatRuntimeLayer.extend base))}
+      ClightSemantics.Continuation (clightModel checked runtime)}
     {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel checked (CstrToNatRuntimeLayer.extend base))}
+      ClightSemantics.LocalEnvironment (clightModel checked runtime)}
     {rootAllocation : BlockAllocation}
     {sourceJoins : JoinEnv}
     {sourceResult :
@@ -151,15 +157,15 @@ theorem natLiteralLetInstance
     {frame : Option RootFrame}
     (type : Expr) (literal : Nat) :
     LocatedRecursiveWith frame none checked
-      (CstrToNatRuntimeLayer.extend base) (Source.Model.prims.withPartialApply globals) projectionIds
+      runtime (Source.Model.prims.withPartialApply globals) projectionIds
       directContext lowered functionContinuation executionContinuation targetLocals rootAllocation
       sourceJoins sourceResult
       (RootFrame.resultRelation frame
-        (ResultRelationAt (FrameReady checked (CstrToNatRuntimeLayer.extend base) targetLocals)
-          checked (CstrToNatRuntimeLayer.extend base) (Source.Model.prims.withPartialApply globals)
+        (ResultRelationAt (FrameReady checked runtime targetLocals)
+          checked runtime (Source.Model.prims.withPartialApply globals)
           projectionIds executionContinuation.callContinuation targetLocals rootAllocation))
       (.let (literalDeclaration (.nat literal)) (.unreach type)) [] none
-      [FrameReady checked (CstrToNatRuntimeLayer.extend base) targetLocals] := by
+      [FrameReady checked runtime targetLocals] := by
   by_cases word : (¬ literal < UInt32.size) ∧ literal < UInt64.size
   · apply LocatedRecursiveWith.introWith
     intro _ _ _ _ _ _ located
@@ -171,7 +177,7 @@ theorem natLiteralLetInstance
     (programEnvironment _ functionContinuation) literalHeader
     (prims_withPartialApply_literalRefinement globals) finalMember
     (fun lower upper => (word ⟨lower, upper⟩).elim)
-    (fun lower upper => (word ⟨lower, upper⟩).elim) rfl rfl trivial
+    (fun lower upper => (word ⟨lower, upper⟩).elim) (fun _ => calls literal) rfl rfl trivial
     (LocatedRecursiveWith.unreachable_at (programEnvironment _ functionContinuation) unreachable
       type)
 

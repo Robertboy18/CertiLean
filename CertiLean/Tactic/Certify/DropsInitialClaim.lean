@@ -59,18 +59,26 @@ open CertiLean.Runtime (SourceType)
 open CertiLean.CompCert.V318.Concrete.Runtime (bigArgumentsTyped bigArgumentsTypedAt)
 
 /-- The objects of a heap under `ReleasedObjects`, in the words of the documentation of the claims
-and of the reports. -/
+and of the reports: those whose count is a number (`RefCount.count?`), so none with a stuck count.
+The heap may hold objects of every kind and count, so the text also says of which runs a claim with
+this premise says nothing. -/
 def releasedKindsText : String :=
-  "every object is uncounted, stuck, or a single-threaded constructor object, closure, big number, \
-    string, scalar array, object array, thunk or reference, the last three with their children at \
-    their blocks and an object array in a block of the size computed from its capacity"
+  "every object array, thunk and reference whose count is a number has its header and its children at \
+    its block, an object array of fewer than 2^64 elements in a block of the size computed from its \
+    capacity, and every closure whose count is a number has fewer than 2^16 fixed arguments; the \
+    source model has no last release of a task, a promise or an event-loop handle, so the claim says \
+    nothing about a run that makes one; the steps are those of the calling thread, and docs/TRUST.md \
+    (Other threads) says why other threads can change a shared count between them"
 
-/-- The strings and scalar arrays of a heap under `PayloadHeaders`, in the same words: at its block
-each has the header that its release reads (`SpecialHeader`), with the capacity word from which the C
-computes the size that it frees. -/
+/-- The strings, scalar arrays, files and locks of a heap under `PayloadHeaders`, in the same words: at
+its block each has the header that its release reads (`SpecialHeader`), with the capacity word from
+which the C computes the size that it frees, or the class whose finalizer the C calls. They are
+those that are not persistent, also with a stuck count. The class is some plain class, not necessarily
+the one of the source object (`RefCountRuntimeLayer.SizedBlock`). -/
 def scalarHeadersText : String :=
-  "every counted string and scalar array has its header at its block, its capacity can be read, and \
-    the block has the size computed from it"
+  "every string and scalar array that is not persistent has its header at its block, its capacity can \
+    be read, and the block has the size computed from it; every file or lock that is not persistent has \
+    its header and the word of a plain class at its block"
 
 /-- A heap under `ReleasedTie`, in the same words. -/
 def releasedTieText : String :=
@@ -304,6 +312,7 @@ def argumentPremise? (value reachedType : Expr) :
     let nameE := pre.appArg!.consumeMData
     let some f ← match nameE.name? with
         | some f => pure (some f)
+        -- No record: the error says that the expression is no literal name.
         | none => try pure (some (← reduceEval (α := Name) nameE)) catch _ => pure none
       | return none
     let params? ← match ← Compiler.LCNF.getLocalImpureDecl? f with
@@ -329,8 +338,8 @@ scalar parameters, when the body drops or passes only parameters of those types
 leading binders is among the heads of `staticForms`: `reachedName`,
 `CountedStaticReachedRuns` under the same binders, by the theorem of the form at the arguments of
 the unfolded claim and `refinesName` at the binders. Its name with the kernel's heartbeats;
-nothing for any other claim, or when the instantiation fails (then the function keeps its other
-claims). The addition itself is not caught: a name collision (a constant of that name, which
+nothing for any other claim, for one of these heads that does not unfold to its form
+(`noteOtherForm`), or when the instantiation fails (then the function keeps its other claims). The addition itself is not caught: a name collision (a constant of that name, which
 `certificateSuffixes` reserves) or a rejection by the kernel fails the certification. -/
 def addReached (hooks : Module.Hooks) (refinesName reachedName : Name) (type : Expr) :
     TermElabM (Array (Name × Nat)) := do
@@ -346,7 +355,9 @@ def addReached (hooks : Module.Hooks) (refinesName reachedName : Name) (type : E
       attemptOr
         (do
           let some value ← forallTelescope type fun binders body => do
-              let some arguments ← unfoldedArguments? form arity body | return none
+              let some arguments ← unfoldedArguments? form arity body
+                | noteOtherForm reachedName (toString refinesName) body
+                  return none
               return some (← mkLambdaFVars binders (mkAppN (mkConst reached)
                 (arguments.push (mkAppN (mkConst refinesName) binders))))
             | return none
@@ -374,8 +385,7 @@ def addReached (hooks : Module.Hooks) (refinesName reachedName : Name) (type : E
               "`CountsReady 0` and the read tie `ArrayCall.ReadTie` (with the string and thunk \
                 ties when `ArrayCall.StringsDefined program`) at the entry"
             else if reached == ``CountedReachedRuns.of_released then
-              s!"`CountsReady 0`, the tie `ReleasedTie` at the entry ({releasedTieText}, so no \
-                multi-threaded count and no counted task, promise or external object) and, at \
+              s!"`CountsReady 0`, the tie `ReleasedTie` at the entry ({releasedTieText}) and, at \
                 `arrays = true`, the read tie `ArrayCall.ReadTie`"
             else "`CountsReady 0` at the entry"
           let (value, reachedType) :=
@@ -407,8 +417,14 @@ def addReached (hooks : Module.Hooks) (refinesName reachedName : Name) (type : E
               with {premise}. The initial memory of the program is reached \
               (`EndToEnd.ClosureEntryReached.initial`). From any other memory the claim is \
               `{refinesName}`, under {others}."))
-        fun _ => return none
+        fun error => do
+          claimFails reachedName error
+          return none
     else if type.getAppFn.constName?.any reachedHeads.contains then
+      -- A contract head alone gives no arguments for the reached claim.
+      unless type.isApp do
+        noteOtherForm reachedName (toString refinesName) type
+        return #[]
       attemptOr
         (do
           let value ← mkAppM ``CountedReachedRuns.of_contract #[mkConst refinesName]
@@ -425,7 +441,9 @@ def addReached (hooks : Module.Hooks) (refinesName reachedName : Name) (type : E
               memories. The initial memory of the program is reached \
               (`EndToEnd.ClosureEntryReached.initial`). From any other memory the claim is \
               `{refinesName}`, under `CountsReady 0` at the entry."))
-        fun _ => return none
+        fun error => do
+          claimFails reachedName error
+          return none
     else pure none
   let some (value, reachedType, doc) := elaborated? | return #[]
   if (← getEnv).contains reachedName then

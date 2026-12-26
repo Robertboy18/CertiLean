@@ -98,7 +98,8 @@ certilean_before_passes Pair.twice
 #guard_msgs (drop warning, all) in
 certilean Pair.twice
 example := (Pair.twice.certified.refines : ∀ value _typed,
-  CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _ .none false
+    (asked := CertiLean.CompCert.V318.Concrete.Runtime.Contract.layerRegistry))
 
 /-- The table of `Pair.ofNat` holds the closed term of the other declaration. -/
 example : Pair.ofNat.certified.cells.map (·.1) =

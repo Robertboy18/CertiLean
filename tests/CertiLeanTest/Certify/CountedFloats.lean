@@ -29,7 +29,7 @@ def bitsAll (a : Float) (acc : UInt64) : List Nat → UInt64
 #guard_msgs (drop warning, all) in
 certilean bitsAll
 
-example := (bitsAll.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (bitsAll.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-- Whether `a` is a NaN, in place of the head. -/
 def nanHead (a : Float32) (x : List Bool) : List Bool :=
@@ -41,7 +41,7 @@ def nanHead (a : Float32) (x : List Bool) : List Bool :=
 #guard_msgs (drop warning, all) in
 certilean nanHead
 
-example := (nanHead.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (nanHead.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-- Mixes the bits of `a` into a hash once for each cell. -/
 def bitsFrom (a : Float) (h : UInt64) : List Nat → UInt64
@@ -52,6 +52,6 @@ def bitsFrom (a : Float) (h : UInt64) : List Nat → UInt64
 #guard_msgs (drop warning, all) in
 certilean bitsFrom
 
-example := (bitsFrom.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (bitsFrom.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 end CertiLeanTest.Certify.CountedFloats

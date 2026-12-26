@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Scalar
+module
+public import CertiLean.Runtime.Scalar
+import all Lean.Compiler.LCNF.Basic
+
+@[expose] public section
 
 /-!
 # The impure runtime model

@@ -353,17 +353,13 @@ every memory. -/
 def assignOf (context : Calls.Context) (var : Expr) (temps : List (Clight.Ident × Calls.Entry))
     (x : Clight.Ident) (type : Clight.CType) (value : Clight.Expr) :
     MetaM (Expr × Option Expr × Expr × Expr × Expr × Expr) := do
-  let locals := context.function.parameters ++ context.function.variables
-  let some position := locals.findIdx? fun (y, t) =>
-      y == x && CertiLean.CompCert.V318.Concrete.Runtime.clightTypeBEq t type
+  let some hlocal ← context.localProof? x type
     | throwError "the assignment is not to a local variable of its type"
   let pointer? := match type with
     | .pointer .. => Calls.byValueTypeProof? type
     | _ => none
   unless scalarTypeBEq type type || pointer?.isSome do
     throwError "the assigned variable is not of a scalar or a pointer type"
-  let pairType ← mkAppM ``Prod #[mkConst ``Clight.Ident, mkConst ``Clight.CType]
-  let hlocal ← Calls.memProof pairType (locals.map Calls.quote) position
   let entry ← evalE context var temps value
   let hvalue ← Calls.everyMemory context context.valueType entry.value
   let (cast, hcast) ← castOf context entry value.typeOf type

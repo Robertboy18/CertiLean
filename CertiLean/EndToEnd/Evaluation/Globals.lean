@@ -11,19 +11,18 @@ import CertiLean.EndToEnd.Evaluation
 /-!
 # The global-name checks of an evaluation as one test
 
-Three fields of `Evaluation.Checks` are finite facts about the global names
-of the lowered file unit that the kernel decides: `own`, `disjoint` and
-`resolved`. Decided one by one (one `decide +kernel` each), the kernel
-computes the identifiers of the file unit again for each, and an identifier of
-a source name is expensive to compute: the kernel decodes the name from its
-UTF-8 bytes and computes 21 bits for each character. `globalsCheck` is the
-conjunction of the three as one `Bool`, which the kernel evaluates in one
-declaration and so computes each identifier once; `checks_of_globalsCheck`
-turns `globalsCheck facts reserved e = true`, the rendering equation and the
-numbers `reserved` of the prelude's names into `e.Checks facts r`, and
-`checks_of_globalsCheck_of_eq` takes the test on an evaluation equal to `e`,
-such as `e` with its identifiers computed from character lists rather than
-strings.
+The global checks of `Evaluation.Checks` test uniqueness (`own`), separation
+from the prelude (`disjoint`) and resolution of calls whose prototype the
+lowering omits (`resolved`). Both LP64 preludes supply all such prototypes, and
+`resolved_of_prelude` proves the last condition for every evaluation under such a
+prelude, so the kernel never needs to scan bodies for calls in this step.
+`checks_of_globalNumbers` constructs all four fields from the numbers of the
+names as literals and an index of the numbers of the prelude, without converting
+any statement or expression.
+
+`globalsCheck` retains the full test for arbitrary headers. Its two correctness
+theorems take the check directly or on an equal evaluation, such as one with
+identifiers given by their digits.
 
 `own` and `disjoint` compare names by their numbers `Clight.Positive.number` (which is
 `Clight.Positive.toNat` evaluated by the recursor), in one pass each: `KeyTrie.nodupCheck` looks
@@ -37,7 +36,8 @@ interpreter computes
 (`preludeNumbers`), and `lp64Facts_reservedNumbers` and
 `lp64InlineClosureFacts_reservedNumbers` check them in the kernel from the literals of the
 helpers and headers that `EndToEnd.Config` holds, rather than by running the helper and
-header builders in the kernel again.
+header builders in the kernel again. Their indexes `lp64ReservedIndex` and
+`lp64InlineClosureReservedIndex` are literals too, so no certificate builds them again.
 `natNodupCheck` is also the test for distinct names of the readiness check
 of `Closing.Input`.
 -/
@@ -161,7 +161,69 @@ theorem lp64InlineClosureFacts_reservedNumbers :
       Clight.Positive.toNat = lp64InlineClosureReservedNumbers := by
   decide +kernel
 
+/-- The index of `lp64ReservedNumbers`, a literal as well. -/
+def lp64ReservedIndex : KeyTrie Nat Unit := by
+  run_tac do (← Lean.Elab.Tactic.getMainGoal).assign (Lean.toExpr (KeyTrie.ofNumbers lp64ReservedNumbers))
+
+/-- The index of `lp64InlineClosureReservedNumbers`, a literal as well. -/
+def lp64InlineClosureReservedIndex : KeyTrie Nat Unit := by
+  run_tac do
+    (← Lean.Elab.Tactic.getMainGoal).assign (Lean.toExpr (KeyTrie.ofNumbers lp64InlineClosureReservedNumbers))
+
+/-- `lp64ReservedIndex` has every number of `lp64ReservedNumbers`. -/
+theorem lp64ReservedIndex_complete : lp64ReservedNumbers.all lp64ReservedIndex.hasNumber = true := by
+  decide +kernel
+
+/-- `lp64InlineClosureReservedIndex` has every number of `lp64InlineClosureReservedNumbers`. -/
+theorem lp64InlineClosureReservedIndex_complete :
+    lp64InlineClosureReservedNumbers.all lp64InlineClosureReservedIndex.hasNumber = true := by
+  decide +kernel
+
 namespace Evaluation
+
+/-- Check only the identifier of each prototype omitted by the lowering. -/
+def preludeCovers {cfg : Config} (facts : cfg.Facts) : Bool :=
+  (Program.headerFunctionIdentifiers cfg.context).all fun name =>
+    ((facts.helpers ++ facts.header.definitions).map Prod.fst).contains name
+
+/-- The ordinary LP64 prelude supplies every omitted prototype. -/
+theorem lp64Covers : preludeCovers Config.lp64Facts = true := by
+  decide +kernel
+
+/-- The LP64 prelude with inline closures supplies every omitted prototype. -/
+theorem lp64InlineClosureCovers : preludeCovers Config.lp64InlineClosureFacts = true := by
+  decide +kernel
+
+/-- Every header call of every evaluation resolves in a prelude that covers the header. -/
+theorem resolved_of_prelude {cfg : Config} {facts : cfg.Facts}
+    (covered : preludeCovers facts = true) (e : Evaluation) :
+    Program.unresolvedHeaderCallees cfg.context e.lowered.definitions
+      (facts.helpers ++ e.lowered.stringGlobals ++ facts.header.definitions ++
+        e.lowered.definitions) = [] := by
+  apply List.filter_eq_nil_iff.mpr
+  intro callee _ bad
+  obtain ⟨called, absent⟩ := Bool.and_eq_true_iff.mp bad
+  have present := List.contains_iff_mem.mp
+    (List.all_eq_true.mp covered callee (List.contains_iff_mem.mp called))
+  simp only [List.map_append, List.mem_append] at present
+  have here : callee ∈ (facts.helpers ++ e.lowered.stringGlobals ++ facts.header.definitions ++
+      e.lowered.definitions).map Prod.fst := by
+    simp only [List.map_append, List.mem_append]
+    exact Or.inl (present.imp_left Or.inl)
+  rw [List.contains_iff_mem.mpr here] at absent
+  contradiction
+
+/-- Check uniqueness of global names and separation from the prelude, except
+for declarations that the header repeats. The checks inspect only identifiers
+and declarations that may match a name in the prelude. -/
+def globalNamesCheck {cfg : Config} (facts : cfg.Facts) (reserved : List Nat) (e : Evaluation) :
+    Bool :=
+  KeyTrie.nodupCheck (((e.lowered.stringGlobals ++ e.lowered.definitions).map Prod.fst).map
+      Clight.Positive.number) &&
+    ((((e.lowered.stringGlobals ++ e.lowered.definitions.filter fun entry =>
+        !((KeyTrie.ofNumbers reserved).hasNumber (Clight.Positive.number entry.1) &&
+          Program.repeatsDeclaration facts.header.definitions entry)).map Prod.fst).map
+      Clight.Positive.number).all fun n => !(KeyTrie.ofNumbers reserved).hasNumber n)
 
 /--
 The fields `own`, `disjoint` and `resolved` of `Evaluation.Checks` for the
@@ -173,12 +235,7 @@ only for those.
 -/
 def globalsCheck {cfg : Config} (facts : cfg.Facts) (reserved : List Nat) (e : Evaluation) :
     Bool :=
-  KeyTrie.nodupCheck (((e.lowered.stringGlobals ++ e.lowered.definitions).map Prod.fst).map
-      Clight.Positive.number) &&
-    ((((e.lowered.stringGlobals ++ e.lowered.definitions.filter fun entry =>
-        !((KeyTrie.ofNumbers reserved).hasNumber (Clight.Positive.number entry.1) &&
-          Program.repeatsDeclaration facts.header.definitions entry)).map Prod.fst).map
-      Clight.Positive.number).all fun n => !(KeyTrie.ofNumbers reserved).hasNumber n) &&
+  globalNamesCheck facts reserved e &&
     decide (Program.unresolvedHeaderCallees cfg.context e.lowered.definitions
       (facts.helpers ++ e.lowered.stringGlobals ++ facts.header.definitions ++
         e.lowered.definitions) = [])
@@ -196,7 +253,8 @@ theorem checks_of_globalsCheck {cfg : Config} {facts : cfg.Facts} {reserved : Li
     (render_eq : e.sections.render = r.initializationText)
     (checked : globalsCheck facts reserved e = true) : e.Checks facts r := by
   subst reserved_eq
-  simp only [globalsCheck, ↓all_not_hasNumber_ofNumbers, hasNumber_ofNumbers_eq_any,
+  simp only [globalsCheck, globalNamesCheck, ↓all_not_hasNumber_ofNumbers,
+    hasNumber_ofNumbers_eq_any,
     nodupCheck_eq_natNodupCheck, Clight.Positive.number_eq_toNat, Bool.and_eq_true,
     decide_eq_true_eq] at checked
   have disjoint := not_mem_of_natDisjointCheck_map _ checked.1.2
@@ -210,10 +268,70 @@ theorem checks_of_globalsCheck {cfg : Config} {facts : cfg.Facts} {reserved : Li
     simp only [Bool.not_eq_true'] at kept
     exact List.mem_append_right _ (List.mem_filter.mpr ⟨loweredMember, by simp [kept]⟩)
 
+/-- The numbers of the definitions `definitions` that have to differ from every name of the prelude: all but those that
+repeat a declaration of its header. The header is compared only when the index finds the number. -/
+def retainedNumbers (header : List (Clight.Ident × Clight.GlobDef)) (index : KeyTrie Nat Unit)
+    (definitions : List (Clight.Ident × Clight.GlobDef)) (numbers : List Nat) : List Nat :=
+  ((definitions.zip numbers).filter fun pair =>
+    !(index.hasNumber pair.2 && Program.repeatsDeclaration header pair.1)).map Prod.snd
+
+/-- The numbers of the definitions that repeat no declaration are among the retained numbers. -/
+private theorem number_mem_retainedNumbers {header definitions : List (Clight.Ident × Clight.GlobDef)}
+    {index : KeyTrie Nat Unit} {entry : Clight.Ident × Clight.GlobDef} (member : entry ∈ definitions)
+    (new : Program.repeatsDeclaration header entry = false) :
+    entry.1.number ∈
+      retainedNumbers header index definitions ((definitions.map Prod.fst).map Clight.Positive.number) := by
+  refine List.mem_map.mpr ⟨(entry, entry.1.number), List.mem_filter.mpr ⟨?_, by simp [new]⟩, rfl⟩
+  rw [List.map_map, ← List.map_prod_left_eq_zip]
+  exact List.mem_map.mpr ⟨entry, member, rfl⟩
+
+/-- The names with the numbers `strings` of the string globals and `numbers` of the definitions `definitions` are
+distinct, and no other than a repeated declaration has a number of the prelude, whose numbers `index` has. -/
+def globalNumbersCheck (header : List (Clight.Ident × Clight.GlobDef)) (index : KeyTrie Nat Unit)
+    (definitions : List (Clight.Ident × Clight.GlobDef)) (strings numbers : List Nat) : Bool :=
+  KeyTrie.nodupCheck (strings ++ numbers) &&
+    (strings ++ retainedNumbers header index definitions numbers).all fun n => !index.hasNumber n
+
+/-- The checks of an evaluation from the numbers of its names, an index of the numbers of the prelude and the rendering
+equation, when the prelude supplies the omitted prototypes. The numbers are literals, so the kernel computes no name
+here, and it reads the bodies of no definition. -/
+theorem checks_of_globalNumbers {cfg : Config} {facts : cfg.Facts} {reserved : List Nat}
+    {index : KeyTrie Nat Unit} {r : Recording} {e : Evaluation} {strings numbers : List Nat}
+    (reserved_eq :
+      ((facts.helpers ++ facts.header.definitions).map Prod.fst).map Clight.Positive.toNat =
+        reserved)
+    (complete : reserved.all index.hasNumber = true)
+    (render_eq : e.sections.render = r.initializationText)
+    (covered : preludeCovers facts = true)
+    (strings_eq : (e.lowered.stringGlobals.map Prod.fst).map Clight.Positive.number = strings)
+    (numbers_eq : (e.lowered.definitions.map Prod.fst).map Clight.Positive.number = numbers)
+    (checked : globalNumbersCheck facts.header.definitions index e.lowered.definitions strings
+      numbers = true) : e.Checks facts r := by
+  subst strings_eq numbers_eq reserved_eq
+  obtain ⟨distinct, separate⟩ := Bool.and_eq_true_iff.mp checked
+  refine ⟨render_eq, ?_, fun name member repeated => ?_, resolved_of_prelude covered e⟩
+  · rw [nodupCheck_eq_natNodupCheck, ← List.map_append, ← List.map_append] at distinct
+    exact nodup_of_natNodupCheck_map _ distinct
+  · have inPrelude : index.hasNumber name.number = true := by
+      rw [Clight.Positive.number_eq_toNat]
+      exact List.all_eq_true.mp complete _ (List.mem_map_of_mem repeated)
+    have retained : name.number ∈ (e.lowered.stringGlobals.map Prod.fst).map Clight.Positive.number ++
+        retainedNumbers facts.header.definitions index e.lowered.definitions
+          ((e.lowered.definitions.map Prod.fst).map Clight.Positive.number) := by
+      obtain ⟨entry, entryMember, rfl⟩ := List.mem_map.mp member
+      rcases List.mem_append.mp entryMember with stringMember | keptMember
+      · exact List.mem_append_left _ (List.mem_map_of_mem (List.mem_map_of_mem stringMember))
+      · obtain ⟨definitionMember, new⟩ := List.mem_filter.mp keptMember
+        exact List.mem_append_right _
+          (number_mem_retainedNumbers definitionMember (by simpa using new))
+    have absent := List.all_eq_true.mp separate _ retained
+    rw [inPrelude] at absent
+    cases absent
+
 /--
 `checks_of_globalsCheck` with the test run on an evaluation `e'` equal to `e`. The certifier
-passes for `e'` the evaluation with each source identifier computed from the list of its
-characters, which the kernel evaluates without decoding strings.
+passes for `e'` the evaluation with each source identifier given by its digits, which the
+kernel evaluates without decoding strings.
 -/
 theorem checks_of_globalsCheck_of_eq {cfg : Config} {facts : cfg.Facts} {reserved : List Nat}
     {r : Recording} {e e' : Evaluation}

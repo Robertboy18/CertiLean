@@ -84,7 +84,7 @@ theorem exists_shared (held : HeapHeld .all code True reserved allocation state 
       simp [State.allocate, State.replaceObject, CertiLean.Runtime.Heap.insert]) rfl Nat.two_pos
     (by decide)
   -- The string.
-  obtain ⟨_, _, -, -, string⟩ := mixedTwice.exists_string "Lean" (by decide)
+  obtain ⟨_, _, -, -, -, string⟩ := mixedTwice.exists_string "Lean" (by decide)
   obtain ⟨_, -, stringTwice⟩ := string.exists_count (address := state.next + 2)
     (object := .initialString "Lean") (by
       simp [State.allocate, State.replaceObject, CertiLean.Runtime.Heap.insert]) rfl Nat.two_pos

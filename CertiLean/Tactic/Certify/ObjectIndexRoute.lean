@@ -184,7 +184,7 @@ def objectIndexTotal (spec : Name) (result : Certified) : DecisionM Certified :=
   let cost ← tryCatchThe Exception (some <$> addObjectTotal spec ns) fun error => do
     if error.isInterrupt || error.isRuntime then throw error
     setEnv original
-    trace[CertiLean.kernel] "constructor index {spec}: {error.toMessageData}"
+    claimFails total error
     return none
   let some checked := cost | return { result with
     totalReason? := some "the source discriminant or the closed call graph could not be certified" }

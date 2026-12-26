@@ -38,10 +38,10 @@ theorem AllocationStateRelation.ofEmptyHeap
     {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop}
     {source : CertiLean.Runtime.State}
-    {memory : Memory.State}
+    {memory : Memory.State} {digits : DigitTable}
     (heap_eq : source.heap = CertiLean.Runtime.Heap.empty)
     (next_eq : source.next = 0) :
-    AllocationStateRelation ids reserved (BlockAllocation.entry memory.nextBlock) source memory where
+    AllocationStateRelation ids reserved (BlockAllocation.entry memory.nextBlock digits) source memory where
   sourceNext_eq := next_eq
   targetNext_eq := rfl
   sourceWellFormed := {

@@ -364,6 +364,13 @@ variable {ids : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop}
   {shapes : ShapeContext} {headroom : Nat} {blockAllocation : BlockAllocation}
   {source : CertiLean.Runtime.State} {memory : Memory.State}
 
+/-- The boundary does not read the table of digits of the world. -/
+theorem withDigits
+    (boundary : HeapBoundary ids reserved shapes headroom blockAllocation source memory)
+    (digits : DigitTable) :
+    HeapBoundary ids reserved shapes headroom (blockAllocation.withDigits digits) source memory :=
+  ⟨boundary.invariant, boundary.relation.withDigits digits, boundary.counts⟩
+
 /-! ### Derived premises -/
 
 /--
@@ -560,7 +567,7 @@ theorem of_heapImage (ids : ProjectionHeaderClight.Identifiers) (image : HeapIma
             (value.target (image.target initialMemory).2)) ∧
         allocation.embedding.Avoids fun block => initialMemory.validBlock block := by
   have base :=
-    GeneratedFunctionStateRelation.ofEmptyHeap (ids := ids)
+    GeneratedFunctionStateRelation.ofEmptyHeap (ids := ids) (digits := .witness)
       (source := CertiLean.Runtime.State.empty) rfl rfl
       (show Memory.LocalAllocationInvariant CompositeEnvironment.empty HeapImage.noLocals
           initialMemory by

@@ -3,8 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.Model
-import CertiLean.Runtime.Ownership.SelectAlt
+module
+public import CertiLean.Runtime.Model
+public import CertiLean.Runtime.Ownership.SelectAlt
+import all Lean.Compiler.LCNF.Basic
+
+@[expose] public section
 
 /-!
 # Guarded setters
@@ -188,14 +192,19 @@ def SetGuard.pairReady (guards : List SetGuard) (arguments : List (Arg .impure))
 
 /-- A write to the incoming binding before any branch or rebinding. A join can merge
 a reused object from the zero arm of an `isShared` test with a fresh allocation. The setter
-then has no flag to test. Require the counted fact from every jump to that join. -/
+then has no flag to test. Require the counted fact from every jump to that join.
+A nested join may write a captured local before a branch in its own body. Its parameters
+can shadow that local, so only propagate the obligation for genuine captures. -/
 def SetGuard.writesBeforeBranch (id : FVarId) : Code .impure → Bool
   | .let d next => d.fvarId != id && writesBeforeBranch id next
-  | .jp _ next | .inc _ _ _ _ next _ | .dec _ _ _ _ _ next _ | .del _ next _ =>
+  | .jp (.mk _ _ params _ body) next =>
+      (!params.toList.any (·.fvarId == id) && writesBeforeBranch id body) || writesBeforeBranch id next
+  | .inc _ _ _ _ next _ | .dec _ _ _ _ _ next _ | .del _ next _ =>
       writesBeforeBranch id next
   | .oset x _ _ next _ | .uset x _ _ next _ | .sset x _ _ _ _ next _ | .setTag x _ next _ =>
       x == id || writesBeforeBranch id next
   | _ => false
+  termination_by structural code => code
 
 mutual
 /-- Actual arguments of jumps to `target` whose corresponding parameter is written

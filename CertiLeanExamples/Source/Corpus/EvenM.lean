@@ -24,7 +24,7 @@ run in the source semantics that returns `boolVal (decide (evenM 7 = false))`; t
 content is the `Step` proofs, the guard contributes structural well-formedness and fragment
 membership only, and nothing here is about the emitted C. `certificateEvenM7` is a
 `Model.Certificate`, with the pinned frame, primitives and ABI of `CertiLean.Source.Model`; the
-statement of `certificateEvenM7.topHalf` is an example in `CertiLeanTest.Source.Guard`.
+statement of `certificateEvenM7.topHalf` is an example in `CertiLeanTest.Source.HeapChanges`.
 -/
 
 open Lean Lean.Compiler.LCNF CertiLean CertiLean.Runtime

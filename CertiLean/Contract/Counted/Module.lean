@@ -106,7 +106,8 @@ variable {input : Input}
 
 /-- The primitive calls of the contract route without `Int.ofNat` refine under
 `WithCounts headroom good` at a module of members none of whose declarations is named by a modeled
-extern (`notExtern`), for every predicate `good` with the laws `tied` and `preserve` of
+extern (`notExtern`) and every runtime with the contracts of the registry at `ghost` (`contracts`),
+for every predicate `good` with the laws `tied` and `preserve` of
 `CalleeEntryReady.countedPrimitivesRefineAt_of`: that theorem at the module, as
 `CalleeEntryReady.contractModulePrimitivesRefineAt` (a primitive call names a modeled extern,
 which no member is). -/
@@ -116,9 +117,10 @@ theorem CalleeEntryReady.countedModulePrimitivesRefineAt_of (ready : input.Calle
     (links : List (Name × Clight.Function))
     (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2) {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
-    (isScalar : IsScalarRuntimeLayer.Includes runtime)
+    (isScalar : IsScalarRuntimeLayer.Includes runtime) {ghost : MpzGhost}
+    (contracts : ContractLayer.Includes runtime ghost)
     {selection : ContractSelection} (sliced : selection.Slices input.program)
-    {intIds : NatToIntClight.Identifiers} {ghost : MpzGhost} {headroom : Nat}
+    {intIds : NatToIntClight.Identifiers} {headroom : Nat}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (tied :
       ∀ ⦃reserved : Block → Prop⦄ ⦃allocation : BlockAllocation⦄
@@ -133,8 +135,8 @@ theorem CalleeEntryReady.countedModulePrimitivesRefineAt_of (ready : input.Calle
           AllocationStateRelation projectionIds reserved allocation state memory →
             allocation.Extends laterAllocation → memory.PreservesExistingBlocks laterMemory →
               good laterAllocation state laterMemory) :
-    CallsRefineAt (WithCounts headroom good) input.program
-      (ContractLayer.extend runtime ghost) projectionIds (members.map Input.declaration)
+    CallsRefineAt (WithCounts headroom good) input.program runtime projectionIds
+      (members.map Input.declaration)
       (input.contractModuleFunctions members links selection false intIds)
       Source.Model.prims.call :=
   CallsRefineAt.or (functions := moduleFunctions members)
@@ -142,7 +144,8 @@ theorem CalleeEntryReady.countedModulePrimitivesRefineAt_of (ready : input.Calle
       rw [moduleFunctions_eq_none_of_mem_primNames notExtern
         (Source.Model.Prim.mem_primNames call.2)] at mapped
       cases mapped)
-    ((ready.countedPrimitivesRefineAt_of links linked isScalar sliced tied preserve).of_unnamed
+    ((ready.countedPrimitivesRefineAt_of links linked isScalar contracts sliced tied
+        preserve).of_unnamed
       (fun _ _ _ _ _ call => by
         have primName := Source.Model.Prim.mem_primNames call
         refine ⟨fun d member named => ?_, fun d member named => ?_⟩
@@ -172,7 +175,8 @@ theorem CalleeEntryReady.countedModulePrimitivesRefineAt (ready : input.CalleeEn
       (ContractLayer.extend runtime ghost) projectionIds (members.map Input.declaration)
       (input.contractModuleFunctions members links selection false intIds)
       Source.Model.prims.call :=
-  ready.countedModulePrimitivesRefineAt_of notExtern links linked isScalar sliced
+  ready.countedModulePrimitivesRefineAt_of notExtern links linked (isScalar.lift _)
+    (ContractLayer.includes_extend _ _) sliced
     (fun _ _ _ _ _ relation tiedNow preserved =>
       (MpzTied.of_preservesExistingBlocks framed relation tiedNow (BlockAllocation.Extends.refl _)
         preserved).2)

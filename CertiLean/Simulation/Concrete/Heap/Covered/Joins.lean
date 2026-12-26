@@ -38,7 +38,7 @@ reset blocks whose constructor and literal `let`s are followed by call `let`s
   constructor and literal `let`s are followed by call `let`s, given, when `resetCalls = true`, the
   image and frame laws of the calls over `CoveredCallRuns` calls (`ResetCallLaws`), and
   `JumpStructuralEnvironment.countedCoveredResetNestedJoinRecursive` at each reset block on a field
-  local of an enclosing reset block, and `LocatedEntryRelation.countedResetArmsRecursive` at the
+  local of an enclosing reset block, and `LocatedEntryRelation.countedResetArmsRecursiveWith` at the
   byte arms of a reset block body that declares two join points (`resetArms`).
 * `ResetPositions.of_shape`: the field positions of a reset object of constructor shape before
   its field reads, from the layout of the constructor of its tag (`ResetPositions.of_layout`, in
@@ -46,8 +46,7 @@ reset blocks whose constructor and literal `let`s are followed by call `let`s
 * `ResetPositions.write_entry`: after `ResetPositions.write_projection` (in
   `CertiLean.Simulation.Concrete.Heap.Reset.Nested`), by which a field read of the reset object
   before the block moves its position to the masked locals, keeps the whole entry fact of the
-  block (covered fact, positions, boxed object locals) across the read, and
-  `CoveredJoinsReady.resetProjection` is the field read before a body ready at that fact.
+  block (covered fact, positions, boxed object locals) across the read.
 * `ResetPositions.write_first`: the first field read of a reset object gives that entry fact
   when the layouts of its shape agree on their number of object fields, and
   `CoveredJoinsReady.firstResetProjection` is that read before a body ready at the entry fact.
@@ -2130,36 +2129,6 @@ theorem ResetPositions.write_first {frame : List CertiLean.Runtime.Value}
         rw [← sized _ cellObject read lookup layout member matched] at positions
         exact ResetPositions.of_layout read lookup matched positions
   exact ResetPositions.write_entry ⟨covered, start, boxed⟩ fresh read projection
-
-/-- A field read `let y := x.index` of the reset object `x` before a body that is ready at the
-entry fact of a reset block with `y` at the head of the masked locals is ready at the entry fact
-with the pair `(pending, index)` not yet read: the constructor `projection`, whose premise
-`factWrite` is `ResetPositions.write_entry`, for every flag, frame, locals, pairs, indices and
-body. -/
-theorem CoveredJoinsReady.resetProjection {returnType : Expr} {caller : Clight.Function}
-    {signatures : Name → Option (CountedSignature certified program runtime)}
-    {frame : List CertiLean.Runtime.Value} {finalHeadroom headroom : Nat} {resetCalls : Bool}
-    {declaration : LetDecl .impure} {next : Code .impure} {x pending : FVarId}
-    {owned masked : List FVarId} {released : List (FVarId × Nat)} {indices : List Nat}
-    {index : Nat}
-    (valueShape : declaration.value = .oproj index x)
-    (objectType : Direct.isObjectType declaration.type = true)
-    (fresh : ∀ other ∈ masked ++ x :: owned, other.name ≠ declaration.fvarId.name)
-    (nextReady :
-      CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
-        returnType caller signatures frame finalHeadroom resetCalls headroom
-        (fun state => CoveredFact frame (x :: owned) state ∧
-          ResetPositions x released (declaration.fvarId :: masked) (index :: indices) state ∧
-          ObjectLocalsBoxed directContext ((declaration.fvarId :: masked) ++ owned) state)
-        next) :
-    CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
-      returnType caller signatures frame finalHeadroom resetCalls headroom
-      (fun state => CoveredFact frame (x :: owned) state ∧
-        ResetPositions x ((pending, index) :: released) masked indices state ∧
-        ObjectLocalsBoxed directContext (masked ++ owned) state)
-      (.let declaration next) :=
-  .projection valueShape objectType
-    (fun held read projection => ResetPositions.write_entry held fresh read projection) nextReady
 
 /-- The first field read `let y := x.index` of the reset object `x`, before a body that is ready
 at the entry fact of a reset block with the one masked local `y`, is ready at the covered fact of

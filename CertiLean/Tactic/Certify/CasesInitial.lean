@@ -182,9 +182,7 @@ def Once.casesRoute (configName : Name) (evaluation : Evaluation) (index : Nat)
   let readyE := mkConst (scope ++ `ready)
   let mut kernel ← addTheorem (scope ++ `ready)
     (mkApp (mkConst ``Closing.Input.LineCalleeReady) inputE)
-    (mkAppN (mkConst ``Closing.Input.of_lineCalleeCheck_of_evaluation_eq)
-      #[inputE, bits, bitsEq,
-        mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)])
+    (Module.lineReadyProof inputE (some (bits, bitsEq)))
     s!"The facts of the line callee route at `{scope ++ `input}`, by the kernel's check."
   let headers ← Calls.lineHeaders evaluation index inputE
   let (linksE, linkedE) ← Calls.headerLinks headers
@@ -523,13 +521,10 @@ def Once.addCasesClaim (spent : IO.Ref (Nat × Array StepCost)) (configName : Na
   let object := reads.all (·.once == OnceHeaderClight.onceName)
   if reads.isEmpty || !(object || reads.all fun read => (Once.scalarKind? read.once).isSome) then
     return {}
-  let context ← readThe Core.Context
-  let now ← IO.getNumHeartbeats
-  let used := now - context.initHeartbeats
-  if context.maxHeartbeats != 0 && 2 * used > context.maxHeartbeats then return {}
-  let bounded := boundedHeartbeats now (· / 2)
   let claimName := ns ++ if object then `refines_initial_nested else `refines_initial_closed
+  let (bounded, enough) ← halfOfRest
   let attempt : Elab.Term.TermElabM KernelCost := do
+    enough
     let scope := ns ++ `cases
     let route ← Once.casesRoute configName evaluation index recordE evaluationE validE checksE ns f
       scope
@@ -548,7 +543,7 @@ def Once.addCasesClaim (spent : IO.Ref (Nat × Array StepCost)) (configName : Na
       Once.scalarCasesClaim spent configName evaluation recordE evaluationE validE checksE ns f
         scope route shape leafReads
   attemptOr (withTheReader Core.Context bounded attempt) fun e => do
-    trace[CertiLean.kernel] "no {claimName} at the cases: {e.toMessageData}"
+    claimFails claimName e
     return {}
 
 end CertiLean.Tactic.Certify

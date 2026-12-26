@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Contract.CstrToNat
 import CertiLean.EndToEnd.Closing
 import CertiLean.Simulation.Concrete.UnsignedToNat
 import CertiLean.Simulation.Concrete.Data.GeneratedClosures
@@ -45,9 +46,10 @@ every runtime interface, as `lean_usize_to_nat`'s is (`Closing.Input.usizeToNat_
 
 The row of `lean_mk_string_unchecked` names `exists_stringAllocationMemory_of_literal` (on a
 generated string literal the call returns, with the memory effect `stringAllocationMemory`, and the
-fresh string's `m_data` holds the literal's UTF-8 bytes) and
-`StringRuntimeLayer.string_external_of_stringAllocationMemory` (that effect is a call of the string
-layer). The dispatcher does not stack the string layer, so the row's `dispatcher` is `false`.
+fresh string's `m_data` holds the literal's UTF-8 bytes) and `Includes.string` (a runtime with the
+calls of the string layer has one on each literal). The row of `lean_cstr_to_nat` names its contract
+and `ContractLayer.IncludesOf.cstrToNat` (a runtime that meets the contract has a call on the digits
+of each number). The dispatcher stacks neither, so the `dispatcher` of the two rows is `false`.
 
 The call route takes the first row (`Calls.instructionNodes`: a call of `lean_unsigned_to_nat` is
 a leaf of its call graph, by `Closing.Input.unsignedToNat_mem` and
@@ -178,7 +180,8 @@ route. -/
 inductive RowSource where
   /-- The program defines the function: a body of the Clight1 header or of the lowered file. -/
   | body
-  /-- An external call, answered by the rules `rules` (the `Call` inductive of a runtime layer);
+  /-- An external call, answered by the rules `rules` (the `Call` inductive of a runtime layer, or a
+  contract);
   `dispatcher` says whether `EndToEnd.dispatcher`, the runtime interface of the total correctness claim of
   the module route, stacks that layer. -/
   | layer (rules : Name) (dispatcher : Bool)
@@ -258,11 +261,10 @@ def instructionRows : List InstructionRow := [
     theorems := [``RefCountRuntimeLayer.exists_heapDec_transition] },
   { symbol := "lean_mk_string_unchecked", source := .layer ``StringRuntimeLayer.Call false
     meaning := "a fresh string object of a C string literal"
-    theorems := [``exists_stringAllocationMemory_of_literal,
-      ``StringRuntimeLayer.string_external_of_stringAllocationMemory] },
-  { symbol := "lean_cstr_to_nat", source := .layer ``CstrToNatRuntimeLayer.Call false
+    theorems := [``exists_stringAllocationMemory_of_literal, ``Includes.string] },
+  { symbol := "lean_cstr_to_nat", source := .layer ``Contract.cstrToNatEntry false
     meaning := "a `Nat` literal from 2 ^ 64 on, from its decimal C string"
-    theorems := [] },
+    theorems := [``ContractLayer.IncludesOf.cstrToNat] },
   { symbol := "lean_inc", source := .layer ``RefCountRuntimeLayer.Call true
     meaning := "no effect on a tagged scalar; the count of a heap object, plus one"
     theorems := [``RefCountRuntimeLayer.Call.taggedInc, ``RefCountRuntimeLayer.Call.heapInc,

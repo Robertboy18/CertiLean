@@ -632,7 +632,8 @@ otherwise. -/
 def tails? (hooks : Module.Hooks) (context : Context) (run : Bool) :
     TermElabM (Option Outcome) := do
   unless run do return none
-  attemptOr (limits := false) (some <$> certifyTails hooks context)
-    fun _ => pure none
+  attemptOr (limits := false) (some <$> certifyTails hooks context) fun error => do
+    stepFails (context.refinesName.getPrefix.str "tails route") error
+    return none
 
 end CertiLean.Tactic.Certify.Counted

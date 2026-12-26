@@ -9,20 +9,12 @@ import CertiLean.Simulation.Concrete.Call.FrameEntry
 import CertiLean.Simulation.Concrete.Call.WarmLet
 
 /-!
-# Allocating literals in a program-rooted frame, at every runtime with the literal layers
+# Allocating literals in a program-rooted frame
 
 `LocatedRecursiveWith.allocatingLiteralLetOfWordBoundary` (`Let/StringStep.lean`) is the step of a `let` of a
-natural or string literal over the stack `LiteralRuntimeLayer.extend base`, at the entry premise
-`FrameReady` (the initialized program globals beneath the locals). This module removes both
-restrictions; only a natural value in the word interval requires its checked boundary and allocator:
+natural or string literal at the entry premise `FrameReady` (the initialized program globals beneath
+the locals). This module removes this premise:
 
-* `CstrToNatRuntimeLayer.Includes` and `StringRuntimeLayer.Includes`: every rule of the
-  `lean_cstr_to_nat` (resp. `lean_mk_string_unchecked`) layer, read at the trace type of a
-  runtime, is an external call of it (`Runtime.Includes`); `includes_extend`, `Includes.lift` and
-  `extend_eq_of_includes` as for the other layers (`Layers/Includes.lean`), and
-  `LiteralRuntimeLayer.extend_eq_of_includes`: a runtime that includes both is its own literal
-  stack, so a statement at `LiteralRuntimeLayer.extend runtime` holds at `runtime`;
-  `LiteralRuntimeLayer.includes_extend` is the instance of the stack itself.
 * `Global.ProgramRooted input reserved allocation memory`: `memory` preserves the initialized
   memory of the complete program `input` (`ProgramMemoryBaseline`), whose valid blocks are all
   `reserved`. It is a premise of caller worlds in the sense of `Call/WarmLet.lean`: it passes to
@@ -33,121 +25,11 @@ restrictions; only a natural value in the word interval requires its checked bou
   (whose locals are not reserved and whose memory preserves the reserved blocks of the root) has
   `FrameReady`; so `LocatedRecursiveWith.drop_frameReady` drops the entry premise `FrameReady`.
 * `LocatedRecursiveWith.allocatingLiteralLetRootedOfWordBoundary`: **a `let` of every natural or string literal
-  with an object destination, at every runtime that includes the decimal and string layers (and the word allocator when needed), and every
+  with an object destination, at every runtime with the call of this literal and every
   program-rooted root frame, with no entry premise**: it extends a recursive simulation of the
   continuation to the `let`. This is the form of the steps of the framed body simulation
   (`FramedLocatedRecursive` is `LocatedRecursiveWith` at a root frame with no entry premise).
 -/
-
-namespace CertiLean.CompCert.V318.Concrete.Runtime.CstrToNatRuntimeLayer
-
-open CertiLean.CompCert.V318
-open CertiLean.CompCert.V318.Concrete
-open CertiLean.EmitC
-
-/-- Every decimal-natural rule, read at the trace type of `runtime`, is an external call of
-`runtime`. -/
-def Includes (runtime : Runtime.Interface) : Prop :=
-  Runtime.Includes (CstrToNatRuntimeLayer.Call ·) runtime
-
-/-- A decimal-natural rule read at `externalUnion runtime added` is one read at `runtime`. -/
-theorem call_transported : Runtime.Transported (CstrToNatRuntimeLayer.Call ·) := by
-  intro runtime added external arguments memory trace result finalMemory call
-  cases call with
-  | immediate argumentMemory small external_eq arguments_eq trace_eq result_eq finalMemory_eq =>
-      exact .immediate argumentMemory small external_eq arguments_eq trace_eq result_eq
-        finalMemory_eq
-  | mpz argumentMemory large external_eq arguments_eq trace_eq result_eq transition =>
-      exact .mpz argumentMemory large external_eq arguments_eq trace_eq result_eq transition
-
-/-- The extended interface includes the decimal-natural rules. -/
-theorem includes_extend (base : Runtime.Interface) :
-    CstrToNatRuntimeLayer.Includes (CstrToNatRuntimeLayer.extend base) :=
-  includes_externalUnion call_transported base
-
-/-- Adding further rules to a runtime keeps the decimal-natural rules. -/
-theorem Includes.lift {runtime : Runtime.Interface}
-    (includes : CstrToNatRuntimeLayer.Includes runtime)
-    (added :
-      Clight.ExternalFunction → List Value → Memory.State →
-        runtime.Trace → Value → Memory.State → Prop) :
-    CstrToNatRuntimeLayer.Includes (externalUnion runtime added) :=
-  Runtime.Includes.lift call_transported includes added
-
-/-- Extending a runtime that already includes the decimal-natural rules gives back the same
-runtime. -/
-theorem extend_eq_of_includes {runtime : Runtime.Interface}
-    (includes : CstrToNatRuntimeLayer.Includes runtime) :
-    CstrToNatRuntimeLayer.extend runtime = runtime :=
-  Runtime.Includes.externalUnion_eq (rules := (CstrToNatRuntimeLayer.Call ·)) includes
-
-end CertiLean.CompCert.V318.Concrete.Runtime.CstrToNatRuntimeLayer
-
-namespace CertiLean.CompCert.V318.Concrete.Runtime.StringRuntimeLayer
-
-open CertiLean.CompCert.V318
-open CertiLean.CompCert.V318.Concrete
-open CertiLean.EmitC
-
-/-- Every string-construction rule, read at the trace type of `runtime`, is an external call of
-`runtime`. -/
-def Includes (runtime : Runtime.Interface) : Prop :=
-  Runtime.Includes (StringRuntimeLayer.Call ·) runtime
-
-/-- A string-construction rule read at `externalUnion runtime added` is one read at
-`runtime`. -/
-theorem call_transported : Runtime.Transported (StringRuntimeLayer.Call ·) := by
-  intro runtime added external arguments memory trace result finalMemory call
-  cases call with
-  | string argumentMemory argumentValues external_eq arguments_eq trace_eq result_eq transition =>
-      exact .string argumentMemory argumentValues external_eq arguments_eq trace_eq result_eq
-        transition
-
-/-- The extended interface includes the string-construction rules. -/
-theorem includes_extend (base : Runtime.Interface) :
-    StringRuntimeLayer.Includes (StringRuntimeLayer.extend base) :=
-  includes_externalUnion call_transported base
-
-/-- Adding further rules to a runtime keeps the string-construction rules. -/
-theorem Includes.lift {runtime : Runtime.Interface}
-    (includes : StringRuntimeLayer.Includes runtime)
-    (added :
-      Clight.ExternalFunction → List Value → Memory.State →
-        runtime.Trace → Value → Memory.State → Prop) :
-    StringRuntimeLayer.Includes (externalUnion runtime added) :=
-  Runtime.Includes.lift call_transported includes added
-
-/-- Extending a runtime that already includes the string-construction rules gives back the same
-runtime. -/
-theorem extend_eq_of_includes {runtime : Runtime.Interface}
-    (includes : StringRuntimeLayer.Includes runtime) :
-    StringRuntimeLayer.extend runtime = runtime :=
-  Runtime.Includes.externalUnion_eq (rules := (StringRuntimeLayer.Call ·)) includes
-
-end CertiLean.CompCert.V318.Concrete.Runtime.StringRuntimeLayer
-
-namespace CertiLean.CompCert.V318.Concrete.Runtime.LiteralRuntimeLayer
-
-open CertiLean.CompCert.V318
-open CertiLean.CompCert.V318.Concrete
-
-/-- The literal stack includes both literal layers. -/
-theorem includes_extend (base : Runtime.Interface) :
-    CstrToNatRuntimeLayer.Includes (LiteralRuntimeLayer.extend base) ∧
-      StringRuntimeLayer.Includes (LiteralRuntimeLayer.extend base) :=
-  ⟨CstrToNatRuntimeLayer.includes_extend _,
-    (StringRuntimeLayer.includes_extend base).lift _⟩
-
-/-- A runtime that includes the decimal and string layers is its own literal stack. -/
-theorem extend_eq_of_includes {runtime : Runtime.Interface}
-    (cstr : CstrToNatRuntimeLayer.Includes runtime)
-    (string : StringRuntimeLayer.Includes runtime) :
-    LiteralRuntimeLayer.extend runtime = runtime := by
-  unfold LiteralRuntimeLayer.extend
-  rw [StringRuntimeLayer.extend_eq_of_includes string,
-    CstrToNatRuntimeLayer.extend_eq_of_includes cstr]
-
-end CertiLean.CompCert.V318.Concrete.Runtime.LiteralRuntimeLayer
 
 namespace CertiLean.CompCert.V318.Concrete.Global
 
@@ -273,13 +155,12 @@ theorem drop_frameReady
 
 /--
 **A `let` of every allocating literal** (a natural number or a string) with an object-represented
-destination, **at every runtime that includes the `lean_cstr_to_nat` and
-`lean_mk_string_unchecked` layers, with the word boundary and allocator required only in the word interval,
-and every program-rooted root frame, with no entry premise**:
-it extends a recursive simulation of its continuation to the `let`, at every invariant, result
-relation and Clight tail. It is `allocatingLiteralLetOfWordBoundary` at the runtime itself
-(`LiteralRuntimeLayer.extend_eq_of_includes`), with the continuation's entry premise `FrameReady`
-added (`append_entryPremises`) and the step's dropped (`drop_frameReady`). The string literals and
+destination, **at every runtime with the call of its literal and every program-rooted root frame,
+with no entry premise**: it extends a recursive simulation of its continuation to the `let`, at
+every invariant, result relation and Clight tail. A natural literal needs the word boundary and
+allocator in the word interval and the call on its digits (`calls`) from `UInt64.size` on, a string
+the calls of `StringRuntimeLayer` (`strings`). It is `allocatingLiteralLetOfWordBoundary` with the
+continuation's entry premise `FrameReady` added (`append_entryPremises`) and the step's dropped (`drop_frameReady`). The string literals and
 decimal strings of the function lie in the final string table of the certificate (`finalMember`).
 -/
 theorem allocatingLiteralLetRootedOfWordBoundary
@@ -312,8 +193,6 @@ theorem allocatingLiteralLetRootedOfWordBoundary
       ExecResult (CertiLean.Runtime.model primitives) →
         ClightSemantics.State (clightModel program runtime) → Prop}
     {clightTail : List Clight.Statement}
-    (cstr : CstrToNatRuntimeLayer.Includes runtime)
-    (string : StringRuntimeLayer.Includes runtime)
     (rooted : Global.ProgramRooted program.input reserved rootAllocation rootMemory)
     (environment :
       ErasedLetProgramEnvironment certified program runtime functionDeclaration directContext
@@ -331,6 +210,10 @@ theorem allocatingLiteralLetRootedOfWordBoundary
       value < UInt64.size → WordProgramBoundary program)
     (allocator : ∀ value, literal = .nat value → ¬ value < UInt32.size →
       value < UInt64.size → Includes WordNatRuntimeLayer.Call runtime)
+    (calls : ∀ value, literal = .nat value → ¬ value < UInt64.size → ∀ memory pointer,
+      LiteralStringArgumentMemory memory pointer (toString value) →
+        CstrToNatCall runtime memory pointer value fun _ => True)
+    (strings : ∀ value, literal = .str value → Includes StringRuntimeLayer.Call runtime)
     (valueShape : declaration.value = .lit literal)
     (allocating : (∃ value, literal = .nat value) ∨ ∃ value, literal = .str value)
     (objectType : Direct.isObjectType declaration.type = true)
@@ -342,12 +225,10 @@ theorem allocatingLiteralLetRootedOfWordBoundary
     LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) invariant program runtime
       primitives projectionIds directContext lowered functionContinuation executionContinuation
       targetLocals rootAllocation sourceJoins sourceResult resultRelation (.let declaration next)
-      clightTail := by
-  obtain ⟨base, rfl⟩ : ∃ base, LiteralRuntimeLayer.extend base = runtime :=
-    ⟨runtime, LiteralRuntimeLayer.extend_eq_of_includes cstr string⟩
-  exact drop_frameReady rooted
+      clightTail :=
+  drop_frameReady rooted
     (allocatingLiteralLetOfWordBoundary environment literalHeader literalRefinement finalMember
-      wordBoundary allocator valueShape allocating objectType preserves
+      wordBoundary allocator calls strings valueShape allocating objectType preserves
       (nextRecursive.append_entryPremises [FrameReady program _ targetLocals]))
 
 end LocatedRecursiveWith

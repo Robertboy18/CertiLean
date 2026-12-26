@@ -9,7 +9,9 @@ import CertiLean.EndToEnd.Closing.Once.Initial
 import CertiLean.EndToEnd.Closing.Once.Counted
 import CertiLean.EndToEnd.Closing.Once.ObjectCold
 import CertiLean.EndToEnd.Closing.Static.Once
+import CertiLean.Tactic.Certify.BoundedHeartbeats
 import CertiLean.Tactic.Certify.Decision
+import CertiLean.Tactic.Certify.Place
 import CertiLean.Tactic.Certify.Statics
 import CertiLean.Tactic.Certify.Calls
 
@@ -72,10 +74,10 @@ the attempt (an elaboration error or a kernel rejection), which `premise` report
 for no total. `headJoins` takes the join declarations at the head of a body, which the join route
 states its claim from cold or warm cells after.
 `Tactic.Certify.Verdict` takes the once route when the validator route leaves holes and the
-ground route does not apply, for a recording of at most `maxDeclarations` declarations
-(`onceReadsWithin`; past it the recording leaves the chains of the closed terms it reads out,
-`recordDeclaration`), or of at most `maxLinkedDeclarations` that keeps them, and passes the names
-of the closed terms read to the G check of `uncheckedHoleRejection?`.
+ground route does not apply, for a recording of at most `maxLinkedDeclarations` declarations, with
+or without the chains of the closed terms it reads (`onceReadsWithin`; a recording leaves them out
+past the limit of `recordDeclaration`), and passes the names of the closed terms read to the G check
+of `uncheckedHoleRejection?`.
 -/
 
 namespace CertiLean.Tactic.Certify.Once
@@ -156,13 +158,11 @@ partial def codeReads (functions : Resolve.FunctionTable) : Code .impure → Lis
   | .jmp .. | .return _ | .unreach _ => []
 
 /-- The once reads of the body `code` (`codeReads`), the first read of each closed term, in order,
-for a recording `recording` of at most `maxDeclarations` declarations, or of at most
-`maxLinkedDeclarations` that keeps the chains of its closed terms (not `Recording.isCut`), and none
-for a larger recording. -/
+for a recording `recording` of at most `maxLinkedDeclarations` declarations, and none for a larger
+one. -/
 def onceReadsWithin (recording : Recording) (functions : Resolve.FunctionTable)
     (code : Code .impure) : List Read :=
-  if recording.declarationNames.size ≤ maxDeclarations ||
-      (!recording.isCut && recording.declarationNames.size ≤ maxLinkedDeclarations) then
+  if recording.declarationNames.size ≤ maxLinkedDeclarations then
     (codeReads functions code).foldl
       (fun reads read => if reads.any (·.name == read.name) then reads else reads ++ [read]) []
   else []
@@ -178,17 +178,21 @@ def okRefl (lhs value : Expr) : MetaM Expr := do
 def identifierE (text : String) : Expr :=
   mkApp (mkConst ``LP64ClightContext.sourceIdentifier) (toExpr text)
 
-/-- The proof `Eq.refl` that the lowered file defines the once read `read` as its Clight1 body at
-the slot type of `read`, for the kernel to check by evaluating the lookup. -/
-def definedE (read : Read) : Expr :=
-  let definitionType := mkConst ``Clight.GlobDef
-  let onceDefinition := mkApp2 (mkConst ``Option.some [.zero]) definitionType
+/-- The proof that the lowered file of the input `inputE` defines the once read `read` as its Clight1
+body at the slot type of `read` (`Place.lookupE`). -/
+def definedE (inputE : Expr) (read : Read) : MetaM Expr :=
+  let idsE := mkApp2 (mkConst ``EndToEnd.lp64OnceIds) (toExpr read.once) (toExpr read.onceCold)
+  Place.lookupE inputE read.once (mkApp (mkConst ``OnceHeaderClight.Identifiers.once) idsE)
     (mkApp (mkConst ``Clight.GlobDef.function) (mkApp (mkConst ``Clight.Fundef.internal)
-      (mkApp2 (mkConst ``OnceHeaderClight.clight1TypedFunction)
-        (mkApp2 (mkConst ``EndToEnd.lp64OnceIds) (toExpr read.once) (toExpr read.onceCold))
-        (toExpr read.valueType))))
-  mkApp2 (mkConst ``Eq.refl [Level.one]) (mkApp (mkConst ``Option [.zero]) definitionType)
-    onceDefinition
+      (mkApp2 (mkConst ``OnceHeaderClight.clight1TypedFunction) idsE (toExpr read.valueType))))
+
+/-- `definedE` for a read through `lean_obj_once`, whose Clight1 body has the pointer type of the
+once read itself. -/
+def objectDefinedE (inputE : Expr) (read : Read) : MetaM Expr :=
+  let idsE := mkApp2 (mkConst ``EndToEnd.lp64OnceIds) (toExpr read.once) (toExpr read.onceCold)
+  Place.lookupE inputE read.once (mkApp (mkConst ``OnceHeaderClight.Identifiers.once) idsE)
+    (mkApp (mkConst ``Clight.GlobDef.function) (mkApp (mkConst ``Clight.Fundef.internal)
+      (mkApp (mkConst ``OnceHeaderClight.clight1Function) idsE)))
 
 /-- The IR type `.const typeName []` of the read `read`. -/
 def typeE (read : Read) : Expr :=
@@ -197,22 +201,22 @@ def typeE (read : Read) : Expr :=
 
 /-- The once target `Closing.Input.onceTarget` of the read `read` of the input `inputE`, at the
 LP64 identifiers of the C names of its global, once cell and initializer, with its facts proved by
-`Eq.refl` for the kernel to check. -/
+`Eq.refl` for the kernel to check, those on the lowered file at the places of the definitions
+(`Place`). -/
 def targetE (inputE : Expr) (read : Read) : MetaM Expr := do
   let surfaceE := toExpr read.surface
   let valueTypeE := toExpr read.valueType
   let stringOption := mkApp (mkConst ``Option [.zero]) (mkConst ``String)
   let readName := mkApp2 (mkConst ``Eq.refl [Level.one]) stringOption
     (mkApp2 (mkConst ``Option.some [.zero]) (mkConst ``String) (toExpr read.once))
-  let initFound := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
+  let initE := identifierE read.initName
   return mkAppN (mkConst ``Closing.Input.onceTarget)
     #[inputE, toExpr read.name, toExpr read.typeName, toExpr read.once, toExpr read.onceCold,
       surfaceE, valueTypeE, identifierE read.cName, identifierE (read.cName ++ "_once"),
-      identifierE read.initName, ← okRefl (mkApp (mkConst ``Direct.ofImpureType) (typeE read))
-        surfaceE,
+      initE, ← okRefl (mkApp (mkConst ``Direct.ofImpureType) (typeE read)) surfaceE,
       ← okRefl (mkApp2 (mkConst ``ToClight.ofType) (mkConst ``LP64ClightContext.context) surfaceE)
         valueTypeE,
-      readName, definedE read, initFound]
+      readName, ← definedE inputE read, ← Place.definedE inputE read.initName initE]
 
 /-- The type of an entry of a table of once cells: a name, an IR type and two identifiers. -/
 def cellType : Expr :=
@@ -324,10 +328,10 @@ partial def headJoins (code : Code .impure) (codeE : Expr)
 
 /-- The arguments of `Closing.Input.ScalarColdRead.mk` that a once read fixes: the LP64
 identifiers `slot`, `cell` and `init` of its global, once cell and initializer, the kernel's check
-`checked` (`Closing.Input.onceReadCheck`, by `Eq.refl true`), the Surface C type `surfaceEmission`
-and the slot type `slotLowering` of the IR type `type` of the `let` (by `Eq.refl`) and the
-definition `defined` of the once read in the lowered program (by `Eq.refl`); and the equation
-`shape` of the body (by `Eq.refl`). -/
+`checked` (`Closing.Input.onceReadCheck`, by `Eq.refl true` at the place of the initializer in the
+lowered file, `Place`), the Surface C type `surfaceEmission` and the slot type `slotLowering` of the
+IR type `type` of the `let` (by `Eq.refl`) and the definition `defined` of the once read in the
+lowered program (`definedE`); and the equation `shape` of the body (by `Eq.refl`). -/
 structure ReadProofs where
   slot : Expr
   cell : Expr
@@ -351,13 +355,18 @@ def readProofs (inputE letE : Expr) (read : Read) : MetaM ReadProofs := do
   let codeType := mkApp (mkConst ``Code) (mkConst ``Purity.impure)
   let shape := mkApp2 (mkConst ``Eq.refl [Level.one]) codeType
     (mkApp (mkConst ``Closing.Input.code) inputE)
-  let checked := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
+  let refl := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
+  let checked := match ← Place.placeE? inputE read.initName initE with
+    | some (placeE, found) => mkAppN (mkConst ``Closing.Input.onceReadCheck_of_getElem?)
+        #[inputE, letE, toExpr read.name, toExpr read.once, toExpr read.onceCold, slotE, cellE,
+          initE, placeE, found, refl]
+    | none => refl
   let typeE ← whnfR (mkApp2 (mkConst ``LetDecl.type) (mkConst ``Purity.impure) letE)
   let surfaceEmission ← okRefl (mkApp (mkConst ``Direct.ofImpureType) typeE) surfaceE
   let slotLowering ← okRefl
     (mkApp2 (mkConst ``ToClight.ofType) (mkConst ``LP64ClightContext.context) surfaceE) valueTypeE
   return { slot := slotE, cell := cellE, init := initE, shape, checked, surfaceEmission,
-           slotLowering, defined := definedE read, type := typeE }
+           slotLowering, defined := ← definedE inputE read, type := typeE }
 
 /--
 The claim of the once route and its proof: for every map `value` from names to source values whose
@@ -602,22 +611,17 @@ type `τ` of its `let` (`GeneratedValueType`) and is an object, every internal f
 initRun τ` (not proved), `OnceCellsCallRefines programE (OnceStatics.mk [(c, slot, cell)] value)
 (onceInitsAt c initRun) functionE declarationE codeE`, by
 `Closing.Input.CalleeEntryReady.onceObjectInitCallRefines` with the read
-`Closing.Input.ObjectColdRead.mk` (the `ReadProofs` of the read, with the slot type and the
-definition of `lean_obj_once` as its Clight1 body by `Eq.refl`), the proof by `Eq.refl` that the
-header links of `headers?` (none by default) do not link `c`, and the theorem `bodyReadyE` of
-`nextE` at the runtime `EndToEnd.onceColdDispatcher programE`.
+`Closing.Input.ObjectColdRead.mk` (the `ReadProofs` of the read, with the slot type by `Eq.refl`
+and the definition of `lean_obj_once` as its Clight1 body by `objectDefinedE`), the proof by
+`Eq.refl` that the header links of `headers?` (none by default) do not link `c`, and the theorem
+`bodyReadyE` of `nextE` at the runtime `EndToEnd.onceColdDispatcher programE`.
 -/
 def refinesObjectColdClaim (inputE entryReadyE bodyE nextE bodyReadyE programE functionE
     declarationE codeE letE : Expr) (read : Read) (headers? : Option Statics.HeaderCalls := none) :
     MetaM (Expr × Expr) := do
   let p ← readProofs inputE letE read
   let idsE := mkApp2 (mkConst ``EndToEnd.lp64OnceIds) (toExpr read.once) (toExpr read.onceCold)
-  let definitionType := mkConst ``Clight.GlobDef
-  let defined := mkApp2 (mkConst ``Eq.refl [Level.one])
-    (mkApp (mkConst ``Option [.zero]) definitionType)
-    (mkApp2 (mkConst ``Option.some [.zero]) definitionType
-      (mkApp (mkConst ``Clight.GlobDef.function) (mkApp (mkConst ``Clight.Fundef.internal)
-        (mkApp (mkConst ``OnceHeaderClight.clight1Function) idsE))))
+  let defined ← objectDefinedE inputE read
   let slotLowering ← okRefl
     (mkApp2 (mkConst ``ToClight.ofType) (mkConst ``LP64ClightContext.context)
       (toExpr read.surface))
@@ -854,11 +858,11 @@ def refinesObjectColdDoc (ns f declaration name : Name) (linked : Bool := false)
     cells after the call."
 
 /-- The outcome of an attempt at the cold claim `f.certified.refines_cold` of the once route:
-`notApplicable` (the body has no chain of scalar once reads at its head, a once read follows the
-chain, or the heartbeats left do not fit the attempt), `proved` with the kernel cost of its
-theorems (with `f.certified.refines_initial` when `addInitialClaim` adds it), or `failed` with
-the message of the error that stopped the attempt (an elaboration error or a kernel rejection of
-one of the theorems). -/
+`notApplicable` (the body has no chain of scalar once reads at its head, or a once read follows
+the chain), `proved` with the kernel cost of its theorems (with `f.certified.refines_initial` when
+`addInitialClaim` adds it), or `failed` with the message of the error that stopped the attempt (an
+elaboration error, a kernel rejection of one of the theorems, or too few heartbeats left for it,
+`needHeartbeats`). -/
 inductive ColdOutcome where
   | notApplicable
   | proved (cost : KernelCost)
@@ -869,17 +873,18 @@ def ColdOutcome.failure? : ColdOutcome → Option String
   | .failed error => some error
   | _ => none
 
-/-- Runs the attempt `attempt` at the cold claim: `proved` with its cost when it returns one,
+/-- Runs the attempt `attempt` at the cold claim `claim`: `proved` with its cost when it returns one,
 `notApplicable` when it returns none, and `failed` with the message of the error on one line when
 it throws, in which case the environment is restored to the one before the attempt (no theorem of
-the attempt stays). -/
-def tryCold (attempt : Elab.Term.TermElabM (Option KernelCost)) :
+the attempt stays) and a limit is recorded for `claim` (`claimFails`). -/
+def tryCold (claim : Name) (attempt : Elab.Term.TermElabM (Option KernelCost)) :
     Elab.Term.TermElabM ColdOutcome := do
   attemptOr (limits := false) (do
     return match ← attempt with
       | some cost => .proved cost
       | none => .notApplicable)
     fun error => do
+      claimFails claim error
       let text ← error.toMessageData.toString
       return .failed (" ".intercalate ((text.splitOn "\n").map (·.trimAscii.toString)))
 
@@ -887,16 +892,12 @@ def tryCold (attempt : Elab.Term.TermElabM (Option KernelCost)) :
 after its cold claim `f.certified.refines_cold` of kernel cost `coldKernel`: `claim (some coldE)`
 states and proves it at the theorem `coldE` of the cold claim (`refinesColdClaim` at `initial?`),
 and `addTheorem` adds it with the docstring `doc`. It returns the kernel cost of the theorem, or
-the zero cost when one more kernel time of the cold claim does not fit in the heartbeats left or
-when the attempt throws (`tryCold`: no theorem of the attempt stays, the cold claim does). -/
+the zero cost when one more kernel time of the cold claim does not fit in the heartbeats left
+(`needHeartbeats`) or when the attempt throws (`tryCold`: no theorem of the attempt stays, the cold claim does). -/
 def addInitialClaim (ns : Name) (doc : String) (coldKernel : KernelCost)
     (claim : Option Expr → MetaM (Expr × Expr)) : Elab.Term.TermElabM KernelCost := do
-  let outcome ← tryCold do
-    let context ← readThe Core.Context
-    let used := (← IO.getNumHeartbeats) - context.initHeartbeats
-    if context.maxHeartbeats != 0 &&
-        used + 1000 * coldKernel.heartbeats > context.maxHeartbeats then
-      return none
+  let outcome ← tryCold (ns ++ `refines_initial) do
+    needHeartbeats (1000 * coldKernel.heartbeats)
     let (type, value) ← claim (some (mkConst (ns ++ `refines_cold)))
     return some (← addTheorem (ns ++ `refines_initial) type value doc)
   return match outcome with

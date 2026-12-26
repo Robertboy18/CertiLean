@@ -629,7 +629,7 @@ theorem of_joinLineCalleeCheck (checked : input.joinLineCalleeCheck = true) :
     selfCalls := selfCallsReady_of_selfCallsCheck selfCalls }
 
 /-- `of_joinLineCalleeCheck` with the test run on the input with an evaluation equal to its own
-(`withEvaluation`), whose source identifiers the certifier computes from character lists. -/
+(`withEvaluation`), whose source identifiers the certifier gives by their digits. -/
 theorem of_joinLineCalleeCheck_of_evaluation_eq {evaluation : Evaluation}
     (evaluation_eq : input.evaluation = evaluation)
     (checked : (input.withEvaluation evaluation evaluation_eq).joinLineCalleeCheck = true) :

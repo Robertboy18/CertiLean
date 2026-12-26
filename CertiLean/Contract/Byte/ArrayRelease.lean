@@ -46,7 +46,7 @@ private theorem dropLast (buf : Buffer m b c rc)
   obtain ⟨out, freed⟩ := buf.release nz
   obtain ⟨bytes, read⟩ := buf.tag
   refine ⟨out, .cold buf.count low nz (.released buf.count cold
-    (.scalar (.intro (.inr rfl)
+    (.scalar (.intro (.inr (.inl rfl))
       (DecRefRuntimeLayer.tagRead_of_headerLoad (objectFields := 1) (blockBytes := bytes) read
         (by decide)) ⟨1, _, ?_, buf.capacity, (buf.allocation nz).trans ?_⟩ freed) .done)),
     Memory.State.nextBlock_mallocFree freed,

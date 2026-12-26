@@ -136,6 +136,10 @@ def tableRules (program : CheckedProgram) (ids : ProjectionHeaderClight.Identifi
   | .freshBytes => .none .freshBytes program ids
   | .stringTests => .none .stringTests program ids
   | .arrayMarks => .none .arrayMarks program ids
+  | .owners => .none .owners program ids
+  | .allocations => .none .allocations program ids
+  | .promises => .none .promises program ids
+  | .waits => .none .waits program ids
 
 /-- Only a body that needs projection or unboxing helpers uses the inline header. -/
 def tableIds (inline : Bool) : ProjectionHeaderClight.Identifiers :=
@@ -155,7 +159,7 @@ noncomputable def _root_.CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.he
       (Source.Model.prims.withPartialApply globals) :=
   { BodyProfile.headerContractOver input inline globals
       ((DataRuntimeIncludes.dataRuntime _ _ _).lift _) with
-    tableCalls := some ⟨[.fixed kind], ⟨nodup⟩⟩ }
+    tableCalls := some ([.fixed kind], .all nodup) }
 
 /-- Every call of a module member runs with this table and its memory invariant. -/
 def RuntimeModuleRefines (kind : RuntimeTable) (inline : Bool) (program : CheckedProgram)

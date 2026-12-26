@@ -1,7 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Impure.Semantics
+module
+public import CertiLean.Impure.Semantics
+
+@[expose] public section
 
 /-!
 # Replacing join bodies in impure LCNF

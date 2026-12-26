@@ -44,28 +44,20 @@ The first layout is that of a string object (`stringRep`, the LP64 layout of
   `-8`, so `stringAllocationMemory_mallocFree`: after `Memory.State.mallocFree` of the string's
   block (its release by the runtime model) the string is not a fresh result, for every layout.
 
-The string model layer (namespace `Runtime.StringModelRuntimeLayer`):
+The string runtime layer (`StringRuntimeLayer`, `CertiLean/Simulation/Concrete/Layers/StringAllocation.lean`):
 
-* `StringModelRuntimeLayer.Call` and `StringModelRuntimeLayer.extend`: a runtime layer whose
-  `lean_mk_string_unchecked` call on a generated literal has the effect of the model
-  `stringAllocationMemory`; `StringModelRuntimeLayer.Call.stringLayer`: each of its calls is a
-  call of `StringRuntimeLayer`;
-* `StringModelRuntimeLayer.fresh_of_externalCall`, the call-site lemma: over a base interface
+* `StringRuntimeLayer.fresh_of_externalCall`, the call-site lemma: over a base interface
   without a `lean_mk_string_unchecked` call (`StringRuntimeLayer.Layer`), every call of
-  `lean_mk_string_unchecked` in `StringModelRuntimeLayer.extend base` returns a fresh string
+  `lean_mk_string_unchecked` in `StringRuntimeLayer.extend base` returns a fresh string
   (`MemRep.Fresh stringRep`), for every literal and every memory.
 
 These cover all string literals (every `text`, every memory), in the model
 `stringAllocationMemory` (an allocation by `Memory.State.malloc`, which always succeeds; that the
 machine code of `lean_mk_string_unchecked` refines the model is not proved, see
-`CertiLean/Runtime/Concrete/String.lean`). No route takes them yet: the string runtime layer on
-the routes (`StringRuntimeLayer`) constrains a string call only by `ObjectAllocationMemory`, not
-by `stringAllocationMemory`, so a route can derive no fact about the contents of a string it
-made. The one step over `StringModelRuntimeLayer` is the owned-call step
-`CallsReturnOwned.stringLiteral` (`CertiLean/Simulation/Header/Inline/CallSiteString.lean`); no
-route or claim runs over `StringModelRuntimeLayer` yet (a claim that does assumes that
-`lean_mk_string_unchecked` has the effect of the model). Proof scope: none by itself; a result
-relation for total correctness routes.
+`CertiLean/Runtime/Concrete/String.lean`). The owned-call step `CallsReturnOwned.stringLiteral`
+(`CertiLean/Simulation/Header/Inline/CallSiteString.lean`) gives the fresh string to the code after
+the call. The `let` of a string literal (`StringLetEdge`) uses only that the call makes one block.
+Proof scope: none by itself; a result relation for total correctness routes.
 -/
 
 namespace CertiLean.Source.Claim
@@ -344,46 +336,17 @@ theorem exists_stringFresh (memory : Memory.State) (text : String)
 
 end CertiLean.Source.Claim
 
-namespace CertiLean.CompCert.V318.Concrete.Runtime.StringModelRuntimeLayer
+namespace CertiLean.CompCert.V318.Concrete.Runtime.StringRuntimeLayer
 
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
 open CertiLean.Source.Claim
 
-/-- The model calls of `lean_mk_string_unchecked` on a generated literal `text`: the call returns
-`.pointer memory.nextBlock Offset.zero` with the memory of the model `stringAllocationMemory`. -/
-inductive Call (base : Runtime.Interface) :
-    Clight.ExternalFunction → List Value → Memory.State → base.Trace → Value → Memory.State →
-      Prop
-  | string {memory finalMemory : Memory.State} {block : Block} {byteValue lengthValue : Value}
-      {text : String}
-      (argumentMemory : LiteralStringArgumentMemory memory (.pointer block Offset.zero) text)
-      (argumentValues : StringArgumentValues text byteValue lengthValue)
-      (transition :
-        stringAllocationMemory memory block 0 text.utf8ByteSize text.length = some finalMemory) :
-      Call base (LiteralCallExecution.stringExternal LP64ClightContext.context)
-        [.pointer block Offset.zero, byteValue, lengthValue] memory base.emptyTrace
-        (.pointer memory.nextBlock Offset.zero) finalMemory
-
-/-- Extend a runtime interface with the string model calls. -/
-def extend (base : Runtime.Interface) : Runtime.Interface :=
-  externalUnion base (Call base)
-
-/-- Every model string call is a call of the string runtime layer (`StringRuntimeLayer.Call`). -/
-theorem Call.stringLayer {base : Runtime.Interface} {external : Clight.ExternalFunction}
-    {arguments : List Value} {memory finalMemory : Memory.State} {trace : base.Trace}
-    {result : Value} (call : Call base external arguments memory trace result finalMemory) :
-    StringRuntimeLayer.Call base external arguments memory trace result finalMemory := by
-  cases call with
-  | string argumentMemory argumentValues transition =>
-    exact .string argumentMemory argumentValues rfl rfl rfl rfl
-      (stringAllocationMemory_objectAllocationMemory transition)
-
 /-- **The call-site lemma of `lean_mk_string_unchecked`.** Over a base interface without a
 `lean_mk_string_unchecked` call (`StringRuntimeLayer.Layer`), every call of
 `lean_mk_string_unchecked` in `extend base` returns a fresh string (`MemRep.Fresh stringRep`). -/
-theorem fresh_of_externalCall {base : Runtime.Interface} (layer : StringRuntimeLayer.Layer base)
+theorem fresh_of_externalCall {base : Runtime.Interface} (layer : Layer base)
     {arguments : List Value} {memory finalMemory : Memory.State} {trace : base.Trace}
     {result : Value}
     (call : (extend base).externalCall
@@ -401,4 +364,4 @@ theorem fresh_of_externalCall {base : Runtime.Interface} (layer : StringRuntimeL
       cases allocated
       exact ⟨_, fresh⟩
 
-end CertiLean.CompCert.V318.Concrete.Runtime.StringModelRuntimeLayer
+end CertiLean.CompCert.V318.Concrete.Runtime.StringRuntimeLayer

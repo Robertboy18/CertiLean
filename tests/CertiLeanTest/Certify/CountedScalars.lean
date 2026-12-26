@@ -55,14 +55,15 @@ def levelAfter (n : Nat) (s : Mark) : UInt32 :=
 certilean levelAfter
 
 example := (levelAfter.certified.refines : HeaderRouteModuleCallRefines
-  { drops := false, closures := false, tags := true, scalars := true, arrays := false } _ _ _ _ _)
+  { drops := false, closures := false, tags := true, scalars := true, arrays := false } _ _ _ _ _
+    (asked := Contract.registry))
 
 /-- At the reached memories the one premise is that every scalar field is set. -/
 example (codes : Name → Concrete.Value) : ∃ runtime projectionIds model view,
     CountedStaticReachedRunsAt codes levelAfter.certified.program runtime projectionIds model view
       (ScalarsFilled fun _ _ _ => True) levelAfter.certified.function
       levelAfter.certified.declaration levelAfter.certified.code :=
-  ⟨_, _, _, _, levelAfter.certified.refines_reached codes⟩
+  ⟨_, _, _, _, levelAfter.certified.refines_reached _ (.least _ _ _) codes⟩
 
 /-- At the memories where every constructor object is placed with all its scalar fields there is
 none. -/
@@ -70,7 +71,7 @@ example (codes : Name → Concrete.Value) : ∃ runtime projectionIds model view
     CountedStaticReachedRunsAt codes levelAfter.certified.program runtime projectionIds model view
       (AtComplete levelAfter.certified.program codes fun _ _ _ => True)
       levelAfter.certified.function levelAfter.certified.declaration levelAfter.certified.code :=
-  ⟨_, _, _, _, levelAfter.certified.refines_reached_complete codes⟩
+  ⟨_, _, _, _, levelAfter.certified.refines_reached_complete _ (.least _ _ _) codes⟩
 
 /-- Reads a scalar field and builds a constructor with scalar bytes. -/
 def dimmed (n : Nat) (s : @& Mark) : Mark :=
@@ -98,7 +99,8 @@ def posAfter (n : Nat) (c : Cursor) : USize :=
 certilean posAfter
 
 example := (posAfter.certified.refines : HeaderRouteModuleCallRefines
-  { drops := false, closures := false, tags := true, scalars := true, arrays := false } _ _ _ _ _)
+  { drops := false, closures := false, tags := true, scalars := true, arrays := false } _ _ _ _ _
+    (asked := Contract.registry))
 
 /-- Every value of a `size_t` field is in a reached memory: the store of `word` into the field of a
 constructor object of a reached memory gives one, with `word` in the source object. -/

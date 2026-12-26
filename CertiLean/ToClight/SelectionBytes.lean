@@ -23,8 +23,7 @@ by their `ofBitVec`, conversion, signed conversion and `Int` conversion symbols 
 (`natAbsSelected`) with the names of `EmitC.NatAbsClight.calleeNames`, by which the selections of
 `natCompareBodies` and `intArithBodies` also take the functions that `lean_nat_abs` calls
 (`selectionDeclarationBytes`), the kinds of `EmitC.DivExactClight.Kind.all` (`divExactBodies`), and
-`lean_dec`,
-`lean_nat_to_int`, `lean_scalar_to_int64` and `lean_int64_to_int` (`decBody`, `natToIntBody`,
+`lean_nat_to_int`, `lean_scalar_to_int64` and `lean_int64_to_int` (`natToIntBody`,
 `scalarToInt64Bodies`, `intArithFlags`). The selections compare the UTF-8 bytes of the names of the
 unit (`Utf8.bytes`) with the bytes of these keys, which this module gives as list literals that the
 elaborator computes (`utf8_bytes_of%` for a table, `utf8_bytes%` for one name), so that a kernel
@@ -48,6 +47,41 @@ def headerSymbolBytes : List (List UInt8) :=
 theorem headerSymbolBytes_eq :
     headerSymbolBytes = EmitC.UIntHeaderClight.definitions.map fun definition => Utf8.bytes definition.symbol := by
   decide +kernel
+
+end CertiLean.EmitC.ToClight
+
+namespace CertiLean.EmitC.UIntHeaderClight
+
+open CertiLean.CompCert.V318
+
+/-- The Clight1 body of the function `symbol` of `definitions` over the naming `ident`, or `none` when
+`definitions` does not list `symbol`. It compares bytes with `ToClight.headerSymbolBytes`, so a kernel
+evaluation encodes only `symbol`. -/
+def function? (symbol : String) (ident : String → Clight.Ident) : Option Clight.Function :=
+  ((ToClight.headerSymbolBytes.zip definitions).find? fun entry =>
+    Utf8.equalBytes entry.1 (Utf8.bytes symbol)).map fun entry => entry.2.function ident
+
+/-- `function?` takes the first entry of `definitions` with the symbol `symbol`. -/
+theorem function?_eq (symbol : String) (ident : String → Clight.Ident) :
+    function? symbol ident =
+      (definitions.find? (·.symbol == symbol)).map fun definition => definition.function ident := by
+  have lookup (table : List Definition) :
+      ((table.map fun entry => Utf8.bytes entry.symbol).zip table).find?
+          (fun entry => Utf8.equalBytes entry.1 (Utf8.bytes symbol)) =
+        (table.find? (·.symbol == symbol)).map fun entry => (Utf8.bytes entry.symbol, entry) := by
+    induction table with
+    | nil => rfl
+    | cons head tail ih =>
+      have same : Utf8.equalBytes (Utf8.bytes head.symbol) (Utf8.bytes symbol) = (head.symbol == symbol) :=
+        Bool.eq_iff_iff.mpr (Utf8.equalBytes_bytes_iff.trans beq_iff_eq.symm)
+      simp only [List.map_cons, List.zip_cons_cons, List.find?_cons, same, ih]
+      cases head.symbol == symbol <;> rfl
+  rw [function?, ToClight.headerSymbolBytes_eq, lookup, Option.map_map]
+  rfl
+
+end CertiLean.EmitC.UIntHeaderClight
+
+namespace CertiLean.EmitC.ToClight
 
 /-- The UTF-8 bytes of the `dec` wrappers of `EmitC.NatCompareClight.comparisons`, in table order, which the
 elaborator computes (`utf8_bytes_of%`), for `natCompareBodies`. -/
@@ -98,14 +132,6 @@ def ofIntSymbolBytes : List (List UInt8) :=
 /-- `ofIntSymbolBytes` is the bytes of the `Int` conversion symbols of `EmitC.OfNatClight.Kind.all`. -/
 theorem ofIntSymbolBytes_eq :
     ofIntSymbolBytes = EmitC.OfNatClight.Kind.all.map fun kind => Utf8.bytes kind.ofIntSymbol := by
-  decide +kernel
-
-/-- The UTF-8 bytes of `"lean_dec"`, a list literal that `utf8_bytes%` computes from the string literal, for
-`decBody`. -/
-def decNameBytes : List UInt8 := utf8_bytes% "lean_dec"
-
-/-- `decNameBytes` is the bytes of `"lean_dec"`. -/
-theorem decNameBytes_eq : decNameBytes = Utf8.bytes "lean_dec" := by
   decide +kernel
 
 /-- The UTF-8 bytes of `EmitC.NatToIntClight.symbol` (`lean_nat_to_int`), a list literal that `utf8_bytes%`

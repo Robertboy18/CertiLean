@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Contract.Exact.String
 import CertiLean.Runtime.Header.Inline.StringEqDefinitions
 import CertiLean.Contract.String.Eq
 import CertiLean.Contract.Rows.StringSize
@@ -319,10 +320,10 @@ theorem callReturnsFrom_eq [reading : ObjectReading] (ids : Identifiers) {ghost 
         have holdsLater' := StringSize.stringRep_holds_preserved preservation valid' holds'
         refine ⟨[.pointer block Offset.zero, .pointer block' Offset.zero], ?_,
           runtime.emptyTrace, later, .int (if text = text' then 1 else 0),
-          .refl later, includes.call (.entry (List.mem_singleton_self _) rfl rfl
+          .refl later, includes.exact (List.mem_singleton_self _)
             ⟨_, _, text, text', rfl, ObjectReading.object holdsLater,
               ObjectReading.object holdsLater', sizes,
-              by simp only [toUTF8_data_eq_iff], rfl⟩), ?_⟩
+              by simp only [toUTF8_data_eq_iff], rfl⟩, ?_⟩
         · simp only [arguments, evalArgs?, evalExpr?, readFirst, readSecond]
           rfl
         · simp [setOptionalTemp, TempEnvironment.set]

@@ -8,11 +8,12 @@ import CertiLean.Runtime.Header.Inline.DecDefinitions
 import CertiLean.Runtime.Header.Inline.OfNatDefinitions
 
 /-!
-# The lowered definitions of the `UIntN.ofBitVec` calls
+# The definitions of the `UIntN.ofBitVec` calls with a `lean_dec` of their own
 
-`ofBitVecUnit context` lists the definitions that a lowered unit calling `lean_uintN_of_nat_mk`
+`ofBitVecUnit context` lists definitions with which a unit can call `lean_uintN_of_nat_mk`
 (lean.h:2254, :2292, :2329, :2367 and :2445, the C of `UInt8.ofBitVec`, …, `USize.ofBitVec`)
-needs in the context `context`, for all five kinds of `Kind.all`. There are four parts:
+without the external `lean_dec` of the header, in the context `context`, for all five kinds of
+`Kind.all`. There are four parts:
 
 * the adapted `lean_is_scalar` (`AdaptedHeader.isScalarFundef`), as `ToClight.ofNatDefinitions`
   defines it;
@@ -31,9 +32,8 @@ external `lean_dec_ref` stays the header's.
 Scope: the OfBitVec development models lean.h:2254's sequence (the borrowed conversion, then
 `lean_dec`, then the scalar) and restricts itself to tagged inputs below `2^63`, with no claim for
 the heap-backed decrement case. This module only builds the definitions and proves nothing about
-their execution. `ToClight.lowerTranslationUnit` adds the bodies of the kinds a unit declares, and
-the internal `lean_dec` (`ToClight.ofBitVecUnitDefinitions`); no certify verdict selects them yet
-(`Closing.ContractSelection`, whose `ofBitVec` selection holds no kind).
+their execution. `ToClight.lowerTranslationUnit` adds the bodies of the kinds a unit declares
+(`ToClight.ofBitVecUnitDefinitions`) and no `lean_dec`: they call the external one.
 -/
 
 namespace CertiLean.EmitC.OfNatClight
@@ -41,8 +41,8 @@ namespace CertiLean.EmitC.OfNatClight
 open CertiLean.CompCert.V318
 open CertiLean.EmitC.GeneratedMain
 
-/-- The definitions of a lowered unit that calls the five `lean_uintN_of_nat_mk` functions, in the
-context `context`, in this order:
+/-- The definitions of a unit that calls the five `lean_uintN_of_nat_mk` functions and defines
+`lean_dec`, in the context `context`, in this order:
 
 * the adapted `lean_is_scalar`;
 * the five bodies of `lean_uintN_of_nat` (`definitions`);

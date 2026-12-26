@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Contract.ReplayHeap
 import CertiLean.Simulation.Claim.ArrayToList
-import CertiLean.Contract.ReplayByteBuffer
+import CertiLean.Contract.Byte.ArrayGrow
 import CertiLean.Contract.Array.Get
 
 /-! # Checked conversions from boxed arrays
@@ -202,6 +202,8 @@ def byteArrayOperation (ef : Clight.ExternalFunction) : Option Operation :=
     some (bytePair (byteArrayTestRead fun a b => decide (a < b)))
   else if ef = byteArrayValidateEntry.external then
     some (byteRead fun xs args => if args.isEmpty then byteArrayValidRead xs [] else none)
+  else if ef = byteArrayHashEntry.external then
+    some (byteRead fun xs args => if args.isEmpty then byteArrayHashRead xs [] else none)
   else if ef = ext "lean_byte_array_uget" [obj, word] ScalarClight.uint8Type then
     some (byteRead fun xs args => do
       let [.long w] := args | none

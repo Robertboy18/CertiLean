@@ -8,11 +8,14 @@ import CertiLean.Contract.Scalar.Array
 
 The two `uget` entries take `size_t`. The bounds proof takes no C argument.
 Both floating-point accessors return `double`, preserving all 64 bits.
+`lean_sarray_size` is one C function for the arrays of both formats.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 
 open CertiLean.EmitC
+open CertiLean.CompCert.V318.Concrete
+open CertiLean.Source.Model (ScalarKind)
 
 /-- `lean_byte_array_uget` reads the byte at the given word index. -/
 def byteArrayUgetEntry : Entry :=
@@ -21,8 +24,26 @@ def byteArrayUgetEntry : Entry :=
 
 /-- `lean_float_array_size` boxes the element count. -/
 def floatArraySizeEntry : Entry :=
-  ScalarArray.entry .float .boxed "lean_float_array_size"
-    (RuntimeHeaderClight.objectPointerType LP64ClightContext.context) 0 (ScalarArray.size .float)
+  ScalarArray.sizeEntry .float .boxed "lean_float_array_size"
+
+/-- `lean_sarray_size` returns the element count of a byte or a float array as a `size_t`. -/
+def scalarArraySizeEntry : Entry where
+  spec := (ScalarArray.sizeEntry .byte .word "lean_sarray_size").spec
+  rule _ arguments memory result later :=
+    ∃ k, ScalarArray.Read k .word (ScalarArray.size k .word) arguments memory result later
+
+/-- The size word of a represented array of either format is the result of the rule, with the memory
+unchanged. The model loads this word and nothing else. -/
+theorem scalarArraySize_model {k : ScalarKind} {memory : Memory.State} {x : Value}
+    {xs : List k.Element} (holds : k.rep.holds memory xs x) :
+    ∃ block, x = .pointer block Offset.zero ∧
+      memory.load .int64 block 8 = some (.long (UInt64.ofNat xs.length)) ∧
+        ∀ ghost, scalarArraySizeEntry.rule ghost [x] memory (.long (UInt64.ofNat xs.length))
+          memory := by
+  have represented := holds
+  obtain ⟨block, rfl, fits, size, -⟩ := represented
+  exact ⟨block, rfl, size, fun _ => ⟨k, _, xs, [], rfl, holds, fun _ h => absurd h List.not_mem_nil,
+    ite_eq_left (ScalarKind.size_lt fits), rfl⟩⟩
 
 /-- `lean_float_array_fget` unboxes the index before reading the double. -/
 def floatArrayFgetEntry : Entry :=
@@ -38,6 +59,8 @@ attribute [contract_row "lean_byte_array_uget" ScalarArray.read_model ByteArray.
   byteArrayUgetEntry
 attribute [contract_row "lean_float_array_size" ScalarArray.read_model FloatArray.size]
   floatArraySizeEntry
+attribute [contract_row "lean_sarray_size" scalarArraySize_model ByteArray.usize FloatArray.usize]
+  scalarArraySizeEntry
 attribute [contract_row "lean_float_array_fget" ScalarArray.read_model FloatArray.get]
   floatArrayFgetEntry
 attribute [contract_row "lean_float_array_uget" ScalarArray.read_model FloatArray.uget]

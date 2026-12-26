@@ -43,13 +43,6 @@ The second part uses these callees for `cases` on an object
 discriminant whose alternatives take an optimized two-arm route, emitted as
 `if (lean_obj_tag(x) == cidx) ... else ...`:
 
-* `exists_framedObjectTagSetup`: the setup call of `lean_obj_tag` into a fresh
-  temporary runs to completion and the lowered tag evaluates to `Vint tag`, the
-  memory after the call preserves every valid `reserved` block of the entry
-  memory, and the located entry of the `cases` survives the call in an
-  extension of the world; it is the setup of every branch on the tag, and
-  `exists_framedObjectTagSetup_of_callee` is the same step from any run of the
-  callee on the discriminant;
 * `exists_framedObjectTagCondition`: the setup call of `lean_obj_tag` runs to
   completion, the condition evaluates to `cidx = tag`, the memory after the
   call preserves every valid `reserved` block of the entry memory
@@ -1054,9 +1047,9 @@ include slice identifier leanObjectType located objectTagAbsent discriminantLook
 /--
 **Framed setup of the tag of an object discriminant, from a run of the callee.**
 
-The step of `exists_framedObjectTagSetup` for any discriminant on which the Clight1 header
-`lean_obj_tag` runs to its return with the source case tag (`tagCallee`, in the world and memory
-of the located entry, for every related target value): the setup call runs to completion, the
+For any discriminant on which the Clight1 header `lean_obj_tag` runs to its return with the source
+case tag (`tagCallee`, in the world and memory of the located entry, for every related target
+value), the setup call of `lean_obj_tag` into a fresh temporary runs to completion, the
 lowered tag evaluates to `Vint sourceTag`, the memory after the call preserves the `reserved`
 blocks, and the located entry holds after the call in an extension of the world. The callee run
 is `exists_clight1ObjectTagCallee` on a constructor discriminant.
@@ -1280,80 +1273,6 @@ theorem exists_framedObjectTagSetup_of_callee
       preservation.preservesReservedBlocks reservedValid, extension, laterLocated⟩
   rw [tagExpression_eq]
   exact tagLowering
-
-/--
-**Framed setup of the tag of an object discriminant.**
-
-Let a located entry be at a `cases` on the local `discriminant` whose type is an object type, with
-a constructor discriminant (`ObjectTagDiscriminant`) of source case tag `sourceTag`, and let the
-`reserved` blocks be valid in the entry memory `targetMemory`. The emitted tag is
-`lean_obj_tag(x)`. The source case tag is below `2^32`, and the checked lowering of the tag from
-`loweringState` is a call of the Clight1 header `lean_obj_tag` into a fresh temporary: its setup
-runs to completion under `function_entry1`, after which the lowered tag evaluates to
-`Vint sourceTag`. The memory `branchMemory` after the call preserves the `reserved` blocks of
-`targetMemory` (the callee's final memory preserves every block of its entry memory,
-`exists_clight1ObjectTagCallee`), and the located entry of the `cases` holds at the new
-temporaries and memory in a world `laterAllocation` extending the entry world.
-
-This is the setup of every branch on the tag of an object: the two-arm `if` compares the tag with
-a literal (`exists_framedObjectTagCondition`), and a `switch` on the tag selects its arm by the
-value. It holds at every Clight tail `clightTail` and lexical root `root` of the located entry,
-which it keeps. Assumes `IsScalarRuntimeLayer.Call` through the callee.
--/
-theorem exists_framedObjectTagSetup
-    (discriminantShape :
-      ObjectTagDiscriminant sourceState sourceDiscriminant)
-    {sourceTag : Nat}
-    (tagRead : sourceDiscriminant.caseTag? sourceState = some sourceTag)
-    {tagExpression : Surface.Expr}
-    (tagEmission :
-      Direct.emitTag directContext discriminant = .ok tagExpression)
-    {reserved : Block → Prop}
-    (reservedValid : ∀ block, reserved block → targetMemory.validBlock block)
-    (continuation :
-      ClightSemantics.Continuation
-        (clightModel program (IsScalarRuntimeLayer.extend base))) :
-    sourceTag < UInt32.size ∧
-    ∃ (tagResult : ToClight.LoweredExpr)
-      (tagState : ToClight.State)
-      (branchTemps :
-        ClightSemantics.TempEnvironment
-          (clightModel program (IsScalarRuntimeLayer.extend base)))
-      (branchMemory : Memory.State)
-      (laterAllocation : BlockAllocation)
-      (setupTraces :
-        List (clightModel program (IsScalarRuntimeLayer.extend base)).Trace),
-      (ToClight.lowerExpr LP64ClightContext.context tagExpression).run loweringState =
-          .ok (tagResult, tagState) ∧
-        ClightSemantics.Steps
-          (clightModel program (IsScalarRuntimeLayer.extend base))
-          (Laws.Clight1FunctionEntry program
-            (IsScalarRuntimeLayer.extend base))
-          (.executing function
-            (Clight.Statement.makeSeq tagResult.setup) continuation
-            targetLocals targetTemps targetMemory)
-          setupTraces
-          (.executing function .skip continuation targetLocals branchTemps
-            branchMemory) ∧
-        ClightSemantics.EvalExpr
-          (clightModel program (IsScalarRuntimeLayer.extend base))
-          targetLocals branchTemps branchMemory tagResult.value
-          (.int (UInt32.ofNat sourceTag)) ∧
-        tagResult.value.typeOf = ToClight.intType .unsigned ∧
-        targetMemory.PreservesReservedBlocks reserved branchMemory ∧
-        allocation.Extends laterAllocation ∧
-        LocatedEntryRelation program
-          (IsScalarRuntimeLayer.extend base) projectionIds directContext
-          function functionStringTable functionContinuation loweringState
-          targetLocals branchTemps laterAllocation branchMemory sourceJoins
-          sourceState
-          (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
-          clightTail root :=
-  exists_framedObjectTagSetup_of_callee slice identifier leanObjectType located objectTagAbsent
-    discriminantLookup objectType sourceRead
-    (fun valueRelated => exists_clight1ObjectTagCallee program base slice
-      located.entry.invariant.state.runtime valueRelated discriminantShape tagRead)
-    tagEmission reservedValid continuation
 
 end ObjectTagSetup
 

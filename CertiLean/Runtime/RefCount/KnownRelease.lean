@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.RefCount.LastReference
+module
+public import CertiLean.Runtime.RefCount.LastReference
+
+@[expose] public section
 
 /-!
 # The known-layout release of an exclusive constructor
@@ -31,7 +34,7 @@ count it holds where nothing on the heap names the constructor and the released 
   the object.
 * `State.Unnamed state address`: no object of the heap names `address` (`Payload.refsTo`: no
   constructor among its object fields, no closure among its fixed arguments); it holds when
-  `heapRefs` of the address is zero (`State.unnamed_of_heapRefs`) and survives every release step
+  `heapRefs` of the address is zero (`State.refsTo_le_heapRefs`) and survives every release step
   (`SynchronousReleaseStep.unnamed`, `SynchronousRelease.unnamed`).
 * `SynchronousRelease.eraseObject_away`: a release run whose worklist does not name `address`,
   from a state whose erasure at `address` is `ReleaseReady` for the worklist and names `address`
@@ -59,18 +62,6 @@ arguments. -/
 def State.Unnamed (state : State) (address : Address) : Prop :=
   ∀ {holder : Address} {object : HeapObject},
     state.heap holder = some object → object.payload.refsTo address = 0
-
-/-- On a heap below its frontier, an address that the constructors name zero times
-(`heapRefs`) is `Unnamed`. -/
-theorem State.unnamed_of_heapRefs {state : State} {address : Address}
-    (bounded : state.HeapBelowNext) (zero : state.heapRefs address = 0) :
-    state.Unnamed address := by
-  intro holder object lookup
-  have bound :=
-    State.refsTo_le_heapRefs (arrays := false) (thunks := false) (address := address) lookup
-    (bounded _ _ lookup)
-  rw [zero] at bound
-  omega
 
 /-- An object that the release cascade frees (`Payload.Cascades`) does not hold an `Unnamed`
 address among the children that its release drops. -/

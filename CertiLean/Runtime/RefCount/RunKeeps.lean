@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.RefCount.LastReference
-import CertiLean.Runtime.Closed
+module
+public import CertiLean.Runtime.RefCount.LastReference
+public import CertiLean.Runtime.Closed
+import all Lean.Compiler.LCNF.Basic
+
+@[expose] public section
 
 /-!
 # Runs keep uncounted objects

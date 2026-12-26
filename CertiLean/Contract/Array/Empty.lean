@@ -135,12 +135,8 @@ of `arrayEmptyEntry` at `ghost` (`ContractLayer.Call`) includes the contract of
 `lean_mk_empty_array_with_capacity` at `ghost`, for every base runtime and every ghost. -/
 theorem includesOf_arrayEmpty (base : Runtime.Interface) (ghost : MpzGhost) :
     ContractLayer.IncludesOf [arrayEmptyEntry]
-      (externalUnion base (ContractLayer.Call [arrayEmptyEntry] ghost base)) ghost := by
-  constructor
-  intro external arguments memory trace result finalMemory call
-  cases call with
-  | entry member external_eq trace_eq rule =>
-      exact Or.inr (.entry member external_eq trace_eq rule)
+      (externalUnion base (ContractLayer.Call [arrayEmptyEntry] ghost base)) ghost :=
+  ContractLayer.includesOf_union _ _ _
 
 /-! The contract row of `lean_mk_empty_array_with_capacity`: the entry `arrayEmptyEntry`, met by
 `arrayEmptyModel` (`arrayEmpty_model`), for `Array.mkEmpty` and `Array.emptyWithCapacity`. -/

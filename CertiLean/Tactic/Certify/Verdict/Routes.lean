@@ -277,7 +277,7 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
   -- applications at the other positions are the counted route's.
   let applies := last? == some .applied
   let afterPaps := if applies then Counted.afterPaps else id
-  -- At the pass `Last.registry`, the `ofNat`, `ofInt` and `ofBitVec` conversions of the registry
+  -- At the pass `Last.registry`, the `ofNat` and `ofInt` conversions of the registry
   -- (`Contract.callsRegistry`) make a module a candidate of the contract module route while that
   -- route is on and the call route at the dispatcher may not take the body: the call route may not
   -- take it (`candidate?`), or no lowered body calls a function with a node at the dispatcher
@@ -1103,9 +1103,12 @@ def selectCompiled (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (recordin
           flags.joinDataHeader (joinShaped := flags.joinShaped?.isSome) (applies := applies))
       match ← (ExceptT.lift attempt : DecisionM (Except Rejection BodySelection)) with
       | .ok selection =>
-        let headerNames := ((← Calls.lineHeaders evaluation selection.index
-          (mkConst ``Unit.unit)).map fun header => some header.row.function).toArray
-        if line && selection.callee && !selection.line && residual && (flags.runHeader ||
+        let retryLine := line && selection.callee && !selection.line && residual
+        let headerNames ← if retryLine then do
+            let headers ← Calls.lineHeaders evaluation selection.index (mkConst ``Unit.unit)
+            pure (headers.map fun header => some header.row.function).toArray
+          else pure #[]
+        if retryLine && (flags.runHeader ||
             flags.coveredHeader ||
             (← Module.takesCalls evaluation selection.index selection.code headerNames) ||
               (← Counted.takesCalls evaluation selection.index selection.code headerNames

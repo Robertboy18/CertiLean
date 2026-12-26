@@ -190,7 +190,7 @@ structure SelfTailBufferedSite (directContext : Direct.Context)
 `resultRelation`. The emitted block declares a temporary for every changed non-`void` parameter,
 initialized with its argument, copies the temporaries into the C parameters, and jumps to
 `_start`. `restart` states what happens after the jump, as in
-`LocatedEntryRelation.selfTailSimulation`: from the target frame after the assignments
+`LocatedEntryRelation.selfTailSimulationOrdered`: from the target frame after the assignments
 (`assigned`), with as many arguments as parameters, evaluated to `values`, and the source call of
 the current function on `values` returning `result` in `callState`, the body at `_start` runs to a
 state related by `resultRelation` to the source result of the `let`.

@@ -22,31 +22,52 @@ namespace CertiLeanCertify
 
 /-- What the report states of the claim of a certified function: the premises of its statement
 (the plain report's lines `  premise: ...`, the JSON field `premises`), its runtime scope (the
-JSON field `level1Scope`) and, for a claim from the memories reached from an initial memory, those
-memories with every premise at any other memory (`reachedLines`, `reachedFields`). -/
+JSON field `level1Scope`) and the memories that its run starts from. -/
 structure ClaimForm where
   /-- The premises of the claim, as the report names them. -/
   premises : Array String
   /-- The runtime scope of the claim. -/
   scope : String
-  /-- The reached memories of the claim and its premises at any other memory, none for a claim
-  that is not from the reached memories. -/
-  reached? : Option ReachedMemories
+  /-- The memories that the run of the claim starts from. -/
+  memories : ClaimMemories
+
+/-- The reached memories of the claim and its premises at any other memory (`reachedLines`,
+`reachedFields`), none for a claim that has no such part. -/
+def ClaimForm.reached? (form : ClaimForm) : Option ReachedMemories :=
+  form.memories.reached?
+
+/-- Both forms require a proof for every incoming closure invocation.
+The second includes the reader's storage permissions for byte writes. -/
+private def closureGraph (after : Expr) : Bool :=
+  after.isAppOfArity `CertiLean.EndToEnd.AfterCells.closureGraphs 16 ||
+  after.isAppOfArity `CertiLean.EndToEnd.AfterCells.closureGraphsAt 16
 
 /-- Recognize the initializer postconditions which use the same
 GraphCalls construction as the graphs over empty and static worlds. -/
 def initializedGraph (name : Name) (arguments : Array Expr) : Bool :=
   name == `CertiLean.EndToEnd.StoredGraphRuns ||
       (((initializedClaimHeads true).contains name || name == `CertiLean.EndToEnd.BuilderRun ||
-        name == `CertiLean.EndToEnd.OrderedBuilderRun) &&
+        name == `CertiLean.EndToEnd.OrderedBuilderRun ||
+        name == `CertiLean.EndToEnd.DecimalBuilderRun) &&
         arguments.back?.any (fun after =>
       after.isAppOfArity `CertiLean.EndToEnd.AfterCells.graphs 8 ||
-      after.isAppOfArity `CertiLean.EndToEnd.AfterCells.closureGraphs 16))
+      closureGraph after))
+
+/-- What the claims with a decimal constant in the first cell (`EndToEnd.DecimalCalls`) add to the scope
+of the ordered runs of the initializers. The contract of `lean_cstr_to_nat` is one of those that the claim asks for. -/
+def decimalCallScope : String :=
+  " The first call fills the once cell of a natural number from 2 ^ 64 on, whose decimal string it reads."
+
+/-- What the claims with conversions of numbers in the initializers (`EndToEnd.NumberInit.Runs`) add to
+the scope of the ordered runs. The contracts of these functions are among those that the claim asks for. -/
+def numberCallScope : String :=
+  " The first call may fill the once cell of a natural number from 2 ^ 64 on, whose decimal string it \
+    reads. The conversions of integers call the functions of the runtime for big numbers."
 
 /-- Scope shared by the initialized and uninitialized graph claims. -/
 def opaqueGraphScope : String :=
-  "The graph also places task snapshots, promises and external objects with uncounted " ++
-  "or drop-stopped headers. It covers no scheduler transitions, finalizers or cycles."
+  "The graph also places task snapshots, promises and external objects with every count of a " ++
+  "live object, shared by threads or not. It covers no scheduler transitions, finalizers or cycles."
 
 /-- What a claim of the counted route from filled once cells states of its function after the
 initializers: its premises, its runtime scope, and whether each constructor object is placed there with
@@ -55,27 +76,18 @@ arguments. `CountedFilledCellRuns` and `CountedEvaluatedCellRuns` are for a modu
 the last argument of `FilledCellRuns` and `EvaluatedCellRuns` is the statement (`EndToEnd.AfterCells`).
 `AfterCells.tables` and `AfterCells.built` have no premise, and `AfterCells.closures` has that of a
 module that applies closures (`nestedClosuresPremise`). None for another statement and over another base
-runtime than that of the counted route. -/
+runtime than that of the counted route (`routeRuntime?`). -/
 def afterCellsForm? (env : Environment) (head : Name) (arguments : Array Expr) :
     Option (Array String × String × Bool) := do
-  let base ← arguments[0]?
-  guard (base.find? (·.isConstOf ``CertiLean.EndToEnd.routeBase)).isSome
-  let externs := hasExternBase base
+  let runtime ← routeRuntime? env (← arguments[0]?)
   let scalars (head : Name) (arguments : Array Expr) : Bool :=
     (binderIndex? env head `scalars).any fun index => arguments[index]?.any switchOn
   let (form, args) ← afterCellsEntry? head arguments
   let scalars := scalars form args
   if form == ``CertiLean.EndToEnd.AfterCells.closures ||
       form == ``CertiLean.EndToEnd.ReaderAtCodes.applications then
-    return (#[nestedClosuresPremise], routeClosuresScope externs, scalars)
-  return (#[], routeScope externs, scalars)
-
-/-- A split body cannot partially apply a function itself. Its callback premise covers
-every supplied closure, at the depth of the claim. -/
-private def suffixCallbacks : String :=
-  "RouteForeignClosuresAt calls (at each program code map satisfying CodePointers, every \
-    callback at the chosen depth runs a function of the same C file, returns an object and \
-    preserves the caller's locals and memory premises)"
+    return (#[nestedClosuresPremise], runtime.closuresScope, scalars)
+  return (#[], runtime.plainScope, scalars)
 
 /--
 The premises and the runtime scope of a claim whose statement is `type`, read from the head of the
@@ -133,8 +145,8 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   `countedReachedScope`, at the runtime
   `contractArrayRuntimeOver base` followed by ` and ` and `readPremise`, in the model
   `releasedPrimitives arrays` by `releasedPremises arrays`, and in a model without the calls of the
-  `Array` table by its own name (the counted route) by `routeTiePremise`, at `routeScope`, with the
-  contracts of the tables at a base `externBase` (`hasExternBase`). A runtime map or a
+  `Array` table by its own name (the counted route) by `routeTiePremise`, at the scope of the
+  runtimes with the contracts that the claim asks for (`routeRuntime?`). A runtime map or a
   premise of no such form is unclassified. `ScalarEntry declaration claim` at the same claim from
   the initial memory of the program (`CountedReachedInitialRuns`, with the same arguments): the
   premises of `pre`; the scope of `runtime` then `, from the initial memory and the empty source
@@ -150,13 +162,13 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   (`Tactic.Certify.Assumed.add?`), `ParametersShaped entry` at `ParametersShaped shapes` (none
   at the empty shape context; the shaped members of a module with once reads,
   `ContractOnceShapedModuleCallRefinesOver.staticReachedRuns`); the scope of the counted contract
-  claim at `runtime` (`contractReachedScope?`) then `staticReachedScope`; at the runtime
-  `contractArrayRuntimeOver base` (the counted route) `routeScope`, with `routeTiePremise` too at any
+  claim at `runtime` (`contractReachedScope?`) then `staticReachedScope`; over the runtimes of the
+  counted route (`routeRuntime?`) `CountedRuntime.plainScope`, with `routeTiePremise` too at any
   other memory. A runtime map or a premise of no such form is unclassified.
   `CountedStaticReachedRunsAt` (that claim at one code map, with no premise on the arguments and a
   caller premise on the source state too, for a module of the counted route that builds or applies
   closures or reads scalar fields): the same, with `scalarsPremise` at `ScalarsFilled` and with
-  `routeClosuresScope` at the runtime of nested applications (`nestedRouteBase`), which is the
+  `CountedRuntime.closuresScope` at the runtime of nested applications (`nestedRouteBase`), which is the
   runtime of a module that applies closures.
   At the caller premise `AtComplete program codes warm`: the conjuncts of `warm`, and
   `completeReachedScopeUnder` in place of `staticReachedScope`.
@@ -177,8 +189,7 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   in a field of their own, `initializersRun`, with the cells (`initializersRun`).
 - `StaticModuleRunsAt` over the base runtime of the counted route or that of nested applications
   (the claim `f.certified.refines_initial_statics` of that route, for a module that reads closed
-  terms and no once cell): no premise; `routeScope`, or `routeClosuresScope` at the runtime of
-  nested applications (`nestedRouteBase`), then `staticObjectsScope`.
+  terms and no once cell): no premise; `CountedRuntime.scope`, then `staticObjectsScope`.
 - `CountedEvaluatedCellRuns` and `EvaluatedCellRuns` (the same claim with one source run of the
   initializers, which certify evaluates): the same premises and no such hypothesis; the same scope
   then `evaluatedCellsScope`.
@@ -302,6 +313,10 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   (`ParametersSpineTrees`, from which `InitialLayout.parametersSpines` gives
   `ParametersSpines entry`), a condition on the arguments that the certificate does not prove,
   with the scope `closureSpinesRootsScope`.
+  All of these with the selectors `tagged` and `shared` in their definition (the owned, the spine and the contract forms,
+  and `OwnedPlacedRuns`) also ask for two conditions on the arguments that the selectors pick, at the reached memories
+  too: `discriminantsPremise` and `sharedPremise`, each unless its selector picks no parameter (`selectsNothing`). The
+  runs of `LayoutPaths` at the reached heaps have neither, so there they are conditions at any other memory.
 - `Closing.Replicated.Runs` requires no caller resources. It runs the array, record and
   forwarding initializers and publishes each result before invoking the warm reader.
 - `Closing.TaggedPublication.Runs` checks two initializers and their publication stores from
@@ -369,7 +384,8 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   `GroundValueConstructorInitialRuns`: none (they prove the placement); `EndToEnd.dispatcher at
   the initial memory`.
 - `GroundCallerRefines`: the same ground reader after caller allocations. Its initial
-  placement is proved, and all the program's original blocks must be preserved.
+  placement is proved, and all the program's original blocks must be preserved. The report names
+  this condition with the memories of the claim (`ReachedMemories.kept`).
 - `ContractCallRefines`, `ContractModuleCallRefines`: none; `ContractOnceCallRefines`,
   `ContractOnceModuleCallRefines`: `OnceStatics.Warm caller`; `ContractTablesModuleCallRefines`:
   `StaticValues.PlacedAt caller` and `OnceStatics.Warm caller` (`Closing.TablesWarm`);
@@ -502,14 +518,14 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   and no premise on the arguments; `contractArrayScope`. `HeaderReleasedModuleCallRefines` (the
   same at the inline-closure header): those premises; `headerContractArrayScope`.
   `HeaderRouteModuleCallRefines` (the counted route at the inline-closure header): `CountsReady
-  entry` and `routePremises` at its switches, and no premise on the arguments; `routeScope` at its
-  switch `externs`, as for the next three claims. Its switch `smallTags` is no premise: the report
+  entry` and `routePremises` at its switches, and no premise on the arguments;
+  `CountedRuntime.plainScope` at its switch `externs` and the contracts `asked`, as for the next three claims. Its switch `smallTags` is no premise: the report
   states it as a domain (`defaultArmDomains`).
   `HeaderRouteTablesModuleCallRefines` (the same with closed terms): `StaticValues.PlacedAt caller`,
-  `OnceStatics.Warm caller` (`Closing.TablesWarm`) and those premises; `routeScope`.
+  `OnceStatics.Warm caller` (`Closing.TablesWarm`) and those premises; `CountedRuntime.plainScope`.
   `HeaderRouteBuiltModuleCallRefines` (the same for a module that builds closures and applies none):
-  those premises; `routeScope`. `HeaderRouteClosuresModuleCallRefines` (for a module that applies
-  closures): those premises and `nestedClosuresPremise`; `routeClosuresScope`. The claims at
+  those premises; `CountedRuntime.plainScope`. `HeaderRouteClosuresModuleCallRefines` (for a module that applies
+  closures): those premises and `nestedClosuresPremise`; `CountedRuntime.closuresScope`. The claims at
   statics: `ArrayGroundCallRefines`:
   `arrayPremises` and `GroundStatics.Placed caller`; `ArrayStaticCallRefines`: `arrayPremises` and
   `StaticValues.PlacedAt caller`, and the same for its module form `ArrayStaticModuleCallRefines`;
@@ -525,8 +541,8 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   report states them as domains (`arrayDomains`).
 - `NatCallRefines`, `NatModuleCallRefines`: none (the MPZ tie at every ghost of the route is in
   the scope); `natCallScope`.
-- `ByteArrayCallRefines`, `ByteArrayModuleCallRefines`: none (the MPZ tie at every ghost of the
-  route and the byte array tie are in the scope); `byteArrayCallScope`.
+- `ByteArrayCallRefines`, `ByteArrayModuleCallRefines`: `bytesPremise`, the byte array tie (the MPZ tie at
+  every ghost of the route is no premise); `byteArrayCallScope`.
 - `Source.Claim.TotalCorrect` (the total correctness certificate of a header row): none;
   `statement CertiLean.Source.Claim.TotalCorrect`, the transition system of its statement.
 - `ToClight.GroundRefines` (a simple ground declaration, `groundVerdict?`) and
@@ -567,10 +583,19 @@ binders `pointers` and `cells` (`ContractTablesModuleCallRefines` and the
 `StaticValues.PlacedAt caller` is left out when `pointers` is `[]` (`StaticValues.placed_nil`) and
 `OnceStatics.Warm caller` when `cells` is `[]` (`OnceStatics.warm_nil`), as `warmPremises` does at
 `Closing.WarmModuleCallRefinesAt`.
+
+A claim that holds for every relation between the foreign calls and their answers has the form of the
+claim after this quantifier (`Answers.opened`). So the form does not say whether the claim is about every
+relation or about one. `claimReportWithReached` adds that to the scope (`answersScope`).
+
+The scopes of the counted route are about every runtime with the contracts that the claim asks for, which is what the
+claims of certify say. A statement that names one runtime (`headerRouteBaseAt`) has no form.
 -/
 def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
-  if let some (premises, scope, reached?) := coveredPremises? env type then
-    some ⟨premises, scope, reached?⟩ else
+  if (type.find? (·.isConstOf ``CertiLean.EndToEnd.headerRouteBaseAt)).isSome then none else
+  let type := Answers.opened type
+  if let some (premises, scope, memories) := coveredPremises? env type then
+    some ⟨premises, scope, memories⟩ else
   let body := type.consumeMData.getForallBody.consumeMData
   let arguments := body.getAppArgs
   -- The last binder ranges over every argument predicate. It occurs
@@ -586,9 +611,11 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
     | .mdata _ rest => asksCallbacks rest
     | _ => false
   let atArg (index : Nat) (premises : Array String) : Option ClaimForm :=
-    arguments[index]?.map fun runtime => ⟨premises, runtimeText runtime, none⟩
-  let closed (arity : Nat) (premises : Array String) (scope : String) : Option ClaimForm :=
-    if type.consumeMData.isForall || arguments.size != arity then none else some ⟨premises, scope, none⟩
+    arguments[index]?.map fun runtime => ⟨premises, runtimeText runtime, .any⟩
+  let closed (arity : Nat) (premises : Array String) (scope : String)
+      (memories : ClaimMemories := .any) : Option ClaimForm :=
+    if type.consumeMData.isForall || arguments.size != arity then none
+    else some ⟨premises, scope, memories⟩
   let counts := #["CountsReady entry"]
   let big := "countedBigArguments caller arguments"
   let marked := "countedBigArgumentsAt marks caller arguments"
@@ -686,18 +713,25 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       (binderIndex? env head binder).any fun index => arguments[index]?.any (emptyList env)
     (if empty `pointers then #[] else #[placedAtPremise]) ++
       (if empty `cells then #[] else warm)
+  -- The conditions of the older closure claims on the arguments that a selector of the claim picks (the arguments of the
+  -- binders `tagged` and `shared`), hypotheses inside their definitions. They hold at the reached memories too, so they
+  -- are premises of the claim everywhere. A selector that picks no parameter gives none (`selectsNothing`).
+  let selected : Array String :=
+    let picks (binder : Name) : Bool := (binderIndex? env head binder).any fun index =>
+      !(arguments[index]?.any (selectsNothing env))
+    (if picks `tagged then #[discriminantsPremise] else #[]) ++ (if picks `shared then #[sharedPremise] else #[])
   let contract := "EndToEnd.dispatcher with the assumed big-number contracts"
   let dispatcher := "EndToEnd.dispatcher"
-  -- The switch `externs` of a claim of the counted route at the inline-closure header.
-  let externs := (binderIndex? env head `externs).any fun index =>
-    arguments[index]?.any switchOn
-  -- Whether a runtime map of the entry world and heap is `contractArrayRuntimeOver base`. Among the
-  -- claims with reads of closed terms only those of the counted route have such a map.
+  -- The runtimes of a claim of the counted route at the inline-closure header, by its arguments `asked` and
+  -- `externs`.
+  let route? : Option CountedRuntime := do
+    let argument (name : Name) : Option Expr := do arguments[← binderIndex? env head name]?
+    CountedRuntime.of? (← argument `asked) (← argument `externs)
+  -- Whether a runtime map is `contractArrayRuntimeOver base`, that of the contract routes with reads of the `Array`
+  -- table, read as its scope reads it (`contractReachedScope?`), so a map of another form is unclassified. The counted
+  -- route has a map of its own (`routeRuntime?`).
   let overArrays (runtime : Expr) : Bool :=
-    match runtime.consumeMData with
-    | .lam _ _ (.lam _ _ fixed _) _ =>
-        fixed.consumeMData.isAppOf `CertiLean.EndToEnd.contractArrayRuntimeOver
-    | _ => false
+    (mappedRuntime runtime).isAppOf ``CertiLean.EndToEnd.contractArrayRuntimeOver
   -- The form of a counted claim from the memories reached from an initial world with statics
   -- (`CountedStaticReachedRuns`, `CountedStaticReachedRunsAt`), at the premises on its arguments,
   -- its caller premise and its runtime map. A caller premise `AtComplete program codes warm` is
@@ -708,16 +742,13 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
     let complete := held.isAppOfArity `CertiLean.EndToEnd.AtComplete 3
     let premises := warmPremises env 4 (if complete then held.appArg! else held) ++ (← premises?)
     let runtime ← runtime?
-    if overArrays runtime then
-      let nested := (runtime.find? (·.isConstOf `CertiLean.EndToEnd.nestedRouteBase)).isSome
-      let externs := hasExternBase runtime
-      let scope := if nested then routeClosuresScope externs else routeScope externs
+    if let some route := routeRuntime? env runtime then
       let (reached, reachedScope) := if complete then
           (ReachedMemories.complete #[routeTiePremise], completeReachedScopeUnder)
         else (ReachedMemories.static #[routeTiePremise], staticReachedScopeUnder)
-      return ⟨premises, scope ++ reachedScope reached.others, some reached⟩
+      return ⟨premises, route.scope ++ reachedScope reached.others, .reached reached⟩
     guard !complete
-    return ⟨premises, (← contractReachedScope? runtime) ++ staticReachedScope, some .static⟩
+    return ⟨premises, (← contractReachedScope? runtime) ++ staticReachedScope, .reached .static⟩
   -- The premises on the arguments, the runtime scope and the reached memories of a claim
   -- `EndToEnd.CountedReachedRuns` with the arguments `arguments`, for its form at the reached
   -- memories and, at an entry with scalar parameters, from the initial memory
@@ -753,7 +784,8 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
           | _ => none
       | none => none
     premises?.bind fun premises => arguments[1]?.bind fun runtime =>
-      let read := overArrays runtime
+      let form? := routeRuntime? env runtime
+      let read := overArrays runtime || form?.isSome
       -- the claims of the array route at reached memories (`ArrayCallRefines.reachedRuns`, its
       -- counted, module and runtime forms): a source model with the steps of the `Array`
       -- calls at a runtime map of no contract-array runtime; their pushes write in place, and
@@ -766,10 +798,10 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       let array := !read && arrayCalls
       -- the claims of the counted route (`CountedReachedRuns.of_route`): those contracts and a
       -- source model without the steps of the `Array` calls
-      let route := read && !arrayCalls && released?.isNone
+      let route? := if arrayCalls || released?.isSome then none else form?
       let scope := match runtime.consumeMData with
         | .lam _ _ (.lam _ _ fixed _) _ =>
-            if route then some (routeScope (hasExternBase runtime))
+            if let some route := route? then some route.plainScope
             else if fixed.hasLooseBVar 0 || fixed.hasLooseBVar 1 then contractReachedScope? runtime
             else if fixed.consumeMData.isAppOf `CertiLean.EndToEnd.arrayRuntime then
               some "EndToEnd.dispatcher with the assumed Array, String and Thunk contracts"
@@ -779,35 +811,35 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       let scope := if released?.isSome then scope.map (· ++ releasedReachedScope) else scope
       let reached := ReachedMemories.counted
         (if let some released := released? then released
-          else if route then #[routeTiePremise]
+          else if route?.isSome then #[routeTiePremise]
           else if read then #[readPremise] else if array then gatedArrayPremises else #[])
       scope.map fun scope => (premises, scope, reached)
   let initialForm (claim : Expr) (premises : Array String) : Option ClaimForm :=
     let initial := ", from the initial memory and the empty source heap"
     match claim.consumeMData.getAppFn.constName? with
     | some `CertiLean.EndToEnd.EntryCountedInitialRuns => some ⟨premises, dispatcher ++ initial,
-        none⟩
+        .start⟩
     | some `CertiLean.EndToEnd.CountedReachedInitialRuns =>
         (reachedRuns claim.consumeMData.getAppArgs).map fun (pre, scope, _) =>
-          ⟨premises ++ pre, scope ++ initial, none⟩
+          ⟨premises ++ pre, scope ++ initial, .start⟩
     | some `CertiLean.EndToEnd.ModuleEntryCountedInitialRunsWith =>
         claim.consumeMData.getAppArgs[1]?.map fun runtime =>
-          ⟨premises, runtimeText runtime ++ initial, none⟩
+          ⟨premises, runtimeText runtime ++ initial, .start⟩
     | some `CertiLean.EndToEnd.CountedDropsModuleInitialRuns =>
-        some ⟨premises, contract ++ initial, none⟩
+        some ⟨premises, contract ++ initial, .start⟩
     | some `CertiLean.EndToEnd.HeaderCountedDropsModuleInitialRuns =>
         some ⟨premises, "generated-main data runtime with the assumed big-number contracts" ++
-          initial, none⟩
+          initial, .start⟩
     | some `CertiLean.EndToEnd.CountedDropsNatArithModuleInitialRuns =>
-        some ⟨premises, natArithScope ++ initial, none⟩
+        some ⟨premises, natArithScope ++ initial, .start⟩
     | some `CertiLean.EndToEnd.HeaderCountedDropsNatArithModuleInitialRuns =>
-        some ⟨premises, headerNatArithScope ++ initial, none⟩
+        some ⟨premises, headerNatArithScope ++ initial, .start⟩
     | some `CertiLean.EndToEnd.CountedDropsNatCallModuleInitialRuns =>
-        some ⟨premises, natArithCallScope ++ initial, none⟩
+        some ⟨premises, natArithCallScope ++ initial, .start⟩
     | some `CertiLean.EndToEnd.CountedDropsNatIntArithModuleInitialRuns =>
-        some ⟨premises, natIntArithScope ++ initial, none⟩
+        some ⟨premises, natIntArithScope ++ initial, .start⟩
     | some `CertiLean.EndToEnd.CountedDropsNatCallIntArithModuleInitialRuns =>
-        some ⟨premises, natCallIntArithScope ++ initial, none⟩
+        some ⟨premises, natCallIntArithScope ++ initial, .start⟩
     | _ => none
   -- A counted claim from the initial memory with the source heap of the statics of the table
   -- `table` (`EntryCountedStaticInitialRuns`, `ModuleEntryCountedStaticInitialRunsWith`): at a
@@ -818,16 +850,16 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
     table.map fun table =>
       if emptyList env table then
         ⟨#["empty source heap at the entry"],
-          scope ++ ", from the initial memory and the empty source heap", none⟩
+          scope ++ ", from the initial memory and the empty source heap", .start⟩
       else
         ⟨#["source heap = the statics of the table at the entry"],
           scope ++ ", from the initial memory and the source heap of the statics of the table",
-              none⟩
+              .start⟩
   match body.getAppFn.constName? with
   | none => none
   | some name =>
   if let some (premises, scope) := tableClaim? env name arguments byteArrayCallScope then
-    some ⟨premises, scope, none⟩ else
+    some ⟨premises, scope, .any⟩ else
   if initializedGraph name arguments then do
     let .forallE _ (.forallE _ key value _) result _ := type.consumeMData | none
     guard (key.isConstOf ``Lean.Name && value.isConstOf ``CertiLean.CompCert.V318.Concrete.Value &&
@@ -835,12 +867,9 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
     let stored := name == `CertiLean.EndToEnd.StoredGraphRuns
     guard (!stored || arguments.size == 13)
     let after := if stored then body else arguments.back!
-    let nested := after.isAppOf `CertiLean.EndToEnd.AfterCells.closureGraphs
-    let runtime := after.getArg! (if nested then 1 else 3)
-    guard ((nested || overArrays runtime) &&
-      (runtime.find? (·.isConstOf ``CertiLean.EndToEnd.routeBase)).isSome)
-    let scope := if nested then routeClosuresScope (hasExternBase runtime)
-      else routeScope (hasExternBase runtime)
+    let nested := closureGraph after
+    let runtime ← routeRuntime? env (after.getArg! (if nested then 1 else 3))
+    let scope := if nested then runtime.closuresScope else runtime.plainScope
     let start := if stored then "the stores of the values returned by the checked cell initializers"
       else "the checked source and Clight initializers"
     return ⟨if nested then #[nestedClosuresPremise] else #[], (scope.dropSuffix ".").toString ++
@@ -848,53 +877,54 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       "(HeapGraph.Extended). The construction preserves the initialized tables and supplies " ++
       "the target layout for shared objects, arrays, strings, closures, thunks, references and " ++
       "big numbers with positive single-threaded counts below saturation. " ++
-      opaqueGraphScope, some ⟨"HeapGraph", #[routeTiePremise]⟩⟩
+      opaqueGraphScope, .reached (.graph "HeapGraph" #[routeTiePremise])⟩
   else
   match name with
   -- The contract on the source primitives (the last argument) has a proved instance in the
   -- module that defines it: the fragment contracts at `literalPrimitives`
   -- (`Fragment.contract_literalPrimitives`), the byte laws `ByteTagSound` at the primitives of
   -- the source model (`Source.Model.prims_byteTagSound`).
-  | `CertiLean.EndToEnd.TaggedImageRuns =>
+  | `CertiLean.EndToEnd.TaggedImageRuns => do
+      let runtime ← routeRuntime? env (← arguments[1]?)
       closed 5 #["TaggedBelow32 entry"]
-        "the counted runtime with the big-number, Nat arithmetic, Int arithmetic, Array, String \
-          and Thunk contracts, on well-formed constructor images placed in any caller memory, \
-          including shared fields and roots, with boxed tags below 2^32"
-  | `CertiLean.EndToEnd.ImageRuns =>
-      closed 5 #[] "the counted runtime with the big-number, Nat arithmetic, Int arithmetic, \
-        Array, String and Thunk contracts, on every well-formed constructor image placed in any caller \
-        memory, including shared fields and roots and full-width boxed scalars"
-  | `CertiLean.EndToEnd.Refines => some ⟨#[], "every runtime interface", none⟩
+        s!"{runtime.plainScope}, on well-formed constructor images \
+          placed in any caller memory, including shared fields and roots, with boxed tags below 2^32" .image
+  | `CertiLean.EndToEnd.ImageRuns => do
+      let runtime ← routeRuntime? env (← arguments[1]?)
+      closed 5 #[] s!"{runtime.plainScope}, on every well-formed \
+        constructor image placed in any caller memory, including shared fields and roots and full-width \
+        boxed scalars" .image
+  | `CertiLean.EndToEnd.Refines => some ⟨#[], "every runtime interface", .any⟩
   | `CertiLean.EndToEnd.ObjectRefines =>
-      some ⟨#[], "IsScalarRuntimeLayer.extend without lean_is_scalar", none⟩
+      some ⟨#[], "IsScalarRuntimeLayer.extend without lean_is_scalar", .any⟩
   | `CertiLean.EndToEnd.CallRefines | `CertiLean.EndToEnd.ModuleCallRefines =>
-      some ⟨#[], dispatcher, none⟩
+      some ⟨#[], dispatcher, .any⟩
   | `CertiLean.EndToEnd.ModuleCallRefinesAt | `CertiLean.Runtime.Header.Inline.Computes =>
       atArg 1 #[]
   | `CertiLean.EndToEnd.EntrySwitch.TagRuns =>
       let tag := #["ObjectTagDiscriminant at entry (a boxed tag below 2^32 or any constructor object)"]
       atArg 2 (if arguments[0]?.any (·.isConstOf ``Bool.false) then tag else tag ++ counts)
   | `CertiLean.EndToEnd.EntryCountedRefines | `CertiLean.EndToEnd.ModuleEntryCountedRefines =>
-      some ⟨counts, dispatcher, none⟩
+      some ⟨counts, dispatcher, .any⟩
   | `CertiLean.EndToEnd.ModuleEntryCountedRefinesAt
   | `CertiLean.EndToEnd.ModuleEntryCountedRefinesWith => atArg 1 counts
   | `CertiLean.EndToEnd.OwnedPlacedRuns => do
       guard (arguments.size == 15)
       let runtime ← arguments[1]?
-      return ⟨#[], runtimeText runtime ++
+      return ⟨selected, runtimeText runtime ++
         ", with the original callee, pointer, tag and sharing conditions, from CountedPlacement " ++
         "histories with kept roots built by OwnedLayout. Constructors and closures consume " ++
         "their fields. Opaque objects including arrays and strings may be single-threaded " ++
         "with room for increments outside the kept roots, and must be saturated when reached " ++
         "by the release of those roots. Other memories require ArgumentsReady entry, CountsFit " ++
-        "entry, CountsReady entry and EmbeddedClosureHeapRelation caller.", some .ownedPlaced⟩
+        "entry, CountsReady entry and EmbeddedClosureHeapRelation caller.", .reached .ownedPlaced⟩
   | `CertiLean.EndToEnd.ClosurePlacedRuns => do
       guard (arguments.size == 8)
       let runtime ← arguments[1]?
       return ⟨#[], runtimeText runtime ++
         ", under the same callee and code pointer hypotheses, from CountedPlacement histories " ++
         "at the module's code map, including opaque arrays and strings. Other memories require " ++
-        "CountsReady entry and EmbeddedClosureHeapRelation caller.", some .closurePlaced⟩
+        "CountsReady entry and EmbeddedClosureHeapRelation caller.", .reached .closurePlaced⟩
   | `CertiLean.EndToEnd.PlacedRuns => do
       guard (!type.consumeMData.isForall && arguments.size == 7)
       let runtime ← arguments[1]?
@@ -902,10 +932,10 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
         ", from CountedPlacement histories extending the initial memory with constructors, " ++
         "closures and fresh blocks with count stores for other objects (including arrays and " ++
         "strings, with opaque payloads). Other memories require CountsReady entry.",
-        some .placed⟩
+        .reached .placed⟩
   | `CertiLean.EndToEnd.CountedReachedRuns =>
       (reachedRuns arguments).map fun (premises, scope, reached) =>
-        ⟨premises, scope ++ countedReachedScopeUnder reached.others, some reached⟩
+        ⟨premises, scope ++ countedReachedScopeUnder reached.others, .reached reached⟩
   | `CertiLean.EndToEnd.CountedStaticReachedRuns =>
       staticReachedRuns (arguments[9]?.bind prePremises?) arguments[5]? arguments[1]?
   | `CertiLean.EndToEnd.CountedStaticReachedRunsAt =>
@@ -913,30 +943,34 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
   | `CertiLean.EndToEnd.FreshCellRuns =>
       (arguments[1]?.bind contractReachedScope?).map fun scope =>
         ⟨#[], scope ++ cellsReachedScope ++
-          ", for all fresh constructor forests of the declared arity (FreshImage)", none⟩
+          ", for all fresh constructor forests of the declared arity (FreshImage)", .start⟩
   | `CertiLean.EndToEnd.CountedClosedCellRuns | `CertiLean.EndToEnd.AfterStores =>
       match arguments.back?.bind prePremises?, arguments[1]? with
       | some premises, some runtime =>
-          let scope? := if overArrays runtime then some (routeScope (hasExternBase runtime))
-            else contractReachedScope? runtime
-          let later := if type.isAppOf ``AfterStores then
-              ", and from every memory reached thereafter by placing closures and constructors \
-                and writing scalar fields without modifying the reserved blocks"
-            else ""
-          scope?.map fun scope => ⟨premises, scope ++ cellsReachedScope ++ later, none⟩
+          let scope? := match routeRuntime? env runtime with
+            | some route => some route.plainScope
+            | none => contractReachedScope? runtime
+          let (later, memories) := if type.isAppOf ``AfterStores then
+              (", and from every memory reached thereafter by placing closures and constructors \
+                and writing scalar fields without modifying the reserved blocks", ClaimMemories.placed)
+            else ("", ClaimMemories.start)
+          scope?.map fun scope => ⟨premises, scope ++ cellsReachedScope ++ later, memories⟩
       | _, _ => none
   | `CertiLean.EndToEnd.BuilderRuns => do
       let _ ← initializerCells? env arguments
       let (premises, scope, scalars) ← afterCellsForm? env name arguments
       return ⟨premises, scope ++ evaluatedCellsScope scalars ++
-        ". Static and newly allocated closures use the same program code pointers.", none⟩
-  | `CertiLean.EndToEnd.OrderedBuilderRuns => do
+        ". Static and newly allocated closures use the same program code pointers.", .placed⟩
+  | `CertiLean.EndToEnd.OrderedBuilderRuns | `CertiLean.EndToEnd.DecimalBuilderRuns => do
       let _ ← initializerCells? env arguments
       let (premises, scope, scalars) ← afterCellsForm? env name arguments
+      let literal := if name == `CertiLean.EndToEnd.DecimalBuilderRuns then decimalCallScope else ""
       return ⟨premises, scope ++ afterCellsScope scalars "constants and once cells" ++
         ". The source initializers run from the checked static state in dependency order. " ++
-        "Their Clight calls and stores use the same program code pointers as the reader.", none⟩
+        "Their Clight calls and stores use the same program code pointers as the reader." ++ literal,
+        .placed⟩
   | `CertiLean.EndToEnd.OrderedRuns | `CertiLean.EndToEnd.EvaluatedOrderedRuns
+  | `CertiLean.EndToEnd.NumberInit.Runs
   | `CertiLean.EndToEnd.DecimalStarts | `CertiLean.EndToEnd.DecimalRuns => do
       let _ ← initializerCells? env arguments
       let (premises, scope, scalars) ← afterCellsForm? env name arguments
@@ -944,48 +978,43 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
           ". The source initializers run from the checked static state in dependency order."
         else ", assuming the source initializers terminate in dependency order."
       let literal := if name == `CertiLean.EndToEnd.DecimalStarts ||
-          name == `CertiLean.EndToEnd.DecimalRuns then
-          " The first call uses lean_cstr_to_nat on the checked decimal string."
-        else ""
+          name == `CertiLean.EndToEnd.DecimalRuns then decimalCallScope
+        else if name == `CertiLean.EndToEnd.NumberInit.Runs then numberCallScope else ""
       return ⟨premises, scope ++ afterCellsScope scalars "constants and once cells" ++ start ++
-        " Their Clight calls and stores place each value before it is read." ++ literal, none⟩
+        " Their Clight calls and stores place each value before it is read." ++ literal, .placed⟩
   | `CertiLean.EndToEnd.EvaluatedConstantRuns | `CertiLean.EndToEnd.EvaluatedStaticConstantRuns => do
       let _ ← initializerCells? env arguments true
       let (premises, scope, scalars) ← afterCellsForm? env name arguments
       let reached := afterCellsScope scalars "constants and once cells"
       return ⟨premises, scope ++ reached ++ ". The direct initializers and then the once \
         initializers run from the initial memory in the source. Their calls and stores place \
-        the returned values in C. This does not establish program startup.", none⟩
+        the returned values in C. This does not establish program startup.", .placed⟩
   | `CertiLean.EndToEnd.FilledConstantRuns | `CertiLean.EndToEnd.StaticConstantRuns => do
       let _ ← initializerCells? env arguments true
       let (premises, scope, scalars) ← afterCellsForm? env name arguments
       let reached := afterCellsScope scalars "constants and once cells"
       return ⟨premises, scope ++ reached ++ ", for all terminating source runs of the direct \
         initializers followed by the once initializers from the initial memory. Their calls and \
-        stores place the returned values. This does not establish program startup.", none⟩
+        stores place the returned values. This does not establish program startup.", .placed⟩
   | `CertiLean.EndToEnd.CountedFilledCellRuns | `CertiLean.EndToEnd.FilledCellRuns
   | `CertiLean.EndToEnd.StaticFilledRuns => do
       let _ ← initializerCells? env arguments
       let (premises, scope, scalars) ← afterCellsForm? env name arguments
-      return ⟨premises, scope ++ filledCellsScope scalars, none⟩
+      return ⟨premises, scope ++ filledCellsScope scalars, .placed⟩
   | `CertiLean.EndToEnd.StaticModuleRunsAt => do
-      let base ← arguments[2]?
-      let over (name : Name) : Bool := (base.find? (·.isConstOf name)).isSome
-      let externs := hasExternBase base
-      let scope ← if over `CertiLean.EndToEnd.nestedRouteBase then some (routeClosuresScope externs)
-        else if over `CertiLean.EndToEnd.routeBase then some (routeScope externs) else none
-      return ⟨#[], scope ++ staticObjectsScope, none⟩
+      let runtime ← routeRuntime? env (← arguments[2]?)
+      return ⟨#[], runtime.scope ++ staticObjectsScope, .placed⟩
   | `CertiLean.EndToEnd.CountedEvaluatedCellRuns | `CertiLean.EndToEnd.EvaluatedCellRuns
   | `CertiLean.EndToEnd.EvaluatedStaticRuns => do
       let _ ← initializerCells? env arguments
       let (premises, scope, scalars) ← afterCellsForm? env name arguments
-      return ⟨premises, scope ++ evaluatedCellsScope scalars, none⟩
+      return ⟨premises, scope ++ evaluatedCellsScope scalars, .placed⟩
   | `CertiLean.EndToEnd.CountedNestedCellRuns =>
       match arguments.back?.bind prePremises?, arguments[1]?, arguments[2]? with
       | some premises, some runtime, some initRuntime => do
           let scope ← contractReachedScope? runtime
           let initializers ← initializersScope? initRuntime
-          return ⟨premises, scope ++ cellsReachedScope ++ initializers, none⟩
+          return ⟨premises, scope ++ cellsReachedScope ++ initializers, .start⟩
       | _, _, _ => none
   | `CertiLean.EndToEnd.EntryCountedInitialRuns
   | `CertiLean.EndToEnd.ModuleEntryCountedInitialRunsWith =>
@@ -1022,7 +1051,7 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
   | `CertiLean.CompCert.V318.Concrete.Runtime.CountedScalarShapedStaticReachedAt =>
       arguments[1]?.map fun runtime =>
         ⟨shaped ++ #["ScalarHeapReady caller"], runtimeText runtime ++ staticReachedScope,
-          some .static⟩
+          .reached .static⟩
   | `CertiLean.CompCert.V318.Concrete.Runtime.ScalarShapedCallRefines =>
       atArg 1 (shaped ++ claimed ++ #["ScalarHeapReady caller"])
   | `CertiLean.CompCert.V318.Concrete.Runtime.ScalarShapedCallRefinesWith =>
@@ -1031,13 +1060,13 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       arguments[1]?.map fun runtime => ⟨#["ArgumentsReady entry", "CountsReady entry"],
         s!"{runtimeText runtime} from callers whose arguments are ArgumentsReady and whose memory \
           is CountsReady at the headroom: saturated objects and single-threaded constructors \
-          only, one thread", none⟩
+          only, one thread", .any⟩
   | `CertiLean.CompCert.V318.Concrete.Runtime.TaggedArgumentsCountedRefines =>
       arguments[1]?.map fun runtime => ⟨#["ArgumentsReady entry", "ConstructorsTagged entry",
           "ObjectTagDiscriminant arguments", "CountsReady entry"],
         s!"{runtimeText runtime} from callers whose arguments are ArgumentsReady constructor \
           values in a ConstructorsTagged entry frame and whose memory is CountsReady at the \
-          headroom: saturated objects and single-threaded constructors only, one thread", none⟩
+          headroom: saturated objects and single-threaded constructors only, one thread", .any⟩
   | `CertiLean.CompCert.V318.Concrete.Runtime.StaticsCountedRefines =>
       atArg 1 (tables ++ #["CountedArgumentsReady entry", "Persistent statics entry",
         "CountsReady entry"])
@@ -1047,172 +1076,174 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
   | `CertiLean.CompCert.V318.Concrete.Runtime.StaticsCountedStaticReachedAt =>
       arguments[1]?.map fun runtime =>
         ⟨tables ++ #["CountedArgumentsReady entry", "Persistent statics entry"],
-          runtimeText runtime ++ staticReachedScope, some .static⟩
+          runtimeText runtime ++ staticReachedScope, .reached .static⟩
   | `CertiLean.CompCert.V318.Concrete.Runtime.TaggedStaticsCountedStaticReachedAt =>
       arguments[1]?.map fun runtime =>
         ⟨tables ++ #["CountedArgumentsReady entry", "ConstructorsTagged entry",
             "ObjectTagDiscriminant arguments", "Persistent statics entry"],
-          runtimeText runtime ++ staticReachedScope, some .static⟩
+          runtimeText runtime ++ staticReachedScope, .reached .static⟩
   | `CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCountedStaticReachedAt =>
       arguments[1]?.map fun runtime => ⟨#["ArgumentsReady entry"],
         s!"{runtimeText runtime} from callers whose arguments are ArgumentsReady: saturated \
           objects and single-threaded constructors only, one thread" ++ staticReachedScope,
-        some .static⟩
+        .reached .static⟩
   | `CertiLean.CompCert.V318.Concrete.Runtime.TaggedArgumentsCountedStaticReachedAt =>
       arguments[1]?.map fun runtime => ⟨#["ArgumentsReady entry", "ConstructorsTagged entry",
           "ObjectTagDiscriminant arguments"],
         s!"{runtimeText runtime} from callers whose arguments are ArgumentsReady constructor \
           values in a ConstructorsTagged entry frame: saturated objects and single-threaded \
-          constructors only, one thread" ++ staticReachedScope, some .static⟩
+          constructors only, one thread" ++ staticReachedScope, .reached .static⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureCountedRefinesWith =>
       atArg 1 #["CountsReady entry", "EmbeddedClosureHeapRelation caller"]
   | `CertiLean.EndToEnd.ModuleEntryClosureOwnedRefines =>
-      atArg 1 #["ArgumentsReady entry", "CountsFit entry", "CountsReady entry",
-        "EmbeddedClosureHeapRelation caller"]
+      atArg 1 (#["ArgumentsReady entry", "CountsFit entry", "CountsReady entry",
+        "EmbeddedClosureHeapRelation caller"] ++ selected)
   | `CertiLean.EndToEnd.ModuleEntryClosureSpinesRefines
   | `CertiLean.EndToEnd.ModuleEntryClosureSpinesRefinesTo =>
-      atArg 1 #["ArgumentsReady entry", "CountsFit entry", "ParametersSpines entry",
-        "CountsReady entry", "EmbeddedClosureHeapRelation caller"]
+      atArg 1 (#["ArgumentsReady entry", "CountsFit entry", "ParametersSpines entry",
+        "CountsReady entry", "EmbeddedClosureHeapRelation caller"] ++ selected)
   | `CertiLean.EndToEnd.ModuleEntryClosureContractsRefines =>
-      atArg 1 #["ArgumentsReady entry", "CountsFit entry", "ParametersSpines entry",
-        "CountsReady entry", "EmbeddedClosureHeapRelation caller", "MpzTied caller"]
+      atArg 1 (#["ArgumentsReady entry", "CountsFit entry", "ParametersSpines entry",
+        "CountsReady entry", "EmbeddedClosureHeapRelation caller", "MpzTied caller"] ++ selected)
   | `CertiLean.EndToEnd.ModuleEntryClosureContractsReachedRefines =>
-      arguments[1]?.map fun runtime => ⟨#["ArgumentsReady entry", "ParametersSpines entry"],
+      arguments[1]?.map fun runtime => ⟨#["ArgumentsReady entry", "ParametersSpines entry"] ++ selected,
         runtimeText runtime ++ closureContractsReachedScope,
-        some (.closure #["CountsFit entry", "MpzTied caller"])⟩
+        .reached (.closure #["CountsFit entry", "MpzTied caller"])⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureContractsLayoutRefines =>
       arguments[1]?.map fun runtime =>
         if arguments[12]?.any (emptyList env) then
-          ⟨#[], runtimeText runtime ++ closureContractsLayoutScope,
-            some (.layout #["MpzTied caller"])⟩
+          ⟨selected, runtimeText runtime ++ closureContractsLayoutScope,
+            .reached (.layout #["MpzTied caller"])⟩
         else
-          ⟨#["ParametersSpines entry"], runtimeText runtime ++ closureContractsSpinesLayoutScope,
-            some (.layout #["MpzTied caller"])⟩
+          ⟨#["ParametersSpines entry"] ++ selected, runtimeText runtime ++ closureContractsSpinesLayoutScope,
+            .reached (.layout #["MpzTied caller"])⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureOwnedInitialRefines =>
       arguments[1]?.map fun runtime => ⟨#["ArgumentsReady entry", "CountsFit entry",
-          "CountsReady entry", "EmbeddedClosureHeapRelation caller"],
-        runtimeText runtime ++ closureInitialScope, none⟩
+          "CountsReady entry", "EmbeddedClosureHeapRelation caller"] ++ selected,
+        runtimeText runtime ++ closureInitialScope, .any⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureSpinesInitialRefines =>
       arguments[1]?.map fun runtime => ⟨#["ArgumentsReady entry", "CountsFit entry",
-          "ParametersSpines entry", "CountsReady entry", "EmbeddedClosureHeapRelation caller"],
-        runtimeText runtime ++ closureInitialScope, none⟩
+          "ParametersSpines entry", "CountsReady entry", "EmbeddedClosureHeapRelation caller"] ++ selected,
+        runtimeText runtime ++ closureInitialScope, .any⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureCountedInitialRefines =>
       arguments[1]?.map fun runtime =>
         ⟨#["CountsReady entry", "EmbeddedClosureHeapRelation caller"],
-          runtimeText runtime ++ closureInitialScope, none⟩
+          runtimeText runtime ++ closureInitialScope, .any⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureOwnedReachedRefines =>
-      arguments[1]?.map fun runtime => ⟨#["ArgumentsReady entry"],
-        runtimeText runtime ++ closureReachedFitScope, some (.closure #["CountsFit entry"])⟩
+      arguments[1]?.map fun runtime => ⟨#["ArgumentsReady entry"] ++ selected,
+        runtimeText runtime ++ closureReachedFitScope, .reached (.closure #["CountsFit entry"])⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureSpinesReachedRefines =>
-      arguments[1]?.map fun runtime => ⟨#["ArgumentsReady entry", "ParametersSpines entry"],
-        runtimeText runtime ++ closureReachedFitScope, some (.closure #["CountsFit entry"])⟩
+      arguments[1]?.map fun runtime => ⟨#["ArgumentsReady entry", "ParametersSpines entry"] ++ selected,
+        runtimeText runtime ++ closureReachedFitScope, .reached (.closure #["CountsFit entry"])⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureOwnedUnkeptRefines =>
-      arguments[1]?.map fun runtime => ⟨#[], runtimeText runtime ++ closureUnkeptScope,
-        some (.closure #["ArgumentsReady entry", "CountsFit entry"])⟩
+      arguments[1]?.map fun runtime => ⟨selected, runtimeText runtime ++ closureUnkeptScope,
+        .reached (.closure #["ArgumentsReady entry", "CountsFit entry"])⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureSpinesUnkeptRefines =>
-      arguments[1]?.map fun runtime => ⟨#["ParametersSpines entry"],
+      arguments[1]?.map fun runtime => ⟨#["ParametersSpines entry"] ++ selected,
         runtimeText runtime ++ closureUnkeptScope,
-        some (.closure #["ArgumentsReady entry", "CountsFit entry"])⟩
+        .reached (.closure #["ArgumentsReady entry", "CountsFit entry"])⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureOwnedRootsRefines =>
-      arguments[1]?.map fun runtime => ⟨#[], runtimeText runtime ++ closureRootsScope, some .layout⟩
+      arguments[1]?.map fun runtime =>
+        ⟨selected, runtimeText runtime ++ closureRootsScope, .reached .layout⟩
   | `CertiLean.EndToEnd.WrapperExecution =>
       arguments[2]?.map fun runtime => ⟨#[], runtimeText runtime ++
         " Source execution determines the forwarded arguments. Selected arguments and retained " ++
-        "caller values must be roots of a heap reached by closure and constructor placements.", none⟩
+        "caller values must be roots of a heap reached by closure and constructor placements.", .placed⟩
   | `CertiLean.EndToEnd.ForwardedRuns =>
-      arguments[2]?.map fun runtime => ⟨#[], runtimeText runtime ++ wrapperRootsScope, none⟩
+      arguments[2]?.map fun runtime => ⟨#[], runtimeText runtime ++ wrapperRootsScope, .placed⟩
   | `CertiLean.EndToEnd.ClosureWrapperRootsRefines =>
       arguments[2]?.map fun runtime => ⟨#["ParametersSpines on forwarded arguments"],
-        runtimeText runtime ++ wrapperRootsScope, none⟩
+        runtimeText runtime ++ wrapperRootsScope, .placed⟩
   | `CertiLean.EndToEnd.ClosureWrapperRootsUnder => do
       let premises ← forwardedPremises? (← arguments[12]?)
-      arguments[2]?.map fun runtime => ⟨premises, runtimeText runtime ++ wrapperRootsScope, none⟩
+      arguments[2]?.map fun runtime => ⟨premises, runtimeText runtime ++ wrapperRootsScope, .placed⟩
   | `CertiLean.EndToEnd.AccumulatorRuns =>
-      arguments[2]?.map fun runtime => ⟨#[], runtimeText runtime ++ accumulatorRootsScope, none⟩
+      arguments[2]?.map fun runtime => ⟨#[], runtimeText runtime ++ accumulatorRootsScope, .placed⟩
   | `CertiLean.EndToEnd.AccumulatorWrapperRootsRefines =>
       arguments[2]?.map fun runtime => ⟨#["ParametersSpines on forwarded arguments"],
-        runtimeText runtime ++ accumulatorRootsScope, none⟩
+        runtimeText runtime ++ accumulatorRootsScope, .placed⟩
   | `CertiLean.EndToEnd.AccumulatorWrapperRootsUnder => do
       let premises ← forwardedPremises? (← arguments[11]?)
       arguments[2]?.map fun runtime => ⟨premises, runtimeText runtime ++ accumulatorRootsScope,
-        none⟩
+        .placed⟩
   | `CertiLean.EndToEnd.AccumulatorWrapperRefines =>
       arguments[2]?.map fun runtime => ⟨#["ArgumentsReady on forwarded and retained values",
         "CountsFit at the room of the loop claim", "ParametersSpines on forwarded arguments"],
         runtimeText runtime ++ " The loop returns an owned constructor. The caller may inspect " ++
-          "its tag and retain a field under the joint ownership and count conditions.", none⟩
+          "its tag and retain a field under the joint ownership and count conditions.", .any⟩
   | `CertiLean.EndToEnd.ScalarWrapperRefines =>
       arguments[2]?.map fun runtime => ⟨#["ClosureEntryPre on forwarded arguments"],
         runtimeText runtime ++ " The wrapper initializes scalar constructors and forwards " ++
-          "to a helper under its closure, ownership, spine and reference count conditions.", none⟩
+          "to a helper under its closure, ownership, spine and reference count conditions.", .any⟩
   | `CertiLean.EndToEnd.ClosureWrapperRefines =>
       arguments[1]?.map fun runtime => ⟨#["ClosureEntryPre on forwarded arguments"],
         runtimeText runtime ++ " The wrapper forwards to a helper under its closure, " ++
-          "ownership, spine and reference count conditions.", none⟩
+          "ownership, spine and reference count conditions.", .any⟩
   | `CertiLean.EndToEnd.LayoutPaths =>
       arguments[1]?.map fun runtime =>
+        -- Its runs at the reached heaps have neither of the conditions `selected`, only its first part has them.
         ⟨#[], runtimeText runtime ++ closureRootsScope ++
           " and ParametersSpines entry outside the reached heaps. The original claim is retained.",
-          some (.layout #["ParametersSpines entry"])⟩
+          .reached (.layout (#["ParametersSpines entry"] ++ selected))⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureSpinesRootsRefines =>
-      arguments[1]?.map fun runtime => ⟨#["ParametersSpines entry"],
-        runtimeText runtime ++ closureSpinesRootsScope, some .layout⟩
+      arguments[1]?.map fun runtime => ⟨#["ParametersSpines entry"] ++ selected,
+        runtimeText runtime ++ closureSpinesRootsScope, .reached .layout⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureCountedReachedRefines =>
       arguments[1]?.map fun runtime => ⟨#[], runtimeText runtime ++ closureReachedScope,
-        some .closure⟩
+        .reached .closure⟩
   | `CertiLean.EndToEnd.GroundCallRefines => some ⟨#[placedPremise], dispatcher,
-      none⟩
+      .any⟩
   | `CertiLean.EndToEnd.StaticCallRefines => some ⟨#["StaticValues.Placed caller"], dispatcher,
-      none⟩
+      .any⟩
   | `CertiLean.EndToEnd.StaticCallRefinesAt =>
-      some ⟨#[placedAtPremise], dispatcher, none⟩
+      some ⟨#[placedAtPremise], dispatcher, .any⟩
   | `CertiLean.EndToEnd.Closing.Replicated.DirectRuns =>
       some ⟨#[], s!"EndToEnd.arrayRuntime for the array initializer and {dispatcher} for the \
         reader, from program entry with the array marking walk and release, excluding lock acquisition",
-        none⟩
+        .start⟩
   | `CertiLean.EndToEnd.Closing.Replicated.RecordRuns =>
       some ⟨#[], s!"EndToEnd.arrayRuntime for the array initializer and {dispatcher} for the \
         record initializer and reader, from program entry with both marking walks and releases, \
-        excluding lock acquisition", none⟩
+        excluding lock acquisition", .start⟩
   | `CertiLean.EndToEnd.Closing.Replicated.Runs =>
       some ⟨#[], s!"EndToEnd.arrayRuntime for the array initializer and {dispatcher} for the \
         record initializer, forwarding initializer and reader, from program entry with all \
-        three marking walks and releases, excluding lock acquisition", none⟩
+        three marking walks and releases, excluding lock acquisition", .start⟩
   | `CertiLean.EndToEnd.Closing.Pack.ChainReturns =>
       some ⟨#[], s!"{dispatcher} with the array runtimes for array stages, from initial \
-        memory through publication stores to the warm getter, excluding lock acquisition", none⟩
+        memory through publication stores to the warm getter, excluding lock acquisition", .start⟩
   | `CertiLean.EndToEnd.Closing.Pack.ReadReturns =>
       some ⟨#[], s!"{dispatcher} with the array runtimes for array stages, from initial \
         memory through publication stores and the module initializer's assignments to the \
-        constant, excluding lock acquisition", none⟩
+        constant, excluding lock acquisition", .start⟩
   | `CertiLean.EndToEnd.Closing.TaggedPublication.Runs =>
       some ⟨#[], s!"{dispatcher}, warm reader after the tagged literal and forwarding \
         initializers run from program entry and publish both cells, excluding lock acquisition",
-        none⟩
+        .start⟩
   | `CertiLean.EndToEnd.Closing.StaticPublication =>
       some ⟨#[], s!"{dispatcher}, warm reader after the initializer returns an opaque static \
-        pointer from program entry and the cell is published, excluding lock acquisition", none⟩
-  | `CertiLean.EndToEnd.OnceCallRefines => some ⟨warm, dispatcher, none⟩
+        pointer from program entry and the cell is published, excluding lock acquisition", .start⟩
+  | `CertiLean.EndToEnd.OnceCallRefines => some ⟨warm, dispatcher, .any⟩
   | `CertiLean.EndToEnd.OnceNestedCellRuns =>
       (arguments[2]?.bind initializersScope?).map fun initializers =>
         ⟨#[], s!"{dispatcher}, from the initial memory with each once cell holding the value its \
-          initializer computes from the cells it reads{initializers}", none⟩
+          initializer computes from the cells it reads{initializers}", .start⟩
   | `CertiLean.EndToEnd.OnceInitialRefines =>
       if type.consumeMData.isForall then none
-      else some ⟨#[], "EndToEnd.onceColdDispatcher, from the initial memory of the program", none⟩
+      else some ⟨#[], "EndToEnd.onceColdDispatcher, from the initial memory of the program", .start⟩
   | `CertiLean.EndToEnd.OnceInitialRefinesAt =>
       if type.consumeMData.isForall then none
-      else some ⟨#[], "EndToEnd.onceColdDispatcherAt, from the initial memory of the program", none⟩
+      else some ⟨#[], "EndToEnd.onceColdDispatcherAt, from the initial memory of the program", .start⟩
   | `CertiLean.EndToEnd.OnceObjectInitialRefines =>
       if type.consumeMData.isForall then none
-      else some ⟨#[], "EndToEnd.onceColdDispatcher, from the initial memory of the program", none⟩
+      else some ⟨#[], "EndToEnd.onceColdDispatcher, from the initial memory of the program", .start⟩
   | `CertiLean.EndToEnd.OnceObjectNestedRefines => do
       let argument ← arguments[1]?
       let depth ← argument.rawNatLit? <|> argument.nat?.filter (fun numeral => argument == mkNatLit numeral)
       closed 9 #["stored values at the declared once cells are objects of their IR types"]
         s!"EndToEnd.onceColdDispatcherAt at depth {depth}, \
           from the initial memory with empty source cells; refinement of terminating source runs \
-          at matching cold or warm cells"
+          at matching cold or warm cells" .start
   | `CertiLean.EndToEnd.OnceObjectScalarRefines => do
       let argument ← arguments[1]?
       let depth ← argument.rawNatLit? <|> argument.nat?.filter (fun numeral => argument == mkNatLit numeral)
@@ -1220,75 +1251,75 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
         s!"EndToEnd.onceColdDispatcherAt at depth {depth}, \
           from the initial memory with empty source cells and the fixed stored values of the claim \
           at its scalar once cells; refinement of terminating source runs at matching cold or warm \
-          cells"
+          cells" .start
   | `CertiLean.EndToEnd.OnceCellsCallRefinesWarm =>
       arguments[0]?.map fun premise => ⟨warmPremises env 4 premise ++
           #["typed: GeneratedValueType (value c) τ", "stored: IsObject (value c)",
             "tagged: each static read holds a tagged scalar and has another name than the initializer"],
-        "EndToEnd.onceColdDispatcher, with the once cell read cold or warm", none⟩
+        "EndToEnd.onceColdDispatcher, with the once cell read cold or warm", .any⟩
   | `CertiLean.EndToEnd.WarmCallRefines =>
-      arguments[2]?.map fun premise => ⟨warmPremises env 4 premise, dispatcher, none⟩
+      arguments[2]?.map fun premise => ⟨warmPremises env 4 premise, dispatcher, .any⟩
   | `CertiLean.EndToEnd.WarmCountedRefines =>
-      arguments[2]?.map fun premise => ⟨warmPremises env 4 premise ++ counts, dispatcher, none⟩
+      arguments[2]?.map fun premise => ⟨warmPremises env 4 premise ++ counts, dispatcher, .any⟩
   | `CertiLean.EndToEnd.WarmCountedRefinesAt =>
       match arguments[4]?, arguments[1]? with
       | some premise, some runtime =>
-          some ⟨warmPremises env 4 premise ++ counts, runtimeText runtime, none⟩
+          some ⟨warmPremises env 4 premise ++ counts, runtimeText runtime, .any⟩
       | _, _ => none
   | `CertiLean.EndToEnd.WarmCountedStaticReachedAt =>
       match arguments[4]?, arguments[1]? with
       | some premise, some runtime =>
           some ⟨warmPremises env 4 premise, runtimeText runtime ++ staticReachedScope,
-            some .static⟩
+            .reached .static⟩
       | _, _ => none
   | `CertiLean.EndToEnd.Closing.WarmModuleCallRefinesAt =>
       match arguments[0]?, arguments[2]? with
-      | some premise, some runtime => some ⟨warmPremises env 4 premise, runtimeText runtime, none⟩
+      | some premise, some runtime => some ⟨warmPremises env 4 premise, runtimeText runtime, .any⟩
       | _, _ => none
   | `CertiLean.EndToEnd.Closing.WarmModuleCountedRefinesAt =>
       match arguments[0]?, arguments[2]? with
       | some premise, some runtime =>
-          some ⟨warmPremises env 4 premise ++ counts, runtimeText runtime, none⟩
+          some ⟨warmPremises env 4 premise ++ counts, runtimeText runtime, .any⟩
       | _, _ => none
   | `CertiLean.EndToEnd.Closing.WarmModuleCountedStaticReachedAt =>
       match arguments[0]?, arguments[2]? with
       | some premise, some runtime =>
           some ⟨warmPremises env 4 premise, runtimeText runtime ++ staticReachedScope,
-            some .static⟩
+            .reached .static⟩
       | _, _ => none
   | `CertiLean.EndToEnd.Closing.ReadStatics =>
       arguments[1]?.map fun runtime =>
         ⟨#[], s!"{runtimeText runtime}, from the initial memory with checked static objects \
           and every memory reached by placing closures and constructors and writing scalar \
-          fields without modifying the pointer globals", none⟩
+          fields without modifying the pointer globals", .placed⟩
   | `CertiLean.EndToEnd.Closing.WarmModuleCountedInitialRuns =>
       arguments[1]?.map fun runtime =>
         ⟨#[], s!"{runtimeText runtime}, from the initial memory and source heap of checked \
-          closure statics with only boxed scalar captures", none⟩
+          closure statics with only boxed scalar captures", .start⟩
   | `CertiLean.EndToEnd.Closing.WarmModuleValueInitialRuns =>
       arguments[1]?.map fun runtime =>
-        ⟨#[], s!"{runtimeText runtime}, from the initial memory and the initial source state", none⟩
+        ⟨#[], s!"{runtimeText runtime}, from the initial memory and the initial source state", .start⟩
   | `CertiLean.EndToEnd.Closing.WarmModuleClosedCellRuns =>
       arguments[1]?.map fun runtime =>
         ⟨#[], s!"{runtimeText runtime}, from the initial memory and the initial source state with \
-          each once cell holding the value its initializer returns", none⟩
+          each once cell holding the value its initializer returns", .start⟩
   | `CertiLean.EndToEnd.GroundInitialRefines | `CertiLean.EndToEnd.GroundStringInitialRefines
   | `CertiLean.EndToEnd.GroundStringInitialRuns
   | `CertiLean.EndToEnd.GroundConstructorInitialRefines
   | `CertiLean.EndToEnd.GroundConstructorInitialRuns
   | `CertiLean.EndToEnd.GroundValueConstructorInitialRuns =>
-      some ⟨#[], "EndToEnd.dispatcher at the initial memory", none⟩
+      some ⟨#[], "EndToEnd.dispatcher at the initial memory", .start⟩
   | `CertiLean.EndToEnd.GroundCallerRefines =>
       some ⟨#[], "EndToEnd.dispatcher after caller allocations extending the initialized world, \
-        with all original blocks preserved (PreservesExistingBlocks)", none⟩
+        with all original blocks preserved (PreservesExistingBlocks)", .reached .kept⟩
   | `CertiLean.EndToEnd.ContractCallRefines | `CertiLean.EndToEnd.ContractModuleCallRefines =>
-      some ⟨#[], contract, none⟩
+      some ⟨#[], contract, .any⟩
   | `CertiLean.EndToEnd.ContractOnceCallRefines
-  | `CertiLean.EndToEnd.ContractOnceModuleCallRefines => some ⟨warm, contract, none⟩
+  | `CertiLean.EndToEnd.ContractOnceModuleCallRefines => some ⟨warm, contract, .any⟩
   | `CertiLean.EndToEnd.ContractTablesModuleCallRefines =>
-    some ⟨listTables, contract, none⟩
+    some ⟨listTables, contract, .any⟩
   | `CertiLean.EndToEnd.ContractTablesValueInitialRuns =>
-    some ⟨#[], s!"{contract}, from the initial memory and the initial source state", none⟩
+    some ⟨#[], s!"{contract}, from the initial memory and the initial source state", .start⟩
   | `CertiLean.EndToEnd.ContractOnceClosedCellRuns
   | `CertiLean.EndToEnd.ContractOnceClosedCellRunsAt =>
     arguments[0]?.map fun base =>
@@ -1303,148 +1334,152 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       let atClaim := body.isAppOf ``CertiLean.EndToEnd.ContractOnceClosedCellRunsAt
       ⟨#[], s!"{scope}, from the initial memory and the initial source state with each once cell \
         holding the value its initializer returns\
-        {if atClaim then " at the runtime interfaces of the claim" else ""}", none⟩
+        {if atClaim then " at the runtime interfaces of the claim" else ""}", .start⟩
   | `CertiLean.EndToEnd.CountedContractCallRefines
-  | `CertiLean.EndToEnd.CountedContractModuleCallRefines => some ⟨counts, contract, none⟩
-  | `CertiLean.EndToEnd.CountedDropsModuleCallRefines => some ⟨counts.push big, contract, none⟩
+  | `CertiLean.EndToEnd.CountedContractModuleCallRefines => some ⟨counts, contract, .any⟩
+  | `CertiLean.EndToEnd.CountedDropsModuleCallRefines => some ⟨counts.push big, contract, .any⟩
   | `CertiLean.EndToEnd.CountedDropsTablesModuleCallRefines =>
-    some ⟨listTables ++ counts.push big, contract, none⟩
+    some ⟨listTables ++ counts.push big, contract, .any⟩
   | `CertiLean.EndToEnd.CountedMarkedTablesModuleCallRefines =>
-    some ⟨listTables ++ counts.push marked, contract, none⟩
+    some ⟨listTables ++ counts.push marked, contract, .any⟩
   | `CertiLean.EndToEnd.DeepSetsModuleCallRefines =>
-      some ⟨counts.push deep, contract, none⟩
+      some ⟨counts.push deep, contract, .any⟩
   | `CertiLean.EndToEnd.ContractCallRefinesTied
   | `CertiLean.EndToEnd.ContractModuleCallRefinesTied =>
       arguments[1]?.map fun runtime => ⟨#[],
         if runtime.consumeMData.getAppFn.isConstOf ``CertiLean.EndToEnd.dispatcher then contract
-        else s!"statement {name} at {runtimeText runtime}", none⟩
+        else s!"statement {name} at {runtimeText runtime}", .any⟩
   | `CertiLean.EndToEnd.HeaderContractCallRefines
   | `CertiLean.EndToEnd.HeaderContractModuleCallRefines =>
-      some ⟨#[], "generated-main data runtime with the assumed big-number contracts", none⟩
+      some ⟨#[], "generated-main data runtime with the assumed big-number contracts", .any⟩
   | `CertiLean.EndToEnd.HeaderCountedContractModuleCallRefines =>
-      some ⟨counts, "generated-main data runtime with the assumed big-number contracts", none⟩
+      some ⟨counts, "generated-main data runtime with the assumed big-number contracts", .any⟩
   | `CertiLean.EndToEnd.HeaderCountedDropsModuleCallRefines =>
       some ⟨counts.push big, "generated-main data runtime with the assumed big-number contracts",
-          none⟩
+          .any⟩
   | `CertiLean.EndToEnd.HeaderDeepSetsModuleCallRefines =>
       some ⟨counts.push deep,
-        "generated-main data runtime with the assumed big-number contracts", none⟩
+        "generated-main data runtime with the assumed big-number contracts", .any⟩
   | `CertiLean.EndToEnd.HeaderContractOnceCallRefines
   | `CertiLean.EndToEnd.HeaderContractOnceModuleCallRefines =>
-      some ⟨warm, "generated-main data runtime with the assumed big-number contracts", none⟩
+      some ⟨warm, "generated-main data runtime with the assumed big-number contracts", .any⟩
   | `CertiLean.EndToEnd.HeaderContractOnceShapedModuleCallRefines =>
       some ⟨shapedAt 2 ++ #["CountsReady caller", "MpzTied caller"] ++ warmAt 1,
-        "generated-main data runtime with the assumed big-number contracts", none⟩
+        "generated-main data runtime with the assumed big-number contracts", .any⟩
   | `CertiLean.EndToEnd.CoveredContractCallRefines =>
       some ⟨#["CoveredFact entry", "CountsReady caller", "1 + (headroom + budget) < 2 ^ 31",
           "MpzTied caller"],
-        "generated-main data runtime with the assumed big-number contracts", none⟩
+        "generated-main data runtime with the assumed big-number contracts", .any⟩
   | `CertiLean.EndToEnd.HeaderContractShapedCallRefines =>
       some ⟨shapedAt 1 ++ #["CountsReady caller", "MpzTied caller"],
-        "generated-main data runtime with the assumed big-number contracts", none⟩
+        "generated-main data runtime with the assumed big-number contracts", .any⟩
   | `CertiLean.EndToEnd.HeaderContractScalarShapedCallRefines =>
       some ⟨shapedAt 1 ++ #["CountsReady caller", "MpzTied caller", "ScalarHeapReady caller"],
-        "generated-main data runtime with the assumed big-number contracts", none⟩
+        "generated-main data runtime with the assumed big-number contracts", .any⟩
   | `CertiLean.EndToEnd.HeaderContractMemberCallRefines =>
       some ⟨shapedAt 1 ++
           (if binderTypeIs env head 2 `CertiLean.Simulation.Concrete.Heap.ClaimContext &&
               arguments[2]?.any (emptyContext env ``List.nil) then #[]
             else #["ParametersClaimed entry"]) ++
           #["CountsReady caller", "MpzTied caller", "ScalarHeapReady caller"],
-        "generated-main data runtime with the assumed big-number contracts", none⟩
+        "generated-main data runtime with the assumed big-number contracts", .any⟩
   | `CertiLean.EndToEnd.HeaderContractWarmShapedCallRefines =>
       some ⟨shapedAt 2 ++ #["CountsReady caller", "MpzTied caller"] ++
           (if arguments[4]?.any (emptyList env) then #[] else #[placedAtPremise]) ++
           (if arguments[5]?.any (emptyList env) then #[] else warm),
-        "generated-main data runtime with the assumed big-number contracts", none⟩
+        "generated-main data runtime with the assumed big-number contracts", .any⟩
   | `CertiLean.EndToEnd.HeaderWarmShapedStaticInitialRuns =>
       some ⟨shapedAt 5, "generated-main data runtime with the assumed big-number contracts, from \
-        the initial memory of the program", none⟩
+        the initial memory of the program", .start⟩
   | `CertiLean.EndToEnd.HeaderContractTypedCallRefines =>
       some ⟨ofTypes ++ #["CountsReady caller", "MpzTied caller"],
-        "generated-main data runtime with the assumed big-number contracts", none⟩
-  | `CertiLean.EndToEnd.NatArithCallRefines => some ⟨#[], natArithScope, none⟩
+        "generated-main data runtime with the assumed big-number contracts", .any⟩
+  | `CertiLean.EndToEnd.NatArithDigits => some ⟨#["MpzTied caller"], "LP64 dispatcher projection identifiers and the Nat arithmetic family" ++ digitsScope, .any⟩
+  | `CertiLean.EndToEnd.IntArithDigits => some ⟨#["MpzTied caller"], "LP64 dispatcher projection identifiers and the Int arithmetic family" ++ digitsScope, .any⟩
+  | `CertiLean.EndToEnd.HeaderNatArithDigits => some ⟨#["MpzTied caller"], "inline closure header projection identifiers and the Nat arithmetic family" ++ digitsScope, .any⟩
+  | `CertiLean.EndToEnd.HeaderIntArithDigits => some ⟨#["MpzTied caller"], "inline closure header projection identifiers and the Int arithmetic family" ++ digitsScope, .any⟩
+  | `CertiLean.EndToEnd.NatArithCallRefines => some ⟨#[], natArithScope, .any⟩
   | `CertiLean.EndToEnd.NatArithModuleCallRefines =>
       closed 5 #[] (natArithScope ++ ", at the MPZ ghost tied to the entry world and heap")
-  | `CertiLean.EndToEnd.NatArithOnceModuleCallRefines => some ⟨warm, natArithScope, none⟩
+  | `CertiLean.EndToEnd.NatArithOnceModuleCallRefines => some ⟨warm, natArithScope, .any⟩
   | `CertiLean.EndToEnd.CountedNatArithCallRefines
-  | `CertiLean.EndToEnd.CountedNatArithModuleCallRefines => some ⟨counts, natArithScope, none⟩
+  | `CertiLean.EndToEnd.CountedNatArithModuleCallRefines => some ⟨counts, natArithScope, .any⟩
   | `CertiLean.EndToEnd.Closing.Input.CountedDropsNatArithModuleCallRefines =>
-      some ⟨counts.push big, natArithScope, none⟩
+      some ⟨counts.push big, natArithScope, .any⟩
   | `CertiLean.EndToEnd.CountedDropsNatArithTablesModuleCallRefines =>
-      some ⟨listTables ++ counts.push big, natArithScope, none⟩
+      some ⟨listTables ++ counts.push big, natArithScope, .any⟩
   | `CertiLean.EndToEnd.Closing.Input.CountedDropsNatAbsCallRefines =>
-      some ⟨counts.push big, natAbsCallScope, none⟩
+      some ⟨counts.push big, natAbsCallScope, .any⟩
   | `CertiLean.EndToEnd.Closing.Input.CountedDropsNatCallModuleCallRefines =>
-      some ⟨counts.push big, natArithCallScope, none⟩
+      some ⟨counts.push big, natArithCallScope, .any⟩
   | `CertiLean.EndToEnd.DeepSetsNatArithModuleCallRefines =>
-      some ⟨counts.push deep, natArithScope, none⟩
-  | `CertiLean.EndToEnd.HeaderNatArithCallRefines => some ⟨#[], headerNatArithScope, none⟩
+      some ⟨counts.push deep, natArithScope, .any⟩
+  | `CertiLean.EndToEnd.HeaderNatArithCallRefines => some ⟨#[], headerNatArithScope, .any⟩
   | `CertiLean.EndToEnd.HeaderNatArithModuleCallRefines =>
       closed 5 #[] (headerNatArithScope ++ ", at the MPZ ghost tied to the entry world and heap")
-  | `CertiLean.EndToEnd.HeaderNatArithOnceModuleCallRefines => some ⟨warm, headerNatArithScope, none⟩
+  | `CertiLean.EndToEnd.HeaderNatArithOnceModuleCallRefines => some ⟨warm, headerNatArithScope, .any⟩
   | `CertiLean.EndToEnd.HeaderNatArithShapedCallRefines =>
-      some ⟨shapedAt 1 ++ #["CountsReady caller", "MpzTied caller"], headerNatArithScope, none⟩
+      some ⟨shapedAt 1 ++ #["CountsReady caller", "MpzTied caller"], headerNatArithScope, .any⟩
   | `CertiLean.EndToEnd.HeaderNatArithScalarShapedCallRefines =>
       some ⟨shapedAt 1 ++ #["CountsReady caller", "MpzTied caller", "ScalarHeapReady caller"],
-        headerNatArithScope, none⟩
+        headerNatArithScope, .any⟩
   | `CertiLean.EndToEnd.HeaderContractShapedModuleCallRefines =>
       some ⟨shapedAt 1 ++ #["CountsReady caller", "MpzTied caller"],
-        "generated-main data runtime with the assumed big-number contracts", none⟩
+        "generated-main data runtime with the assumed big-number contracts", .any⟩
   | `CertiLean.EndToEnd.HeaderNatArithShapedModuleCallRefines =>
-      some ⟨shapedAt 1 ++ #["CountsReady caller", "MpzTied caller"], headerNatArithScope, none⟩
+      some ⟨shapedAt 1 ++ #["CountsReady caller", "MpzTied caller"], headerNatArithScope, .any⟩
   | `CertiLean.EndToEnd.CountedNatArithOnceModuleCallRefines =>
-      some ⟨warm ++ counts, natArithScope, none⟩
+      some ⟨warm ++ counts, natArithScope, .any⟩
   | `CertiLean.EndToEnd.HeaderCountedNatArithOnceModuleCallRefines =>
-      some ⟨warm ++ counts, headerNatArithScope, none⟩
+      some ⟨warm ++ counts, headerNatArithScope, .any⟩
   | `CertiLean.EndToEnd.HeaderCountedNatArithModuleCallRefines =>
-      some ⟨counts, headerNatArithScope, none⟩
+      some ⟨counts, headerNatArithScope, .any⟩
   | `CertiLean.EndToEnd.HeaderCountedDropsNatArithModuleCallRefines =>
-      some ⟨counts.push big, headerNatArithScope, none⟩
+      some ⟨counts.push big, headerNatArithScope, .any⟩
   | `CertiLean.EndToEnd.HeaderCountedDropsNatArithScalarCallRefines =>
-      some ⟨(counts.push big).push "ScalarHeapReady caller", headerNatArithScope, none⟩
+      some ⟨(counts.push big).push "ScalarHeapReady caller", headerNatArithScope, .any⟩
   | `CertiLean.EndToEnd.HeaderDeepSetsNatArithModuleCallRefines =>
-      some ⟨counts.push deep, headerNatArithScope, none⟩
+      some ⟨counts.push deep, headerNatArithScope, .any⟩
   | `CertiLean.EndToEnd.IntArithCallRefines | `CertiLean.EndToEnd.IntArithModuleCallRefines =>
-      some ⟨#[], intArithScope, none⟩
+      some ⟨#[], intArithScope, .any⟩
   | `CertiLean.EndToEnd.IntArithOnceCallRefines
-  | `CertiLean.EndToEnd.IntArithOnceModuleCallRefines => some ⟨warm, intArithScope, none⟩
-  | `CertiLean.EndToEnd.CountedIntArithCallRefines => some ⟨counts, intArithScope, none⟩
+  | `CertiLean.EndToEnd.IntArithOnceModuleCallRefines => some ⟨warm, intArithScope, .any⟩
+  | `CertiLean.EndToEnd.CountedIntArithCallRefines => some ⟨counts, intArithScope, .any⟩
   | `CertiLean.EndToEnd.Closing.Input.CountedDropsIntArithModuleCallRefines =>
-      some ⟨counts.push big, intArithScope, none⟩
+      some ⟨counts.push big, intArithScope, .any⟩
   | `CertiLean.EndToEnd.CountedDropsIntArithTablesModuleCallRefines =>
-      some ⟨listTables ++ counts.push big, intArithScope, none⟩
-  | `CertiLean.EndToEnd.CountedNatAbsCallRefines => some ⟨counts, natAbsScope, none⟩
+      some ⟨listTables ++ counts.push big, intArithScope, .any⟩
+  | `CertiLean.EndToEnd.CountedNatAbsCallRefines => some ⟨counts, natAbsScope, .any⟩
   | `CertiLean.EndToEnd.CountedDropsNatAbsTablesModuleCallRefines =>
-      some ⟨listTables ++ counts.push big, natAbsScope, none⟩
+      some ⟨listTables ++ counts.push big, natAbsScope, .any⟩
   | `CertiLean.EndToEnd.CountedDropsNatArithNatAbsTablesModuleCallRefines =>
-      some ⟨listTables ++ counts.push big, natArithNatAbsScope, none⟩
+      some ⟨listTables ++ counts.push big, natArithNatAbsScope, .any⟩
   | `CertiLean.EndToEnd.CountedDropsNatIntArithTablesModuleCallRefines =>
-      some ⟨listTables ++ counts.push big, natIntArithScope, none⟩
+      some ⟨listTables ++ counts.push big, natIntArithScope, .any⟩
   | `CertiLean.EndToEnd.Closing.Input.CountedDropsNatIntArithModuleCallRefines =>
-      some ⟨counts.push big, natIntArithScope, none⟩
+      some ⟨counts.push big, natIntArithScope, .any⟩
   | `CertiLean.EndToEnd.Closing.Input.CountedDropsNatCallIntArithModuleCallRefines =>
-      some ⟨counts.push big, natCallIntArithScope, none⟩
-  | `CertiLean.EndToEnd.HeaderIntArithCallRefines => some ⟨#[], headerIntArithScope, none⟩
-  | `CertiLean.EndToEnd.HeaderIntArithOnceCallRefines => some ⟨warm, headerIntArithScope, none⟩
+      some ⟨counts.push big, natCallIntArithScope, .any⟩
+  | `CertiLean.EndToEnd.HeaderIntArithCallRefines => some ⟨#[], headerIntArithScope, .any⟩
+  | `CertiLean.EndToEnd.HeaderIntArithOnceCallRefines => some ⟨warm, headerIntArithScope, .any⟩
   | `CertiLean.EndToEnd.IntBuilderCallRefines =>
       arguments[2]?.bind fun base =>
         (contractBaseScope? (mkApp (mkConst `CertiLean.Tactic.Header.IntArithRun.extend) base)).bind
           fun scope => closed 5 (warm ++ counts ++
             #["HeapImage.WellFormed entry", "ImageUnshared entry []"]) scope
   | `CertiLean.EndToEnd.HeaderCountedDropsIntArithTablesModuleCallRefines =>
-      some ⟨listTables ++ counts.push big, headerIntArithScope, none⟩
+      some ⟨listTables ++ counts.push big, headerIntArithScope, .any⟩
   | `CertiLean.EndToEnd.CountedMarkedNatAbsTables =>
-      some ⟨listTables ++ counts.push marked, natAbsScope, none⟩
+      some ⟨listTables ++ counts.push marked, natAbsScope, .any⟩
   | `CertiLean.EndToEnd.CountedMarkedIntArithTablesModuleCallRefines =>
-      some ⟨listTables ++ counts.push marked, intArithScope, none⟩
+      some ⟨listTables ++ counts.push marked, intArithScope, .any⟩
   | `CertiLean.EndToEnd.HeaderCountedMarkedIntArithTablesModuleCallRefines =>
-      some ⟨listTables ++ counts.push marked, headerIntArithScope, none⟩
-  | `CertiLean.EndToEnd.ArrayCallRefines => some ⟨gatedArrayPremises, gatedArrayScope, none⟩
+      some ⟨listTables ++ counts.push marked, headerIntArithScope, .any⟩
+  | `CertiLean.EndToEnd.ArrayCallRefines => some ⟨gatedArrayPremises, gatedArrayScope, .any⟩
   | `CertiLean.EndToEnd.NatCallRefines | `CertiLean.EndToEnd.NatModuleCallRefines =>
-      some ⟨#[], natCallScope, none⟩
+      some ⟨#[], natCallScope, .any⟩
   | `CertiLean.EndToEnd.ByteArrayCallRefines | `CertiLean.EndToEnd.ByteArrayModuleCallRefines =>
-      some ⟨#[], byteArrayCallScope, none⟩
+      some ⟨#[bytesPremise], byteArrayCallScope, .any⟩
   | `CertiLean.EndToEnd.HeaderReadDropCallRefines
   | `CertiLean.EndToEnd.ReadDropCallRefines | `CertiLean.EndToEnd.ReadDropRoomCallRefines =>
       let premises := #["ArgumentsReady entry (released parameters)", "CountsReady caller",
@@ -1455,15 +1490,15 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       let base := if name == `CertiLean.EndToEnd.HeaderReadDropCallRefines then
           "DataRuntime with generated projection helpers"
         else "EndToEnd.dispatcher"
-      some ⟨premises, s!"{base} with read-only runtime contracts and owned releases", none⟩
+      some ⟨premises, s!"{base} with read-only runtime contracts and owned releases", .any⟩
   | `CertiLean.EndToEnd.CountedArrayCallRefines =>
-      some ⟨gatedArrayPremises.push "CountsReady caller", gatedArrayScope, none⟩
+      some ⟨gatedArrayPremises.push "CountsReady caller", gatedArrayScope, .any⟩
   | `CertiLean.EndToEnd.ArrayCallRefinesAt =>
       arguments[1]?.map fun runtime =>
-        ⟨gatedArrayPremises, s!"{runtimeText runtime}, {gatedTieScope}", none⟩
-  | `CertiLean.EndToEnd.ArrayModuleCallRefines => some ⟨gatedArrayPremises, gatedArrayScope, none⟩
+        ⟨gatedArrayPremises, s!"{runtimeText runtime}, {gatedTieScope}", .any⟩
+  | `CertiLean.EndToEnd.ArrayModuleCallRefines => some ⟨gatedArrayPremises, gatedArrayScope, .any⟩
   | `CertiLean.EndToEnd.CountedArrayModuleCallRefines =>
-      some ⟨gatedArrayPremises.push "CountsReady caller", gatedArrayScope, none⟩
+      some ⟨gatedArrayPremises.push "CountsReady caller", gatedArrayScope, .any⟩
   | `CertiLean.EndToEnd.HeaderArrayCallRefines =>
       closed 4 gatedArrayPremises headerGatedArrayScope
   | `CertiLean.EndToEnd.HeaderArrayModuleCallRefines =>
@@ -1492,96 +1527,88 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
         | other => other.getAppFn.constName?
       match runtime with
       | some (some `CertiLean.EndToEnd.arrayRuntime) =>
-          some ⟨premises, s!"EndToEnd.dispatcher{scope}", none⟩
+          some ⟨premises, s!"EndToEnd.dispatcher{scope}", .any⟩
       | some (some `CertiLean.EndToEnd.headerArrayRuntime) =>
-          some ⟨premises, s!"generated-main data runtime{scope}", none⟩
+          some ⟨premises, s!"generated-main data runtime{scope}", .any⟩
       | _ => none
   | `CertiLean.EndToEnd.ArrayModuleCallRefinesAt =>
       arguments[1]?.map fun runtime =>
-        ⟨gatedArrayPremises, s!"{runtimeText runtime}, {gatedTieScope}", none⟩
-  | `CertiLean.EndToEnd.ArrayContractCallRefines => some ⟨arrayPremises, contractArrayScope, none⟩
+        ⟨gatedArrayPremises, s!"{runtimeText runtime}, {gatedTieScope}", .any⟩
+  | `CertiLean.EndToEnd.ArrayContractCallRefines => some ⟨arrayPremises, contractArrayScope, .any⟩
   | `CertiLean.EndToEnd.CountedContractArrayModuleCallRefines =>
-      some ⟨counts ++ #[marked, readPremise], contractArrayScope, none⟩
+      some ⟨counts ++ #[marked, readPremise], contractArrayScope, .any⟩
   | `CertiLean.EndToEnd.HeaderCountedContractArrayModuleCallRefines =>
-      some ⟨counts ++ #[marked, readPremise], headerContractArrayScope, none⟩
+      some ⟨counts ++ #[marked, readPremise], headerContractArrayScope, .any⟩
   | `CertiLean.EndToEnd.ReleasedModuleCallRefines =>
-      arguments[0]?.map (⟨counts ++ releasedPremises ·, contractArrayScope, none⟩)
+      arguments[0]?.map (⟨counts ++ releasedPremises ·, contractArrayScope, .any⟩)
   | `CertiLean.EndToEnd.HeaderReleasedModuleCallRefines =>
-      arguments[0]?.map (⟨counts ++ releasedPremises ·, headerContractArrayScope, none⟩)
+      arguments[0]?.map (⟨counts ++ releasedPremises ·, headerContractArrayScope, .any⟩)
   | `CertiLean.Tactic.Header.Inline.GraphRefines => do
-      guard (!type.isForall && arguments.size == 2)
+      -- The field `headerRow` of the report states the platform premise (`headerPlatform`).
+      guard ((leadingBinders type).all (CertiLean.Tactic.Header.isPlatformPremise ·.2) && arguments.size == 3)
+      -- What the construction of the memory leaves of the tie is about the ghost of the contracts.
+      let ghosts ← match arguments[2]!.consumeMData.constName? with
+        | some `CertiLean.Tactic.Header.Inline.Untied => some ""
+        | some `CertiLean.CompCert.V318.Concrete.Runtime.MpzTied =>
+          some ", at every ghost of the route with the MPZ tie at the constructed heap"
+        | _ => none
       return ⟨#[], "every program defining the inline function and its calls as in lean.h, " ++
-        "with the data layers and contracts of its external calls, on each source step over " ++
-        "a graph of caller objects built from the empty heap (HeapGraph). The target heap " ++
-        "is constructed. Tasks, external objects and cycles are outside this domain.",
-        some ⟨"HeapGraph", #[routeTiePremise]⟩⟩
+        "with the data layers and contracts of its external calls" ++ ghosts ++
+        ", on each source step over a graph of caller objects built from the empty heap " ++
+        "(HeapGraph.Extended). The target heap is constructed. No array, scalar array or string " ++
+        "of the graph has the linear mark (the bit 0x80 of m_other). " ++ opaqueGraphScope,
+        .reached (.graph "HeapGraph.Extended" #[routeTiePremise])⟩
   | `CertiLean.EndToEnd.GraphRuns | `CertiLean.EndToEnd.StaticGraphRuns => do
       let statics := name == `CertiLean.EndToEnd.StaticGraphRuns
       guard (arguments.size == if statics then 9 else 7)
       let start := if statics then "the checked static objects" else "the empty initial world"
-      let runtime := arguments[if statics then 4 else 2]!
-      guard (overArrays runtime && (runtime.find? (·.isConstOf ``CertiLean.EndToEnd.routeBase)).isSome)
-      let nested := (runtime.find? (·.isConstOf `CertiLean.EndToEnd.nestedRouteBase)).isSome
-      let scope := if nested then routeClosuresScope (hasExternBase runtime)
-        else routeScope (hasExternBase runtime)
-      return ⟨if nested && asksCallbacks type then #[nestedClosuresPremise] else #[],
-        scope ++ s!", for every finite source graph built over {start} " ++
+      let runtime ← routeRuntime? env arguments[if statics then 4 else 2]!
+      return ⟨if runtime.nested && asksCallbacks type then #[nestedClosuresPremise] else #[],
+        runtime.scope ++ s!", for every finite source graph built over {start} " ++
           "(HeapGraph.Extended), with sharing, single-threaded counts, constructors, closures, " ++
           "arrays, strings, thunks, references and big numbers. The target heap is " ++
           "constructed. " ++ opaqueGraphScope,
-        some ⟨"HeapGraph.Extended", #[routeTiePremise]⟩⟩
+        .reached (.graph "HeapGraph.Extended" #[routeTiePremise])⟩
   | `CertiLean.EndToEnd.BuiltRuns => do
       guard (arguments.size == 9)
       let held := arguments[2]!.consumeMData
-      let runtime := arguments[4]!
-      guard (overArrays runtime && (runtime.find? (·.isConstOf ``CertiLean.EndToEnd.routeBase)).isSome)
+      let runtime ← routeRuntime? env arguments[4]!
       guard (held.isAppOfArity ``CertiLean.EndToEnd.Closing.TablesWarm 5 ||
         held.getLambdaBody.isConstOf ``True)
-      let nested := (runtime.find? (·.isConstOf `CertiLean.EndToEnd.nestedRouteBase)).isSome
-      let externs := hasExternBase runtime
-      let scope := if nested then routeClosuresScope externs else routeScope externs
       let premises := warmPremises env 4 held
       let pointed := type.find? (·.isConstOf ``CertiLean.CompCert.V318.Concrete.Runtime.CodePointers)
       let premises := if pointed.isSome then premises.push "CodePointers program context codes"
         else premises
-      return ⟨if nested && asksCallbacks type then premises.push nestedClosuresPremise else premises,
-        scope ++ ", from and into held heaps (HeapHeld), for terminating typed source runs " ++
-          "with related and cast target arguments", none⟩
-  | `CertiLean.EndToEnd.HeaderSuffixRefines =>
-      arguments[0]?.map fun need =>
-        ⟨counts ++ routePremises need,
-          routeScope true ++ ". The result tie omits the release switch.", none⟩
-  | `CertiLean.EndToEnd.HeaderSuffixClosuresRefines =>
-      arguments[0]?.map fun need =>
-        ⟨(counts ++ routePremises need).push suffixCallbacks,
-          routeClosuresScope true ++ ". The result tie omits the release switch.", none⟩
+      return ⟨if runtime.nested && asksCallbacks type then premises.push nestedClosuresPremise
+          else premises,
+        runtime.scope ++ ", from and into held heaps (HeapHeld), for terminating typed source runs " ++
+          "with related and cast target arguments", .any⟩
   | `CertiLean.EndToEnd.HeaderRouteModuleCallRefines =>
-      arguments[0]?.map (⟨counts ++ routePremises ·, routeScope externs, none⟩)
+      return ⟨counts ++ routePremises (← arguments[0]?), (← route?).plainScope, .any⟩
   | `CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines
   | `CertiLean.EndToEnd.HeaderRouteBuiltModuleCallRefines =>
-      arguments[0]?.map (⟨listTables ++ counts ++ routePremises ·, routeScope externs, none⟩)
+      return ⟨listTables ++ counts ++ routePremises (← arguments[0]?), (← route?).plainScope, .any⟩
   | `CertiLean.EndToEnd.HeaderRouteClosuresModuleCallRefines =>
-      arguments[0]?.map fun need =>
-        ⟨(listTables ++ counts ++ routePremises need).push nestedClosuresPremise,
-          routeClosuresScope externs, none⟩
+      return ⟨(listTables ++ counts ++ routePremises (← arguments[0]?)).push nestedClosuresPremise,
+        (← route?).closuresScope, .any⟩
   | `CertiLean.EndToEnd.HeaderArrayContractCallRefines =>
-      some ⟨arrayPremises, headerContractArrayScope, none⟩
+      some ⟨arrayPremises, headerContractArrayScope, .any⟩
   | `CertiLean.EndToEnd.ArrayGroundCallRefines =>
-      some ⟨arrayPremises.push placedPremise, arrayScope, none⟩
+      some ⟨arrayPremises.push placedPremise, arrayScope, .any⟩
   | `CertiLean.EndToEnd.ArrayStaticCallRefines =>
-      some ⟨arrayPremises.push placedAtPremise, arrayScope, none⟩
+      some ⟨arrayPremises.push placedAtPremise, arrayScope, .any⟩
   | `CertiLean.EndToEnd.ArrayStaticModuleCallRefines =>
-      some ⟨arrayPremises.push placedAtPremise, arrayScope, none⟩
+      some ⟨arrayPremises.push placedAtPremise, arrayScope, .any⟩
   | `CertiLean.EndToEnd.CountedArrayStaticModuleCallRefines =>
       some ⟨(arrayPremises.push placedAtPremise).push "CountsReady caller",
-        arrayScope, none⟩
+        arrayScope, .any⟩
   | `CertiLean.EndToEnd.ArrayGroundStringInitialRuns
   | `CertiLean.EndToEnd.ArrayGroundValueInitialRuns =>
-      some ⟨#[], s!"{arrayScope}, from the initial memory and the initial source state", none⟩
+      some ⟨#[], s!"{arrayScope}, from the initial memory and the initial source state", .start⟩
   | `CertiLean.Source.Claim.TotalCorrect =>
-      some ⟨#[], "statement CertiLean.Source.Claim.TotalCorrect", none⟩
-  | `CertiLean.EmitC.ToClight.GroundRefines => some ⟨#[], groundRefinesScope, none⟩
-  | `CertiLean.EndToEnd.Closing.GroundClaim => some ⟨#[], groundRefinesScope, none⟩
+      some ⟨#[], "statement CertiLean.Source.Claim.TotalCorrect", .any⟩
+  | `CertiLean.EmitC.ToClight.GroundRefines => some ⟨#[], groundRefinesScope, .start⟩
+  | `CertiLean.EndToEnd.Closing.GroundClaim => some ⟨#[], groundRefinesScope, .start⟩
   | `CertiLean.CompCert.V318.Concrete.Runtime.OwnedBigCallRefinesFromAtPrims =>
       let room := ((arguments[0]?.bind (·.consumeMData.nat?)).map toString).getD "headroom"
       arguments[3]?.map fun base =>
@@ -1591,24 +1618,32 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
           | other => runtimeText other
         ⟨#["OwnedLocalsReady entry", "DropsBig entry", s!"CountsReady {room} caller",
             "MpzTied caller"],
-          s!"{runtime} with the assumed big-number contracts", none⟩
+          s!"{runtime} with the assumed big-number contracts", .any⟩
   | _ => none
 
 /-- The stated assumptions (`@[certilean_assumption]`, `Assumption.assumptionsIn`) of the
-statements of the theorems `claims`, each once, in the order of `claims`: the claims that a verdict
-lists and the theorems that its certification added (`addedTheorems`), so that an assumption
-of a claim other than the principal one is reported too. A name without a constant has none. -/
+statements of the theorems `claims`, each once, in the order of `claims`. A name without a constant
+has none. -/
 def claimAssumptions (env : Environment) (claims : List Name) : Array Name :=
-  let types := claims.eraseDups.filterMap fun n => (env.find? n).map (·.type)
-  types.foldl (fun found type => (CertiLean.Assumption.assumptionsIn env type).foldl
-    (fun found n => if found.contains n then found else found.push n) found) #[]
+  CertiLean.Assumption.assumptionsIn env <|
+    claims.eraseDups.filterMap fun n => (env.find? n).map (·.type)
+
+/-- Each theorem of `claims` whose statement has stated assumptions, with these
+(`claimAssumptions`). The report takes for `claims` those that a verdict lists and those that its
+certification added (`addedTheorems`), so it says of every theorem what it assumes. Few functions
+have such a theorem, so one search through all the statements comes first. -/
+def assumingClaims (env : Environment) (claims : List Name) : Array (Name × Array Name) :=
+  if (claimAssumptions env claims).isEmpty then #[] else
+    claims.eraseDups.toArray.filterMap fun claim =>
+      let assumptions := claimAssumptions env [claim]
+      if assumptions.isEmpty then none else some (claim, assumptions)
 
 /-- The names of the theorems that one certification added to the certifying environment, read
 off the environments `before` and `after` it: every theorem of `after` that `before` lacks, other
 than the constants of the module that it copied (`copied`). Its claims, the facts and the claims of
 the nested certificates and initializers that it proves (`NestedCells.certifyCell`) and the
 grafted claims of a second decision are among them, whatever the step that added them; for
-`claimTheorem` and `claimAssumptions`. -/
+`claimTheorem` and `assumingClaims`. -/
 def addedTheorems (before after : Environment) (copied : NameSet := {}) : Array Name :=
   after.constants.map₂.foldl (init := #[]) fun added name info =>
     match info with
@@ -1649,10 +1684,9 @@ def namedRunPremise? (domain : Expr) : Option String :=
       domain.appArg!.isBVar then
     some excludedPremise
   else do
-    let ((form, _), application) ← runHypothesis? domain
+    let ((form, _), _) ← runHypothesis? domain
     guard (form == ``CertiLean.EndToEnd.RouteForeignClosuresAt)
-    let split := application.getAppArgs[1]?.any (·.isAppOf ``CertiLean.EndToEnd.Suffix.base)
-    return if split then suffixCallbacks else nestedClosuresPremise
+    return nestedClosuresPremise
 
 /-- The premises of `namedRunPremise?` among the leading binders of the statement `type` (`leadingBinders`). -/
 def namedRunPremises (type : Expr) : Array String :=
@@ -1711,22 +1745,45 @@ def claimHypotheses (env : Environment) (claim : Name) (type : Expr) : Array Exp
   let types := kinds.zipIdx.map fun ((_, domain, _), position) => domain.liftLooseBVars 0 (kinds.size - position)
   ((types.zip kinds).filterMap fun (domain, _, _, kind) => if kind == .variable then none else some domain, types)
 
-/-- The binders of `unlistedBinders`, each as a premise under the name of its head. Two of them can have
-the same text. -/
-def unlistedPremises (env : Environment) (claim : Name) (type : Expr) : Array String :=
-  (unlistedBinders env claim type).map fun (name, domain) =>
-    unlistedPremise ++ (domain.getForallBody.consumeMData.getAppFn.constName?.getD name).toString
+/-- The premise of a claim that is about one relation between the foreign calls and their answers
+(`Answers.fixed`). Its scope says the same (`oneAnswersScope`). -/
+def fixedAnswersPremise : String :=
+  "one relation of answers (the claim is about one relation between the foreign calls and their answers and \
+    not about every one; at a relation without answers it says nothing about a run with such a call)"
+
+/-- The premise for the binder `name` of the type `domain`, for which the report has no text: the name of its head. -/
+def unlistedText (name : Name) (domain : Expr) : String :=
+  unlistedPremise ++ (domain.getForallBody.consumeMData.getAppFn.constName?.getD name).toString
+
+/-- Claims whose initializer runs have been checked in the source. -/
+def evaluatedClaimHeads : List Name :=
+  CountedRoute.builderGraphs.map Prod.fst ++ initializedClaimHeads true
+
+/-- Does this theorem state that the initializers run? Strip only the leading binders. -/
+def evaluatedRun (type : Expr) : Bool :=
+  evaluatedClaimHeads.any type.consumeMData.getForallBody.consumeMData.isAppOf
+
+/-- The unclassified hypotheses, plus the premise for a fixed answer relation.
+A width test is meaningful for a checked initializer run. An unrelated equality
+keeps its ordinary unclassified label, even if it mentions the same width. -/
+def unlistedPremises (env : Environment) (claim : Name) (type : Expr)
+    (fixed : Bool := Answers.fixed env type) : Array String :=
+  ((unlistedBinders env claim type).map fun (name, domain) =>
+    if CertiLean.Tactic.Header.isPlatformPremise domain && evaluatedRun type then
+      "System.Platform.numBits = 64"
+    else unlistedText name domain) ++
+    if fixed then #[fixedAnswersPremise] else #[]
 
 /-- `form` with the premises `others` at any other memory than its reached ones, in the runtime scope
 too, whose text ends with them (`countedReachedScopeUnder`, `staticReachedScopeUnder`). -/
 def ClaimForm.withOthers (form : ClaimForm) (others : Array String) : ClaimForm :=
-  match form.reached? with
-  | some reached =>
+  match form.memories with
+  | .reached reached =>
       let under (premises : Array String) := "under " ++ " and ".intercalate premises.toList
       { form with
         scope := form.scope.replace (under reached.others) (under others)
-        reached? := some { reached with others } }
-  | none => form
+        memories := .reached { reached with others } }
+  | _ => form
 
 /-- The form of the statement of the theorem `selected` (`claimForm?`). At a reached claim of the
 counted route, `selected = n_reached` or `n_reached_complete` with the whole tie at any other
@@ -1744,51 +1801,70 @@ def claimFormOf? (env : Environment) (selected : Name) (type : Expr) : Option Cl
         return ← claimForm? env (← env.find? (parent ++ `refines)).type
       guard whole
       let name ← ["_reached_complete", "_reached", "_graph"].findSome? (name.dropSuffix? ·)
+      -- A published proof can be the counted decision's theorem verbatim.
+      -- Its fallback premises belong to that reader, even when the first
+      -- decision stated a different theorem at the same public prefix.
+      let parent := match env.find? selected with
+        | some (.thmInfo info) =>
+          let retry := parent ++ `again
+          if info.value.isConstOf (selected.replacePrefix parent retry) then retry else parent
+        | _ => parent
       claimForm? env (← env.find? (.str parent name.toString)).type
     match general? with
     | some general => form.withOthers general.premises
     | none => form
 
-/-- Whether the runtime scope `scope` of a claim says that it starts with the program: at its initial
-memory, or at one that its initializers and publication stores make of that. The scope of every such
-claim names the initial memory, the program entry or an initial world (`claimForm?`). -/
-def fromStart (scope : String) : Bool :=
-  ["initial memory", "program entry", "initial world"].any fun start =>
-    (scope.splitOn start).length > 1
-
-/-- The premise that the report gives a claim from the start of the program (`fromStart`) when the
-function takes an object that its memories cannot hold (`ClaimForm.covers`, `ClaimForm.withTaken`). -/
+/-- The premise that the report gives a claim from the start of the program (`ClaimMemories.start`,
+`ClaimMemories.placed`) when the function takes an object that its memories cannot hold
+(`ClaimForm.covers`, `ClaimForm.withTaken`). -/
 def startPremise : String :=
   "only from the start of the program (its initial memory, or after its initializers), before a \
     caller has made an object of a type that the function takes"
 
-/-- Whether some memory of the claim can hold what a function that takes `takes` is called with.
-The counted placements include caller objects of every kind. Source graphs also support
-arrays, strings, thunks and references. The report separately checks for tasks. Other
-reached memories of a claim (`ClaimForm.reached?`, or named by its scope) hold constructor objects
-and closures of a caller, and none of its strings, arrays, thunks, tasks and mutable references. The
-other memories from the start of the program (`fromStart`) hold no object of a caller. A held heap
-can hold caller arrays and strings. Its form has no reached or startup restriction. The separate
-`builtMemories` domain records its layout restrictions. For numbers and scalars this test always
-passes. The reached domains describe the restrictions on big numbers and hidden arrays. -/
+/-- The premise that the report gives a claim on constructor images (`ClaimMemories.image`) when the function
+takes an object that no image holds. -/
+def imagePremise : String :=
+  "every argument is built from constructor objects, boxed scalars and numbers that fit into a tagged \
+    word (ImageArguments)"
+
+/-- Whether some memory of the claim can hold what a function that takes `takes` is called with. The
+memories of `ClaimMemories.start` hold no object of a caller, those of `ClaimMemories.image` its
+constructor objects, those of `ClaimMemories.placed` and most
+reached memories its constructor objects and closures, and only the memories of `ClaimMemories.any` and
+the reached ones with `ReachedMemories.everyKind` its strings, arrays, thunks and references too. The
+report separately checks for tasks. For numbers and scalars this test always passes: the domains
+describe the restrictions on big numbers and hidden arrays (`domainsAt`). The `builtMemories` domain
+records the layout restrictions of a held heap. -/
 def ClaimForm.covers (form : ClaimForm) : Takes → Bool
   | .numbers => true
-  | .objects _ => form.reached?.isSome || !fromStart form.scope ||
-      (form.scope.splitOn "every memory reached").length > 1
-  | .arrays => form.reached? == some .ownedPlaced ||
-      form.reached? == some .placed || form.reached? == some .closurePlaced ||
-      form.reached?.any (fun r => r.predicate == "HeapGraph" || r.predicate == "HeapGraph.Extended") ||
-      (form.reached?.isNone && !fromStart form.scope)
+  | .objects _ => form.memories != .start
+  | .arrays => match form.memories with
+    | .any => true
+    | .reached reached => reached.everyKind
+    | .start | .placed | .image => false
+
+/-- The memories that the claim `claim` starts from: those of its form (`claimFormOf?`), and for a
+claim from argument trees (`treesForm?`) of the counted route the ones laid out from the initial
+world. -/
+def claimMemories (env : Environment) (claim : Name) : ClaimMemories :=
+  match env.find? claim with
+  | none => .any
+  | some info => match claimFormOf? env claim info.type with
+    | some form => form.memories
+    | none =>
+        if (withoutLets info.type).getForallBody.consumeMData.isAppOf ``CertiLean.EndToEnd.CountedTreeRuns
+        then .placed else .any
 
 /-- `form` for a function that takes `takes`. When its memories cannot hold them
 (`ClaimForm.covers`), the claim says nothing there of such a call. Its premises are then those at
-any other memory too, and `startPremise` when it has no part at another memory. So the report never
+any other memory too, and `startPremise` or `imagePremise` when it has no part at another memory. So the report never
 takes a claim that covers no such call for one without premises. -/
 def ClaimForm.withTaken (form : ClaimForm) (takes : Takes) : ClaimForm :=
   if form.covers takes then form else
-    let more := match form.reached? with
-      | some reached => reached.others
-      | none => if form.premises.isEmpty then #[startPremise] else #[]
+    let more := match form.memories with
+      | .reached reached => reached.others
+      | .image => #[imagePremise]
+      | _ => if form.premises.isEmpty then #[startPremise] else #[]
     { form with premises := form.premises ++ more.filter (!form.premises.contains ·) }
 
 /-- What the scope of a claim over `closureRuntime` adds: the claim is at every bound on the nesting
@@ -1797,6 +1873,56 @@ def closureNestingScope (type : Expr) : String :=
   let nested := type.find? (·.isConstOf ``CertiLean.CompCert.V318.Concrete.Runtime.closureRuntime)
   if nested.isSome then
     "; at every bound on the nesting of the calls of the closures that the module builds"
+  else ""
+
+/-- Whether the statement `type` is about the program of a C file together with the inline function
+`lean_uint64_to_nat` of `lean.h` and the declaration of `lean_big_uint64_to_nat`: an input of the
+certificate that it names (`certificateInputs`) is `Closing.Input.withWords` of the input of the C
+file. -/
+def addsWords (env : Environment) (type : Expr) : Bool :=
+  (certificateInputs env type).any fun input => ((env.find? input).bind (·.value?)).any
+    (·.isAppOf ``CertiLean.EndToEnd.Closing.Input.withWords)
+
+/-- The two entries that such a program adds (`Closing.wordEntries`), in words, with the literals
+that Lean's C code gives to the function and those of them that a claim has. -/
+def wordsText : String :=
+  "the inline function lean_uint64_to_nat of lean.h, which the C code calls for a natural literal \
+    n with 2 ^ 32 <= n < 2 ^ 64 (the claim has those with n < 2 ^ 63, on LP64), and the \
+    declaration of lean_big_uint64_to_nat, which that function calls for n >= 2 ^ 63"
+
+/-- What the scope of a claim adds when it is about such a program (`addsWords`). Empty for a claim
+about the program of the C file alone. -/
+def wordsScope (env : Environment) (type : Expr) : String :=
+  if addsWords env type then
+    s!"; in the program of the C file and {wordsText}"
+  else ""
+
+/-- Inspect the statement, including the definitions of its refinement predicates and
+runtimes. The size-based number model uses the extent of a block. The Nat call model
+allows every answer of its contract. A theorem name alone does not distinguish them. -/
+def olderRuntime (env : Environment) (type : Expr) : Bool := Id.run do
+  let mut pending := type.getUsedConstants
+  let mut seen : NameHashSet := {}
+  while !pending.isEmpty do
+    let name := pending.back!
+    pending := pending.pop
+    if name == ``CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord ||
+        name == ``CertiLean.EndToEnd.natCallRuntime then return true
+    if seen.contains name then continue
+    seen := seen.insert name
+    unless (`CertiLean.EndToEnd).isPrefixOf name || name.components.contains `certified do continue
+    let some (.defnInfo info) := env.find? name | continue
+    let result := info.type.getForallBody.consumeMData
+    unless result == .sort .zero ||
+        result.isConstOf ``CertiLean.CompCert.V318.Concrete.Runtime.Interface ||
+        result.isConstOf ``CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost do continue
+    pending := pending ++ info.value.getUsedConstants
+  return false
+
+/-- State the interpretation of contract calls beside each theorem that uses it. -/
+def olderScope (env : Environment) (type : Expr) : String :=
+  if olderRuntime env type then
+    "; in a model that permits every outcome of each number contract"
   else ""
 
 /-- Read the premise report, runtime scope and reached-memory restrictions from one statement
@@ -1808,17 +1934,20 @@ def claimReportWithReached (env : Environment) (selected : Name)
   match env.find? selected with
   | none => ((none, s!"no theorem {selected}"), none)
   | some info =>
+      let fixed := Answers.fixed env info.type
       match (claimFormOf? env selected info.type).map (·.withTaken takes) with
       | some form => ((some (form.premises ++
-          (namedRunPremises info.type ++ unlistedPremises env selected info.type).filter
+          (namedRunPremises info.type ++ unlistedPremises env selected info.type fixed).filter
             (!form.premises.contains ·)),
-          form.scope ++ closureNestingScope info.type),
+          form.scope ++ closureNestingScope info.type ++ wordsScope env info.type ++ olderScope env info.type ++
+            answersScope env info.type fixed),
           form.reached?)
       | none => match (treesForm? env info.type).orElse fun _ =>
           returnsForm? (isClaimVariable env selected) info.type with
         | some (premises, scope) =>
-            ((some (premises ++ namedRunPremises info.type ++ unlistedPremises env selected info.type), scope),
-              none)
+            ((some (premises ++ namedRunPremises info.type ++
+                unlistedPremises env selected info.type fixed),
+              scope ++ wordsScope env info.type ++ olderScope env info.type ++ answersScope env info.type fixed), none)
         | none => ((none, s!"unclassified statement \
             {(info.type.consumeMData.getForallBody.consumeMData.getAppFn.constName?).getD
               Name.anonymous}"), none)

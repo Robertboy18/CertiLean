@@ -11,7 +11,8 @@ import CertiLean.Simulation.Concrete.Layers.Union
 # Concrete call layers
 
 Operational runtime layers that instantiate the external-call interface for the
-runtime calls of literals, reference constructors and scalar boxing.
+runtime calls of reference constructors and scalar boxing, and the size arguments
+of a string literal.
 -/
 
 /-!
@@ -181,136 +182,6 @@ theorem setter_of_assignment
 end CertiLean.CompCert.V318.Concrete.Runtime.ConstructorRuntimeLayer
 
 /-!
-## Operational runtime layer for `lean_cstr_to_nat`
-
-The natural emitter passes a pointer to an exact generated decimal
-string. On Lean64, parsing that string returns the tagged natural word below
-the immediate bound and allocates one fresh MPZ object at or above the bound.
-
-This layer extends an arbitrary concrete runtime interface with precisely
-those two observable transitions. Decimal parsing is represented by the
-checked generated-string readback indexed by `toString value`; no unrelated
-byte string can enter either rule.
--/
-
-namespace CertiLean.CompCert.V318.Concrete.Runtime.CstrToNatRuntimeLayer
-
-open CertiLean.CompCert.V318
-open CertiLean.CompCert.V318.Concrete
-open CertiLean
-open CertiLean.EmitC
-
-/--
-Compatibility boundary for adding ownership of `lean_cstr_to_nat`.
--/
-structure Layer (base : Runtime.Interface) : Prop where
-  baseExcluded :
-    ∀ {external : Clight.ExternalFunction}
-      {arguments : List Value}
-      {memory finalMemory : Memory.State}
-      {trace : base.Trace}
-      {result : Value},
-      RuntimeRefinement.NamedExternal LP64ClightContext.context
-          LiteralHeaderClight.cstrToNatName external →
-        ¬ base.externalCall external arguments memory trace result finalMemory
-
-/-- Concrete calls contributed by the decimal-natural runtime layer. -/
-inductive Call
-    (base : Runtime.Interface) :
-    Clight.ExternalFunction → List Value → Memory.State →
-      base.Trace → Value → Memory.State → Prop
-  | immediate
-      {external : Clight.ExternalFunction}
-      {arguments : List Value}
-      {memory finalMemory : Memory.State}
-      {trace : base.Trace}
-      {result pointerValue : Value}
-      {value : Nat}
-      (argumentMemory :
-        LiteralStringArgumentMemory memory pointerValue (toString value))
-      (small :
-        value < Runtime.smallNatBound RuntimeLimits.lean64)
-      (external_eq :
-        external =
-          LiteralCallExecution.cstrExternal LP64ClightContext.context)
-      (arguments_eq :
-        arguments = [pointerValue])
-      (trace_eq :
-        trace = base.emptyTrace)
-      (result_eq :
-        result = .long (taggedWord value))
-      (finalMemory_eq :
-        finalMemory = memory) :
-      Call base external arguments memory trace result finalMemory
-  | mpz
-      {external : Clight.ExternalFunction}
-      {arguments : List Value}
-      {memory finalMemory : Memory.State}
-      {trace : base.Trace}
-      {result pointerValue : Value}
-      {value : Nat}
-      (argumentMemory :
-        LiteralStringArgumentMemory memory pointerValue (toString value))
-      (large :
-        Runtime.smallNatBound RuntimeLimits.lean64 ≤ value)
-      (external_eq :
-        external =
-          LiteralCallExecution.cstrExternal LP64ClightContext.context)
-      (arguments_eq :
-        arguments = [pointerValue])
-      (trace_eq :
-        trace = base.emptyTrace)
-      (result_eq :
-        result = .pointer memory.nextBlock Offset.zero)
-      (transition :
-        ObjectAllocationMemory memory finalMemory) :
-      Call base external arguments memory trace result finalMemory
-
-/-- Extend a runtime interface with exact decimal-natural calls. -/
-def extend
-    (base : Runtime.Interface) :
-    Runtime.Interface :=
-  externalUnion base (Call base)
-
-/-- Tagged call for a decimal natural below the Lean64 MPZ boundary. -/
-theorem immediate_external
-    {base : Runtime.Interface}
-    {memory : Memory.State}
-    {pointerValue : Value}
-    {value : Nat}
-    (argumentMemory :
-      LiteralStringArgumentMemory memory pointerValue (toString value))
-    (small :
-      value < Runtime.smallNatBound RuntimeLimits.lean64) :
-    (extend base).externalCall
-      (LiteralCallExecution.cstrExternal LP64ClightContext.context)
-      [pointerValue] memory base.emptyTrace
-      (.long (taggedWord value)) memory :=
-  externalCall_externalUnion_right
-    (.immediate argumentMemory small rfl rfl rfl rfl rfl)
-
-/-- Allocating call for a decimal natural above the Lean64 boundary. -/
-theorem mpz_external
-    {base : Runtime.Interface}
-    {memory finalMemory : Memory.State}
-    {pointerValue : Value}
-    {value : Nat}
-    (argumentMemory :
-      LiteralStringArgumentMemory memory pointerValue (toString value))
-    (large :
-      Runtime.smallNatBound RuntimeLimits.lean64 ≤ value)
-    (transition :
-      ObjectAllocationMemory memory finalMemory) :
-    (extend base).externalCall
-      (LiteralCallExecution.cstrExternal LP64ClightContext.context)
-      [pointerValue] memory base.emptyTrace
-      (.pointer memory.nextBlock Offset.zero) finalMemory :=
-  externalCall_externalUnion_right
-    (.mpz argumentMemory large rfl rfl rfl rfl transition)
-
-end CertiLean.CompCert.V318.Concrete.Runtime.CstrToNatRuntimeLayer
-
-/-!
 ## Operational runtime layer for specialized scalar boxing
 
 The reconstructed runtime keeps `UInt8` and `UInt16` boxing inside the
@@ -442,137 +313,6 @@ theorem allocating_external
 end CertiLean.CompCert.V318.Concrete.Runtime.ScalarBoxingRuntimeLayer
 
 /-!
-## Operational runtime layer for `lean_mk_string_unchecked`
-
-The generated call passes an exact immutable UTF-8 string global, its byte
-count, and its logical character count. The pinned Lean runtime allocates one
-string object, copies those bytes, appends NUL, and returns the old allocation
-frontier as the fresh object pointer.
-
-This layer records exactly the compiler-visible transition. The paired source
-allocation theorem identifies the source object with
-`HeapObject.initialString`, whose payload contains the same size, capacity,
-logical length, UTF-8 bytes, and trailing NUL.
--/
-
-namespace CertiLean.CompCert.V318.Concrete.Runtime.StringRuntimeLayer
-
-open CertiLean.CompCert.V318
-open CertiLean.CompCert.V318.Concrete
-open CertiLean.EmitC
-
-/-- Compatibility boundary for adding ownership of the string constructor. -/
-structure Layer (base : Runtime.Interface) : Prop where
-  baseExcluded :
-    ∀ {external : Clight.ExternalFunction}
-      {arguments : List Value}
-      {memory finalMemory : Memory.State}
-      {trace : base.Trace}
-      {result : Value},
-      RuntimeRefinement.NamedExternal LP64ClightContext.context
-          LiteralHeaderClight.mkStringUncheckedName external →
-        ¬ base.externalCall external arguments memory trace result finalMemory
-
-/-- Concrete calls contributed by the unchecked string-construction layer. -/
-inductive Call
-    (base : Runtime.Interface) :
-    Clight.ExternalFunction → List Value → Memory.State →
-      base.Trace → Value → Memory.State → Prop
-  | string
-      {external : Clight.ExternalFunction}
-      {arguments : List Value}
-      {memory finalMemory : Memory.State}
-      {trace : base.Trace}
-      {result pointerValue byteValue lengthValue : Value}
-      {text : String}
-      (argumentMemory :
-        LiteralStringArgumentMemory memory pointerValue text)
-      (argumentValues :
-        StringArgumentValues text byteValue lengthValue)
-      (external_eq :
-        external =
-          LiteralCallExecution.stringExternal LP64ClightContext.context)
-      (arguments_eq :
-        arguments = [pointerValue, byteValue, lengthValue])
-      (trace_eq :
-        trace = base.emptyTrace)
-      (result_eq :
-        result = .pointer memory.nextBlock Offset.zero)
-      (transition :
-        ObjectAllocationMemory memory finalMemory) :
-      Call base external arguments memory trace result finalMemory
-
-/-- Extend a runtime interface with exact string-construction calls. -/
-def extend
-    (base : Runtime.Interface) :
-    Runtime.Interface :=
-  externalUnion base (Call base)
-
-/-- Allocating call for one generated string literal. -/
-theorem string_external
-    {base : Runtime.Interface}
-    {memory finalMemory : Memory.State}
-    {pointerValue byteValue lengthValue : Value}
-    {text : String}
-    (argumentMemory :
-      LiteralStringArgumentMemory memory pointerValue text)
-    (argumentValues :
-      StringArgumentValues text byteValue lengthValue)
-    (transition :
-      ObjectAllocationMemory memory finalMemory) :
-    (extend base).externalCall
-      (LiteralCallExecution.stringExternal LP64ClightContext.context)
-      [pointerValue, byteValue, lengthValue] memory base.emptyTrace
-      (.pointer memory.nextBlock Offset.zero) finalMemory :=
-  externalCall_externalUnion_right
-    (.string argumentMemory argumentValues rfl rfl rfl rfl transition)
-
-end CertiLean.CompCert.V318.Concrete.Runtime.StringRuntimeLayer
-
-/-!
-## Combined allocating literal runtime layer
-
-The literal proof needs both runtime calls that consume
-generated string globals. The decimal-natural layer is placed outside the
-string layer so every existing natural theorem applies unchanged with the
-inner string runtime as its base.
--/
-
-namespace CertiLean.CompCert.V318.Concrete.Runtime.LiteralRuntimeLayer
-
-open CertiLean.CompCert.V318
-open CertiLean.CompCert.V318.Concrete
-
-/-- Runtime interface containing exact c-string naturals and string literals. -/
-abbrev extend
-    (base : Runtime.Interface) :
-    Runtime.Interface :=
-  CstrToNatRuntimeLayer.extend (StringRuntimeLayer.extend base)
-
-/-- Lift an exact string call through the outer decimal-natural layer. -/
-theorem string_external
-    {base : Runtime.Interface}
-    {memory finalMemory : Memory.State}
-    {pointerValue byteValue lengthValue : Value}
-    {text : String}
-    (argumentMemory :
-      LiteralStringArgumentMemory memory pointerValue text)
-    (argumentValues :
-      StringArgumentValues text byteValue lengthValue)
-    (transition :
-      ObjectAllocationMemory memory finalMemory) :
-    (extend base).externalCall
-      (EmitC.LiteralCallExecution.stringExternal
-        EmitC.LP64ClightContext.context)
-      [pointerValue, byteValue, lengthValue] memory base.emptyTrace
-      (.pointer memory.nextBlock Offset.zero) finalMemory :=
-  externalCall_externalUnion_left
-    (StringRuntimeLayer.string_external
-      argumentMemory argumentValues transition)
-
-end CertiLean.CompCert.V318.Concrete.Runtime.LiteralRuntimeLayer
-
-/-!
 ## Exact size arguments from string lowering
 
 Successful lowering has already emitted both string-size operands
@@ -654,7 +394,7 @@ lowering and the concrete execution of its generated argument list.
 -/
 theorem valuesOfLowering
     {program : CheckedProgram}
-    {base : Runtime.Interface}
+    {runtime : Runtime.Interface}
     {runtimeHeader : Program.HeaderBoundary}
     {directContext : Direct.Context}
     {loweringState : ToClight.State}
@@ -676,10 +416,10 @@ theorem valuesOfLowering
         LP64ClightContext.context runtimeHeader}
     {locals :
       ClightSemantics.LocalEnvironment
-        (clightModel program (LiteralRuntimeLayer.extend base))}
+        (clightModel program runtime)}
     {temps :
       ClightSemantics.TempEnvironment
-        (clightModel program (LiteralRuntimeLayer.extend base))}
+        (clightModel program runtime)}
     {memory : Memory.State}
     (compatibility :
       NatLiteralTargetCompatibility directContext
@@ -689,7 +429,7 @@ theorem valuesOfLowering
         header destination value registration fresh)
     (argument :
       LiteralCallExecution.StringArgumentExecution
-        (clightModel program (LiteralRuntimeLayer.extend base))
+        (clightModel program runtime)
         LP64ClightContext.context locals temps memory value
         registration.identifier) :
     StringArgumentValues value argument.byteValue argument.lengthValue :=

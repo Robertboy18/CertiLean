@@ -11,7 +11,7 @@ import CertiLean.EndToEnd.Contract.HeaderWarmShapedInitial
 /-!
 # The warm module route with ground statics and once cells, at the initial memory
 
-`Closing.WarmModuleCallRefinesAt.valueInitialRuns` (Closing/WarmInitial.lean) discharges the
+`Closing.WarmModuleCallRefinesAt.valueInitialRuns` (Closing/Warm/Initial.lean) discharges the
 premise `Closing.TablesWarm` of the warm module route at the world of the initial memory whose
 objects are the string and constructor objects of the ground statics, when the module reads no
 once cell. This file does the same for a module that reads once cells too: the cells are cold at
@@ -38,8 +38,7 @@ in every world, which a tagged scalar has (`OnceStatics.readBack_of_isObject`,
   global of a static or of the global it points to, and its soundness.
 * `cellTarget_of_scalar`, `cellTarget_of_tagged`, `cellTargets_of_words`: a scalar, and a tagged
   scalar below the small-number bound, has a word in every world that reads back at its slot
-  chunk; the premise `targets` at a table of cells whose values are such words
-  (`cellTargets_of_scalar` at a table of scalar cells).
+  chunk; the premise `targets` at a table of cells whose values are such words.
 * `Closing.Input.cellStores`, `Closing.Input.cellsInitialWorld`: the world of the initial memory
   with the values of the cells stored, where the cells are warm, the statics stay placed, the world
   stays related to its source state and every reserved block is valid.
@@ -213,17 +212,6 @@ theorem cellTargets_of_words {cells : List (Name × Expr × Clight.Ident × Clig
     exact cellTarget_of_scalar scalar allocation
   · rw [isTagged]
     exact cellTarget_of_tagged fits allocation
-
-/-- The premise `targets` of `WarmModuleCallRefinesAt.cellInitialRuns` at every table of once
-cells whose values are scalars: `cellTargets_of_words`. -/
-theorem cellTargets_of_scalar {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
-    {cellValue : Name → SourceValue}
-    (scalars : ∀ entry ∈ cells, ∃ scalar, cellValue entry.1 = .scalar scalar) :
-    ∀ entry ∈ cells, ∀ allocation : BlockAllocation, ∃ target,
-      EmbeddedValueRelation allocation.embedding (cellValue entry.1) target ∧
-        Memory.decode (OnceStatics.slotChunk (cellValue entry.1))
-          (Memory.encode (OnceStatics.slotChunk (cellValue entry.1)) target) = target :=
-  cellTargets_of_words fun entry member => .inl (scalars entry member)
 
 /--
 The initial memory of the program with the values of the once cells stored, and a run `runs` from

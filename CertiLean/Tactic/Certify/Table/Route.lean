@@ -8,9 +8,11 @@ import CertiLean.Tactic.Certify.Byte.WriteClosing
 import CertiLean.Tactic.Certify.Closing.Float
 import CertiLean.Tactic.Certify.IP.Closing
 import CertiLean.Tactic.Certify.Calls.Name
+import CertiLean.Tactic.Certify.Calls.Owner
 import CertiLean.Tactic.Certify.Closing.Number
 import CertiLean.Tactic.Certify.Calls.Panic
 import CertiLean.Tactic.Certify.Array.MarkCalls
+import CertiLean.Tactic.Certify.Calls.Promise
 import CertiLean.Tactic.Certify.Calls.Ref
 import CertiLean.Tactic.Certify.String.WriteCalls
 import CertiLean.Tactic.Certify.Fresh.BytesRoute
@@ -126,7 +128,11 @@ def definitionChecks (table : Body.ExternTable) (evaluation : Evaluation)
       | .numbers => numberChecks evaluation input program nodup
       | .freshBytes => check ``FreshBytes.Externals ``Source.Model.FreshBytesOp
       | .stringTests => check ``StringTests.Externals ``Source.Model.StringTestOp
+      | .owners => check ``OwnerCall.Externals ``Source.Model.OwnerOp
       | .arrayMarks => check ``ArrayMarkCall.Externals ``Source.Model.ArrayMarkOp
+      | .allocations => check ``AllocationCall.Externals ``Source.Model.FreshCall
+      | .promises => check ``PromiseCall.Externals ``Source.Model.PromiseOp
+      | .waits => check ``WaitCall.Externals ``Source.Model.WaitOp
 
 /-- The declarations required to close the standalone table selected by the body search. -/
 structure TableRoute where
@@ -220,7 +226,8 @@ def TableRoute.of? : Body.ExternTable → Option TableRoute
       model := "the calls of the table"
       tie := "no condition on the caller's memory" }
   | .runtime .names | .runtime .panics | .runtime .refs | .runtime .stringWrites
-  | .runtime .freshBytes | .runtime .stringTests | .runtime .arrayMarks => none
+  | .runtime .freshBytes | .runtime .stringTests | .runtime .arrayMarks | .runtime .owners
+  | .runtime .allocations | .runtime .promises | .runtime .waits => none
   | .exacts => some {
       op := ``Source.Model.ExactOp
       runtime := ``EndToEnd.exactRuntimeAt

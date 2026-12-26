@@ -9,7 +9,7 @@ import CertiLean.Contract.Rows.Int.ArithCounted
 /-!
 # The counted route of a body that calls `Int.natAbs`
 
-`NatAbs.callsRefineAt_counted` runs every source step of `Int.natAbs` on the Clight1
+`NatAbs.callsRefineAt_countedRoute` runs every source step of `Int.natAbs` on the Clight1
 `lean_nat_abs` at the invariant of the counted route, from the program facts of `lean_nat_abs`
 and of the functions it calls. This module closes a body over it, for every program, every body
 and every selection of the `Int` arithmetic of `lean.h` beside it:
@@ -267,16 +267,10 @@ theorem CalleeEntryReady.countedNatAbsCallRefines_withInt (ready : input.CalleeE
     ((dataRuntimeIncludes_dispatcher input.program).lift _).lift _
   have contracts : ContractLayer.IncludesOf Contract.NatAbs.family.entries
       (natAbsRuntime input.program entry entryHeap) (MpzGhost.withWord entry entryHeap) :=
-    ⟨fun call => by
-      cases call with
-      | entry member external_eq trace_eq rule =>
-          exact Or.inl (Or.inr (.entry member external_eq trace_eq rule))⟩
+    (ContractLayer.includesOf_union _ _ _).lift _
   have intContracts : ContractLayer.IncludesOf Contract.IntArith.family.entries
       (natAbsRuntime input.program entry entryHeap) (MpzGhost.withWord entry entryHeap) :=
-    ⟨fun call => by
-      cases call with
-      | entry member external_eq trace_eq rule =>
-          exact Or.inl (Or.inl (Or.inr (.entry member external_eq trace_eq rule)))⟩
+    ((ContractLayer.includesOf_union _ _ _).lift _).lift _
   exact ready.countedCallRunAt_withInt body links linked lifted.isScalar sliced intSliced
     ((IntArithRun.callsRefineAt_selected_withCounts (lifted.isScalar.lift _)
       (ContractLayer.includes_extend _ _) intContracts arithSliced fun d member kind _ =>
@@ -389,8 +383,9 @@ theorem Targets.ofInput {input : Closing.Input} {compareIds : NatCompareClight.I
     (mem_of_lookup (incLookup input.inlineClosure)) incKept
   rw [input.header_eq] at incMember
   exact
-    { slice := Contract.NatAbs.Slice.lp64 namesNodup (Closing.Input.lowered_mem isScalarLookup)
-      bigTarget := ⟨namesNodup, Closing.Input.lowered_mem bigLookup, by decide⟩
+    { slice := Contract.NatAbs.Slice.lp64 namesNodup
+        (Closing.Input.lowered_mem isScalarLookup (.contract (by decide)))
+      bigTarget := ⟨namesNodup, Closing.Input.lowered_mem bigLookup (.named (by decide)), by decide⟩
       boxTarget := ⟨namesNodup, by
         rw [box]
         exact NatArithRun.mem_of_sliceHeaderDefinitions kept _ (.tail _ (.tail _ (.head _))),
@@ -399,11 +394,10 @@ theorem Targets.ofInput {input : Closing.Input} {compareIds : NatCompareClight.I
       lessTarget := ⟨namesNodup, by
         rw [← compare_eq]
         exact compareSlice.compareMember, by decide⟩
-      incTarget := ⟨namesNodup,
-        List.mem_append_left _ (List.mem_append_right _ incMember), by decide⟩
+      incTarget := ⟨namesNodup, input.programCertificate.headerDefinition_mem incMember, by decide⟩
       negSlice
-      negTarget := ⟨namesNodup, Closing.Input.lowered_mem negLookup, by decide⟩
-      toNatTarget := ⟨namesNodup, Closing.Input.lowered_mem toNatLookup, by decide⟩ }
+      negTarget := ⟨namesNodup, Closing.Input.lowered_mem negLookup (.inl rfl), by decide⟩
+      toNatTarget := ⟨namesNodup, Closing.Input.lowered_mem toNatLookup (.inl rfl), by decide⟩ }
 
 end CertiLean.Tactic.Header.NatAbs
 

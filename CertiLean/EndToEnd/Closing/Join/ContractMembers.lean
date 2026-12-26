@@ -387,9 +387,10 @@ theorem CalleeEntryReady.joinContractMembersRuns_linked (ready : input.CalleeEnt
       (Or.imp_right (Or.imp_left fun read => ⟨read, fun _ _ _ held => held.2.2⟩)))
     (ready.closedCallsRefineAt_contractCellModule notExtern unmapped
       (ready.countedPrimitivesRefineAt_of links linked
-        (DataRuntimeIncludes.dataRuntime dispatcherBase input.program
-          Program.GeneratedMainInlineHeader.identifiers.projection).isScalar
-        sliced (projectionIds := Program.GeneratedMainInlineHeader.identifiers.projection)
+        ((DataRuntimeIncludes.dataRuntime dispatcherBase input.program
+          Program.GeneratedMainInlineHeader.identifiers.projection).isScalar.lift _)
+        (ContractLayer.includes_extend _ _) sliced
+        (projectionIds := Program.GeneratedMainInlineHeader.identifiers.projection)
         (intIds := intIds) (ghost := MpzGhost.withWord entry entryHeap)
         (good := fun allocation state memory =>
           MpzTied (MpzGhost.withWord entry entryHeap) entry allocation state memory ∧

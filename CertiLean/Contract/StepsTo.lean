@@ -30,10 +30,14 @@ and the memory with the law that it needs, and lets them be composed.
 * `StepsTo.allocate`: the allocation of an object that is no constructor, in a memory that has one
   block more.
 * `StepsTo.exists_increments`: `lean_inc` on every value of a list in turn.
+* `FromRelated good ids arguments state run`: `run` holds from every world and memory related to `state`, on
+  related arguments. The next three definitions are of this form.
 * `RuleRefines good ids rule arguments state later result`: **a rule of the runtime refines a source
   step**: from every related world and memory, on related arguments, the rule has a call that leaves
   what `StepsTo` says and returns the word of the result. `RuleRefines.externalCallRunAt`: then the
   external call of the contract with that rule refines the step.
+* `EachRefines`, `EntryRefines`: the same for every call of a rule, and for every call of some part of a
+  contract. Then the runtime chooses the call (`EntryRefines.externalCallRunAt`).
 * `ReleasesObjects`: the runtime can release every heap object at the tie. It can at the tie of the
   releases (`ReleasesObjects.of_released`, `ReleasedTie.lean`).
 
@@ -269,6 +273,20 @@ end StepsTo
 
 /-! ## A rule of the runtime -/
 
+/-- **From every related memory**: `run` holds at every world and memory that are related to `state` and have the tie
+`good`, for all reserved blocks that are valid there, and at all values that are related to `arguments`. -/
+def FromRelated (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
+    (ids : ProjectionHeaderClight.Identifiers) (arguments : List CertiLean.Runtime.Value)
+    (state : CertiLean.Runtime.State)
+    (run : (Block → Prop) → BlockAllocation → Memory.State → List Value → Prop) : Prop :=
+  ∀ ⦃reserved : Block → Prop⦄ ⦃allocation : BlockAllocation⦄ ⦃memory : Memory.State⦄
+    ⦃words : List Value⦄,
+    AllocationStateRelation ids reserved allocation state memory →
+    good allocation state memory →
+    (∀ block, reserved block → memory.validBlock block) →
+    allocation.ArgumentsRelation arguments words →
+    run reserved allocation memory words
+
 /-- **The rule `rule` of the runtime refines the source step** from `state` to `later` on
 `arguments` with the result `result`, at the tie `good`: from every world and memory that are related
 to `state` and have the tie, and on all related argument values, the rule has a call. It leaves a
@@ -279,12 +297,7 @@ def RuleRefines (good : BlockAllocation → CertiLean.Runtime.State → Memory.S
     (rule : List Value → Memory.State → Value → Memory.State → Prop)
     (arguments : List CertiLean.Runtime.Value) (state later : CertiLean.Runtime.State)
     (result : CertiLean.Runtime.Value) : Prop :=
-  ∀ ⦃reserved : Block → Prop⦄ ⦃allocation : BlockAllocation⦄ ⦃memory : Memory.State⦄
-    ⦃words : List Value⦄,
-    AllocationStateRelation ids reserved allocation state memory →
-    good allocation state memory →
-    (∀ block, reserved block → memory.validBlock block) →
-    allocation.ArgumentsRelation arguments words →
+  FromRelated good ids arguments state fun reserved allocation memory words =>
     ∃ word laterAllocation laterMemory, rule words memory word laterMemory ∧
       StepsTo good ids reserved allocation memory laterAllocation later laterMemory ∧
         laterAllocation.ValueRelation result word
@@ -304,9 +317,9 @@ theorem mono (refines : RuleRefines good ids rule arguments state later result)
     ⟨word, laterAllocation, laterMemory, included call, rest⟩
 
 /-- **The external call of a contract refines the steps that its rule refines**, at every runtime
-that includes the contract. -/
+that includes the contract, when the contract fixes the outcome of a call (`Contract.Entry.Exact`). -/
 theorem externalCallRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
-    {ghost : MpzGhost} {entries : List Contract.Entry} {entry : Contract.Entry}
+    {ghost : MpzGhost} {entries : List Contract.Entry} {entry : Contract.Entry} [entry.Exact]
     (includes : ContractLayer.IncludesOf entries runtime ghost) (member : entry ∈ entries)
     {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
     (refines : RuleRefines good ids (entry.rule ghost) arguments state later result)
@@ -316,10 +329,92 @@ theorem externalCallRunAt {program : CheckedProgram} {runtime : Runtime.Interfac
   fun _ _ _ _ relation held valid related _ =>
     let ⟨word, laterAllocation, laterMemory, call, steps, returned⟩ :=
       refines relation held valid related
-    ⟨_, word, laterMemory, laterAllocation, includes.call (.entry member rfl rfl call),
+    ⟨_, word, laterMemory, laterAllocation, includes.exact member call,
       steps.extension, steps.frame, steps.relation, steps.tied, returned, typed⟩
 
 end RuleRefines
+
+/-! ## A contract that leaves the outcome open -/
+
+/-- The outcomes of a contract in one of its parts. -/
+def Contract.Entry.within (e : Contract.Entry) (part : Contract.Outcomes) : Contract.Outcomes :=
+  fun ghost words memory word laterMemory =>
+    e.rule ghost words memory word laterMemory ∧ part ghost words memory word laterMemory
+
+/-- **There is a call of `calls`, and each of them leaves what `StepsTo` says** and returns the word of
+`result`, from the world `allocation` and `memory` on. -/
+def EachSteps (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
+    (ids : ProjectionHeaderClight.Identifiers) (reserved : Block → Prop) (allocation : BlockAllocation)
+    (memory : Memory.State) (later : CertiLean.Runtime.State) (result : CertiLean.Runtime.Value)
+    (calls : Value → Memory.State → Prop) : Prop :=
+  (∃ word laterMemory, calls word laterMemory) ∧ ∀ word laterMemory, calls word laterMemory →
+    ∃ laterAllocation, StepsTo good ids reserved allocation memory laterAllocation later laterMemory ∧
+      laterAllocation.ValueRelation result word
+
+/-- **Every call of `rule` refines the source step** from `state` to `later` on `arguments` with the
+result `result`, at the tie `good`, and from each related memory there is one. `RuleRefines` says it of
+some call. -/
+def EachRefines (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
+    (ids : ProjectionHeaderClight.Identifiers)
+    (rule : List Value → Memory.State → Value → Memory.State → Prop)
+    (arguments : List CertiLean.Runtime.Value) (state later : CertiLean.Runtime.State)
+    (result : CertiLean.Runtime.Value) : Prop :=
+  FromRelated good ids arguments state fun reserved allocation memory words =>
+    EachSteps good ids reserved allocation memory later result (rule words memory)
+
+/-- **A contract refines the source step**: from each related memory some part of it has a call there, and
+every call of this part refines the step. -/
+def EntryRefines (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
+    (ids : ProjectionHeaderClight.Identifiers) (e : Contract.Entry) (ghost : MpzGhost)
+    (arguments : List CertiLean.Runtime.Value) (state later : CertiLean.Runtime.State)
+    (result : CertiLean.Runtime.Value) : Prop :=
+  FromRelated good ids arguments state fun reserved allocation memory words =>
+    ∃ part, e.parts part ∧
+      EachSteps good ids reserved allocation memory later result (e.within part ghost words memory)
+
+section Open
+
+variable {arguments : List CertiLean.Runtime.Value} {result : CertiLean.Runtime.Value}
+  {e : Contract.Entry} {ghost : MpzGhost}
+
+/-- A contract with a part that refines the step from every memory refines it. -/
+theorem EntryRefines.of_part {part : Contract.Outcomes} (is : e.parts part)
+    (refines : EachRefines good ids (e.within part ghost) arguments state later result) :
+    EntryRefines good ids e ghost arguments state later result :=
+  fun _ _ _ _ relation held valid related => ⟨part, is, refines relation held valid related⟩
+
+/-- When a contract with one part fixes the outcome of a call (`Contract.Entry.Exact`), every call refines
+the steps that its rule refines. -/
+theorem RuleRefines.each [exact : e.Exact]
+    (refines : RuleRefines good ids (e.rule ghost) arguments state later result)
+    (whole : e.parts = (· = .all) := by rfl) :
+    EachRefines good ids (e.within .all ghost) arguments state later result := by
+  intro _ _ _ _ relation held valid related
+  obtain ⟨word, laterAllocation, laterMemory, call, steps, returned⟩ := refines relation held valid related
+  refine ⟨⟨word, laterMemory, call, trivial⟩, fun other otherMemory ran => ?_⟩
+  obtain ⟨part, is, _, only⟩ := exact.only call
+  rw [whole] at is
+  subst is
+  obtain ⟨rfl, rfl⟩ := only ran.1 trivial
+  exact ⟨laterAllocation, steps, returned⟩
+
+/-- **The external call of a contract refines the steps that the contract refines**, at every runtime that
+meets it. The runtime chooses the call. -/
+theorem EntryRefines.externalCallRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
+    {entries : List Contract.Entry} (includes : ContractLayer.IncludesOf entries runtime ghost)
+    (member : e ∈ entries) {parameterTypes : List Clight.CType}
+    {resultTyped : CertiLean.Runtime.Value → Prop}
+    (refines : EntryRefines good ids e ghost arguments state later result) (typed : resultTyped result) :
+    ExternalCallRunAt good program runtime ids e.external parameterTypes resultTyped arguments
+      state later result :=
+  fun _ _ _ _ relation held valid related _ =>
+    let ⟨_, is, ⟨_, _, rule, inside⟩, each⟩ := refines relation held valid related
+    let ⟨word, laterMemory, rule, inside, call⟩ := includes.call member is rule inside
+    let ⟨laterAllocation, steps, returned⟩ := each word laterMemory ⟨rule, inside⟩
+    ⟨_, word, laterMemory, laterAllocation, call,
+      steps.extension, steps.frame, steps.relation, steps.tied, returned, typed⟩
+
+end Open
 
 /-! ## The release of an object -/
 

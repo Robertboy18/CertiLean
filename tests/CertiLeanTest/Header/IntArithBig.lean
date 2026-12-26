@@ -438,10 +438,7 @@ theorem routeRuntime_includes (base : Interface) (entry : BlockAllocation)
     (entryHeap : CertiLean.Runtime.Heap) :
     ContractLayer.IncludesOf Contract.IntArith.family.entries (routeRuntime base entry entryHeap)
       (MpzGhost.withWord entry entryHeap) :=
-  ⟨fun call => by
-    cases call with
-    | entry member external_eq trace_eq rule =>
-        exact Or.inr (.entry member external_eq trace_eq rule)⟩
+  ContractLayer.includesOf_union _ _ _
 
 /-- **The instance of the premise `returns` of `IntArithRun.clightCallRunAt`.** At
 `routeRuntime base entry entryHeap`, the function of every kind `kind` but the divisions

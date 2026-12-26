@@ -15,7 +15,8 @@ The inputs are one operand, possibly the field of a unary constructor with a giv
 `lean_inc_ref`, and `retainedFunctional` shows that the externals called from the function and
 these helpers are functional. `retainedHeader` transfers `CountedReachedRuns` from the inline
 header program to the checked program, and `retainedUnary` proves `TotalCorrect` at
-`GeneratedRuntime Interface.empty` from `CountedReachedRuns` at that runtime, the tree signature
+`GeneratedRuntime Interface.empty` from `CountedReachedRuns` at runtimes whose calls of
+`retainedExternals` it has, the tree signature
 of the parameters (`treeParameters`), the lookup of the function's definition in the program, the
 call graph checks, the arity and the equation computed by `retainedResult?`.
 -/
@@ -98,9 +99,12 @@ theorem retainedHeader (input : Input) (inline : input.inlineClosure = true)
 The equation relates the original Lean function to the result computed by the
 actual LCNF. All graph, ABI and result premises are kernel reduction checks. -/
 theorem retainedUnary (input : Input) (ids : ProjectionHeaderClight.Identifiers) {primitives : CertiLean.Runtime.Primitives}
-    (runs : CountedReachedRuns input.program (fun _ _ => GeneratedRuntime Concrete.Runtime.Interface.empty input.program ids) ids
+    {base : BlockAllocation → CertiLean.Runtime.Heap → Concrete.Runtime.Interface}
+    (runs : CountedReachedRuns input.program base ids
       primitives (nonvoidEntries input.declaration.params.toList) input.function
       input.declaration input.code)
+    (included : ∀ allocation heap, (base allocation heap).IncludedOn (· ∈ retainedExternals)
+      (GeneratedRuntime Concrete.Runtime.Interface.empty input.program ids))
     (signature : treeParameters input.declaration.params.toList
       (input.function.parameters.map Prod.snd) = true)
     (entry : lookupKey input.identifier.toNat input.program.input.definitions =
@@ -113,7 +117,8 @@ theorem retainedUnary (input : Input) (ids : ProjectionHeaderClight.Identifiers)
     (computed : ∀ a, retainedResult? input.declaration.params.toList
       (retainedImages before after tag enc a) input.code = some (out.image (f a.val))) :
     TotalCorrect (clightMemorySystem input.program (GeneratedRuntime Concrete.Runtime.Interface.empty input.program ids) input.function)
-      ((runs.treeInputs input.emptyInitialWorld signature (fun _ => .undefined)
+      ((runs.treeInputs (GeneratedRuntime Concrete.Runtime.Interface.empty input.program ids)
+        input.emptyInitialWorld signature (fun _ => .undefined)
         (fun a => (retainedImages before after tag enc a).map Image.tree)
         (fun _ => by simp [retainedImages, size])
         (by
@@ -123,7 +128,11 @@ theorem retainedUnary (input : Input) (ids : ProjectionHeaderClight.Identifiers)
           exact (fit i mem).builds _ _)).atCalls fun _ _ h => h)
       ((MemRep.image ids out).outputs input.program (GeneratedRuntime Concrete.Runtime.Interface.empty input.program ids))
       (fun a => f a.val) := by
-  exact runs.totalCorrect_of_retained input.emptyInitialWorld signature
+  exact runs.totalCorrect_of_retained _ input.emptyInitialWorld signature
+    (fun allocation heap => (included allocation heap).mono fun _ =>
+      mem_of_calledExternalsCheck (calledExternalsCheck_of_key checked))
+    (fun _ _ => externalCallsClosed_of_callsClosedCheck input.programCertificate.definitionNamesNodup
+      (callsClosedCheck_of_key closed))
     (externalCallsClosed_of_callsClosedCheck input.programCertificate.definitionNamesNodup
       (callsClosedCheck_of_key closed))
     (input.retainedFunctional checked)

@@ -10,7 +10,7 @@ import CertiLean.Simulation.Concrete.Heap.StaticsCall
 /-!
 # Calls of counted bodies with object `cases` and scalar field reads
 
-A body certified by `CountedScalarShapedReadyAt` (`Body/CountedScalarShaped.lean`) runs under the
+A body certified by `CountedScalarShapedReadyAt` (`Body/Counted/ScalarShaped.lean`) runs under the
 entry premises `CountsReady 0` and `ScalarHeapReady`. Its call is a counted call from the callers
 whose memory relates the scalar and `size_t` areas of every constructor object of the source heap:
 

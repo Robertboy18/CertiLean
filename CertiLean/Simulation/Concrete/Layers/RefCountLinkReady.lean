@@ -142,6 +142,16 @@ private theorem countAt_readable {memory : Memory.State} {block : Block} {rc : I
     memory.validAccess .int32 block 0 .readable = true :=
   validAccess_of_load count
 
+/-- A count can be stored into a header whose 8 bytes may be written. -/
+private theorem exists_storeCount {memory : Memory.State} {block : Block} (value : Value)
+    (writable : memory.rangePermission .current block 0 8 .writable = true) :
+    ∃ stored, memory.store .int32 block 0 value = some stored := by
+  have access : memory.validAccess .int32 block 0 .writable = true := by
+    simp only [Memory.State.validAccess, Bool.and_eq_true]
+    exact ⟨memory.rangePermission_of_subrange _ _ _ _ _ _ _ writable (by decide) (by decide)
+      (by decide) (by decide), by decide⟩
+  exact ⟨_, ite_eq_left access⟩
+
 /-- After a free of `[low, high)` with `low ≤ 0 < high` the count of the block cannot be
 read. -/
 private theorem not_readable_of_free {memory memory' : Memory.State} {block : Block}
@@ -596,7 +606,8 @@ private theorem FieldDrop.header {model model' : Memory.State} {todo todo' : Lis
   | shared _ _ stored => exact header_store stored valid signedness read
   | last => exact read
   | neverFreed => exact read
-  | threaded _ _ _ _ stored => exact header_store stored valid signedness read
+  | threaded _ _ _ _ _ stored => exact header_store stored valid signedness read
+  | threadedLast => exact read
 
 /-- A FieldDrop keeps every load from offset 4 on: it writes only counts. -/
 private theorem FieldDrop.load_high {model model' : Memory.State} {todo todo' : List Block}
@@ -608,7 +619,8 @@ private theorem FieldDrop.load_high {model model' : Memory.State} {todo todo' : 
   | shared _ _ stored => exact Memory.State.load_store_count stored block chunk high
   | last => rfl
   | neverFreed => rfl
-  | threaded _ _ _ _ stored => exact Memory.State.load_store_count stored block chunk high
+  | threaded _ _ _ _ _ stored => exact Memory.State.load_store_count stored block chunk high
+  | threadedLast => rfl
 
 /-- A FieldDrop keeps every permission. -/
 private theorem FieldDrop.validAccess {model model' : Memory.State} {todo todo' : List Block}
@@ -621,8 +633,9 @@ private theorem FieldDrop.validAccess {model model' : Memory.State} {todo todo' 
   | shared _ _ stored => exact Memory.State.validAccess_store stored chunk block offset permission
   | last => rfl
   | neverFreed => rfl
-  | threaded _ _ _ _ stored =>
+  | threaded _ _ _ _ _ stored =>
       exact Memory.State.validAccess_store stored chunk block offset permission
+  | threadedLast => rfl
 
 private theorem FieldDrop.linked {encoding : LinkEncoding} {objects : Block → Prop}
     {initial model model' real : Memory.State} {linked todo todo' : List Block} {block : Block}
@@ -724,25 +737,21 @@ private theorem FieldDrop.linked {encoding : LinkEncoding} {objects : Block → 
   | neverFreed count notAbove notOne frozen =>
       obtain ⟨_, count'⟩ := track.invariant.countAt_real (inactive rfl) count
       exact ⟨real, linked, .neverFreed count' notAbove notOne frozen, track, chain⟩
-  | @threaded target rc _ count notAbove notOne live stored =>
+  | threaded count notAbove notOne live notLast stored =>
       obtain ⟨_, count'⟩ := track.invariant.countAt_real (inactive rfl) count
-      have object := visit rfl (countAt_readable count)
-      obtain ⟨real', stored', track'⟩ := track.store object stored
-      have chain' := chain.store (notQueued rfl) stored'
-      by_cases lastCount : rc = -1
-      · subst lastCount
-        have zero : ((-1 : Int32) + 1).toUInt32 = 0 := by decide
-        rw [zero] at stored'
-        have readable : model'.validAccess .int32 target 0 .readable = true := by
-          rw [Memory.State.validAccess_store stored]
-          exact countAt_readable count
-        obtain ⟨later, link, track'', chain''⟩ := push rfl track' chain' readable object
-        rw [ite_eq_left rfl]
-        exact ⟨later, _, .threadedLast count' stored' link, track'', chain''⟩
-      · rw [ite_eq_right lastCount]
-        have drop := LinkedFieldDrop.threaded (encoding := encoding) (todo := todo) count'
-          notAbove notOne live lastCount stored'
-        exact ⟨real', linked, drop, track', chain'⟩
+      obtain ⟨real', stored', track'⟩ := track.store (visit rfl (countAt_readable count)) stored
+      exact ⟨real', linked, .threaded count' notAbove notOne live notLast stored', track',
+        chain.store (notQueued rfl) stored'⟩
+  | threadedLast count =>
+      obtain ⟨_, count'⟩ := track.invariant.countAt_real (inactive rfl) count
+      have readable := countAt_readable count
+      have object := visit rfl readable
+      obtain ⟨later, link, track', chain'⟩ := push rfl track chain readable object
+      obtain ⟨stored, store⟩ := exists_storeCount (.int 0) (memory := real) (by
+        rw [← rangePermission_congr fun offset => by rw [track.invariant.agree.currentPermission]]
+        exact track.ready.writable _ object readable)
+      exact ⟨later, _, .threadedLast count' store ((LinkStore.after_count store).mpr link), track',
+        chain'⟩
 
 private theorem FieldDrops.linked {encoding : LinkEncoding} {objects : Block → Prop}
     {initial : Memory.State} {block : Block} :
@@ -1207,19 +1216,8 @@ theorem ColdRelease.linked {encoding : LinkEncoding} {objects : Block → Prop}
             · rename_i notShared
               simpa using notShared
         subst shared
-        have writable := ready.writable block root (countAt_readable count)
-        obtain ⟨stored, storedEq⟩ : ∃ stored, memory.store .int32 block 0 (.int 0) = some stored := by
-          unfold Memory.State.store
-          have access : memory.validAccess .int32 block 0 .writable = true := by
-            simp only [Memory.State.validAccess, Bool.and_eq_true]
-            refine ⟨?_, by decide⟩
-            simp only [Memory.State.rangePermission] at writable ⊢
-            rw [show ((0 : Int) + Int.ofNat (Memory.chunkSize .int32) - 0).toNat = 4 from rfl]
-            rw [show ((8 : Int) - 0).toNat = 4 + 4 from rfl] at writable
-            simp only [Memory.allOffsets, Bool.and_eq_true] at writable ⊢
-            exact ⟨writable.1, writable.2.1, writable.2.2.1, writable.2.2.2.1, trivial⟩
-          rw [ite_eq_left access]
-          exact ⟨_, rfl⟩
+        obtain ⟨stored, storedEq⟩ :=
+          exists_storeCount (.int 0) (ready.writable block root (countAt_readable count))
         have agree := (LinkAgree.refl [] memory).storeCount storedEq
         obtain ⟨final, linked, cascade', agree', freed, frontier, frame⟩ :=
           start agree (fun b member => List.mem_singleton.mp member)

@@ -108,16 +108,15 @@ run_cmd Command.liftTermElabM do
   -- The graft alone succeeds, so the rejection is the audit's.
   discard <| graft second base claim (ns ++ `again ++ ·.replacePrefix ns .anonymous)
   unless (← getEnv).contains claim do throwError "the graft of the claim failed"
-  -- A shared traversal must find the same forbidden dependency wherever
-  -- the offending theorem occurs, even after revisiting a cached target.
+  -- The audit of a list finds the forbidden dependency wherever the offending theorem stands in it, and the
+  -- axioms that its names have one by one.
   for names in [[``propext, claim, ``propext], [claim, ``propext, claim]] do
-    let (_, separate) ← CertiLean.Tactic.Axioms.audit names.toArray []
-    unless CertiLean.Tactic.Axioms.together (← getEnv) names == separate do
-      throwError "the shared and independent dependency lists differ"
-    if (← (auditedAxioms names).run).isOk then
-      throwError "the shared audit accepted a forbidden dependency"
+    let (_, used) ← CertiLean.Tactic.Axioms.audit names.toArray []
+    let each ← names.flatMapM fun name => return (← CertiLean.Tactic.Axioms.of name).toList
+    unless used.toList == each.eraseDups do throwError "the audit of the list differs from those of its names"
+    if (← (auditedAxioms names).run).isOk then throwError "the audit accepted a forbidden dependency"
   if (← (auditedAxioms [``propext, ns ++ `absent]).run).isOk then
-    throwError "the shared audit accepted a missing theorem"
+    throwError "the audit accepted a missing theorem"
   setEnv saved
 
 end CertiLeanTest.Certify.GraftAudited

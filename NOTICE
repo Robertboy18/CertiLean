@@ -57,10 +57,11 @@ each carries an SPDX header naming the CompCert sources it transcribes:
   CertiLean/CompCert/V318/Concrete/Cop.lean  (cfrontend/Cop.v)
   CertiLean/CompCert/V318/Concrete/Layout.lean  (cfrontend/Ctypes.v)
   CertiLean/CompCert/V318/Concrete/Link.lean  (common/AST.v, common/Linking.v, cfrontend/Ctypes.v)
-  CertiLean/CompCert/V318/Concrete/Memory/Basic.lean  (common/Memtype.v, common/Memdata.v, common/Memory.v, cfrontend/Clight.v)
+  CertiLean/CompCert/V318/Concrete/Memory/Basic.lean  (common/Memtype.v, common/Memdata.v, common/Memory.v, common/Values.v, common/Events.v, cfrontend/Clight.v)
   CertiLean/CompCert/V318/Concrete/Memory/Locals.lean  (cfrontend/Clight.v)
   CertiLean/CompCert/V318/Concrete/Model.lean  (common/Globalenvs.v)
-  CertiLean/CompCert/V318/Concrete/Value.lean  (common/Values.v, lib/Integers.v, cfrontend/Cop.v)
+  CertiLean/CompCert/V318/Concrete/Value.lean  (common/Values.v, lib/Integers.v, lib/Floats.v, x86_64/Archi.v, cfrontend/Cop.v)
+  CertiLean/CompCert/V318/LinkOrder.lean  (common/Linking.v, cfrontend/Ctypes.v)
   CertiLean/CompCert/V318/Semantics/Eval.lean  (cfrontend/Clight.v)
   CertiLean/CompCert/V318/Semantics/Step.lean  (cfrontend/Clight.v)
   CertiLean/CompCert/V318/Semantics/Steps.lean  (cfrontend/Clight.v)
@@ -71,7 +72,7 @@ proofs about these definitions, and are Apache-2.0.
 Lean 4
 ------
 Parts of CertiLean are derived from Lean 4 (https://github.com/leanprover/lean4,
-tag v4.35.0), Copyright Microsoft Corporation and the Lean FRO, distributed under
+tags v4.35.0 and v4.37.0), Copyright Microsoft Corporation and the Lean FRO, distributed under
 the Apache License, Version 2.0:
   CertiLean/Runtime/RefCount/Machine.lean is a copy of tests/elab/rc_model.lean
     (its header lists the changes). The closing examples are in

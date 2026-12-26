@@ -370,7 +370,8 @@ theorem CalleeEntryReady.ownersFieldsOwnedBigCallRefines_linked (ready : input.C
           Source.Model.prims.call :=
     fun entry entryHeap bigs owned borrowed =>
       have framed := (MpzGhost.withWord_framed entry entryHeap).headed
-      ready.countedModulePrimitivesRefineAt_of notExtern links linked isScalar sliced
+      ready.countedModulePrimitivesRefineAt_of notExtern links linked (isScalar.lift _)
+        (ContractLayer.includes_extend _ _) sliced
         (good := fun allocation state memory =>
           (CertiLean.Runtime.OwnedLocalsReady owned borrowed state ∧ state.DropsBig bigs) ∧
             MpzTied (MpzGhost.withWord entry entryHeap).headed entry allocation state memory)

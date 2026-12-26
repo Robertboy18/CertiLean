@@ -77,12 +77,6 @@ theorem contractDispatcher_lift (program : CheckedProgram) (ghost : MpzGhost)
     ContractLayer.Includes (externalUnion (contractDispatcher program ghost) added) ghost :=
   (contractDispatcher_includes program ghost).lift added
 
-/-- Extending it again with the contracts gives back the same runtime. -/
-theorem contractDispatcher_extend (program : CheckedProgram) (ghost : MpzGhost) :
-    ContractLayer.extend (contractDispatcher program ghost) ghost =
-      contractDispatcher program ghost :=
-  ContractLayer.extend_eq_of_includes (ContractLayer.includesOf_extend _ _)
-
 /-! ## The concrete ghost -/
 
 /-- A state whose heap holds one MPZ object for `2^64` at address `0`. -/
@@ -93,6 +87,7 @@ def bigState : CertiLean.Runtime.State :=
 def bigAllocation : BlockAllocation where
   sourceNext := 1
   targetNext := .bit1 .one
+  digits := .witness
   embedding := {
     toBlock := fun _ => .bit0 .one
     maps_below := fun _ => by decide

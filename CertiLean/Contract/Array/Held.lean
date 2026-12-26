@@ -72,10 +72,12 @@ theorem SpecialHeader.arrayAllocation {memory finalMemory : Memory.State} {capac
       UInt64.ofNat_mul]
     rfl
 
-/-- **A write into the array at a block keeps the header of the block**, of every kind: the header
-word, the capacity word, the size word of `malloc` and the freeable range. -/
+/-- **A write into the array at a block keeps the header of the block**, of every kind but that of an
+external object, whose class word is where an array has its size: the header word, the capacity word,
+the size word of `malloc` and the freeable range. -/
 theorem Contract.ArrayHeaderKept.specialHeader {kind : CertiLean.Runtime.SpecialTag} {block : Block}
-    {memory later : Memory.State} (kept : ArrayHeaderKept block memory later) :
+    {memory later : Memory.State} (kept : ArrayHeaderKept block memory later)
+    (other : kind ≠ .external := by nofun) :
     SpecialHeader kind later block ↔ SpecialHeader kind memory block :=
   have bits (position : Int) :
       Memory.dereferenceLocation ProjectionHeaderClight.signedIntType later block
@@ -87,7 +89,7 @@ theorem Contract.ArrayHeaderKept.specialHeader {kind : CertiLean.Runtime.Special
     rw [kept.load _ (.inl (by decide))]
   SpecialHeader.iff_of_eq (bits 24) (kept.load _ (.inl (by decide)))
     (fun _ => kept.rangePermission ..) (fun _ => kept.load _ (.inr (by decide)))
-    fun _ => bits 16
+    (fun _ => bits 16) fun named => absurd named other
 
 namespace Contract.ArrayPushes
 
@@ -128,12 +130,13 @@ theorem rangePermission (pushes : ArrayPushes array values memory finalMemory)
       rw [rest, Memory.State.rangePermission_store finalStore,
         Memory.State.rangePermission_store filledStore]
 
-/-- **Pushes keep the header of every block**, of every kind (`ArrayHeaderKept.specialHeader`). -/
+/-- **Pushes keep the header of every block**, of every kind but that of an external object
+(`ArrayHeaderKept.specialHeader`). -/
 theorem specialHeader (pushes : ArrayPushes array values memory finalMemory)
-    {kind : CertiLean.Runtime.SpecialTag} {block : Block} :
+    {kind : CertiLean.Runtime.SpecialTag} {block : Block} (other : kind ≠ .external := by nofun) :
     SpecialHeader kind finalMemory block ↔ SpecialHeader kind memory block :=
   ArrayHeaderKept.specialHeader
-    ⟨fun _ _ => pushes.load_outside, fun _ => pushes.rangePermission _ _⟩
+    ⟨fun _ _ => pushes.load_outside, fun _ => pushes.rangePermission _ _⟩ other
 
 end Contract.ArrayPushes
 

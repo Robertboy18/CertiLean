@@ -531,6 +531,9 @@ theorem Payload.synchronousChildren?_rename (rename : Address → Address) (payl
       payload.synchronousChildren?.map (List.map (Value.rename rename)) := by
   cases payload with
   | thunk value closure => cases value <;> cases closure <;> rfl
+  | ref value => cases value <;> rfl
+  | external cls =>
+    by_cases plain : PlainClass cls <;> simp [Payload.rename, Payload.synchronousChildren?, plain]
   | _ => simp [Payload.rename, Payload.synchronousChildren?]
 
 /-- The synchronous children of an object with its addresses in `dom` have theirs in `dom`. -/

@@ -3,6 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+import CertiLean.EndToEnd.Closing.Closure.OneResult
 import CertiLean.Tactic.Certify.Certify
 import CertiLean.Tactic.Certify.Route.World
 import CertiLeanCertify.ClosureRuns
@@ -22,6 +23,8 @@ the arguments. certify adds it as `f.certified.refines_initial_statics` beside t
 * `adders` builds closures and reads a static one;
 * `applied` applies closures and reads a string. Its claim keeps the premise
   `RouteForeignClosuresAt` on the calls of these closures, at each nesting depth;
+* `labelled` and `results` read a string and call `Array.push`, a function of the tables of standard externs.
+  Their claims hold for every relation between the foreign calls and their answers;
 * `insert` reads a once cell. It has the claim from filled cells and none of this form.
 
 The report reads this claim in place of the one from reached memories, which has the premise that
@@ -73,6 +76,17 @@ def applied (x : Nat) : List (Nat → Nat) → List (Nat × String)
   | [] => []
   | f :: fs => (f x, "step") :: applied x fs
 
+/-- The numbers of a list, each with a closed label. `Array.push` is a function of the tables of standard
+externs, so the claims of this module hold for every relation between the foreign calls and their answers. -/
+def labelled : List Nat → Array (Nat × String) → Array (Nat × String)
+  | [], found => found
+  | n :: ns, found => labelled ns (found.push (n, "step"))
+
+/-- The same in a module that applies closures: the results at `x`, each with a closed label. -/
+def results (x : Nat) : List (Nat → Nat) → Array (Nat × String) → Array (Nat × String)
+  | [], found => found
+  | f :: fs, found => results x fs (found.push (f x, "step"))
+
 /-- Each element twice at the head of a list. -/
 @[noinline] def again (x : List Bool) : List Bool :=
   match x with
@@ -104,6 +118,20 @@ certilean applied
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
+set_option certified.callerHeaps true in
+certilean labelled
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+set_option certified.callerHeaps true in
+certilean results
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms labelled.certified.refines_graph results.certified.refines_graph
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean insert
 
 /-! ## The claims -/
@@ -116,14 +144,14 @@ example (codes : Name → Concrete.Value)
       StaticRunsAt codes kinds.certified.static_plan kinds.certified.input.program
         kinds.certified.input.programCertificate.surfaceUnit.items reserved runtime projectionIds
         model view kinds.certified.function kinds.certified.declaration kinds.certified.code :=
-  ⟨_, _, _, _, _, kinds.certified.refines_initial_statics codes named⟩
+  ⟨_, _, _, _, _, kinds.certified.refines_initial_statics _ (RouteRuntime.chosen _ rfl) codes named⟩
 
 /-- The program has such a code map, so its initial memory is one of these memories. -/
 example : ∃ codes reserved allocation memory,
     kinds.certified.static_plan.Built kinds.certified.input.program
       kinds.certified.input.programCertificate.surfaceUnit.items codes reserved allocation
       kinds.certified.static_plan.state memory :=
-  have ⟨_, _, built⟩ := (kinds.certified.refines_initial_statics _
+  have ⟨_, _, built⟩ := (kinds.certified.refines_initial_statics _ (RouteRuntime.chosen _ rfl) _
     (codePointers_codePointerMap _ _ fun _ => .undefined)).1
   ⟨_, _, _, _, built⟩
 
@@ -135,12 +163,12 @@ example (codes : Name → Concrete.Value)
       StaticRunsAt codes adders.certified.static_plan adders.certified.input.program
         adders.certified.input.programCertificate.surfaceUnit.items reserved runtime projectionIds
         model view adders.certified.function adders.certified.declaration adders.certified.code :=
-  ⟨_, _, _, _, _, adders.certified.refines_initial_statics codes named⟩
+  ⟨_, _, _, _, _, adders.certified.refines_initial_statics _ (RouteRuntime.chosen _ rfl) codes named⟩
 
 /-- The module that applies closures runs so at every nesting depth, under the premise on the calls
 of the closures of other functions. -/
 example := fun codes named calls depth foreign =>
-  (applied.certified.refines_initial_statics codes named calls depth foreign :
+  (applied.certified.refines_initial_statics _ (RouteRuntime.chosen _ rfl) codes named calls depth foreign :
     StaticRunsAt codes applied.certified.static_plan _ _ _ _ _ _ _ _ _ _)
 
 /-! ## The static objects -/
@@ -187,6 +215,26 @@ run_meta
       unless added.contains (f ++ `certified ++ suffix) == expected do
         throwError "{f}: {suffix} is {if expected then "missing" else "there"}"
   unless others.isEmpty do throwError "no owner: {others}"
+
+/-! ## Static objects beside calls of the tables -/
+
+open CertiLeanCertify in
+-- Each claim of these two modules holds for every relation of answers, those that certify adds after the
+-- first one too. The claim from the initialized graphs has no premise but the one on the closures of the
+-- caller, and the report states it.
+run_meta
+  let env ← getEnv
+  for (f, calls) in [(``labelled, #[]), (``results, #[nestedClosuresPremise])] do
+    let ns := f ++ `certified
+    for suffix in [`refines, `refines_reached, `refines_built, `refines_initial_statics,
+        `refines_graph] do
+      let some info := env.find? (ns ++ suffix) | throwError "{f}: {suffix} is missing"
+      unless Answers.quantified info.type do throwError "{f}: {suffix} is about one relation"
+    unless (claimReport env (ns ++ `refines_graph)).1 == some calls do
+      throwError "{f}: the graph claim has the premises {(claimReport env (ns ++ `refines_graph)).1}"
+    let claim ← reportedClaim f (ns ++ `refines) (← certificates f)
+    unless claim.reported == ns ++ `refines_graph && claim.premises? == some calls do
+      throwError "{f}: the report reads {claim.reported} with the premises {claim.premises?}"
 
 /-! ## Reports -/
 
@@ -249,17 +297,28 @@ run_meta
   -- numbers from the caller and arrays hidden in the closures' environments. The graphs exclude neither.
   let claim ← reportedClaim ``applied ``applied.certified.refines (← certificates ``applied)
   let statics := ``applied.certified.refines_initial_statics
-  let ((_, scope), memories?) := claimReportWithReached env statics
-  let restricted ← domainsAt ``applied (← takenBy ``applied) statics scope memories?
+  let restricted ← domainsAt ``applied (← takenBy ``applied) statics
   unless claim.domains.isEmpty && restricted == #[.reachedNumbers, .reachedValues] do
     throwError "applied: the domains {claim.domains.map (·.name)} and {restricted.map (·.name)}"
+  -- The report lists the claim from the statics beside the one in front, and its row keeps both domains.
+  let verdict : Certified := {
+    fragment := "contract", refines := ``applied.certified.refines, returns? := none, axioms := #[]
+    kernelHeartbeats := #[] }
+  let entry : CertiLeanCertify.Entry := {
+    name := ``applied, externs := #[], others := #[], verdict := .certified verdict
+    listed := (← rowClaims ``applied verdict (← certificates ``applied) none).listed }
+  let rows ← ofExcept ((entry.json false).getObjValAs? (Array Json) "listedClaims")
+  let row? := rows.find? fun row => (row.getObjValAs? String "theorem").toOption == some statics.toString
+  let domains? := row?.bind fun row => (row.getObjValAs? (Array String) "argumentDomains").toOption
+  unless domains? == some (restricted.map (·.name)) do
+    throwError "applied: the report lists {statics} with the domains {domains?}"
   -- A function with a once cell has no such claim.
   let claim ← reportedClaim ``insert ``insert.certified.refines (← certificates ``insert)
   unless claim.reported == ``insert.certified.refines_initial_cells do
     throwError "insert: the report reads {claim.reported}"
 
 /--
-info: generated-main data runtime with the assumed big-number, Nat arithmetic, Int arithmetic, Array, String and Thunk contracts, from the initial memory of the program, which holds the static objects that the closed terms of the module read, and from every memory reached from it by emitted closure placements and constructor objects, each with all its scalar and size_t fields set by the setters of lean.h right after its allocation, to any values (StaticPlan.Built); nothing is claimed from another memory
+info: every runtime with the data layers of the generated main (EndToEnd.RouteRuntime), without any assumed contract, from the initial memory of the program, which holds the static objects that the closed terms of the module read, and from every memory reached from it by emitted closure placements and constructor objects, each with all its scalar and size_t fields set by the setters of lean.h right after its allocation, to any values (StaticPlan.Built); nothing is claimed from another memory
 -/
 #guard_msgs in
 run_meta
@@ -297,5 +356,19 @@ run_cmd Elab.Command.liftTermElabM do
     throwError "unexpected static world premises"
 
 #assert_axioms applied.localWorld.static_runs applied.localWorld.graph_runs applied.localWorld.held_runs
+
+-- The same when the claims hold for every relation of answers.
+run_cmd Elab.Command.liftTermElabM do
+  let ns := ``results ++ `localWorld
+  discard <| RouteWorld.localClaims ``results ns ``results.certified.refines
+  RouteWorld.callerClaim ns ``results.certified.refines_graph true
+  RouteWorld.callerClaim ns ``results.certified.refines_built false
+  RouteWorld.staticClaim ns ``results.certified.refines_initial_statics
+  let env ← getEnv
+  for suffix in [`graph_runs, `static_runs] do
+    unless (CertiLeanCertify.claimReport env (ns ++ suffix)).1 == some #[] do
+      throwError "{suffix}: {(CertiLeanCertify.claimReport env (ns ++ suffix)).1}"
+
+#assert_axioms results.localWorld.static_runs results.localWorld.graph_runs results.localWorld.held_runs
 
 end CertiLeanTest.Certify.StaticInitial

@@ -14,7 +14,7 @@ The counted contract simulation (`CalleeBodyReadyWith.countedFramedLocatedRecurs
 under the entry premise `WithCounts 0 good`: the counts and a predicate `good` of the world, the
 source state and the memory, for example the tie `MpzTied ghost entry` of the MPZ objects of a
 framed ghost. The steps of the object `cases` and the field projections of
-`CountedShapedReadyWith` (`Body/CountedShaped.lean`) need two more laws of that entry premise,
+`CountedShapedReadyWith` (`Body/Counted/Shaped.lean`) need two more laws of that entry premise,
 which this module proves for every `good` that has them:
 
 * `KeepsPreserveTarget.withCounts`: `WithCounts headroom good` survives target-only activity that

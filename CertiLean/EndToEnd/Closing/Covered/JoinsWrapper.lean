@@ -196,13 +196,6 @@ def checkJoinsWrapper
       | none => false
   | _ => false
 
-/-- `joinsLayoutsLinked` accepts every list of arguments when the parameters have no layouts, for
-all parameters, layouts of the arguments and arguments. -/
-theorem joinsLayoutsLinked_none {α : Type} [DecidableEq α] {params : List (Param .impure)}
-    {layoutsTop : FVarId → Option α} {ids : List FVarId} :
-    joinsLayoutsLinked params (fun _ => none) layoutsTop ids = true := by
-  simp [joinsLayoutsLinked]
-
 /-- **What `joinsLayoutsLinked` accepts, for all parameters and layouts.** -/
 theorem joinsLayoutsLinked_sound {α : Type} [DecidableEq α] {params : List (Param .impure)}
     {layoutsOf layoutsTop : FVarId → Option α} {ids : List FVarId}

@@ -151,6 +151,24 @@ def contractFunctionsInt (links : List (Name × Clight.Function)) (selection : C
     (input.contractFunctionsTied links selection intSelected intIds name).or
       (IntArithRun.selectedFunctions arithSelected name)
 
+/-- The selected integer slices run at the same ghost as the rest of the declaration. -/
+theorem CalleeEntryReady.intArithCallsAtRoute (ready : input.CalleeEntryReady)
+    {runtime : Runtime.Interface} {projectionIds : ProjectionHeaderClight.Identifiers}
+    (entry : BlockAllocation) (ghost : MpzGhost) [ghost.Route entry]
+    (isScalar : IsScalarRuntimeLayer.Includes runtime)
+    (layer : ContractLayer.IncludesOf Contract.layerRegistry runtime ghost)
+    (contracts : ContractLayer.IncludesOf Contract.IntArith.family.entries runtime ghost)
+    {arithSelected : List IntArithClight.Kind}
+    (arithSliced : ∀ kind ∈ arithSelected, IntArithRun.Slice input.program kind) :
+    CallsRefineAt (MpzTied ghost entry) input.program
+      runtime
+      projectionIds [input.declaration] (IntArithRun.selectedFunctions arithSelected)
+      Source.Model.prims.call := by
+  exact IntArithRun.selectedAtRoute isScalar
+    (layer.mono Contract.mem_layerRegistry_of_mem_registry) contracts arithSliced fun d member kind _ =>
+      ready.canonical_ne (f := (IntArithRun.intOp kind).name)
+        (by rcases kind with _ | (_ | _ | _) | (_ | _ | _ | _) <;> decide +kernel) d member
+
 /-- The typed calls of the kinds `arithSelected` of `IntArithClight.Kind`, whose slices are in
 `input.program` (`arithSliced`), refine under `MpzTied (MpzGhost.withWord entry entryHeap) entry`
 at `ContractLayer.extend (IntArithRun.extend base ghost) ghost` at that ghost over a base runtime
@@ -169,18 +187,42 @@ theorem CalleeEntryReady.intArithCallsRefineAt (ready : input.CalleeEntryReady)
       (ContractLayer.extend (IntArithRun.extend base (MpzGhost.withWord entry entryHeap))
         (MpzGhost.withWord entry entryHeap))
       projectionIds [input.declaration] (IntArithRun.selectedFunctions arithSelected)
-      Source.Model.prims.call := by
-  have contracts : ContractLayer.IncludesOf Contract.IntArith.family.entries
-      (ContractLayer.extend (IntArithRun.extend base (MpzGhost.withWord entry entryHeap))
-        (MpzGhost.withWord entry entryHeap)) (MpzGhost.withWord entry entryHeap) :=
-    ⟨fun call => by
-      cases call with
-      | entry member external_eq trace_eq rule =>
-          exact Or.inl (Or.inr (.entry member external_eq trace_eq rule))⟩
-  exact IntArithRun.callsRefineAt_selected ((isScalar.lift _).lift _)
-    (ContractLayer.includes_extend _ _) contracts arithSliced fun d member kind _ =>
-      ready.canonical_ne (f := (IntArithRun.intOp kind).name)
-        (by rcases kind with _ | (_ | _ | _) | (_ | _ | _ | _) <;> decide +kernel) d member
+      Source.Model.prims.call :=
+  ready.intArithCallsAtRoute entry (MpzGhost.withWord entry entryHeap)
+    ((isScalar.lift _).lift _) (ContractLayer.includesOf_extend _ _)
+    ((ContractLayer.includesOf_union _ _ _).lift _) arithSliced
+
+/-- Close the selected Int arithmetic functions under a single route ghost. Taking
+`entry.digits.ghost` gives the headed digit-table model, including slow-path allocations. -/
+theorem CalleeEntryReady.intArithCallAtRoute (ready : input.CalleeEntryReady)
+    (body : input.CalleeBody) (links : List (Name × Clight.Function))
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2) {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (isScalar : IsScalarRuntimeLayer.Includes runtime)
+    {selection : ContractSelection} (sliced : selection.Slices input.program)
+    {intSelected : Bool} {intIds : NatToIntClight.Identifiers}
+    (intSliced : intSelected = true → Contract.IntOfNat.Slice input.program intIds)
+    {arithSelected : List IntArithClight.Kind}
+    (arithSliced : ∀ kind ∈ arithSelected, IntArithRun.Slice input.program kind)
+    (entry : BlockAllocation) (ghost : MpzGhost) [route : ghost.Route entry]
+    (layer : ContractLayer.IncludesOf Contract.layerRegistry runtime ghost)
+    (contracts : ContractLayer.IncludesOf Contract.IntArith.family.entries runtime ghost)
+    (bodyReady :
+      CalleeBodyReady input.programCertificate input.program
+        runtime projectionIds [input.declaration]
+        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
+        (input.contractFunctionsInt links selection intSelected intIds arithSelected)
+        (ready.callee body input.program
+          runtime)
+        input.code)
+    {excluded : List Name}
+    (line : ContractLine.check excluded [input.declaration] input.code = true) :
+    ContractCallRefinesAt entry ghost runtime input.program projectionIds input.function
+      input.declaration input.code := by
+  exact ready.contractCallAtRoute body links linked isScalar sliced intSliced
+    route.framed (fun _ => route) layer
+    (ready.intArithCallsAtRoute entry ghost isScalar layer contracts arithSliced)
+    bodyReady line
 
 /--
 **The body of a declaration refines under its closed calls and the contracts, the `Int`
@@ -224,11 +266,11 @@ theorem CalleeEntryReady.intArithCallRefinesOver_linked (ready : input.CalleeEnt
     {excluded : List Name}
     (line : ContractLine.check excluded [input.declaration] input.code = true) :
     ContractCallRefinesOver (IntArithRun.extend base) input.program projectionIds input.function
-      input.declaration input.code := by
-  intro entry entryHeap
-  exact ready.contractCallRunAt_with body links linked (isScalar.lift _) sliced intSliced
-    (MpzGhost.withWord_framed entry entryHeap) (fun _ => ⟨entryHeap, rfl⟩)
-    (ready.intArithCallsRefineAt entry entryHeap isScalar arithSliced)
+      input.declaration input.code :=
+  fun entry entryHeap => ready.intArithCallAtRoute body links linked
+    ((isScalar.lift _).lift _) sliced intSliced
+    arithSliced entry (MpzGhost.withWord entry entryHeap)
+    (ContractLayer.includesOf_extend _ _) ((ContractLayer.includesOf_union _ _ _).lift _)
     (bodyReady entry entryHeap) line
 
 /-- **`IntArithCallRefines` (compiler IR → C refinement under the contract scope and the contracts of
@@ -408,14 +450,16 @@ theorem SliceCore.ofInput {input : Closing.Input} {kind : IntArithClight.Kind}
     SliceCore input.program kind :=
   have header := NatArithRun.mem_of_sliceHeaderDefinitions kept
   { namesNodup
-    isScalarMember := Closing.Input.lowered_mem isScalarLookup
-    scalarToInt64Member := Closing.Input.lowered_mem scalarToInt64Lookup
+    isScalarMember := Closing.Input.lowered_mem isScalarLookup (.contract (by decide))
+    scalarToInt64Member := Closing.Input.lowered_mem scalarToInt64Lookup (.inl rfl)
     unboxMember := ⟨_, header _ (.head _)⟩
-    int64ToIntMember := Closing.Input.lowered_mem int64ToIntLookup
+    int64ToIntMember := Closing.Input.lowered_mem int64ToIntLookup (.inl rfl)
     boxMember := by rw [lp64Identifiers_box]; exact header _ (.tail _ (.tail _ (.head _)))
-    bigInt64ToIntMember := Closing.Input.lowered_mem bigInt64ToIntLookup
-    bigMember := Closing.Input.lowered_mem bigLookup
-    scalarToIntMember := fun calls => Closing.Input.lowered_mem (scalarToIntLookup calls) }
+    bigInt64ToIntMember := Closing.Input.lowered_mem bigInt64ToIntLookup (.named (by decide))
+    bigMember := Closing.Input.lowered_mem bigLookup (.named
+      (by rcases kind with _ | (_ | _ | _) | (_ | _ | _ | _) <;> decide))
+    scalarToIntMember := fun calls =>
+      Closing.Input.lowered_mem (scalarToIntLookup calls) (.inl rfl) }
 
 /-- **The slice of a kind in the program of an input.** The premises of `SliceCore.ofInput`, for
 a kind whose calls build their results (`builds`), give the slice of `kind`, at the LP64 header

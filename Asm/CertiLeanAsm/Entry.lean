@@ -62,8 +62,8 @@ row at the first of `f.certified.returnsValue` and `f.certified.returns` whose r
 arguments is the one of the table, and the command adds every premise of that corollary. It also
 states `every`: for all `x₁ … xₖ`, the entry program at them translates to some Clight program `q`,
 and every assembly compiled from `q` has exactly the behaviour `Terminates E0 (Translate.int32 w)`
-with `w` the word at `f x₁ … xₖ`, by `computesEvery` (`CertiLean.Every`) from the kernel checks at
-the arguments of the call; the compile equation stays a premise. The two commands share the
+with `w` the word at `f x₁ … xₖ`, by `computesEvery` (`CertiLeanAsm.Every`) from the kernel checks
+at the arguments of the call; the compile equation stays a premise. The two commands share the
 commands from `extra` to `compiled`.
 -/
 
@@ -593,7 +593,7 @@ return theorem of `f` and the argument `x := x₁` (`k = 1`), `(x₁, …, xₖ)
   `x₁ … xₖ` translates to some Clight program `q`, and for every configuration and oracles with
   which `transf_clight_program` compiles `q` to `tp'`, `program_behaves (Asm.semantics cfg xi tp')
   b ↔ b = Terminates E0 (Translate.int32 w')` at every `xi`, with `w'` the word of the table at
-  `f x₁ … xₖ`: `computesEvery` (`CertiLean.Every`) at the return theorem, the row and `checked`,
+  `f x₁ … xₖ`: `computesEvery` (`CertiLeanAsm.Every`) at the return theorem, the row and `checked`,
   `fresh`, `entryProgram`, `initial` and `translated`, which the kernel ran at the arguments of the
   call only; the compile equation stays a premise at each argument.
 The call `c`, the entry and the temporary are elaborated where the command is written, before the

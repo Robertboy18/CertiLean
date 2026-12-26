@@ -4,8 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Init
-import Lean.Meta.Tactic.Refl
+module
+public import Init
+public import Lean.Meta.Tactic.Refl
+public import Lean.Compiler.LCNF.Basic
+import all Lean.Expr
+import all Lean.Compiler.LCNF.Basic
+
+@[expose] public section
 
 /-!
 # Semantics of impure LCNF

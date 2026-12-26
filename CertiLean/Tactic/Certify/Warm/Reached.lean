@@ -96,8 +96,8 @@ def add? (name principal : Name) : MetaM (Option (Name × KernelCost)) := do
         mkLambdaFVars binders (← mkAppM (head ++ `staticReached) arguments)
       pure (some (value, ← instantiateMVars (← inferType value))))
       fun error => do
-        trace[Meta.debug] "warm reached: {principal}: {error.toMessageData}"
-        pure none
+        claimFails name error
+        return none
   let some (value, type) := elaborated? | return none
   let (kind, room, entry) := if counted then
       (if countedHeads.contains head then "counted statics claim" else "counted claim",

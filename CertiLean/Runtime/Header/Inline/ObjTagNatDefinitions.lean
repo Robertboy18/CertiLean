@@ -29,8 +29,7 @@ This module holds definitions only; `Simulation.Concrete.Cases.ObjTagNat` states
   conversion of the call's argument to the parameter type. The temporaries are listed newest first,
   as in `fn_temps` of clightgen's output for the `lean.h` excerpt of `lean_obj_tag`.
 * `names`, `objectTagNatFunction` and `definition`: the C names of the body, the body over a naming
-  of them, and the table entry that the header-model check compares with clightgen's
-  output for lean.h.
+  of them, and its table entry.
 -/
 
 namespace CertiLean.EmitC.ObjectTagNatClight

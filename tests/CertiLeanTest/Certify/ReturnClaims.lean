@@ -10,7 +10,7 @@ import CertiLeanCertify.Claim
 # Tests for the report of the return claims
 
 The report lists, beside the claim that it reads, the return claims of a scalar function with the
-premises that it reads off each statement (`listedPremises`), and these statements have no head of
+premises that it reads off each statement (`listClaims`), and these statements have no head of
 `claimForm?`: `returnsForm?` (`CertiLeanCertify.Returns`) reads them. This file pins one of each
 form:
 

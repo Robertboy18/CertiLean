@@ -1,8 +1,30 @@
 {
-  "level3_baseline": ["Asm/README.md", "(\\d+) functions and constants of `Init` and `Std` that CertiLean certified from Lean source to C in the recorded baseline"],
-  "baseline_successes": ["Asm/README.md", "Of the (\\d+) baseline successes"],
-  "witness_targets": ["Asm/README.md", "retains \\*\\*(\\d+) distinct Init and Std witness targets"],
-  "worked_examples": ["README.md", "has (\\d+) worked examples"],
-  "random_sample": ["README.md", "random sample of (\\d+) functions"],
-  "header_functions": ["Asm/README.md", "the bodies of (\\d+) `lean.h` functions"]
+  "witness_targets": [
+    "Asm/README.md",
+    "retains \\*\\*(\\d+) distinct Init and Std witness targets"
+  ],
+  "worked_examples": [
+    "README.md",
+    "has (\\d+) worked examples"
+  ],
+  "public": [
+    "README.md",
+    "We tried it on (\\d+) goals that `native_decide` proves"
+  ],
+  "compiled": [
+    "audit/decide/native/results.md",
+    "\\| Public goals \\| \\d+ / \\d+ \\| \\d+ / \\d+ \\| \\d+ / \\d+ \\| \\d+ / \\d+ \\| (\\d+) / \\d+ \\|"
+  ],
+  "replacement": [
+    "audit/decide/native/results.md",
+    "\\| All projects \\| (?P<replaced>\\d+) / (?P<uses>\\d+) \\| (?P<eligible>\\d+) \\| (?P<proved>\\d+) \\| (?P<fast>\\d+) \\| (?P<timed>\\d+) \\| (?P<native_ms>\\d+\\.\\d+) \\| (?P<default_ms>\\d+\\.\\d+) \\| (?P<fast_ms>\\d+\\.\\d+) \\|"
+  ],
+  "heldout": [
+    "audit/decide/native/paired.md",
+    "\\| Held-out subset \\| \\d+/\\d+ \\| (?P<heldout_solved>\\d+)/(?P<heldout_total>\\d+) \\| \\d+/\\d+ \\| (?P<heldout_native>\\d+\\.\\d+) \\| (?P<heldout_default>\\d+\\.\\d+) \\| (?P<heldout_fast>\\d+\\.\\d+) \\|"
+  ],
+  "paired": [
+    "audit/decide/native/paired.md",
+    "\\| \\*\\*All public\\*\\* \\| \\d+/\\d+ \\| (?P<paired_solved>\\d+)/(?P<paired_total>\\d+) \\| \\d+/\\d+ \\| (?P<paired_native>\\d+\\.\\d+) \\| (?P<paired_default>\\d+\\.\\d+) \\| (?P<paired_fast>\\d+\\.\\d+) \\|"
+  ]
 }

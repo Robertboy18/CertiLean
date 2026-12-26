@@ -139,9 +139,9 @@ the memory at the entry), as the report states it. -/
 def premise : String :=
   "CountsReady 0 at the entry: for every object of the source heap, of any kind, the m_rc word at \
     byte 0 of its block encodes its count, a stuck count (RefCount.stuck) by a word of the drop \
-    band, and the word is a writable int32 location; no room for increments is asked. The claim \
-    is about one thread: the semantics has no interleaving, so updates of a shared count by other \
-    threads are not modeled"
+    band, and the word is a writable int32 location; no room for increments is asked. The steps are \
+    those of the calling thread, and docs/TRUST.md (Other threads) says why other threads can change \
+    a shared count between them"
 
 /-- The data of the route for `f`. The constants `input`, `ready`, `program`, `function`,
 `declaration` and `code` under `f.certified` exist, and `ready` is the `LineCalleeReady` of `input`
@@ -436,7 +436,7 @@ def certifyModule (hooks : Module.Hooks) (context : Context) (module : Module.Co
         mkAppN (mkConst ``Closing.Input.CalleeEntryReady.exists_countedCallee)
           #[member.input, entryReadyE, bodyE, declarationsE, primitivesE, functionsE,
             mkConst ``Bool.true, Module.lookupOf member, mkConst member.bodyReady])]
-  -- `callees`, and `notExtern` and `nodup` decided by the kernel, at the statement of
+  -- `callees`, `notExtern` from the entry facts and `nodup` decided by the kernel, at the statement of
   -- `Closing.moduleEntryCountedRefines` or, with links, `Closing.moduleEntryCountedRefines_linked`.
   -- At the header, `Closing.moduleEntryCountedRefinesAt_linked` at the header program, runtime
   -- and projection identifiers, whose `checkedProgramInput` holds by `rfl`.
@@ -499,7 +499,7 @@ def certifyModule (hooks : Module.Hooks) (context : Context) (module : Module.Co
     calleeProofs := calleeProofs ++
       [(input, mkApp4 (mkConst ``Exists.intro levels) generatedType exists_ calleeE proof)]
   let calleesProof ← Module.forallMem inputType p calleeProofs
-  let notExtern ← mkDecideProof notExternType
+  let notExtern ← Module.notExterns notExternType (members.toList.map fun member => (member.input, member.ready))
   let nodup ← mkDecideProof nodupType
   let tail ← mkListLit inputType (members.toList.tail.map (·.input))
   let mem := mkApp3 (mkConst ``List.mem_cons_self [0]) inputType first.input tail

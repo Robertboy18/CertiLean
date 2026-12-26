@@ -82,17 +82,19 @@ theorem treeArguments {program : CheckedProgram} {runtime : Concrete.Runtime.Int
               BlockAllocation.ArgumentsRelation.cons related relation
           · cases related.representation <;> first | rfl | cases obj
 
-/-- For each forest with one tree per source parameter, produce the initial layout, a
-reached memory holding its roots, typed and bound source arguments and cast target
-arguments. Every terminating execution then returns in Clight from that memory. -/
+/-- For each forest with one tree per source parameter and each table of digits, produce the
+initial layout, a reached memory holding its roots in a world with this table, typed and bound
+source arguments and cast target arguments. Every terminating execution then returns in Clight
+from that memory. -/
 def CountedTreeRuns (program : CheckedProgram)
     (runtime : BlockAllocation → CertiLean.Runtime.Heap → Concrete.Runtime.Interface)
     (ids : ProjectionHeaderClight.Identifiers) (primitives : CertiLean.Runtime.Primitives)
     (function : Clight.Function) (declaration : Decl .impure) (code : Code .impure) : Prop :=
   ∀ (pointers : Name → Value) (trees : List CertiLean.Runtime.ArgumentTree),
     trees.length = declaration.params.toList.length →
-    (∀ tree ∈ trees, tree.Builds pointers true) →
+    (∀ tree ∈ trees, tree.Builds pointers true) → ∀ digits : DigitTable,
     ∃ state args allocation memory targets entry,
+      allocation.digits = digits ∧
       InitialLayout program trees state args ∧
       ClosureRootsReached program pointers true allocation state memory args ∧
       ParametersTyped declaration.params.toList args ∧
@@ -123,7 +125,7 @@ theorem CountedReachedRuns.treeRuns {program : CheckedProgram}
     (signature : treeParameters declaration.params.toList (function.parameters.map Prod.snd) =
       true) :
     CountedTreeRuns program runtime ids primitives function declaration code := by
-  intro pointers trees arity builds
+  intro pointers trees arity builds digits
   obtain ⟨initial, init, address, start, objects, world⟩ := found
   let source := GroundStatics.initialSourceOf start.sourceNext objects
   obtain ⟨state, args, layout⟩ :
@@ -135,7 +137,12 @@ theorem CountedReachedRuns.treeRuns {program : CheckedProgram}
       source [] ⟨start, initial, .reached (ClosureEntryReached.initial init world),
         fun _ member => nomatch member⟩
     simpa only [layout, List.append_nil] using placed
-  obtain ⟨allocation, memory, reached, values⟩ := roots
+  obtain ⟨allocation, memory, table, reached, values⟩ : ∃ (allocation : BlockAllocation)
+      (memory : Memory.State), allocation.digits = digits ∧
+        ClosureRootsReached program pointers true allocation state memory args ∧
+          ∀ value ∈ args, value.IsObject ∧ ∃ target, allocation.ValueRelation value target := by
+    obtain ⟨allocation, memory, reached, values⟩ := roots
+    exact ⟨allocation.withDigits digits, memory, rfl, reached.withDigits digits, values⟩
   have len := CertiLean.Runtime.ArgumentTree.layoutAll_length source trees
   rw [layout, arity] at len
   obtain ⟨typed, targets, related, casts⟩ :=
@@ -143,7 +150,7 @@ theorem CountedReachedRuns.treeRuns {program : CheckedProgram}
       (memory := memory) signature len values
   obtain ⟨entry, bound⟩ := typed.bindParams_exists (primitives := primitives)
     (Source.Model.enter state)
-  refine ⟨state, args, allocation, memory, targets, entry,
+  refine ⟨state, args, allocation, memory, targets, entry, table,
     ⟨initial, address, start, objects, init, world, layout⟩, reached, typed, related, casts,
     bound, ?_⟩
   intro result bodyState execution caller locals temps continuation temporary

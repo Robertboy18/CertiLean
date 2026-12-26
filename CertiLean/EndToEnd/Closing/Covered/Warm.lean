@@ -11,8 +11,8 @@ import CertiLean.EndToEnd.Body.CoveredReadProfile
 /-!
 # The read routes from warm caller worlds
 
-The analogue of `Closing.Input.coveredEntryRefines` (`Closing/CoveredModule.lean`) for members whose
-bodies begin with reads of the tables of the call table (`checkReads`):
+The analogue of `Closing.Input.coveredEntryRefines` (`Closing/Covered/Module.lean`) for members
+whose bodies begin with reads of the tables of the call table (`checkReads`):
 
 * `Closing.Input.exists_readModule persistent`: the members of a module of inputs whose generated
   bodies pass `checkReads persistent` form a `ReadModule persistent` at the premise

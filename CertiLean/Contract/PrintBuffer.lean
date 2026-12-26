@@ -9,6 +9,10 @@ import CertiLean.Simulation.Claim.Fresh
 Model the initialized part of a local C buffer, including the terminator.
 The caller passes it to the string allocator, then releases the buffer. The
 result lives in a different block and keeps its header and bytes.
+
+This is one way to return a new text, and it works from every memory. No contract
+asks for it: a function that returns a text may use any number of buffers, or
+none (`Contract.Returned`, with the outcome of `run` in `Returned.printed`).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.PrintBuffer
@@ -81,15 +85,5 @@ theorem exists_copy (m : Memory.State) (text : String)
     unfold Memory.State.validBlock at live
     rw [← e] at live
     exact Nat.lt_irrefl _ live
-
-/-- The result points above the starting frontier. The temporary block is
-released, all older blocks survive, and the copy remains intact. -/
-theorem exists_run (m : Memory.State) (text : String)
-    (fit : stringDataOffset + (text.utf8ByteSize + 1) < UInt64.size) :
-    ∃ b out allocated, run m text = some (.pointer b Offset.zero, out) ∧
-      m.PreservesExistingBlocks out ∧ m.nextBlock.toNat ≤ b.toNat ∧ out.validBlock b ∧
-      stringRep.holds allocated text (.pointer b Offset.zero) ∧ allocated.AgreesAt out b := by
-  obtain ⟨tmp, out, allocated, eq, keeps, above, live, held, same, -⟩ := exists_copy m text fit
-  exact ⟨tmp.nextBlock, out, allocated, eq, keeps, above, live, held, same⟩
 
 end CertiLean.CompCert.V318.Concrete.Runtime.Contract.PrintBuffer

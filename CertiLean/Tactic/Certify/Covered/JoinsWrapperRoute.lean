@@ -388,7 +388,8 @@ def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Na
     return some { cost := budget.cost,
                   theorems := #[(refinesName, heartbeats)],
                   premise })
-    fun _ => do
+    fun error => do
+      stepFails ((certileanNamespace (← getEnv) context.f).str "covered route of a wrapper") error
       return none
 
 end CertiLean.Tactic.Certify.CoveredJoinsWrapperRoute

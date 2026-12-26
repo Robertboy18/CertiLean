@@ -3,6 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+import CertiLean.Contract.Exact.Scalar
 import CertiLean.Contract.Scalar.Unbox
 import CertiLean.Simulation.Concrete.Data.Box
 import CertiLean.Simulation.Concrete.Data.CallAssign
@@ -140,7 +141,7 @@ theorem objectUnbox_callRuns
       runtime.externalCall (Contract.objectUnboxEntry scalar.boxingType).external
         [.pointer (allocation.embedding address) Offset.zero] memory runtime.emptyTrace
         scalar.targetValue memory :=
-    includes.call (.entry (Contract.objectUnboxEntry_mem scalar) rfl rfl admitted)
+    includes.exact (Contract.objectUnboxEntry_mem scalar) admitted
   have byValue : ClightSemantics.ByValueType destination.generatedLocal.binding.type := by
     rw [destinationType]
     cases scalar <;> first

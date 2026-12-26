@@ -107,9 +107,7 @@ def Once.nestedLevel (scope : Name) (evaluation : Evaluation) (index : Nat)
   let readyE := mkConst (scope ++ `ready)
   kernel := add kernel <| ← addTheorem (scope ++ `ready)
     (mkApp (mkConst ``Closing.Input.LineCalleeReady) inputE)
-    (mkAppN (mkConst ``Closing.Input.of_lineCalleeCheck_of_evaluation_eq)
-      #[inputE, bits, bitsEq,
-        mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)])
+    (Module.lineReadyProof inputE (some (bits, bitsEq)))
     s!"The facts of the line callee route at `{scope ++ `input}`, by the kernel's check."
   let .code code := definition.declaration.value | throwError "{c} has no body"
   let codeE := mkApp (mkConst ``Closing.Input.code) inputE
@@ -327,7 +325,9 @@ def Once.readerMeaning? (evaluation : Evaluation) (c : Name) (known : List (Name
     MetaM (Except String Expr) := do
   match ← Once.closedMeaning? evaluation c (known.map fun (n, lean, _) => (n, lean)) with
   | .ok lean => return .ok lean
-  | .error _ => Once.closedMeaning? evaluation c (known.map fun (n, _, mono) => (n, mono))
+  | .error reason =>
+    noteDropped (c.str "meaning at the Lean types") reason
+    Once.closedMeaning? evaluation c (known.map fun (n, _, mono) => (n, mono))
 
 /-- The docstring of the claim `f.certified.refines_initial_nested` of the function `f`, whose
 body reads the closed terms `cells`, the first read by the body, each other by the initializer
@@ -529,11 +529,7 @@ def Once.addNestedInitialClaim (spent : IO.Ref (Nat × Array StepCost)) (configN
     (evaluation : Evaluation) (recordE evaluationE validE checksE : Expr) (ns f : Name)
     (reads : List Name) : Elab.Term.TermElabM KernelCost := do
   let [first] := reads | return {}
-  let context ← readThe Core.Context
-  let now ← IO.getNumHeartbeats
-  let used := now - context.initHeartbeats
-  if context.maxHeartbeats != 0 && 2 * used > context.maxHeartbeats then return {}
-  let bounded := boundedHeartbeats now (· / 2)
+  let (bounded, enough) ← halfOfRest
   let attempt : Elab.Term.TermElabM KernelCost := do
     let add (total cost : KernelCost) : KernelCost :=
       { heartbeats := total.heartbeats + cost.heartbeats,
@@ -541,6 +537,7 @@ def Once.addNestedInitialClaim (spent : IO.Ref (Nat × Array StepCost)) (configN
     let cells ← Once.scalarCells evaluation f
     unless cells.getLast?.map (·.1) == some first && cells.length ≥ 2 do
       throwError "the initializer of {first} reads no once cell"
+    enough
     let (bits, bitsEq) ← Quote.unquoteSourceIdentifiers (← getConstInfo (ns ++ `evaluation)).value!
     let scopeOf (c : Name) : Name :=
       ns ++ `nested ++ `init ++ .mkSimple (c.componentsRev.head?.map toString |>.getD "")
@@ -573,7 +570,7 @@ def Once.addNestedInitialClaim (spent : IO.Ref (Nat × Array StepCost)) (configN
       (Once.refinesNestedDoc ns f (cells.map (·.1)).reverse)
     return kernel
   attemptOr (withTheReader Core.Context bounded attempt) fun e => do
-    trace[CertiLean.kernel] "no {ns ++ `refines_initial_nested}: {e.toMessageData}"
+    claimFails (ns ++ `refines_initial_nested) e
     return {}
 
 /-- The docstring of the claim `f.certified.refines_initial_nested` of `f` at object once reads of
@@ -612,11 +609,7 @@ runs with half of the heartbeats left. -/
 def Once.addObjectScalarClaim (spent : IO.Ref (Nat × Array StepCost)) (configName : Name)
     (evaluation : Evaluation) (recordE evaluationE validE checksE : Expr) (ns f : Name) :
     Elab.Term.TermElabM KernelCost := do
-  let context ← readThe Core.Context
-  let now ← IO.getNumHeartbeats
-  let used := now - context.initHeartbeats
-  if context.maxHeartbeats != 0 && 2 * used > context.maxHeartbeats then return {}
-  let bounded := boundedHeartbeats now (· / 2)
+  let (bounded, enough) ← halfOfRest
   let attempt : Elab.Term.TermElabM KernelCost := do
     let mut kernel : KernelCost := {}
     let add (total cost : KernelCost) : KernelCost :=
@@ -636,6 +629,7 @@ def Once.addObjectScalarClaim (spent : IO.Ref (Nat × Array StepCost)) (configNa
     let depth := (cellChains[0]!).length
     unless cellChains.all (·.length == depth) do
       throwError "the scalar chains below the cells of {f} have different lengths"
+    enough
     let (bits, bitsEq) ← Quote.unquoteSourceIdentifiers (← getConstInfo (ns ++ `evaluation)).value!
     let scopeOf (c : Name) : Name :=
       ns ++ `nested ++ `init ++ .mkSimple (c.componentsRev.head?.map toString |>.getD "")
@@ -803,7 +797,7 @@ def Once.addObjectScalarClaim (spent : IO.Ref (Nat × Array StepCost)) (configNa
       (Once.refinesObjectScalarDoc ns f (cells.map (·.name)) scalarNames (depth + 1))
     return kernel
   attemptOr (withTheReader Core.Context bounded attempt) fun e => do
-    trace[CertiLean.kernel] "no {ns ++ `refines_initial_nested}: {e.toMessageData}"
+    claimFails (ns ++ `refines_initial_nested) e
     return {}
 
 /-- The claim of the once route from the initial memory with no premise left: the claim of the

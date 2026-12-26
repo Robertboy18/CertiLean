@@ -26,10 +26,10 @@ locals at a fact that every such decrement reaches (`decCall`, `decKnownCall`).
   `finalHeadroom` (`CountedReturnRecursive`) at the fact `CoveredFact frame owned` and `extra`, at
   every runtime with the object-tag layer (`ObjectTagLayer`) whose `lean_obj_tag` is not shadowed
   by a local (`objectTagAbsent`), when the calls of the names of `signatures` are
-  `CoveredCallRuns`. Each `cases` is `countedObjectTagRecursive` (`Heap/CountedObjTag.lean`),
+  `CoveredCallRuns`. Each `cases` is `countedObjectTagRecursive` (`Heap/Counted/ObjTag.lean`),
   each field read is `countedProjectionLetRecursive`, each `dec` is
   `coveredDecCallRecursiveWithStep` or `coveredDecKnownCallRecursiveWithStep`
-  (`Heap/CoveredKeeping.lean`), and each covered body is `CoveredRunReady.countedReturnRecursive`
+  (`Heap/Covered/Keeping.lean`), and each covered body is `CoveredRunReady.countedReturnRecursive`
   at the weaker fact.
 * `CoveredCasesReady.returns`: a source return of such a body from the covered fact and
   `ObjectLocalsBoxed` ends at `Entry` for the result and the frame, in the heap scope, with room

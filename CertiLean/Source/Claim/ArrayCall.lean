@@ -69,6 +69,9 @@ This module adds both without editing it, in the namespace of the model:
   * `Array.get!InternalBorrowed` (`lean_array_get_borrowed`, lean.h:1133) on a default value,
     an array object and a tagged index below its size whose element is an object value: the
     element, the state kept;
+  * `Array.get!Internal` (`lean_array_get`, lean.h:1118) on the same arguments: the element, its
+    count incremented by one (`Increment`). An index out of bounds, at which the C function
+    increments the default value and panics, has no step;
   * `String.Pos.next` (`lean_string_utf8_next_fast`, lean.h:1545) on a string object of a string
     `text`, the tagged byte index of a position `pos` other than the end and the erased proof
     `ne`: the tagged byte index of `pos.next ne` when it is below `2 ^ 63`, the state kept;
@@ -225,6 +228,7 @@ inductive ArrayOp
   | utf8Byte
   | decodeChar
   | getBangBorrowed
+  | getBang
   | posNext
   | atEnd
   | length
@@ -251,7 +255,7 @@ namespace ArrayOp
 def all : List ArrayOp := [.mkEmpty, .emptyWithCapacity, .push, .size, .utf8ByteSize, .decEq,
   .utf8Get, .extract, .rawExtract, .getBorrowed, .set, .usize, .ugetBorrowed,
   .uset, .getInternal, .uget, .utf8Next, .utf8Prev, .replicate, .utf8Byte, .decodeChar,
-  .getBangBorrowed, .posNext, .atEnd, .length, .rawNextFast, .pop, .swap, .rawGetFast,
+  .getBangBorrowed, .getBang, .posNext, .atEnd, .length, .rawNextFast, .pop, .swap, .rawGetFast,
   .thunkGet, .swapIfInBounds, .memcmp, .memcmpLt, .memcmpCompare, .internalLength, .internalGet,
   .internalNext, .internalAtEnd, .internalByte, .internalExtract]
 
@@ -283,6 +287,7 @@ def name : ArrayOp → Name
   | .utf8Byte => ``String.getUTF8Byte
   | .decodeChar => ``String.decodeChar
   | .getBangBorrowed => ``Array.get!InternalBorrowed
+  | .getBang => ``Array.get!Internal
   | .posNext => ``String.Pos.next
   | .atEnd => ``String.Pos.Raw.atEnd
   | .length => ``String.length
@@ -325,6 +330,7 @@ def symbol : ArrayOp → String
   | .utf8Byte | .internalByte => "lean_string_get_byte_fast"
   | .decodeChar => "lean_string_utf8_get_fast"
   | .getBangBorrowed => "lean_array_get_borrowed"
+  | .getBang => "lean_array_get"
   | .posNext => "lean_string_utf8_next_fast"
   | .atEnd | .internalAtEnd => "lean_string_utf8_at_end"
   | .length | .internalLength => "lean_string_length"
@@ -357,7 +363,7 @@ def dropped : ArrayOp → List Bool
       [false, false, true]
   | .extract | .rawExtract | .internalExtract => [false, false, false]
   | .getBorrowed | .ugetBorrowed | .getInternal | .uget => [true, false, false, true]
-  | .getBangBorrowed | .swapIfInBounds => [true, false, false, false]
+  | .getBangBorrowed | .getBang | .swapIfInBounds => [true, false, false, false]
   | .set | .uset => [true, false, false, false, true]
   | .swap => [true, false, false, false, true, true]
   | .memcmp | .memcmpLt | .memcmpCompare => [false, false, false, false, false, true, true]
@@ -579,8 +585,8 @@ first, for the `Array` externs):
   object value: the element, the state kept;
 * `uset`: the step of `set` at a `USize` index `w` (`lean_array_uset`, the unboxed index): element
   `w.toNat` of the exclusive array replaced by `v`, the result `a`;
-* `getInternal`, `uget`: the reads of `getBorrowed` and `ugetBorrowed` with the element's count
-  incremented (`Increment`);
+* `getInternal`, `uget`, `getBang`: the reads of `getBorrowed`, `ugetBorrowed` and
+  `getBangBorrowed` with the element's count incremented (`Increment`);
 * `replicate`: a tagged size `n` with `CapacityFits n` and an object element `v`, tagged or with
   `0 < n` and `n - 1 ≤ 0x10000` (`LEAN_RC_INC_MAX`), allocate
   `arrayObject n (List.replicate n v)`, the result is its address, and then increment `v` by
@@ -716,6 +722,10 @@ def Step : ArrayOp → List Value → State → State → Value → Prop
   | .getBangBorrowed, vs, s, s', r =>
       ∃ t a o n c elements i d, vs = [t, d, .heap a, .tagged i] ∧ s.heap a = some o ∧
         o.payload = .array n c elements ∧ i < n ∧ elements[i]? = some r ∧ r.IsObject ∧ s' = s
+  | .getBang, vs, s, s', r =>
+      ∃ t a o n c elements i d, vs = [t, d, .heap a, .tagged i] ∧ s.heap a = some o ∧
+        o.payload = .array n c elements ∧ i < n ∧ elements[i]? = some r ∧ r.IsObject ∧
+        Increment r 1 true false s s'
   | .posNext, vs, s, s', r =>
       ∃ a o size capacity length bytes text n p, vs = [.heap a, .tagged n, p] ∧
         s.heap a = some o ∧ o.payload = .string size capacity length bytes ∧
@@ -898,7 +908,7 @@ theorem Step.frame {op : ArrayOp} {vs : List Value} {s s' : State} {r : Value} (
   | set | uset =>
     obtain ⟨_, a, o, _, _, _, _, _, _, _, _, found, _, _, _, _, _, rfl, rfl⟩ := step
     exact replaceObject_frame hs found
-  | getInternal | uget =>
+  | getInternal | uget | getBang =>
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _got, _object, increment⟩ := step
     exact increment_frame hs increment
   | thunkGet =>
@@ -1003,7 +1013,7 @@ theorem Step.wellFormed {op : ArrayOp} {vs : List Value} {s s' : State} {r : Val
     · exact objects w old
     · rw [new]
       exact object
-  | getInternal | uget =>
+  | getInternal | uget | getBang =>
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, increment⟩ := step
     exact Increment.preserves_wellFormed _ _ _ _ _ _ increment hs
   | thunkGet =>
@@ -1103,7 +1113,7 @@ theorem Step.reads {op : ArrayOp} {values : List Value} {state finalState : Stat
   | set | uset =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
       exact fun _ => rfl
-  | getInternal | uget =>
+  | getInternal | uget | getBang =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, increment⟩ := step
       exact Increment.preserves_read _ _ _ _ _ _ increment
   | thunkGet =>
@@ -1268,6 +1278,17 @@ theorem Step.unique {op : ArrayOp} {vs : List Value} {s s₁ s₂ : State} {r₁
     obtain ⟨t', a', o', n', c', elements', i', p', same, found', payload', _, got', _,
       increment'⟩ := step₂
     obtain ⟨rfl, rfl, rfl, rfl⟩ : t = t' ∧ a = a' ∧ i = i' ∧ p = p' := by simpa using same
+    rw [found] at found'
+    cases found'
+    rw [payload] at payload'
+    obtain ⟨rfl, rfl, rfl⟩ := Payload.array.inj payload'
+    obtain rfl := Option.some.inj (got.symm.trans got')
+    exact ⟨increment_unique increment increment', rfl⟩
+  | getBang =>
+    obtain ⟨t, a, o, n, c, elements, i, d, rfl, found, payload, _, got, _, increment⟩ := step₁
+    obtain ⟨t', a', o', n', c', elements', i', d', same, found', payload', _, got', _,
+      increment'⟩ := step₂
+    obtain ⟨rfl, rfl, rfl, rfl⟩ : t = t' ∧ d = d' ∧ a = a' ∧ i = i' := by simpa using same
     rw [found] at found'
     cases found'
     rw [payload] at payload'
@@ -1545,6 +1566,19 @@ theorem getInternal_exists (t p : Value) {s : State} (hs : s.WellFormed RuntimeL
   let ⟨s', increment⟩ := element_increment_exists object fun b same =>
     present b (same ▸ List.mem_of_getElem? got)
   ⟨r, s', t, a, o, n, c, elements, i, p, rfl, found, payload, below, got, object, increment⟩
+
+/-- **NON-VACUITY of the step of `getBang`: every owned read of an element below the size with a
+default value runs at the source.** `Array.get!Internal` on a default value `d` steps where
+`Array.getInternal` does on the other arguments (`getInternal_exists`). -/
+theorem getBang_exists (t d : Value) {s : State} (hs : s.WellFormed RuntimeLimits.lean64)
+    {a : Address} {o : HeapObject} {n c : Nat} {elements : List Value}
+    (found : s.heap a = some o) (payload : o.payload = .array n c elements)
+    (present : ∀ b, Value.heap b ∈ elements → (s.heap b).isSome) {i : Nat} (below : i < n) :
+    ∃ r s', ArrayOp.getBang.Step [t, d, .heap a, .tagged i] s s' r :=
+  let ⟨r, got, object⟩ := element_exists hs found payload below
+  let ⟨s', increment⟩ := element_increment_exists object fun b same =>
+    present b (same ▸ List.mem_of_getElem? got)
+  ⟨r, s', t, a, o, n, c, elements, i, d, rfl, found, payload, below, got, object, increment⟩
 
 /-- **NON-VACUITY of the step of `thunkGet`: every read of a forced thunk runs at the source.**
 In a valid state, on every thunk object whose value `r` is computed and whose heap object, if any,

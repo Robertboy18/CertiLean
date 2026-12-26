@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Contract.Scalar.Array
+import CertiLean.Runtime.ByteHash
 
 open CertiLean.Source.Model (ScalarKind ScalarIndex)
 
@@ -40,6 +41,8 @@ two reads of two arrays as a second one, in the style of `Contract.Entry`:
   object of the size at no index, for a size below `2 ^ 63` (`byteArraySizeRead_of_lt`).
 * `byteArrayByteRead`, `byteArrayFgetEntry`: the member of `lean_byte_array_fget`, byte `n` as a
   `uint8_t` at an index `n` below the size, at every size of the array (`byteArrayByteRead_of_lt`).
+* `byteArrayHashRead` uses the seed and byte length of Lean 4.37.0 `runtime/object.cpp`.
+  The runtime contract specifies the result of `hash_str`. Lean's `ByteArray.hash` is opaque.
 * `byteArrayValidRead`, `byteArrayValidateEntry`: the member of `lean_string_validate_utf8`, at no
   index `ByteArray.validateUTF8` of the bytes as a `uint8_t`, at every size of the array.
 * `ByteArrayPairRead read`, `byteArrayPairEntry`: on two byte array objects of `bytes` and
@@ -102,7 +105,7 @@ def byteArrayReadEntry (symbol : String) (resultType : Clight.CType) (indexCount
 /-- The reading of `lean_byte_array_size`: at no index, the scalar object of the size, when the
 size is below the bound of the scalar objects; nothing elsewhere. -/
 def byteArraySizeRead (bytes : List UInt8) : List Nat → Option Value :=
-  ScalarArray.size .byte bytes
+  ScalarArray.size .byte .boxed bytes
 
 /-- The reading of `lean_byte_array_fget`: at one index, the byte there as a `uint8_t` (the `int`
 of its zero extension); nothing at an index at or past the size, nor at other index lists. -/
@@ -138,6 +141,16 @@ def byteArrayFgetEntry : Entry :=
 `ByteArray.validateUTF8`. -/
 def byteArrayValidateEntry : Entry :=
   byteArrayReadEntry "lean_string_validate_utf8" ScalarClight.uint8Type 0 byteArrayValidRead
+
+/-- `lean_byte_array_hash` calls `hash_str` with seed 11 on the full byte array. The runtime
+passes `lean_sarray_size` directly, including embedded and trailing zeros. -/
+def byteArrayHashRead (bytes : List UInt8) : List Nat → Option Value
+  | [] => some (.long (ToClight.stringHashBytes ⟨bytes.toArray⟩ 11))
+  | _ :: _ => none
+
+/-- The runtime consumes one borrowed byte array and returns a `uint64_t`. -/
+def byteArrayHashEntry : Entry :=
+  byteArrayReadEntry "lean_byte_array_hash" ScalarClight.uint64Type 0 byteArrayHashRead
 
 /-- At a size below the bound of the scalar objects, the reading of `lean_byte_array_size` is the
 scalar object of the size. -/
@@ -257,8 +270,8 @@ theorem byteArrayPairRead_model (read : List UInt8 → List UInt8 → Option Val
   obtain ⟨block', rfl, size', sized', stored'⟩ := byteArrayRep_loaded holds'
   simp only [byteArrayPairReadModel, sized, sized', stored, stored', reads]
 
-/-! The contract rows for `ByteArray.size`, `ByteArray.get!`, `ByteArray.get` and `ByteArray.validateUTF8`
-share the model `byteArrayReadModel` and its proof `byteArrayRead_model`. -/
+/-! The contract rows for `ByteArray.size`, `ByteArray.get!`, `ByteArray.get`, `ByteArray.validateUTF8`
+and `ByteArray.hash` share the model `byteArrayReadModel` and its proof `byteArrayRead_model`. -/
 attribute [contract_row "lean_byte_array_size" byteArrayRead_model ByteArray.size]
   byteArraySizeEntry
 
@@ -270,6 +283,9 @@ attribute [contract_row "lean_byte_array_fget" byteArrayRead_model ByteArray.get
 
 attribute [contract_row "lean_string_validate_utf8" byteArrayRead_model ByteArray.validateUTF8]
   byteArrayValidateEntry
+
+attribute [contract_row "lean_byte_array_hash" byteArrayRead_model ByteArray.hash]
+  byteArrayHashEntry
 
 /-! The contract rows of `lean_sarray_dec_eq` and `lean_byte_array_dec_lt`: the entries
 `byteArrayDecEqEntry` and `byteArrayDecLtEntry`, met by `byteArrayPairReadModel`

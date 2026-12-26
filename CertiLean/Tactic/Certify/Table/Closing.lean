@@ -23,13 +23,15 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC CertiLean.EmitC.Simulation
 open CertiLean.Source.Model (RuntimeTable)
 
-/-- Every call in a relation contained in the closed calls of this table refines at `good`.
+/-- Every call in a relation contained in the closed calls of this table refines at `good`, when its C
+function is one of `definitions`. The default is every definition of the program.
 The caller and emitter context may vary across the declarations of the module. -/
 def TableCallsAt (kind : RuntimeTable)
     (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
     (program : CheckedProgram) (runtime : Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers) (P : List (Decl .impure))
-    (primitives : CertiLean.Runtime.Primitives) : Prop :=
+    (primitives : CertiLean.Runtime.Primitives)
+    (definitions : List (Clight.Ident × Clight.GlobDef) := program.input.definitions) : Prop :=
   ∀ R : Source.CallRel (CertiLean.Runtime.model primitives),
     (∀ name arguments state finalState result, R name arguments state finalState result →
       Source.closedCall (rt := CertiLean.Runtime.model primitives) P
@@ -37,7 +39,7 @@ def TableCallsAt (kind : RuntimeTable)
         Source.Model.leave name arguments state finalState result) →
     ∀ directContext caller,
       TableCallsRefineAt kind.table good program runtime projectionIds P
-        primitives directContext caller R
+        primitives directContext caller R (definitions := definitions)
 
 section Module
 
@@ -191,11 +193,11 @@ theorem familyDefines (kind : Source.Model.CallFamily) (callee : kind.Op → Cli
     (nodup : (program.input.definitions.map Prod.fst).Nodup)
     (externals : ∀ op,
       functionAt program.input.definitions
-        (LP64ClightContext.sourceIdentifier (kind.table.symbol op)) = none ∨
+        (LP64ClightContext.sourceIdentifier (kind.symbol op)) = none ∨
       functionAt program.input.definitions
-        (LP64ClightContext.sourceIdentifier (kind.table.symbol op)) = some (callee op))
+        (LP64ClightContext.sourceIdentifier (kind.symbol op)) = some (callee op))
     (op : kind.Op) (identifier : Clight.Ident) (fundef : Clight.Fundef)
-    (identifier_eq : LP64ClightContext.context.identifier (kind.table.symbol op) = some identifier)
+    (identifier_eq : LP64ClightContext.context.identifier (kind.symbol op) = some identifier)
     (member : (identifier, .function fundef) ∈ program.input.definitions) :
     fundef = callee op := by
   obtain rfl := Option.some.inj identifier_eq.symm
@@ -274,7 +276,7 @@ noncomputable def _root_.CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.ta
     BodyProfile program (tableRuntime entries program ghost) dispatcherIds Config.lp64Facts.header
       (Source.Model.prims.withPartialApply globals) :=
   { BodyProfile.contractOver program globals ((dataRuntimeIncludes_dispatcher program).lift _) with
-    tableCalls := some ⟨[.fixed kind], ⟨nodup⟩⟩ }
+    tableCalls := some ([.fixed kind], .all nodup) }
 
 namespace Closing.Input
 

@@ -170,6 +170,16 @@ namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 
 open CertiLean.EmitC
 
+/-- Push can update an exclusive buffer or allocate and copy. The registered rule
+is also the one that the certified call uses. -/
+def byteArrayPushEntry : Entry where
+  spec :=
+    let obj := RuntimeHeaderClight.objectPointerType LP64ClightContext.context
+    ⟨"lean_byte_array_push", [obj, ScalarClight.uint8Type], obj⟩
+  rule _ := ByteWrite.Call .push
+
+attribute [contract_row "lean_byte_array_push" ByteWrite.model ByteArray.push] byteArrayPushEntry
+
 /-- Five object arguments and a one-byte exact-capacity flag, returning an object.
 The rule includes skipped copies, reuse, growth and copy-on-write. -/
 def byteArrayCopySliceEntry : Entry where

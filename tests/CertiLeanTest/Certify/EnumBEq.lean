@@ -103,6 +103,6 @@ certilean_before_passes instDecidableEqOct
 #guard_msgs (drop warning, all) in
 certilean instDecidableEqOct
 example := (instDecidableEqOct.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ (asked := []))
 
 end CertiLean.Tactic.EnumBEqTests

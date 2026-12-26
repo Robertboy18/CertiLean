@@ -16,7 +16,7 @@ hold together at one example: the checked entry of `CertiLean.EndToEnd.Examples.
 passed by their tags `0` and `1`) at the certificate
 `⟨⟨recording, false, false, 0⟩, .fragment .casesLine⟩`, the entry `certilean_entry`, the
 arguments `[.uint8 0, .uint8 1, .uint32 5, .uint32 7]`, the result `.uint32 7` and the word `7`.
-`entry_witness` (`CertiLean.Entry`) generates them, each checked by the kernel, and `behaves`,
+`entry_witness` (`CertiLeanAsm.Entry`) generates them, each checked by the kernel, and `behaves`,
 `headline` at them (one example, not a family).
 -/
 

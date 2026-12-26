@@ -22,7 +22,8 @@ open CertiLean.Tactic.Header
 open CertiLean.Simulation.Concrete.Heap
 
 /-- A single memory obtained by the checked cell stores supports every fresh
-argument forest. Placement, parameter binding and ABI casts are all conclusions. -/
+argument forest at every table of digits. Placement, parameter binding and ABI casts are all
+conclusions. -/
 def FreshCellRuns (program : CheckedProgram)
     (runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface)
     (ids : ProjectionHeaderClight.Identifiers) (primitives : CertiLean.Runtime.Primitives)
@@ -37,7 +38,8 @@ def FreshCellRuns (program : CheckedProgram)
       roots.length = declaration.params.toList.length →
       let args := roots.map ImageValue.source
       let placed := (image.target memory).1
-      ∃ allocation targets entry,
+      ∀ digits : DigitTable, ∃ allocation targets entry,
+        allocation.digits = digits ∧
         ParametersTyped declaration.params.toList args ∧
         allocation.ArgumentsRelation (nonvoidEntries declaration.params.toList args) targets ∧
         ArgumentsCasted program (runtime allocation image.source.heap) placed
@@ -91,9 +93,11 @@ theorem IntBuilderCallRefines.freshCells
     rw [eq] at relation
     exact Nat.not_lt_zero _ relation.allocated
   refine ⟨initialized, reserved, start, _, memory, reached, warm, ?_⟩
-  intro image roots fresh arity args placed
-  obtain ⟨allocation, boundary, _, values, avoids⟩ :=
+  intro image roots fresh arity args placed digits
+  obtain ⟨first, boundary, _, values, avoids⟩ :=
     HeapBoundary.of_heapImage ids image fresh.wellFormed.1 memory (headroom := 0) (by decide)
+  have boundary := boundary.withDigits digits
+  let allocation := first.withDigits digits
   have keeps := HeapImage.preservesExistingBlocks_target image memory
   have later := Closing.tablesWarm_rebase members input.program.input [] cells value
     (fun _ => nofun) scalar (laterAllocation := allocation) warm
@@ -106,14 +110,14 @@ theorem IntBuilderCallRefines.freshCells
     (MpzGhost.withMalloc allocation image.source.heap).headed
   obtain ⟨types, targets, related, casts⟩ :=
     treeArguments (program := input.program) (runtime := rt) (memory := placed)
-      (args := args) signature (by simpa [args] using arity) (by
+      (allocation := allocation) (args := args) signature (by simpa [args] using arity) (by
         intro val mem
         obtain ⟨root, member, rfl⟩ := List.mem_map.mp mem
         exact ⟨by cases root <;> trivial, _, values root (fresh.wellFormed.2 root member)⟩)
   let p := (Source.Model.prims.withWarmCells (Closing.tablesStored [] cells value)).closeCalls
     (members.map Closing.Input.declaration)
   obtain ⟨entry, bound⟩ := types.bindParams_exists (primitives := p) (Source.Model.enter image.source)
-  refine ⟨allocation, targets, entry, types, related, casts, bound, ?_⟩
+  refine ⟨allocation, targets, entry, rfl, types, related, casts, bound, ?_⟩
   intro result bodyState exec caller locals temps continuation temporary
   obtain ⟨target, final, extended, traces, steps, extension, frame, finalRel, -, resultRel, resultType⟩ :=
     refines value typed allocation image.source.heap image fresh.wellFormed.1

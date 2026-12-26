@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Tactic.Certify.Route.Numbers.Runs
 import CertiLean.EndToEnd.Closing.Route.ReplayFrom
+import CertiLean.Tactic.Certify.Answers
 import CertiLean.Tactic.Certify.Built.Stored
 import CertiLean.Tactic.Certify.Built.Statics
-import CertiLean.Tactic.Certify.Built.Writes
+import CertiLean.Tactic.Certify.Built.WriterCells
 import CertiLean.Tactic.Certify.Static.Initial
 
 namespace CertiLean.Tactic.Certify.CountedRoute
@@ -26,7 +28,7 @@ private def onGraph (input : Expr) (start? : Option StaticInitial.Applied)
         ``RouteWarmModuleCallRefinesAt.staticGraphs
       else ``BuiltRuns.staticGraphs
     let args := [(`coded, coded), (`runs, proof)] ++ start.arguments
-    return ← mkAppOptM rule ((← StaticInitial.argumentNames rule).map (List.lookup · args))
+    return ← StaticInitial.atChosen rule args
   let found := mkApp (mkConst ``Closing.Input.emptyInitialWorld) input
   let (rule, warm) ← if claim.isAppOfArity ``BuiltRuns 9 then
       pure (``BuiltRuns.graphRuns, claim.getArg! 2)
@@ -47,14 +49,15 @@ The hypothesis on calls of incoming closures stays in the telescope. -/
 def addGraph (hooks : Module.Hooks) (ns : Name) (input : Expr)
     (statics : Array (Name × String)) : TermElabM Unit := do
   let start? ← if statics.isEmpty then pure none else
-    some <$> StaticInitial.applied ns input statics
+    some <$> StaticInitial.applied hooks ns input statics
   -- Byte writers need the full route configuration, including the storage tie.
   let binders := start?.map (·.binders) |>.getD #[]
   let built ← if (← getEnv).contains (ns ++ `refines_built) then
-      pure (mkAppN (mkConst (ns ++ `refines_built)) binders)
+      pure (mkAppN (← Answers.constE (ns ++ `refines_built)) binders)
     else
-      let runs := mkAppN (mkConst (ns ++ `refines)) binders
-      match (← inferType runs).getAppFn.constName? with
+      let claim := mkAppN (← Answers.constE (ns ++ `refines)) binders
+      let runs ← Answers.atRuntime claim
+      match (← inferType claim).getAppFn.constName? with
       | some ``HeaderRouteModuleCallRefines =>
         mkAppM ``RouteModuleCallRefinesOver.warm #[runs]
       | some ``HeaderRouteClosuresModuleCallRefines =>
@@ -90,14 +93,33 @@ def addGraph (hooks : Module.Hooks) (ns : Name) (input : Expr)
 private def layoutProof (more need : Expr) : MetaM Expr := do
   let rule := mkConst ``RouteNeeds.Extends.mk
   let mut proof := mkApp2 rule more need
-  for _ in [:9] do
+  for _ in getStructureFields (← getEnv) ``RouteNeeds.Extends do
     let .forallE _ type _ _ ← inferType proof | throwError "expected a layout field"
     proof := mkApp proof (← mkDecideProof type)
   return proof
 
+/-- Instantiate the graph theorem directly from the reader's counted
+proof. The permission implication is checked at both actual layouts. -/
+private def writerStep (reader more : Expr) (xs : Array Expr) (proof claim : Expr) : MetaM Expr := do
+  let header ← inferType (mkAppN reader xs)
+  let need := header.getArg! 0
+  let le ← layoutProof (more.getArg! 0) (need.getArg! 0)
+  let on := mkConst ``Bool.true
+  let writes ← mkDecideProof (← mkArrow (← mkEq (need.getArg! 1) on) (← mkEq (more.getArg! 1) on))
+  let (rule, rest) ← if header.isAppOf ``RouteClosuresModuleCallRefines then
+      pure (``AfterCells.tied.closureGraphs, [(`pointed, proof.appArg!), (`runs, reader)])
+    else do
+      unless claim.isAppOfArity ``RouteWarmModuleCallRefinesAt 13 do
+        throwError "expected a counted reader over the initialized tables"
+      let prims ← mkLambdaFVars #[xs[0]!] (claim.getArg! 4)
+      pure (``AfterCells.tied.graphs, [(`prims, prims), (`runs, ← mkLambdaFVars xs proof)])
+  let args := [(`more, more), (`need, need), (`le, le), (`writes, writes)] ++ rest
+  mkAppOptM rule ((← StaticInitial.argumentNames rule).map (List.lookup · args))
+
 /-- Specialize the reader to the initialized values. Keep the program's own
 code pointers when the reader constructs closures. -/
-private def cellReader (reader more other : Expr) (fixed? : Option Expr := none) : MetaM Expr := do
+private def cellReader (reader more other : Expr) (fixed? : Option Expr := none)
+    (writer := false) : MetaM Expr := do
   forallBoundedTelescope (← inferType reader) (some 2) fun xs _ => do
     let applied := mkAppN reader xs
     let withCodes := mkApp applied (fixed?.getD other)
@@ -110,10 +132,11 @@ private def cellReader (reader more other : Expr) (fixed? : Option Expr := none)
           (mkApp3 (mkConst ``codePointers_codePointerMap) program context other))
       | _ => pure withCodes
     let claim ← inferType proof
+    if writer then return ← writerStep reader more xs proof claim
     if claim.isForall then
-      let source := mkConst (reader.constName!.getPrefix ++ `refines)
+      let source ← Answers.valuesAt (reader.getAppFn.constName!.getPrefix ++ `refines)
       let header ← inferType (mkAppN source xs)
-      unless header.isAppOfArity ``HeaderRouteClosuresModuleCallRefines 15 do
+      unless header.isAppOf ``RouteClosuresModuleCallRefines do
         throwError "expected a reader with closure calls"
       let le ← layoutProof more ((header.getArg! 0).getArg! 0)
       let rule := if fixed?.isSome then ``AfterCells.atCodes.closureGraphs
@@ -124,52 +147,139 @@ private def cellReader (reader more other : Expr) (fixed? : Option Expr := none)
     let le ← layoutProof more (claim.getArg! 0)
     let rule := if fixed?.isSome then ``AfterCells.atCodes.graphs else ``AfterCells.builtMemory.graphs
     let args := [(`prims, prims), (`le, le), (`runs, ← mkLambdaFVars xs proof)]
-    mkAppOptM rule ((← StaticInitial.argumentNames rule).map (List.lookup · args))
+    StaticInitial.atChosen rule args
+
+/-- Retain the tie from the checked initializer sequence, then give
+the graph step the exact tables read by the module. -/
+private def writerFinal (reader start type other : Expr) : MetaM Expr := do
+  let .forallE _ _ (.forallE _ tie _ _) _ := type | throwError "expected the final initializer tie"
+  let full := tie.getArg! 1
+  let step ← cellReader reader full other none true
+  let tied := (← inferType step).getArg! 4
+  let fromTie := mkAppN (mkConst ``AfterCells.tied_fromTie)
+    #[tied.getArg! 1, tied.getArg! 2, tied.getArg! 4, full, tied.getArg! 3]
+  let first := mkApp2 start tied fromTie
+  let kind := (← inferType first).getAppFn.constName!
+  mkAppM (kind ++ `mapWarm) #[step, first]
+
+/-- The claims after initializers that build closures, each with the theorem that extends its final
+heap with caller graphs. -/
+def builderGraphs : List (Name × Name) :=
+  [(``BuilderRuns, ``BuilderRuns.onGraph), (``OrderedBuilderRuns, ``OrderedBuilderRuns.onGraph),
+    (``DecimalBuilderRuns, ``DecimalBuilderRuns.onGraph)]
+
+/-- The full name of a member within a certificate. The caller and its initializer or
+callee may both carry macro scopes. Append every component of the member before restoring
+the caller's scopes, so distinct generated members keep distinct names. -/
+def certificateChild (ns member : Name) : Name :=
+  ns.modifyBase (·.appendCore member)
+
+/-- The claims after initializers that build no closure, with a source run of these initializers
+(`evaluated`) or for every terminating one. -/
+def _root_.CertiLean.Tactic.Certify.initializedClaimHeads (evaluated : Bool) : List Name :=
+  if evaluated then
+    [``CountedEvaluatedCellRuns, ``EvaluatedCellRuns, ``EvaluatedConstantRuns,
+     ``EvaluatedStaticRuns, ``EvaluatedStaticConstantRuns, ``EvaluatedOrderedRuns, ``DecimalRuns,
+     ``NumberInit.Runs]
+  else
+    [``CountedFilledCellRuns, ``FilledCellRuns, ``StaticFilledRuns, ``FilledConstantRuns,
+     ``StaticConstantRuns, ``OrderedRuns, ``DecimalStarts]
+
+/-- A theorem that adds a source run of the initializers to such a claim. -/
+structure ReplayRule where
+  rule : Name
+  /-- The theorem that changes the postcondition of the claim without the source run. -/
+  mapFinal : Name
+  /-- Whether the run starts in the fixed state of a static plan. It is a part of the claim by itself then.
+  Any other one starts at the addresses that the proof of the initializer calls picks, so the rule has to
+  be applied again to another postcondition. -/
+  fixedStart : Bool := false
+
+/-- All of them. -/
+def replayRules : List ReplayRule :=
+  [⟨``FilledCellRuns.evaluated, ``FilledCellRuns.mapFinal, false⟩,
+    ⟨``FilledCellRuns.replay, ``FilledCellRuns.mapFinal, false⟩,
+    ⟨``FilledCellRuns.replayFrom, ``FilledCellRuns.mapFinal, false⟩,
+    ⟨``FilledCellRuns.replayGround, ``FilledCellRuns.mapFinal, false⟩,
+    ⟨``FilledConstantRuns.replay, ``FilledConstantRuns.mapFinal, false⟩,
+    ⟨``StaticFilledRuns.replay, ``StaticFilledRuns.mapFinal, true⟩,
+    ⟨``StaticConstantRuns.replay, ``StaticConstantRuns.mapFinal, true⟩,
+    ⟨``OrderedRuns.replay, ``OrderedRuns.mapFinal, true⟩,
+    ⟨``DecimalStarts.replay, ``DecimalStarts.mapFinal, true⟩]
+
+/-- A graph requires either the held heap or the full tie with write permissions. -/
+def noHeldClaim : MessageData :=
+  "missing the initialized heap or its storage permissions for caller graphs"
 
 /-- Use the same source evaluation and C initialization checks with the graph
 postcondition. An unevaluated sequence cannot supply this claim. -/
 def addCellGraph (hooks : Module.Hooks) (ns f : Name) : TermElabM Unit := do
   let env ← getEnv
   let some (.thmInfo initial) := env.find? (ns ++ `refines_initial_cells) | return
-  let reader := ns ++ `initAt ++ f ++ `certified.refines_built
-  let reader := mkConst (if env.contains reader then reader else ns ++ `refines_built)
+  Answers.scopeOf initial.name do
+  let (initialType, evaluation) ← Answers.theoremAt initial
+  let initialE ← Answers.constE initial.name
+  let atInit := certificateChild (ns ++ `initAt) f ++ `certified.refines
+  -- A retied reader may have only its original proof. Check for the exact
+  -- declaration required by this graph before falling back to the main reader.
+  let getReader (writer : Bool) : MetaM Expr := do
+    let select (name : Name) := if writer then name else name.appendAfter "_built"
+    let name := if env.contains (select atInit) then select atInit else select (ns ++ `refines)
+    unless env.contains name do throwError noHeldClaim
+    if writer then Answers.valuesAt name else Answers.constE name
+  if initialType.isAppOf ``NumberInit.Runs && env.contains (ns ++ `initializer_numbers) then
+    let starts ← Answers.constE (ns ++ `initializer_numbers)
+    let .forallE _ _ (.forallE _ tie _ _) _ ← inferType starts
+      | throwError "expected a numeric initialization proof"
+    let full := tie.getArg! 1
+    let writer := full.appArg!.isConstOf ``Bool.true
+    let reader ← getReader writer
+    let proof ← forallBoundedTelescope (← inferType reader) (some 3) fun xs _ => do
+      let step ← cellReader reader (if writer then full else full.getArg! 0) xs[2]! none writer
+      let rule := if writer then ``NumberInit.mapWarm else ``NumberInit.onGraph
+      let proof ← mkAppM rule #[starts, step]
+      mkLambdaFVars #[xs[2]!] (← instantiateMVars proof)
+    discard <| hooks.addTheorem (ns ++ `refines_graph) (← inferType proof) proof
+      "The initialized heap supports caller graphs, including arbitrary integers."
+    return
   -- A builder may have installed closures at the program pointers. Preserve the
   -- map for those closures even when the reader is itself independent of it.
-  let ordered := initial.type.isAppOf ``OrderedBuilderRuns
-  if ordered || initial.type.isAppOf ``BuilderRuns then
-    let more := initial.type.getArg! 15
+  if let some (kind, rule) := builderGraphs.find? (initialType.isAppOf ·.1) then
+    let full := initialType.appFn!.appArg!
+    let writer := full.appArg!.isConstOf ``Bool.true
+    let reader ← getReader writer
     let proof ← forallBoundedTelescope (← inferType reader) (some 3) fun xs _ => do
       let other := xs[2]!
-      let codes := mkApp3 (mkConst ``codePointerMap) (initial.type.getArg! 1)
-        (initial.type.getArg! 9) other
-      let step ← cellReader reader (more.getArg! 0) other (some codes)
-      let rule := if ordered then ``OrderedBuilderRuns.onGraph else ``BuilderRuns.onGraph
-      let proof ← mkAppM rule #[mkConst initial.name, other, step]
+      let codes := mkApp3 (mkConst ``codePointerMap) (initialType.getArg! 1)
+        (initialType.getArg! 9) other
+      let step ← cellReader reader (if writer then full else full.getArg! 0) other (some codes) writer
+      let proof ← mkAppM (if writer then kind ++ `mapWarm else rule) #[initialE, other, step]
       mkLambdaFVars #[other] (← instantiateMVars proof)
     discard <| hooks.addTheorem (ns ++ `refines_graph) (← inferType proof) proof
       "Caller graphs extend the initialized heap at the code pointers used by its closures."
     return
-  let start := mkConst (ns ++ `refines_built_cells)
-  unless env.contains start.constName! do return
-  let evaluation := initial.value
-  let some rule := evaluation.getAppFn.constName? | return
-  unless [``FilledCellRuns.evaluated, ``FilledCellRuns.replay, ``FilledCellRuns.replayFrom,
-      ``StaticFilledRuns.replay,
-      ``FilledConstantRuns.replay, ``StaticConstantRuns.replay, ``OrderedRuns.replay].contains rule do
-    return
+  let held := ns ++ `refines_built_cells
+  let writer := !env.contains held
+  let starts := if writer then ns ++ `initializer_runs else held
+  unless env.contains starts do throwError noHeldClaim
+  let start ← Answers.constE starts
+  if (initializedClaimHeads false).any initialType.isAppOf then
+    throwError "the claim after the initializers assumes that they terminate in the source"
+  let some rule := evaluation.getAppFn.constName? | throwError "expected a source run"
+  let some { mapFinal, fixedStart, .. } := replayRules.find? (·.rule == rule)
+    | throwError "{rule} is not among the rules for a source run of the initializers (`replayRules`)"
+  let reader ← getReader writer
   let type ← inferType start
-  let more := type.getAppArgs.back!.getArg! 0
-  let map := type.getAppFn.constName! ++ `mapFinal
   let (statement, proof) ← forallBoundedTelescope (← inferType reader) (some 3) fun xs _ => do
-    let step ← cellReader reader more xs[2]!
-    let mapped ← mkAppM map #[step, start]
+    let mapped ← if writer then writerFinal reader start type xs[2]! else do
+      let step ← cellReader reader (type.getAppArgs.back!.getArg! 0) xs[2]!
+      mkAppM mapFinal #[step, start]
     let after := (← inferType mapped).getAppArgs.back!
     -- A static plan fixes the starting state independently of the target
     -- allocation. Reuse the checked run instead of reducing the replay twice.
-    let (claim, proof) ← if [``StaticFilledRuns.replay, ``StaticConstantRuns.replay,
-        ``OrderedRuns.replay].contains rule then do
-      let ran ← mkAppM ``And.right #[mkConst initial.name]
-      pure (mkApp initial.type.appFn! after, ← mkAppM ``And.intro #[mapped, ran])
+    let (claim, proof) ← if fixedStart then do
+      let ran ← mkAppM ``And.right #[initialE]
+      pure (mkApp initialType.appFn! after, ← mkAppM ``And.intro #[mapped, ran])
     else do
       -- Ground starts quantify over the addresses picked by the initializer
       -- proof. Apply its source check to precisely those addresses.
@@ -188,16 +298,18 @@ Specialize the reader to their actual values and any caller code map. -/
 def addStoredGraph (hooks : Module.Hooks) (ns : Name) : TermElabM Unit := do
   let env ← getEnv
   let some (.thmInfo initial) := env.find? (ns ++ `refines_initial_cells) | return
-  unless initial.type.isAppOf ``CountedClosedCellRuns &&
-      initial.value.isAppOfArity ``And.intro 4 && env.contains (ns ++ `refines_built) do return
-  let stores := initial.value.getArg! 2
+  Answers.scopeOf initial.name do
+  let (initialType, stored) ← Answers.theoremAt initial
+  unless initialType.isAppOf ``CountedClosedCellRuns &&
+      stored.isAppOfArity ``And.intro 4 && env.contains (ns ++ `refines_built) do return
+  let stores := stored.getArg! 2
   unless stores.isAppOf ``CountedStaticReachedRuns.cellInitialRuns do return
   let some typed ← StaticInitial.argument? stores `typed | return
-  let reader := mkConst (ns ++ `refines_built)
+  let reader ← Answers.constE (ns ++ `refines_built)
   let proof ← forallBoundedTelescope (← inferType reader) (some 3) fun xs _ => do
     let runs ← mkLambdaFVars (xs.extract 0 2) (mkAppN reader xs)
     let graphs ← mkAppM ``CountedClosedCellRuns.graphs
-      #[mkConst initial.name, typed, runs, ← mkEqRefl (mkConst ``Bool.false)]
+      #[← Answers.constE initial.name, typed, runs, ← mkEqRefl (mkConst ``Bool.false)]
     mkLambdaFVars #[xs[2]!] (← instantiateMVars graphs)
   discard <| hooks.addTheorem (ns ++ `refines_graph) (← inferType proof) proof
     "After storing the values returned by the checked initializers, every caller graph has a \

@@ -7,6 +7,9 @@ Authors: Robert Joseph George
 import CertiLeanCertify.Claim
 import CertiLeanCertify.Extern
 import CertiLeanTest.Certify.ArrayCall
+import CertiLeanTest.Certify.ArrayCall.Counted
+import CertiLeanTest.Certify.ArrayCall.OwnedReads
+import CertiLeanTest.Certify.ArrayCall.Updates
 import CertiLeanTest.Certify.ByteArrayRoute
 import CertiLeanTest.Certify.ConstantRead
 import CertiLeanTest.Certify.ContractCounted
@@ -16,8 +19,12 @@ import CertiLeanTest.Certify.IntArith
 import CertiLeanTest.Certify.JoinContract
 import CertiLeanTest.Certify.MemberArguments
 import CertiLeanTest.Certify.NatArith
+import CertiLeanTest.Certify.NatArith.External
+import CertiLeanTest.Certify.NatArith.Mixed
 import CertiLeanTest.Certify.OnceCounted
 import CertiLeanTest.Certify.OnceRead
+import CertiLeanTest.Certify.OnceRead.Integers
+import CertiLeanTest.Certify.OnceRead.Tactics
 import CertiLeanTest.Certify.OwnedBigDrops
 import CertiLeanTest.Certify.ScalarPrefix
 import CertiLeanTest.Certify.ScalarReads
@@ -108,7 +115,7 @@ the report on the theorems of the test modules `Certify.ConstantRead`, `Certify.
   functions of `Nat.shiftLeft` and `Nat.pow`, have no premise and the scope of the contracts of
   the exported `Nat` runtime functions under the MPZ tie;
 * `ByteArrayRoute.byteAt` and `ByteArrayRoute.byteCount` (`ByteArrayCallRefines`), calls of
-  `ByteArray.get` and `ByteArray.size`, have no premise and the scope of the contracts of
+  `ByteArray.get` and `ByteArray.size`, have the byte array tie as their premise and the scope of the contracts of
   `lean_byte_array_size`, `lean_byte_array_fget`, `lean_byte_array_uget`, `lean_string_validate_utf8`, `lean_sarray_dec_eq`
   and `lean_byte_array_dec_lt` under the MPZ tie and the byte array tie;
 * `CoveredGroundRead.nameIf`, a read of the ground static `names` on the covered read route, is
@@ -247,6 +254,11 @@ info: "#[] | EndToEnd.dispatcher at the initial memory | initial false | assumpt
 -/
 #guard_msgs in
 #eval claimText ``GroundTests.pickPair.certified.refines
+
+-- The claim of a constant is about the initial memory of its program, which holds no object of a caller.
+run_meta do
+  unless claimMemories (← getEnv) ``GroundTests.farewell.certified.groundRefines == .start do
+    throwError "unexpected memories"
 
 /--
 info: "#[] | EndToEnd.dispatcher with the assumed Array, String and Thunk contracts, at in-place pushes only, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ArrayCall.ArrayTie caller and StringCall.StringTie caller if ArrayCall.StringsDefined program and ThunkCall.ThunkTie caller if ArrayCall.ThunksDefined program | initial false | assumptions #[]"
@@ -461,43 +473,43 @@ info: "#[StaticValues.PlacedAt caller, OnceStatics.Warm caller] | EndToEnd.dispa
 #eval claimText ``CertiLean.Tactic.OnceCountedTests.tripleBig.certified.refines
 
 /--
-info: "#[] | EndToEnd.dispatcher with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[]"
+info: "#[] | EndToEnd.dispatcher with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry; in a model that permits every outcome of each number contract | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``ContractCountedTests.least.certified.refines
 
 /--
-info: "#[] | EndToEnd.dispatcher with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[]"
+info: "#[] | EndToEnd.dispatcher with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry; in a model that permits every outcome of each number contract | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``ContractCountedTests.dropLeft.certified.refines
 
 /--
-info: "#[] | EndToEnd.dispatcher with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[]"
+info: "#[] | EndToEnd.dispatcher with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry; in a model that permits every outcome of each number contract | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``ContractCountedTests.clampInt.certified.refines
 
 /--
-info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[]"
+info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry; in a model that permits every outcome of each number contract | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.ContractTail.allLt5.certified.refines
 
 /--
-info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts and the Nat arithmetic contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[]"
+info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts and the Nat arithmetic contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry; in a model that permits every outcome of each number contract | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.JoinContractTests.bump.certified.refines
 
 /--
-info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts and the Nat arithmetic contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[]"
+info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts and the Nat arithmetic contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry; in a model that permits every outcome of each number contract | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.JoinContractTests.pickW.certified.refines
 
 /--
-info: "CertiLean.Tactic.JoinContractTests.pickW.certified.refines_reached | initial-memory claim CertiLean.Tactic.JoinContractTests.pickW.certified.refines_reached_initial: #[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts and the Nat arithmetic contracts, from the initial memory and the empty source heap"
+info: "CertiLean.Tactic.JoinContractTests.pickW.certified.refines_reached | initial-memory claim CertiLean.Tactic.JoinContractTests.pickW.certified.refines_reached_initial: #[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts and the Nat arithmetic contracts, from the initial memory and the empty source heap; in a model that permits every outcome of each number contract"
 -/
 #guard_msgs in
 #eval selectedText ``CertiLean.Tactic.JoinContractTests.pickW.certified.refines
@@ -509,13 +521,13 @@ info: "CertiLean.Tactic.JoinContractTests.bump.certified.refines_reached | initi
 #eval selectedText ``CertiLean.Tactic.JoinContractTests.bump.certified.refines
 
 /--
-info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[]"
+info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry; in a model that permits every outcome of each number contract | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.JoinContractTests.satW.certified.refines
 
 /--
-info: "#[] | generated-main data runtime with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[CertiLean.Simulation.Concrete.Heap.ArgumentsRepresent]"
+info: "#[] | generated-main data runtime with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry; in a model that permits every outcome of each number contract | initial false | assumptions #[CertiLean.Simulation.Concrete.Heap.ArgumentsRepresent]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.ContractTail.allLt5.certified.typed
@@ -532,7 +544,7 @@ def allLt5AtNil :=
     (by decide +kernel) CertiLeanTest.Certify.ContractTail.allLt5.certified.refines
 
 /--
-info: "#[ParametersOfTypes entry, CountsReady caller, MpzTied caller] | generated-main data runtime with the assumed big-number contracts | initial false | assumptions #[]"
+info: "#[ParametersOfTypes entry, CountsReady caller, MpzTied caller] | generated-main data runtime with the assumed big-number contracts; in a model that permits every outcome of each number contract | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``allLt5AtNil
@@ -587,7 +599,7 @@ def allLt5AtEmpty :=
     (by decide +kernel) CertiLeanTest.Certify.ContractTail.allLt5.certified.refines
 
 /--
-info: "#[ParametersOfTypes entry, CountsReady caller, MpzTied caller] | generated-main data runtime with the assumed big-number contracts | initial false | assumptions #[]"
+info: "#[ParametersOfTypes entry, CountsReady caller, MpzTied caller] | generated-main data runtime with the assumed big-number contracts; in a model that permits every outcome of each number contract | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``allLt5AtEmpty
@@ -650,37 +662,37 @@ info: "#[ParametersOfTypes entry, CountsReady entry] | runtime CertiLean.EndToEn
 #eval claimText ``andAtExtraChild
 
 /--
-info: "#[] | EndToEnd.dispatcher with the assumed big-number contracts and the Int arithmetic contracts | initial false | assumptions #[]"
+info: "#[] | EndToEnd.dispatcher with the assumed big-number contracts and the Int arithmetic contracts; in a model that permits every outcome of each number contract | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.IntArith.addOf.certified.refines
 
 /--
-info: "#[] | generated-main data runtime with the assumed big-number contracts and the Int arithmetic contracts | initial false | assumptions #[]"
+info: "#[] | generated-main data runtime with the assumed big-number contracts and the Int arithmetic contracts; in a model that permits every outcome of each number contract | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.IntArith.width.certified.refines
 
 /--
-info: "#[] | EndToEnd.natCallRuntime with the assumed big-number contracts and the contracts of the exported Nat runtime functions, under the MPZ tie at every ghost of the route | initial false | assumptions #[]"
+info: "#[] | EndToEnd.natCallRuntime with the assumed big-number contracts and the contracts of the exported Nat runtime functions, under the MPZ tie at every ghost of the route; in a model that permits every outcome of each number contract | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.NatArith.shlOf.certified.refines
 
 /--
-info: "#[] | EndToEnd.natCallRuntime with the assumed big-number contracts and the contracts of the exported Nat runtime functions, under the MPZ tie at every ghost of the route | initial false | assumptions #[]"
+info: "#[] | EndToEnd.natCallRuntime with the assumed big-number contracts and the contracts of the exported Nat runtime functions, under the MPZ tie at every ghost of the route; in a model that permits every outcome of each number contract | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.NatArith.powOf.certified.refines
 
 /--
-info: "#[] | EndToEnd.byteArrayCallRuntime with the assumed big-number contracts and the contracts of lean_byte_array_size, lean_byte_array_fget, lean_byte_array_uget, lean_string_validate_utf8, lean_sarray_dec_eq and lean_byte_array_dec_lt, under the MPZ tie at every ghost of the route and the byte array tie | initial false | assumptions #[]"
+info: "#[PayloadTie ByteArrayHeld caller (every byte array is at its block)] | EndToEnd.byteArrayCallRuntime with the assumed big-number contracts and the contracts of lean_byte_array_size, lean_sarray_size, lean_byte_array_fget, lean_byte_array_uget, lean_string_validate_utf8, lean_sarray_dec_eq and lean_byte_array_dec_lt, under the MPZ tie at every ghost of the route and the byte array tie | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.ByteArrayRoute.byteAt.certified.refines
 
 /--
-info: "#[OnceStatics.Warm caller] | EndToEnd.dispatcher with the assumed big-number contracts and the Int arithmetic contracts | initial false | assumptions #[]"
+info: "#[OnceStatics.Warm caller] | EndToEnd.dispatcher with the assumed big-number contracts and the Int arithmetic contracts; in a model that permits every outcome of each number contract | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``OnceRead.onceKeysThenMul.certified.refines
@@ -694,7 +706,7 @@ info: (#["  premise: ParametersShaped entry", "  premise: ScalarHeapReady caller
 
 /--
 info: (#[],
-  "{\"level1Scope\":\"EndToEnd.dispatcher with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry\"}")
+  "{\"level1Scope\":\"EndToEnd.dispatcher with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry; in a model that permits every outcome of each number contract\"}")
 -/
 #guard_msgs in
 #eval reportOf ``ContractCountedTests.least.certified.refines
@@ -782,7 +794,7 @@ caller world, beside the premises at its entry; the owned-big claim at the room 
 classified. -/
 
 /--
-info: "#[OwnedLocalsReady entry, DropsBig entry, CountsReady 1 caller, MpzTied caller] | EndToEnd.dispatcher with the assumed big-number contracts | initial false | assumptions #[]"
+info: "#[OwnedLocalsReady entry, DropsBig entry, CountsReady 1 caller, MpzTied caller] | EndToEnd.dispatcher with the assumed big-number contracts; in a model that permits every outcome of each number contract | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.OwnedBigDrops.keepOrCons.certified.owned_big
@@ -997,7 +1009,8 @@ run_cmd withoutModifyingEnv do
   let natClaim := `Fin.succ.certified.refines
   let arrayClaim := `Std.DHashMap.Raw.Internal.numBuckets.certified.refines
   unless claimPremises env natClaim == some #[] && claimScope env natClaim ==
-      natArithScope ++ ", at the MPZ ghost tied to the entry world and heap" do
+      natArithScope ++ ", at the MPZ ghost tied to the entry world and heap" ++
+        "; in a model that permits every outcome of each number contract" do
     throwError "incorrect Nat arithmetic module claim"
   unless claimArray env arrayClaim &&
       claimReport env arrayClaim == (some gatedArrayPremises, headerGatedArrayScope) do

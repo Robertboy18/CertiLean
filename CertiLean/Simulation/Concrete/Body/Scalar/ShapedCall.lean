@@ -9,7 +9,7 @@ import CertiLean.Simulation.Concrete.Body.Scalar.Shaped
 /-!
 # Calls of bodies with scalar and `size_t` field reads
 
-A body certified by `ScalarShapedReadyWith … counted` (`Body/ScalarShaped.lean`) reads the scalar
+A body certified by `ScalarShapedReadyWith … counted` (`Body/Scalar/Shaped.lean`) reads the scalar
 and `size_t` areas of constructor objects through the entry premise `ScalarHeapReady`, and at
 `counted = true` also has `CountsReady 0` at its entry (`scalarEntryPremises counted`). Its call is
 a `ReadyCallRun` at `ScalarCallReady counted`: a `ClightCallRun` from the callers whose world,

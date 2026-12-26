@@ -16,7 +16,7 @@ global. All other lowering operations leave those two collections unchanged.
 A string relation (`StringRelation`) is a relation between lowering states that is transitive and
 holds whenever the string table entries and the generated strings are unchanged. It is closed
 under registration at a context (`RegisterClosed`) when it also relates a state to the state that
-`registerString` produces when it adds a new entry under the resolved name `__stringlit_N`. Every
+`registerString` produces when it adds a new entry under the resolved name of the literal. Every
 string relation is a lowering relation (`StringRelation.loweringRelation`), so the expression-level
 preservation theorems of every lowering relation apply to it; the statement- and function-level
 ones from `addLocal_preservesRelation` through `functionComputation_preservesRelation` are proved
@@ -173,18 +173,13 @@ theorem registerString_result_mem
       cases lowered
       simpa [valueEq] using member
   | none =>
-      cases hidentifier :
-          context.identifier
-            ("__stringlit_" ++
-              initialState.stringTable.nextIndex.repr) with
+      cases hidentifier : context.identifier (stringSymbol value) with
       | none =>
           simp [hfind, resolveIdentifier,
             hidentifier] at lowered
           change
             Except.error
-                (Error.missingIdentifier
-                  ("__stringlit_" ++
-                    initialState.stringTable.nextIndex.repr)) =
+                (Error.missingIdentifier (stringSymbol value)) =
               Except.ok (identifier, finalState) at lowered
           cases lowered
       | some generatedIdentifier =>

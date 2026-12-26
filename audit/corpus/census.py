@@ -11,6 +11,14 @@ import re
 import sys
 
 
+# The classes of a row, the best first. A row is in the last one that fits its claim: `assumed` has an assumption
+# registered by @[certilean_assumption], `initializers` takes runs of initializers as a hypothesis (`RUNS`), `premise` has
+# other premises or is not classified by certify, and `left` has no certificate.
+STATUSES = ("done", "assumed", "initializers", "premise", "left")
+# What a claim with the field `initializersRun` asks. Certify lists it in that field, not among the premises.
+RUNS = "the initializers of its once cells terminate"
+
+
 @dataclass(frozen=True)
 class Row:
     module: str
@@ -70,18 +78,33 @@ def check_totals(text, rows, page):
     raise ValueError(f"{page} summary disagrees with rows {actual}")
 
 
+def stated_assumptions(entry):
+    """The stated assumptions of every theorem of a certified function: of the claim that gives the verdict, of the
+    other claims that the report lists, and of the theorems that it only names. In a report made before each claim had
+    its own, the first of these fields has them all."""
+    others = entry.get("listedClaims", []) + entry.get("otherAssumptions", [])
+    return frozenset(name for claim in [entry] + others for name in claim.get("assumptions", []))
+
+
+def conditions(claim):
+    """What the claim `claim` of a report asks besides its assumptions, sorted: its premises, then `RUNS` when it has
+    runs of initializers as a hypothesis. None when certify does not classify it."""
+    if claim.get("claim") == "unclassified":
+        return None
+    return tuple(sorted(set(claim.get("premises", [])))) + ((RUNS,) if claim.get("initializersRun") else ())
+
+
 def report_row(module, entry):
+    """The row of a function. Its labels are all that the claim of its verdict asks, whatever its class."""
     name = entry["name"]
     if entry["status"] == "certified":
-        premises = tuple(sorted(set(entry.get("premises", []))))
+        asked = conditions(entry)
         assumptions = tuple(sorted(set(entry.get("assumptions", []))))
-        unknown = entry.get("claim") == "unclassified"
-        # Green under stated assumptions: no other premise, but hypotheses registered by
-        # @[certilean_assumption]; counted apart from the unconditional green.
-        status = "premise" if premises or unknown else ("assumed" if assumptions else "done")
-        return Row(module, name, status,
-                   "unclassified" if unknown else ", ".join(premises or assumptions),
-                   bool(entry.get("total")), () if unknown else (premises or assumptions))
+        labels = () if asked is None else asked + assumptions
+        status = ("premise" if asked is None or set(asked) - {RUNS} else "initializers" if asked else
+                  "assumed" if assumptions else "done")
+        return Row(module, name, status, "unclassified" if asked is None else ", ".join(labels),
+                   bool(entry.get("total")), labels)
     if entry["status"] != "not certified":
         raise ValueError(f"Unexpected status for {module} {name}")
     nodes = entry["blockers"] or []
@@ -126,7 +149,7 @@ def summarize(rows, output):
         raise ValueError("Duplicate function in a module")
     print("Functions", len(rows), dict(Counter(row.status for row in rows)))
     print("Lean source → C", sum(row.level3 for row in rows))
-    for status in ("done", "assumed", "premise", "left"):
+    for status in STATUSES:
         subset = [r for r in rows if r.status == status]
         print(status, "by number of distinct labels", sorted(Counter(len(r.labels) for r in subset).items()))
         counts = Counter(key for r in subset for key in r.labels)

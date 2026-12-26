@@ -172,16 +172,28 @@ def binderNameOf (parameter : Param .impure) : Name :=
 
 /-- The scalars `E` of `fun a => List.map scalarValue E` and the scalar `R` of
 `fun b => scalarValue R`: the body of a lambda that applies `scalarValue` (to each element of a
-list when `list`), with its binder name and type. -/
+list when `list`), with its binder name and type. A list of `scalarValue s` and `Value.long w`, as the
+call route states the arguments beside an erased one (`Calls.erasedArgument`), has the scalars `s`
+and `.uint64 w`: the two forms are equal by definition. -/
 def scalarValueBody? (list : Bool) : Expr → Option (Name × Expr × Expr)
   | .lam name type body _ =>
     if list then
       if body.isAppOfArity ``List.map 4 && body.appFn!.appArg!.isConstOf ``scalarValue then
         some (name, type, body.appArg!)
-      else none
-    else if body.isAppOfArity ``scalarValue 1 then some (name, type, body.appArg!)
-    else none
+      else do
+        let scalar := mkConst ``CertiLean.Runtime.Scalar
+        let scalars ← (← body.listLit?).2.mapM scalar?
+        some (name, type, scalars.foldr (mkApp3 (mkConst ``List.cons [0]) scalar)
+          (mkApp (mkConst ``List.nil [0]) scalar))
+    else (scalar? body).map (name, type, ·)
   | _ => none
+where
+  /-- The scalar `R` of the value `scalarValue R`, and `.uint64 w` of `Value.long w`. -/
+  scalar? (value : Expr) : Option Expr :=
+    if value.isAppOfArity ``scalarValue 1 then some value.appArg!
+    else if value.isAppOfArity ``CompCert.V318.Concrete.Value.long 1 then
+      some (mkApp (mkConst ``CertiLean.Runtime.Scalar.uint64) value.appArg!)
+    else none
 
 /--
 The binder `base` of a total stated at `GeneratedRuntime base program ids` for every `base`, with
@@ -349,8 +361,9 @@ def returnsAtCallsTheorem? (total : Name) : MetaM (Option (Expr × Expr)) :=
 
 /--
 The statement and proof of `f.certified.returnsValue` from the theorem `total`, `f.certified.total`,
-when its statement has the scalar form (`scalarTotal?`) at every runtime interface (its one binder
-is the runtime interface): `∀ a, Returns program function E[a] R[f a]`. The call on the scalars of
+when its statement has the scalar form (`scalarTotal?`) at every runtime interface (its last binder
+is the runtime interface, after the erased parameters `ρ …` of `f`):
+`∀ ρ … a, Returns program function E[a] R[f a]`. The call on the scalars of
 the Lean arguments `a` returns the scalar of the Lean definition applied, `R[f a]`, at every
 runtime interface: the proof is `EndToEnd.Returns.of_forall_totalCorrect` (scalar result) or
 `EndToEnd.Returns.of_forall_totalValue` (tagged result) on `total`, for every program.
@@ -361,7 +374,8 @@ interfaces.
 -/
 def returnsValueTheorem? (total : Name) : MetaM (Option (Expr × Expr)) :=
   scalarTotal? total fun t => do
-    unless t.binders.size == 1 && t.runtime == t.binders[0]! do return none
+    unless t.binders.back? == some t.runtime do return none
+    let erased := t.binders.pop
     let (lemma, args) :=
       t.returnLemma ``Returns.of_forall_totalCorrect ``Returns.of_forall_totalValue
     let closed := #[t.program, t.function, t.args] ++ args
@@ -371,7 +385,9 @@ def returnsValueTheorem? (total : Name) : MetaM (Option (Expr × Expr)) :=
       let resultA := t.resultOf.beta #[(mkApp t.f a).headBeta]
       let type := mkAppN (mkConst ``Returns) #[t.program, t.function, scalarsA, resultA]
       let value := mkAppN (mkConst lemma)
-        (#[t.inputType, t.outputType, t.program, t.function] ++ args ++ #[t.total, a])
-      return some (← mkForallFVars #[a] type, ← mkLambdaFVars #[a] value)
+        (#[t.inputType, t.outputType, t.program, t.function] ++ args ++
+          #[mkAppN t.total erased, a])
+      let binders := erased.push a
+      return some (← mkForallFVars binders type, ← mkLambdaFVars binders value)
 
 end CertiLean.Tactic.Certify

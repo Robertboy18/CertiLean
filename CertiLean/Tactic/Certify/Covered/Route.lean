@@ -507,7 +507,8 @@ def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Na
                   theorems := #[(inlineName, inlineHeartbeats)] ++ memberCosts ++
                     #[(refinesName, heartbeats)],
                   premise := if cases then casesPremise else premise })
-    fun _ => do
+    fun error => do
+      stepFails ((certileanNamespace (← getEnv) context.f).str "covered route") error
       return none
 
 /-- `covered_refines% f fuel budget`: the theorem `f.certified.covered_refines` (see the module

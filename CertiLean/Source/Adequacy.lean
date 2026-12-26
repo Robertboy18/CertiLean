@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Interface
+module
+public import CertiLean.Source.Interface
+
+@[expose] public section
 
 /-!
 # Adequacy of the parametric step

@@ -8,9 +8,9 @@ import CertiLeanAsm.FrontEnd.Witness
 import CertiLeanAsm.Witness.AddOne
 
 /-!
-# The headline from CompCert C at the witness of `CertiLean.Witness.AddOne`
+# The headline from CompCert C at the witness of `CertiLeanAsm.Witness.AddOne`
 
-`front_end_witness` (`CertiLean.FrontEnd.Witness`) at the witness `CertiLean.Witness.addOne`: the
+`front_end_witness` (`CertiLeanAsm.FrontEnd.Witness`) at the witness `CertiLean.Witness.addOne`: the
 premises of `FrontEnd.headlineCalls` at the CompCert C program of the emitted C unit, each checked
 by the kernel, and `behavesC`, the witness's `behaves` with CompCert's C compiler as the compile
 premise (one example).

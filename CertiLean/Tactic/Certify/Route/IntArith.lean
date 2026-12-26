@@ -32,19 +32,6 @@ namespace CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 
-/-- Adding further rules to a runtime keeps the contracts of a list of entries.
-`ContractLayer.Includes.lift` is the same at the registry. -/
-theorem ContractLayer.IncludesOf.lift {entries : List Contract.Entry} {runtime : Runtime.Interface}
-    {ghost : MpzGhost} (includes : ContractLayer.IncludesOf entries runtime ghost)
-    (added :
-      Clight.ExternalFunction → List Value → Memory.State → runtime.Trace → Value →
-        Memory.State → Prop) :
-    ContractLayer.IncludesOf entries (externalUnion runtime added) ghost :=
-  ⟨fun call => by
-    cases call with
-    | entry member external_eq trace_eq rule =>
-      exact Or.inl (includes.call (.entry member external_eq trace_eq rule))⟩
-
 namespace TableKeeps
 
 open CertiLean.EmitC

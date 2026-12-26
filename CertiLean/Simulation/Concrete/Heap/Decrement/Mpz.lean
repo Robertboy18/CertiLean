@@ -27,7 +27,7 @@ of the checked drops of big numbers:
   (a heap object of a dropped local is a big number, `State.BigAt`).
 * `MpzGhost.Ties.mpzHeaders`: such a tie gives the headers of all big numbers of the heap
   (`MpzHeaders`), the premise under which the deletion loop of `lean_dec_ref_cold` frees big
-  numbers (`GeneratedFunctionStateRelation.exists_cascade`).
+  numbers (`GeneratedFunctionStateRelation.exists_cascadeOfRuns`).
 
 All hold for every ghost, world, state, target memory, list of locals and closure flag.
 -/

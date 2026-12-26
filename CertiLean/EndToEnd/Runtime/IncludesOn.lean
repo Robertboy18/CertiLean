@@ -30,6 +30,8 @@ every external function (the premise of certify's `f.certified.returnsAtCalls` a
   give such runs.
 * `Concrete.Steps.ofRuntimeExtensionOn`: `Steps.ofRuntimeExtension` with the inclusion at the
   external functions of `E` only.
+* `Concrete.Runtime.Interface.IncludedOn E`, between two runtimes with the same traces, and
+  `IncludedOn.steps`: a call that calls only external functions of `E` runs at the second too.
 * `GeneratedRuntime.IncludesOn`, `GeneratedRuntime.IncludesOn.generatedRuntime` (the generated
   runtime over every `base` meets them at every `E`) and `GeneratedRuntime.Steps.of_includesOn`:
   a run of `GeneratedRuntime runtime program ids` whose reachable states are of `ExternalIn E` is a
@@ -281,6 +283,49 @@ theorem Steps.ofRuntimeExtensionOn {program : CheckedProgram} {base : Runtime.In
     (fun found => found) includes
     (fun entry => ClightSemantics.FunctionEntry1.withGlobals (globals := globals) entry) within
     steps
+
+/-- `base.IncludedOn E runtime`: `runtime` is `base` with other external calls, and it has every external call of
+`base` at the external functions of `E`. -/
+def Runtime.Interface.IncludedOn (E : Clight.ExternalFunction → Prop)
+    (base runtime : Runtime.Interface) : Prop :=
+  ∃ externalCall, runtime = base.withExternalCall externalCall ∧
+    ∀ {external : Clight.ExternalFunction} {arguments : List Value} {memory : Memory.State}
+      {trace : base.Trace} {result : Value} {finalMemory : Memory.State}, E external →
+      base.externalCall external arguments memory trace result finalMemory →
+        externalCall external arguments memory trace result finalMemory
+
+/-- A runtime includes its own calls at every set of external functions. -/
+theorem Runtime.Interface.IncludedOn.refl (E : Clight.ExternalFunction → Prop)
+    (runtime : Runtime.Interface) : runtime.IncludedOn E runtime :=
+  ⟨runtime.externalCall, rfl, fun _ call => call⟩
+
+/-- `IncludedOn` for fewer external functions. -/
+theorem Runtime.Interface.IncludedOn.mono {E E' : Clight.ExternalFunction → Prop}
+    {base runtime : Runtime.Interface} (included : base.IncludedOn E runtime)
+    (fewer : ∀ external, E' external → E external) : base.IncludedOn E' runtime :=
+  let ⟨externalCall, same, includes⟩ := included
+  ⟨externalCall, same, fun member => includes (fewer _ member)⟩
+
+/-- **A call that calls only external functions of `E` runs at every runtime that has their calls.** A run over
+`base` of a call of a function of `S`, from `stop` to its return, is one over `runtime` when the functions of `S`
+call only each other and the external functions of `E` (`ClightSemantics.ExternalCallsClosed`). -/
+theorem Runtime.Interface.IncludedOn.steps {program : CheckedProgram} {base runtime : Runtime.Interface}
+    {S : Clight.Function → Prop} {E : Clight.ExternalFunction → Prop} {callee : Clight.Expr → Bool}
+    (included : base.IncludedOn E runtime)
+    (closed : ClightSemantics.ExternalCallsClosed (clightModel program base)
+      (Laws.Clight1FunctionEntry program base) S E callee)
+    {function : Clight.Function} (member : S function) {arguments : List Value}
+    {memory final : Memory.State} {value : Value} {traces : List base.Trace}
+    (steps : ClightSemantics.Steps (clightModel program base) (Laws.Clight1FunctionEntry program base)
+      (.calling (.internal function) arguments .stop memory) traces (.returning value .stop final)) :
+    ∃ traces', ClightSemantics.Steps (clightModel program runtime)
+      (Laws.Clight1FunctionEntry program runtime)
+      (.calling (.internal function) arguments .stop memory) traces' (.returning value .stop final) := by
+  obtain ⟨externalCall, rfl, includes⟩ := included
+  exact ⟨traces, Steps.ofRuntimeExtensionOn includes
+    (fun steps => ClightSemantics.ExternalCallsState.steps_externalIn closed
+      (.internal (.calling (continuation := .stop) member
+        (ClightSemantics.Continuation.IsCall.callsWithinTo_self trivial))) steps) steps⟩
 
 end CertiLean.CompCert.V318.Concrete
 

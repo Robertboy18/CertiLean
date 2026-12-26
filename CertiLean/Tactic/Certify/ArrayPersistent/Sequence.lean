@@ -66,7 +66,7 @@ theorem runArray (input : Input) (read : input.ObjectColdRead)
   rw [restored, empty] at sim
   obtain ⟨target, later, next, traces, steps, _, frame, relation, ties, related, _⟩ :=
     sim (globals input.program) (BlockAllocation.entry initial.nextBlock) initial []
-      caller locals temps k dst (input.onceInitialWorld initialized).1
+      caller locals temps k dst ((input.onceInitialWorld initialized).1 _)
       (initialTie input.program _ _) (fun b h => (kept b h).1) .nil
       (by rw [noArgs]; exact .nil)
   rw [function] at steps

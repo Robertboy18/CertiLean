@@ -58,7 +58,8 @@ theorem headerCallsOn (input : Input) {members : List Input}
     (fun entry heap => (MpzGhost.withWord entry heap).headed) plain
   intro codes entry reserved allocation memory vs caller locals temps cont tmp rel held valid related cast
   have framed := MpzGhost.withWord_framed entry s.heap
-  refine RouteBodyReady.moduleCallRunOn (certified := input.programCertificate)
+  refine RouteBodyReady.moduleCallRunOn (gives := .none)
+    (certified := input.programCertificate)
     (RouteTie.step (projectionIds := projectionIds) (need := need) (code := codes)
       (strings := RouteStrings input.program) framed.headed)
     (fun on _ _ _ held => held.releasedTie on) (fun _ _ _ _ held => held.mpzHeaders)
@@ -86,7 +87,7 @@ theorem headerCallsOn (input : Input) {members : List Input}
     (Source.Model.prims_keepsInPlace.withPartialApply _)
     (fun _ _ _ _ _ _ _ call => call) (fun _ _ _ _ _ _ _ call => call)
     (prim codes entry s.heap)
-    (fun _ closed _ _ => TablesRefineAt.of_closedCall (fun _ _ _ _ _ call => call) closed)
+    (fun _ closed _ _ _ => TablesRefineAt.of_closedCall (fun _ _ _ _ _ call => call) closed)
     (fun _ h => nomatch h) (fun _ h => nomatch h)
     member value mapped args s b result last typed bind run reserved allocation memory vs
     caller locals temps cont tmp rel held valid trivial related cast
@@ -165,9 +166,11 @@ theorem CalleeEntryReady.comparisons {input : Input} (ready : input.CalleeEntryR
       Source.Model.prims.call := by
   have framed := MpzGhost.withWord_framed entry heap
   have prim := ready.countedModulePrimitivesRefineAt_of notExtern links linked
-    (DataRuntimeIncludes.dataRuntime dispatcherBase input.program
-      Program.GeneratedMainInlineHeader.identifiers.projection).isScalar sliced
-    (intIds := intIds) (headroom := 0) (ghost := MpzGhost.withWord entry heap)
+    (runtime := ContractLayer.extend (DataRuntime dispatcherBase input.program
+      Program.GeneratedMainInlineHeader.identifiers.projection) (MpzGhost.withWord entry heap))
+    ((DataRuntimeIncludes.dataRuntime dispatcherBase input.program
+      Program.GeneratedMainInlineHeader.identifiers.projection).isScalar.lift _)
+    (ContractLayer.includes_extend _ _) sliced (intIds := intIds) (headroom := 0)
     (projectionIds := Program.GeneratedMainInlineHeader.identifiers.projection)
     (good := RouteTie need codes (RouteStrings input.program) (MpzGhost.withWord entry heap).headed entry)
     (fun _ _ _ _ _ rel h kept => by

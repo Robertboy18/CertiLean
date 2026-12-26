@@ -46,7 +46,8 @@ certilean_before_passes getHd
 #guard_msgs (drop warning, all) in
 certilean getHd
 
-example := (getHd.certified.refines : EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+example := (getHd.certified.refines : EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _
+  (asked := []))
 
 /-- A call of `Nat.gcd` on two owned projections. Check rollback both without a tactic and with one
 that leaves the goal open. -/
@@ -90,8 +91,8 @@ example : True := by
 #guard_msgs (drop warning, all) in
 certilean gcdOf
 
-example := (gcdOf.certified.refines : EndToEnd.HeaderRouteModuleCallRefines
+example := (gcdOf.certified.refines : ∀ gives, EndToEnd.HeaderRouteModuleCallRefines
   { drops := false, closures := false, tags := false, scalars := false, arrays := false }
-  _ _ _ _ _ true)
+  _ _ _ _ _ (.tables gives))
 
 end CertiLean.Tactic.ResidualTests

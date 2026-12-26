@@ -151,6 +151,7 @@ certilean_before_passes Sized.get
 set_option maxRecDepth 100000 in
 certilean Sized.get
 
-example := (Sized.get.certified.refines : EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+example := (Sized.get.certified.refines : EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ .none false
+    (asked := CertiLean.CompCert.V318.Concrete.Runtime.Contract.registry))
 
 end CertiLean.Tactic.CertiLeanTests.OnceTailLeaf

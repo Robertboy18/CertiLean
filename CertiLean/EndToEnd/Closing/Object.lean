@@ -1164,6 +1164,14 @@ theorem CheckedProgram.eq_of_input : ∀ {left right : CheckedProgram},
       subst same
       rfl
 
+/-- The program of an input put into the program of `program` is `program`: the composite
+environment of a program is that of its composite types. -/
+theorem Closing.Input.within_program {input : Closing.Input} {program : CheckedProgram}
+    (contains : program.input.Contains input.whole)
+    (starts : ∃ memory, Global.initialMemory program.input = some memory) :
+    (input.within program.input contains starts).program = program :=
+  CheckedProgram.eq_of_input rfl
+
 /-- The header of `Config.lp64WithFacts true` is the build of the inline-closure header. -/
 theorem inlineHeader_eq : ∀ {inlineClosure : Bool}, inlineClosure = true →
     GeneratedMain.InlineRuntimeHeaderClight.build LP64ClightContext.context [] =

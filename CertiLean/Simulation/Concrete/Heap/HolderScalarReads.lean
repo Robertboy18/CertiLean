@@ -13,7 +13,7 @@ import CertiLean.Simulation.Contract.OwnedBigRun
 # Field reads of a holder with scalar field reads
 
 The holder `h` of an inner reset block reads its object fields before its `isShared` switch
-(`HolderReads`, Heap/ResetHeldNested.lean). When the constructor of `h` has a scalar area, Lean's
+(`HolderReads`, Heap/Reset/HeldNested.lean). When the constructor of `h` has a scalar area, Lean's
 expansion of a nested field update `{ s with a := { s.a with b := v } }` also reads the scalar
 fields of `h` there (`let y := sproj[n, k] h`), to store them into the new object. A scalar read
 needs the scalar areas of the constructor objects of the source heap related to the target memory

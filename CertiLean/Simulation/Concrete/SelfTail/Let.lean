@@ -14,7 +14,7 @@ import CertiLean.Simulation.Concrete.StraightLine
 `Direct.isTailCall` selects `let r := f args; return r` when `f` is the function being emitted.
 The emitter turns it into assignments of the changed non-`void` parameters followed by
 `goto _start`, in the same Clight frame. This module gives that block's simulation at one located
-entry for any result relation, `LocatedEntryRelation.selfTailSimulation`, and its
+entry for any result relation, `LocatedEntryRelation.selfTailSimulationOrdered`, and its
 located step at every root frame, invariant, list of entry premises and result relation,
 `LocatedRecursiveWith.selfTailLetWith` (`LocatedRecursiveWith.selfTailLet` at no entry premise and
 the result relation of the frame).
@@ -727,115 +727,6 @@ theorem LocatedEntryRelation.selfTailSimulationOrdered
         resultRelated := ⟨rfl, resultRelated⟩ }
   exact ⟨{ simulation := simulation, derivation := .selfTail site.selected simulation }⟩
 
-/--
-**The simulation of a self tail call at one located entry**, for any result relation
-`resultRelation`. The emitted block assigns the changed non-`void` parameters, run as the jump
-arguments of `ErasedLetProgramEnvironment.jumpArguments` with the C
-parameters of the function as destinations, then jumps to `_start`. `restart` states what happens
-after the jump: from the target frame after the assignments (`assigned`), with as many arguments as
-parameters, evaluated to `values`, and the source call of the current function on `values`
-returning `result` in `callState`, the body at `_start` runs to a state related by
-`resultRelation` to the source result of the `let`.
--/
-theorem LocatedEntryRelation.selfTailSimulation
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {declaration : LetDecl .impure}
-    {next rootCode : Code .impure}
-    {clightTail : List Clight.Statement}
-    {root : Option LexicalRoot}
-    {loweringState : ToClight.State}
-    {targetTemps : ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation} {targetMemory : Memory.State} {sourceState : Runtime.State}
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (header :
-      Clight1.BoxHeader.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
-    (site : SelfTailSite directContext declaration next)
-    (placement :
-      EmittedFunctionStartPlacement directContext rootCode LP64ClightContext.context
-        lowered executionContinuation)
-    (entryName_eq : placement.entryName = "_start")
-    (located :
-      LocatedEntryRelation program runtime projectionIds directContext
-        lowered.function lowered.stringTable functionContinuation loweringState targetLocals
-        targetTemps allocation targetMemory sourceJoins sourceState (.let declaration next)
-        clightTail root)
-    (sourceTyped : SourceStateTyped directContext sourceState)
-    (execution :
-      Exec (Runtime.model primitives) sourceJoins sourceState (.let declaration next)
-        sourceResult)
-    (restart :
-      ∀ {scope : Scope} {values : List Runtime.Value} {callState : Runtime.State}
-        {result : Runtime.Value} {assignedValues : List Runtime.Value}
-        {boundState : Runtime.State},
-        directContext.currentParameters.toList.length = site.argumentArray.toList.length →
-        Every (ArgReady scope) site.argumentArray.toList →
-        EvalArgs (Runtime.model primitives) sourceState site.argumentArray.toList values →
-        (Runtime.model primitives).call directContext.currentFunction values sourceState
-          callState result →
-        EvalArgs (Runtime.model primitives) sourceState
-          ((selfTailAssignedPairs directContext site.argumentArray).map Prod.snd)
-          assignedValues →
-        bindParams (Runtime.model primitives)
-            ((selfTailAssignedPairs directContext site.argumentArray).map Prod.fst)
-            assignedValues sourceState =
-          some boundState →
-        ∀ (assigned :
-            SelfTailAssigned (scope := scope) program runtime projectionIds directContext
-              lowered.function
-              ((selfTailAssignedPairs directContext site.argumentArray).map Prod.fst)
-              boundState targetLocals allocation targetMemory),
-          ∃ traces targetState,
-            ClightSemantics.Steps (clightModel program runtime)
-                (Clight1FunctionEntry program runtime)
-                (.executing lowered.function
-                  (Clight.Statement.sourceSeq placement.bodyStatements)
-                  (ClightSemantics.Continuation.afterSourceSeq
-                    placement.toStartLabelPlacement.outerAfter
-                    executionContinuation.callContinuation)
-                  targetLocals assigned.finalTemps assigned.finalMemory)
-                traces targetState ∧
-              resultRelation
-                (.returned result
-                  ((Runtime.model primitives).write callState declaration.fvarId result))
-                targetState) :
-    Nonempty
-      (RecursiveSimulation.RecursiveBasicBlockSimulation
-        (PinnedResultRelation resultRelation sourceResult)
-        directContext LP64ClightContext.context loweringState
-        (Clight1FunctionEntry program runtime) lowered.function
-        executionContinuation targetLocals targetTemps targetMemory
-        sourceJoins sourceState (.let declaration next) sourceResult clightTail) :=
-  LocatedEntryRelation.selfTailSimulationOrdered environment header site.ordered placement
-    entryName_eq located sourceTyped execution restart
-
 section SelfTailLetWith
 
 variable
@@ -926,13 +817,13 @@ call `site` has a recursive simulation `LocatedRecursiveWith` at the root frame 
 invariant, the entry premises `entryPremises` and the result relation `resultRelation`, followed
 by any Clight tail, under the execution continuation of `placement`, at every root.
 
-This is `selfTailSimulation` at `resultRelation`. What happens after the jump is the hypothesis
-`restart` (`SelfTailRestartWith` at `frame`, `entryPremises` and `resultRelation`), which is given
-the entry premises at the `let`: from the target frame after the assignments, the function body
-at `_start` runs to a state related by `resultRelation` to the source result of the `let`. The
+This is `selfTailSimulationOrdered` at `resultRelation`. What happens after the jump is the
+hypothesis `restart` (`SelfTailRestartWith` at `frame`, `entryPremises` and `resultRelation`), which
+is given the entry premises at the `let`: from the target frame after the assignments, the function
+body at `_start` runs to a state related by `resultRelation` to the source result of the `let`. The
 jump assignments write only blocks of the function's locals, which are not reserved
-(`SelfTailAssigned.reservedPreservation`), so the memory after them preserves the reserved blocks
-of `frame`. A module discharges `restart` by induction on its closed calls.
+(`SelfTailAssigned.reservedPreservation`), so the memory after them preserves the reserved blocks of
+`frame`. A module discharges `restart` by induction on its closed calls.
 -/
 theorem LocatedRecursiveWith.selfTailLetWith
     {entryPremises : List (BlockAllocation → Runtime.State → Memory.State → Prop)}

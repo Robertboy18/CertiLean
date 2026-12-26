@@ -62,8 +62,12 @@ def ShapeWord.IsField (positions : List Nat) : ShapeWord → Prop
   | .static position => position ∈ positions
   | .invalid => False
 
-instance (positions : List Nat) (word : ShapeWord) : Decidable (word.IsField positions) := by
-  cases word <;> unfold ShapeWord.IsField <;> infer_instance
+/-- Whether a word is an object field is decided with the given decision of membership in `positions`. -/
+instance (positions : List Nat) [member : DecidablePred (· ∈ positions)] :
+    (word : ShapeWord) → Decidable (word.IsField positions)
+  | .boxed _ => inferInstanceAs (Decidable (_ < _))
+  | .static position => member position
+  | .invalid => inferInstanceAs (Decidable False)
 
 /-- The bytes of 64-bit words, the low byte of each word first. -/
 def bytesOfWords (words : List Nat) : List UInt8 :=
@@ -118,7 +122,7 @@ def StaticShape.Sound (positions : List Nat) (split : Nat × Nat) : StaticShape 
   | .closure _ arity fixed => fixed.length < arity ∧ ∀ word ∈ fixed, word.IsField positions
   | .byteArray bytes => CertiLean.Source.Claim.arrayDataOffset + bytes.length < 2 ^ 64
 
-instance (positions : List Nat) (split : Nat × Nat) (shape : StaticShape) :
+instance (positions : List Nat) [DecidablePred (· ∈ positions)] (split : Nat × Nat) (shape : StaticShape) :
     Decidable (shape.Sound positions split) := by
   cases shape <;> unfold StaticShape.Sound <;> infer_instance
 
@@ -190,31 +194,6 @@ theorem StaticShape.Sound.valid {positions : List Nat} {split : Nat × Nat} {sha
 
 /-! ## The words of a static in a world of the statics -/
 
-/-- The global definition at the position that `staticPosition?` finds for a name has that name. -/
-theorem globalDefinitionAt?_of_staticPosition? :
-    ∀ {items : List Surface.ExternalItem} {name : String} {position : Nat},
-      staticPosition? items name = some position →
-        ∃ definition, globalDefinitionAt? items position = some definition ∧
-          definition.name = name := by
-  intro items
-  induction items with
-  | nil => intro name position found; cases found
-  | cons item rest ih =>
-    intro name position found
-    cases item with
-    | globalDefinition definition =>
-      simp only [staticPosition?] at found
-      split at found
-      · rename_i bytes_eq
-        cases found
-        exact ⟨definition, rfl, String.toByteArray_inj.mp
-          (ByteArray.ext (Array.toList_inj.mp (List.reverse_inj.mp bytes_eq)))⟩
-      · obtain ⟨before, foundRest, rfl⟩ := Option.map_eq_some_iff.mp found
-        exact ih foundRest
-    | _ =>
-      obtain ⟨before, foundRest, rfl⟩ := Option.map_eq_some_iff.mp found
-      exact ih foundRest
-
 /-- The embedding maps the source address of each static at a position of `positions`, which lies
 below its source frontier, to the block of the symbol of that static in `environment`. -/
 def StaticsLinked (items : List Surface.ExternalItem) (positions : List Nat)
@@ -243,7 +222,7 @@ theorem ShapeWord.encodes (linked : StaticsLinked items positions environment em
       exact ite_eq_left isField
     · exact isField.elim
   | address name =>
-    simp only [ShapeWord.ofWord, staticPositionOf?, lookup_staticPositions] at isField ⊢
+    simp only [ShapeWord.ofWord, staticPositionOf?_eq] at isField ⊢
     split at isField
     · rename_i position found
       obtain ⟨definition, at_, name_eq⟩ := globalDefinitionAt?_of_staticPosition? found
@@ -521,6 +500,18 @@ inductive StaticHeld (codes : Name → Value) (allocation : BlockAllocation) (me
               other := 1 }
           payload := .scalarArray 1 bytes.length bytes.length bytes }
 
+/-- A static object does not read the table of digits of the world. -/
+theorem StaticHeld.withDigits {codes : Name → Value} {allocation : BlockAllocation}
+    {memory : Memory.State} {block : Block} {object : CertiLean.Runtime.HeapObject}
+    (held : StaticHeld codes allocation memory block object) (digits : DigitTable) :
+    StaticHeld codes (allocation.withDigits digits) memory block object := by
+  cases held with
+  | string text holds capacity => exact .string text holds capacity
+  | constructor represented scalars => exact .constructor represented scalars
+  | array values held related tag => exact .array values held related tag
+  | closure related => exact .closure related
+  | byteArray held tag => exact .byteArray held tag
+
 /-- Every static object is uncounted. -/
 theorem StaticHeld.uncounted {codes : Name → Value} {allocation : BlockAllocation}
     {memory : Memory.State} {block : Block} {object : CertiLean.Runtime.HeapObject}
@@ -653,8 +644,8 @@ theorem Certificate.groundObject_readable
     exact loweredMember
   obtain ⟨variableBlock, variableSymbol, -, permission⟩ :=
     initialMemory_hasPermission_variable
-      (Program.assemble_definitionNamesNodup _ _ _ _ _ _ certificate.assemble_eq)
-      (Program.assemble_loweredDefinition_mem _ _ _ _ _ _ variableMember certificate.assemble_eq)
+      certificate.definitionNamesNodup
+      (certificate.loweredDefinition_mem variableMember (isFinal_of_groundObject initializers_eq))
       initialized
   have same : LP64ClightContext.sourceIdentifier definition.name = lowered.1 :=
     Option.some.inj identifier_eq

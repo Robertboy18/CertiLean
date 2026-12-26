@@ -71,6 +71,10 @@ example (value : Lean.Name → CompCert.V318.Concrete.Runtime.SourceValue)
       isUnsatEq.certified.code :=
   isUnsatEq.certified.refines value valueTyped
 
+/-- The public claim is exactly the counted reader's proof from reached memories with warm cells. -/
+example := @isUnsatEq.certified.again.refines_reached
+example := @isUnsatEq.certified.refines_reached
+
 /-- Whether a constant polynomial is at most zero, as `Int.Internal.Linear.Poly.isValidLe`. -/
 def isValidLe : Poly → Bool
   | .num k => k ≤ 0

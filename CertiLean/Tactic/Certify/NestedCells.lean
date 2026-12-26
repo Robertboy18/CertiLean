@@ -353,7 +353,7 @@ def cellValues (context : Module.Context) (ns : Name) (inputE programE runtimeE 
     TermElabM (Expr × List (Name × Expr) × List (Name × Int) ×
       Array (Name × Expr × Expr × Expr)) := do
   let configName :=
-    if ← Once.inputInline inputE then ``Config.lp64InlineClosure else ``Config.lp64
+    if ← Module.inputInline inputE then ``Config.lp64InlineClosure else ``Config.lp64
   let spent ← IO.mkRef ((0 : Nat), (#[] : Array StepCost))
   let mut values : Array (Name × Expr) := #[]
   let mut ints : List (Name × Int) := []
@@ -408,11 +408,10 @@ def claimProof (claim : Name) (arguments : Array Expr) (inputE closureE : Expr)
 
 /-- The closure `cells` of the reads of a declaration and the scale of the heartbeats of its claim
 (`ContractCells.bounded`: one share for each initializer it certifies and one for the claim), when
-the initializer of some cell reads cells; none otherwise, or when a read has no C definition. -/
+the initializer of some cell reads cells; none otherwise. It throws when a read has no C definition. -/
 def nestedClosure? (recording : Recording) (evaluation : Evaluation) (reads : List Once.Read) :
     MetaM (Option (List Cell × Nat)) := do
-  let some cells ← try some <$> closure recording evaluation reads catch _ => pure none
-    | return none
+  let cells ← closure recording evaluation reads
   let nested := cells.filter (!·.reads.isEmpty)
   if nested.isEmpty then return none
   return some (cells, nested.length + 1)
@@ -444,11 +443,13 @@ def add (hooks : Module.Hooks) (context : Module.Context) (recording : Recording
   if reads.isEmpty || (← getEnv).contains cellsName then return #[]
   let some info := (← getEnv).find? reachedName | return #[]
   let reading : TermElabM (Option (Array Expr × List Cell × Nat)) := do
-    let some kept ← ContractCells.reachedArguments? info.type | return none
-    unless (← whnfD kept[6]!).isAppOf ``List.nil do return none
     let some (cells, scale) ← nestedClosure? recording context.evaluation reads | return none
+    let some kept ← ContractCells.reachedArguments? info.type
+      | noteOtherForm cellsName (toString reachedName) info.type [``CountedStaticReachedRuns]
+        return none
+    unless (← whnfD kept[6]!).isAppOf ``List.nil do return none
     return some (kept, cells, scale)
-  let some (some (kept, cells, scale)) ← ContractCells.bounded context.f reading (whole := true)
+  let some (some (kept, cells, scale)) ← ContractCells.bounded cellsName reading (whole := true)
     | return #[]
   let (leaves, nested) := cells.partition (·.reads.isEmpty)
   let attempt : TermElabM Nat := do
@@ -488,7 +489,7 @@ def add (hooks : Module.Hooks) (context : Module.Context) (recording : Recording
     let (type, value) ← claimProof ``CountedNestedCellRuns arguments inputE closureE elements cells
       proofs initialProof
     hooks.addTheorem cellsName type value (doc ns context.f reachedName (ns ++ `cells))
-  let some beats ← ContractCells.bounded context.f attempt scale | return #[]
+  let some beats ← ContractCells.bounded cellsName attempt scale | return #[]
   return #[(cellsName, beats)]
 
 /-- The docstring of the claim `OnceNestedCellRuns` of the declaration `f` under `ns` (`addOnce`), at
@@ -531,6 +532,7 @@ def addOnce (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
   if reads.isEmpty || (← getEnv).contains cellsName then return #[]
   let some info := (← getEnv).find? refinesName | return #[]
   let reading : TermElabM (Option ((Expr × Expr × Expr) × List Cell × Nat)) := do
+    let some (cells, scale) ← nestedClosure? recording context.evaluation reads | return none
     let some (function, declaration, code) ← forallBoundedTelescope info.type (some 2)
         fun binders body => do
           let body := body.consumeMData
@@ -540,11 +542,11 @@ def addOnce (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
           if [arguments[0]!, arguments[2]!, arguments[3]!, arguments[4]!].any reads then
             return none
           return some (arguments[2]!, arguments[3]!, arguments[4]!)
-      | return none
-    let some (cells, scale) ← nestedClosure? recording context.evaluation reads | return none
+      | noteOtherForm cellsName (toString refinesName) info.type [``WarmCallRefines, ``WarmCountedRefines]
+        return none
     return some ((function, declaration, code), cells, scale)
   let some (some ((function, declaration, code), cells, scale)) ←
-      ContractCells.bounded context.f reading (whole := true)
+      ContractCells.bounded cellsName reading (whole := true)
     | return #[]
   let (leaves, nested) := cells.partition (·.reads.isEmpty)
   let attempt : TermElabM Nat := do
@@ -600,7 +602,7 @@ def addOnce (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
     let (type, value) ← claimProof ``OnceNestedCellRuns arguments inputE closureE elements cells
       proofs initialProof
     hooks.addTheorem cellsName type value (onceDoc ns context.f refinesName (ns ++ `cells))
-  let some beats ← ContractCells.bounded context.f attempt scale | return #[]
+  let some beats ← ContractCells.bounded cellsName attempt scale | return #[]
   return #[(cellsName, beats)]
 
 /-- The claim with no premise of the once route for the declaration of `context.f`: that of

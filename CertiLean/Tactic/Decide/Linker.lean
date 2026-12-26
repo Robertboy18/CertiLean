@@ -33,15 +33,38 @@ function of the C file (on the call route, by its `Computes` theorem
 `unlinkCallees` removes the linked declarations, so that the C file and the `.olean` of the module
 do not define the functions of other modules. -/
 
+/-- What the impure LCNF declarations of some functions call and do not define, directly or through
+the local declarations that they call (`calledElsewhere`). -/
+structure CalledElsewhere where
+  /-- The compiled functions of other modules. -/
+  functions : Array Name
+  /-- The `@[extern]` functions (a linked one is a local declaration without a body). -/
+  externs : Array Name
+  /-- The number of local declarations that a recording of these functions defines. -/
+  declarations : Nat
+
 /-- The functions without a local body that the impure LCNF declarations of `names` call, directly
 or through the local declarations that they call, in the order in which
-`Lean.Compiler.LCNF.collectUsedDecls` finds them: the compiled functions of other modules, and the
-`@[extern]` functions (a linked one is a local declaration without a body). -/
-def calledElsewhere (names : Array Name) : CoreM (Array Name × Array Name) := do
-  let (locals, signatures) ← Compiler.LCNF.collectUsedDecls names
+`Lean.Compiler.LCNF.collectUsedDecls` finds them. With `chains := false`, the initializers of the
+closed terms that they read are not entered, except those of simple ground values: these are the
+calls of a recording that leaves the chains of its closed terms out
+(`EmitC.Resolve.collectUsedDeclsCut`). The search then runs without the bodies of those closed
+terms, of which it finds the signatures only. -/
+def calledElsewhere (names : Array Name) (chains : Bool := true) : CoreM CalledElsewhere := do
   let env ← getEnv
-  let (externs, others) := (signatures.map (·.name)).partition (isExtern env)
-  return (others, externs ++ (locals.map (·.name)).filter (isExtern env))
+  let mut (locals, signatures) ← Compiler.LCNF.collectUsedDecls names
+  unless chains do
+    let left := locals.filter fun declaration => !names.contains declaration.name &&
+      isClosedTermName env declaration.name && !Compiler.LCNF.isSimpleGroundDecl env declaration.name
+    try
+      setEnv <| Compiler.LCNF.impureExt.modifyState env fun bodies =>
+        left.foldl (fun bodies declaration => bodies.erase declaration.name) bodies
+      (locals, signatures) ← Compiler.LCNF.collectUsedDecls names
+    finally setEnv env
+    signatures := signatures.filter fun signature => !left.any (·.name == signature.name)
+  let (externs, functions) := (signatures.map (·.name)).partition (isExtern env)
+  return { functions, externs := externs ++ (locals.map (·.name)).filter (isExtern env)
+           declarations := locals.size }
 
 /-- The compiled functions of other modules that the impure LCNF declarations of `names` call,
 directly or through the local declarations that they call: the signatures that
@@ -50,7 +73,7 @@ finds them, without the `@[extern]` functions (whose C code is a function of `le
 runtime, which a header row describes, or a Lean function that another module exports,
 `implementation?`). -/
 def otherModuleCallees (names : Array Name) : CoreM (Array Name) :=
-  return (← calledElsewhere names).1
+  return (← calledElsewhere names).functions
 
 /-- The declarations that one compilation of `linkCallee` added to the environment. -/
 structure Linked where
@@ -190,34 +213,49 @@ partial def irConstants : IR.FnBody → Array Name
         names ++ irConstants alternative.body
   | b => if b.isTerminal then #[] else irConstants b.body
 
-/-- Whether `name` has the form of the closed terms that Lean's closed-term extraction adds
-(`Lean.Compiler.LCNF.extractClosed`): its last component is `_closed_<n>`. -/
-def closedTermForm : Name → Bool
-  | .str _ last => last.startsWith "_closed_"
+/-- Whether `name` is an auxiliary name `f ++ <start><n>` of the compiler: `start` begins its last
+component, the last one before the macro scopes when `f` has macro scopes (`Lean.Name.append` keeps
+them at the end). -/
+def auxiliaryForm (start : String) (name : Name) : Bool :=
+  match name.eraseMacroScopes with
+  | .str _ last => last.startsWith start
   | _ => false
 
+/-- Whether `name` has the form of the closed terms that Lean's closed-term extraction adds
+(`Lean.Compiler.LCNF.extractClosed`), `f._closed_<n>`. -/
+def closedTermForm : Name → Bool := auxiliaryForm "_closed_"
+
+/-- Whether `name` has the form of the constants that Lean's boxing pass adds for a boxed scalar
+(`Lean.Compiler.LCNF.ExplicitBoxing`), `f._boxed_const_<n>`. The boxed scalar can be a closed term,
+so a function can read a closed term through such a constant alone, as an array literal reads its
+elements of type `Float`. -/
+def boxedConstantForm : Name → Bool := auxiliaryForm "_boxed_const_"
+
 /-- The closed terms that the compiled function `g` reads in the IR that `source` stores
-(`Lean.IR.findEnvDecl`), directly or through the closed terms they read, each after the closed
-terms that it reads, without repetition, in at most `limit` steps. -/
-def storedClosedTerms (source : Environment) (g : Name) (limit : Nat := 256) : Array Name :=
+(`Lean.IR.findEnvDecl`), directly or through the closed terms and the boxed constants
+(`boxedConstantForm`) they read, each after the closed terms that it reads, without repetition. All
+of them are found, however long the chain is: a function compiled without one of them in the cache
+gets other closed terms than its module has. -/
+def storedClosedTerms (source : Environment) (g : Name) : Array Name :=
   Id.run do
     let reads (c : Name) : Array (Name × Bool) :=
       match IR.findEnvDecl source c with
       | some (.fdecl (body := body) ..) =>
-          ((irConstants body).filter closedTermForm).reverse.map (·, false)
+          ((irConstants body).filter fun n => closedTermForm n || boxedConstantForm n).reverse.map
+            (·, false)
       | _ => #[]
-    -- A closed term is pushed back with `true` above the closed terms it reads, and is added to
-    -- the order when it is popped with `true`, after them.
+    -- A name is pushed back with `true` above the names it reads, and a closed term is added to the
+    -- order when it is popped with `true`, after them. A name enters `seen` once, so the loop ends.
     let mut pending := reads g
-    let mut seen : Array Name := #[]
+    let mut seen : NameSet := {}
     let mut order : Array Name := #[]
-    for _ in [0:limit] do
+    repeat
       let some (c, read) := pending.back? | break
       pending := pending.pop
       if read then
-        order := order.push c
+        if closedTermForm c then order := order.push c
       else if !seen.contains c then
-        seen := seen.push c
+        seen := seen.insert c
         pending := pending.push (c, true) ++ reads c
     return order
 
@@ -282,8 +320,8 @@ call (`callable`), under the expressions of their stored mono-phase declarations
 links first the closed terms that the environment cannot call, which a module of the module system
 keeps private, so that they are callable here. The C emitter recognizes the reused names as closed
 terms (`Lean.isClosedTermName`). -/
-def cacheClosedTerms (source : Environment) (g : Name) (limit : Nat := 256) : CoreM Unit := do
-  for c in storedClosedTerms source g limit do
+def cacheClosedTerms (source : Environment) (g : Name) : CoreM Unit := do
+  for c in storedClosedTerms source g do
     let some code := storedClosedCode? source c | continue
     -- A module can share a closed term with a private declaration of another
     -- function. Reuse the name only when the lowering environment can call it.
@@ -855,10 +893,22 @@ def linkFrom (hasHeader : Name → CoreM Bool) (g : Name) (source? : Option Envi
     | .error why => return (.error why, workshop)
   | .error reason => return (.error (refusal?.getD reason), workshop)
 
+/-- What `linkCalleesWith` did, and what the recording of the root has to do. -/
+structure Links where
+  /-- The functions linked, in the order of linking. -/
+  linked : Array Linked := #[]
+  /-- The functions that are not linked, each with the reason: the refused ones, and those that the root calls after the
+  link and that the search did not try, or whose link it undid. -/
+  unlinked : Array (Name × String) := #[]
+  /-- Whether the recording has to leave the initializers of closed terms out (`EmitC.Resolve.collectUsedDeclsCut`)
+  although it has room for them: the search ended before it had linked what they call, and the environment no longer
+  shows it, since the links made for them are undone. When a recording with the initializers is too large as it is, its
+  size alone decides, and this is `false`. -/
+  cut : Bool := false
+
 /-- Links (`linkCallee`) every compiled function of another module that the root `root` calls,
 directly or through the functions linked before it (`otherModuleCallees`), trying at most `limit`
-functions, with the stored declarations of `source?` (`linkFrom`): the functions linked, in the
-order of linking, and the functions not linked, each with the reason. Before a function, the
+functions, with the stored declarations of `source?` (`linkFrom`). Before a function, the
 functions that its stored declaration refers to and that the environment does not resolve
 (`unresolvedReferences`) are linked, when `source?` stores them with a body. With `closedTerms`,
 so are the constants of its own module that it reads and that the environment has not compiled
@@ -869,15 +919,22 @@ terms) has a declaration that would be a static value only here is not linked (`
 `foreignGround?`). A constant linked ahead that is not linked is reported only when the root
 calls it.
 
+The functions are linked in the order in which `calledElsewhere` finds them. With
+`recorded? = some declarations`, those that the root calls outside the initializers of closed terms
+come first. Then come the functions that only such initializers call, all or none of them: when a
+recording of the root with the initializers gets more than `declarations` declarations, or the
+`limit` tries are used before all of these functions are tried, the environment is again the one
+before the first of them and the recording leaves the initializers out (`Links.cut`).
+
 An `@[extern]` function that the root calls and that a Lean function implements (`implementation?`,
 among the functions that the environment and `source?` export) comes before the others, unless it
 has a header row (`hasHeader`): its implementation is linked, by the same rules, and its calls
 become calls of the implementation (`redirectExtern`). One whose implementation is refused or not
-linked is reported with the reason; one without an implementation is not reported. -/
+linked is reported with the reason; one without an implementation is not reported. Without
+`recorded?`, neither is one that the search did not reach. -/
 def linkCalleesWith (hasHeader : Name → CoreM Bool) (root : Name) (limit : Nat := 64)
     (source? : Option Environment := none)
-    (closedTerms : Bool := false) :
-    CoreM (Array Linked × Array (Name × String)) := do
+    (closedTerms : Bool := false) (recorded? : Option Nat := none) : CoreM Links := do
   let mut linked : Array Linked := #[]
   let mut changes : Redirections := {}
   let mut unlinked : Array (Name × String) := #[]
@@ -901,11 +958,25 @@ def linkCalleesWith (hasHeader : Name → CoreM Bool) (root : Name) (limit : Nat
   -- An implemented definition may have code only under its implementation name.
   -- A retry must start at the requested root in this very environment.
   if let some missing ← missingReference? #[root] then
-    return (#[], #[(root, s!"no impure declaration or signature for {missing}")])
-  let mut (callees, externs) ← calledElsewhere #[root]
-  for _ in [0:limit] do
+    return { unlinked := #[(root, s!"no impure declaration or signature for {missing}")] }
+  let mut called ← calledElsewhere #[root] recorded?.isNone
+  -- What is linked and refused before the calls that only initializers of closed terms make.
+  let mut outside? : Option (Environment × Array Linked × Nat) := none
+  let mut tried := 0
+  -- Why the search ended before it had tried every call.
+  let exhausted := s!"the root calls more than {limit} functions of other modules"
+  let mut stop? : Option String := none
+  repeat
+    if let (some _, some declarations) := (outside?, recorded?) then
+      if called.declarations > declarations then
+        stop? := some "a recording with all of them is too large"
+        break
+    -- Without a rule for the recording, no extern is inspected once the tries are used.
+    if recorded?.isNone && tried ≥ limit then
+      stop? := some exhausted
+      break
     let mut next? : Option (Name × Option (Name × Implementation)) := none
-    for f in externs do
+    for f in called.externs do
       if kept.contains f then continue
       match ← implementationOf f with
       | .ok (some implementation) =>
@@ -916,8 +987,15 @@ def linkCalleesWith (hasHeader : Name → CoreM Bool) (root : Name) (limit : Nat
         kept := kept.push f
         unlinked := unlinked.push (f, reason)
     let some (callee, extern?) := next? <|>
-        (callees.find? fun g => !unlinked.any (·.1 == g)).map (·, none)
-      | break
+        (called.functions.find? fun g => !unlinked.any (·.1 == g)).map (·, none)
+      | if recorded?.isNone || outside?.isSome then break
+        outside? := some (← getEnv, linked, unlinked.size)
+        called ← calledElsewhere #[root]
+        continue
+    if tried ≥ limit then
+      stop? := some exhausted
+      break
+    tried := tried + 1
     -- A function of another module that the stored declaration of `callee` refers to and that the
     -- environment does not resolve is linked first, following such references (at most `limit`),
     -- and with `closedTerms` so is a constant of another module that it reads.
@@ -963,17 +1041,41 @@ def linkCalleesWith (hasHeader : Name → CoreM Bool) (root : Name) (limit : Nat
       match if isLocal then linked.findIdx? (·.callee == g) else none with
       | some index => linked := linked.modify index extend
       | none => linked := linked.push (extend link)
-      (callees, externs) ← calledElsewhere #[root]
+      called ← calledElsewhere #[root] (recorded?.isNone || outside?.isSome)
     | .error reason =>
       if let some (f, _) := resolved? then
         kept := kept.push f
         unlinked := unlinked.push (f, s!"its implementation {g} is not linked: {reason}")
-      else if constant && !callees.contains g then ahead := ahead.push g
+      else if constant && !called.functions.contains g then ahead := ahead.push g
       else unlinked := unlinked.push (g, reason)
-  for g in callees do
-    unless unlinked.any (·.1 == g) do
-      unlinked := unlinked.push (g, s!"the root calls more than {limit} functions of other modules")
-  return (linked, unlinked)
+  let some stop := stop? | return { linked, unlinked }
+  let some declarations := recorded?
+    | for g in called.functions do
+        unless unlinked.any (·.1 == g) do unlinked := unlinked.push (g, stop)
+      return { linked, unlinked }
+  let mut refused := unlinked.size
+  if let some (env, before, refusedBefore) := outside? then
+    setEnv env
+    linked := before
+    refused := refusedBefore
+  let outside ← calledElsewhere #[root] (chains := false)
+  let left ← calledElsewhere #[root]
+  -- The reason for a function that only an undone link calls goes with that link.
+  unlinked := unlinked.extract 0 refused ++ (unlinked.extract refused).filter fun (g, _) =>
+    left.functions.contains g || left.externs.contains g
+  let why (g : Name) : String :=
+    if outside.functions.contains g || outside.externs.contains g then stop
+    else s!"only initializers of closed terms call it, and {stop}"
+  for g in left.functions do
+    unless unlinked.any (·.1 == g) do unlinked := unlinked.push (g, why g)
+  for f in left.externs do
+    unless kept.contains f || unlinked.any (·.1 == f) do
+      match ← implementationOf f with
+      | .ok (some _) => unlinked := unlinked.push (f, why f)
+      | .ok none => pure ()
+      | .error reason => unlinked := unlinked.push (f, reason)
+  return { linked, unlinked
+           cut := outside.declarations < left.declarations && left.declarations ≤ declarations }
 
 /-- Removes the declarations of `linked` from the environment: the local LCNF declarations of the
 base, mono and impure phases with their impure signatures and their places in the order of the

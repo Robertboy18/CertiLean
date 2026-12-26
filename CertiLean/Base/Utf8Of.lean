@@ -4,9 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Base.Utf8
-import Lean.Elab.SyntheticMVars
-import Lean.Meta.Eval
+module
+public import CertiLean.Base.Utf8
+public import Lean.Elab.SyntheticMVars
+public import Lean.Meta.Eval
+public meta import Lean.Elab.SyntheticMVars
+public meta import Lean.Meta.Eval
+
+@[expose] public section
 
 /-!
 # The UTF-8 bytes of a closed list of strings

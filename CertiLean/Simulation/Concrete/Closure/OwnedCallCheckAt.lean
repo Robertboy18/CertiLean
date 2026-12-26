@@ -34,8 +34,6 @@ relation at exactly those code maps:
 * `ClosureOwnedBodyReady.closureCountedRecursivePointed`: a body certified at that last index of
   its own context is simulated to the closure heap relation of every code map that points at the
   emitted C function of every function of that context.
-* `ClosureOwnedCallsRefineAt.mono_after`: the closed calls at a last index are closed calls at
-  every stronger one.
 * `ClosureOwnedBodiesReturn.pointed`: the owned bodies certified at the pointed last index are
   `ClosureOwnedBodiesReturn`, the owned bodies of `ClosureOwnedCallsRefineAt.of_closedCallWith`.
 
@@ -576,43 +574,6 @@ theorem ClosureOwnedBodyReady.closureCountedRecursivePointed
         entries codePointers nextReady (calls := false)
         (fun _ => leaf.2.withCalls R primitives.applyClosure) (fun _ => leaf.1) nextReturns)
     ready returnsReady
-
-/--
-**The closed calls at a last index are closed calls at every stronger last index (compiler IR → C refinement).**
-
-When `ClosureOwnedCallsRefineAt … code paps calls after` holds and `stronger callee` implies
-`after callee` at every callee (`weaken`), the calls are `ClosureOwnedCallsRefineAt` at
-`stronger`: a callee certified at `stronger callee` is certified at `after callee`
-(`ClosureCasesReadyOn.mono_after`).
-For every program, runtime, module, code map, calls and last indices.
--/
-theorem ClosureOwnedCallsRefineAt.mono_after
-    {moduleName : Name} {declarationNames : Array Name} {output : String}
-    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved runtimeBoundary
-        LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
-    {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
-    {code : Name → Value} {paps : List Name} {calls : Source.CallRel (Runtime.model primitives)}
-    {after stronger :
-      GeneratedCallee program runtime → (Name → Value) → BlockAllocation → Runtime.State →
-        Memory.State → Prop}
-    (weaken :
-      ∀ callee code allocation sourceState memory,
-        stronger callee code allocation sourceState memory →
-          after callee code allocation sourceState memory)
-    (refines :
-      ClosureOwnedCallsRefineAt certified program runtime projectionIds P primitives functions
-        code paps calls after) :
-    ClosureOwnedCallsRefineAt certified program runtime projectionIds P primitives functions code
-      paps calls stronger := by
-  intro callee keep tagged shared closures member paramsNodup baseContext_eq codePointers
-    ready
-  exact refines callee keep tagged shared member paramsNodup baseContext_eq codePointers
-    (ClosureCasesReadyOn.mono_after (weaken callee) ready)
 
 /--
 **The owned bodies certified at the pointed closure relation of their own context return to the

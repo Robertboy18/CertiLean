@@ -61,28 +61,28 @@ def verdictText (f : Lean.Name) : Lean.Elab.Command.CommandElabM Unit := do
 
 -- `bump` is certified by compiler IR → C refinement, with no total correctness: it is unsafe.
 /--
-info: line: no level 3: unsafe: CertiLeanTest.Certify.UnsafeLevel.bump is an unsafe definition, which no theorem can name; its C code matches its impure LCNF only
+info: line: no total correctness claim: unsafe: CertiLeanTest.Certify.UnsafeLevel.bump is an unsafe definition, which no theorem can name; its C code matches its impure LCNF only
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictText ``bump
 
 -- `keep` is certified by compiler IR → C refinement on the counted route, which states no total.
 /--
-info: counted: the counted route states no total; CertiLeanTest.Certify.UnsafeLevel.keep.certified.refines has the premise CountsReady 0 at the entry: for every object of the source heap, of any kind, the m_rc word at byte 0 of its block encodes its count, a stuck count (RefCount.stuck) by a word of the drop band, and the word is a writable int32 location; no room for increments is asked. The claim is about one thread: the semantics has no interleaving, so updates of a shared count by other threads are not modeled
+info: counted: the counted route states no total; CertiLeanTest.Certify.UnsafeLevel.keep.certified.refines has the premise CountsReady 0 at the entry: for every object of the source heap, of any kind, the m_rc word at byte 0 of its block encodes its count, a stuck count (RefCount.stuck) by a word of the drop band, and the word is a writable int32 location; no room for increments is asked. The steps are those of the calling thread, and docs/TRUST.md (Other threads) says why other threads can change a shared count between them
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictText ``keep
 
 -- `attachAll` is certified by compiler IR → C refinement on the counted route, its erased parameters included.
 /--
-info: counted: the counted route states no total; CertiLeanTest.Certify.UnsafeLevel.attachAll.certified.refines has the premise CountsReady 0 at the entry: for every object of the source heap, of any kind, the m_rc word at byte 0 of its block encodes its count, a stuck count (RefCount.stuck) by a word of the drop band, and the word is a writable int32 location; no room for increments is asked. The claim is about one thread: the semantics has no interleaving, so updates of a shared count by other threads are not modeled
+info: counted: the counted route states no total; CertiLeanTest.Certify.UnsafeLevel.attachAll.certified.refines has the premise CountsReady 0 at the entry: for every object of the source heap, of any kind, the m_rc word at byte 0 of its block encodes its count, a stuck count (RefCount.stuck) by a word of the drop band, and the word is a writable int32 location; no room for increments is asked. The steps are those of the calling thread, and docs/TRUST.md (Other threads) says why other threads can change a shared count between them
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictText ``attachAll
 
 -- The unsafe constructor of a computed-field type is certified by compiler IR → C refinement.
 /--
-info: line: no level 3: unsafe: CertiLeanTest.Certify.UnsafeLevel.Tag.anonymous._override is an unsafe definition, which no theorem can name; its C code matches its impure LCNF only
+info: line: no total correctness claim: unsafe: CertiLeanTest.Certify.UnsafeLevel.Tag.anonymous._override is an unsafe definition, which no theorem can name; its C code matches its impure LCNF only
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictText `CertiLeanTest.Certify.UnsafeLevel.Tag.anonymous._override

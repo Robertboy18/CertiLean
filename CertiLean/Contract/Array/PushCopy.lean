@@ -31,7 +31,7 @@ The code of Lean 4.37 (`object.cpp:2862-2878`), without its assertions:
 
 `lean_copy_expand_array_nonlinear` first stops the program on an array that `Array.markLinear`
 marked, and then runs `lean_copy_expand_array`, whose memory effect is `ArrayCopies`
-(`Contract/ArrayCopy.lean`).
+(`Contract/Array/Copy.lean`).
 
 `lean_array_push(a, v)` writes in place only on an exclusive array with a free slot; that branch
 is `ArrayPushInPlace` (`arrayPushEntry`). On every other array it makes a copy with a free slot and
@@ -315,11 +315,7 @@ the calls of `arrayPushCopyEntry` at `ghost` (`ContractLayer.Call`) includes tha
 `ghost` (`ContractLayer.IncludesOf`), for every base runtime and every ghost. -/
 theorem includesOf_arrayPushCopy (base : Runtime.Interface) (ghost : MpzGhost) :
     ContractLayer.IncludesOf [arrayPushCopyEntry]
-      (externalUnion base (ContractLayer.Call [arrayPushCopyEntry] ghost base)) ghost := by
-  constructor
-  intro external arguments memory trace result finalMemory call
-  cases call with
-  | entry member external_eq trace_eq rule =>
-      exact Or.inr (.entry member external_eq trace_eq rule)
+      (externalUnion base (ContractLayer.Call [arrayPushCopyEntry] ghost base)) ghost :=
+  ContractLayer.includesOf_union _ _ _
 
 end CertiLean.CompCert.V318.Concrete.Runtime.Contract

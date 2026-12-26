@@ -38,9 +38,9 @@ open CertiLean.EmitC
 
 /--
 `CountedReachedInitialRuns program runtime projectionIds primitives entries function declaration
-code pre`: the program `program` has an initial memory `memory` with a world
-`GroundValueInitialWorld` of no statics at some source addresses `address`, world `allocation` and
-objects `objects`, and every terminating run of `code` in the model of `primitives`, entered with
+code pre`: the program `program` has an initial memory `memory` with, for every table of digits, a
+world `GroundValueInitialWorld` of no statics at some source addresses `address`, world
+`allocation` with this table and objects `objects`, and every terminating run of `code` in the model of `primitives`, entered with
 arguments `arguments` of the parameter types of `declaration` that meet `pre arguments` at the
 source state `GroundStatics.initialSourceOf allocation.sourceNext objects` of that world, bound in
 the frame `Source.Model.enter` of that state, to `result` in `bodyState`, gives, from argument
@@ -64,8 +64,9 @@ def CountedReachedInitialRuns (program : CheckedProgram)
     (pre : List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop := fun _ _ => True) :
     Prop :=
   ∃ memory, Global.initialMemory program.input = some memory ∧
-    ∃ (address : Name → SourceAddress) (allocation : BlockAllocation)
+    ∀ digits : DigitTable, ∃ (address : Name → SourceAddress) (allocation : BlockAllocation)
       (objects : SourceAddress → CertiLean.Runtime.HeapObject),
+      allocation.digits = digits ∧
       GroundValueInitialWorld program [] [] [] memory address allocation objects ∧
       ∀ arguments entryState result bodyState,
         ParametersTyped declaration.params.toList arguments →
@@ -132,11 +133,13 @@ theorem CountedReachedRuns.initialRuns {program : CheckedProgram}
     CountedReachedInitialRuns program runtime projectionIds primitives entries function
       declaration code pre := by
   obtain ⟨memory, initialized, address, allocation, objects, world⟩ := found
-  refine ⟨memory, initialized, address, allocation, objects, world, ?_⟩
+  refine ⟨memory, initialized, fun digits => ?_⟩
+  have world := world.withDigits digits
+  refine ⟨address, allocation.withDigits digits, objects, rfl, world, ?_⟩
   intro arguments entryState result bodyState typed holds bound execution argumentValues related
     casted caller callerLocals callerTemps continuation temporary
   exact runs arguments _ entryState result bodyState typed holds bound execution
-    (fun _ => .undefined) allocation memory argumentValues (.initial initialized world) related
+    (fun _ => .undefined) (allocation.withDigits digits) memory argumentValues (.initial initialized world) related
     casted caller callerLocals callerTemps continuation temporary
 
 end CertiLean.EndToEnd

@@ -34,10 +34,43 @@ def pipelineConfig (inline : Bool) : EndToEnd.Config × Name × Name × Name × 
     else (Config.lp64, ``Config.lp64, ``Config.lp64Facts, ``lp64ReservedNumbers,
       ``lp64Facts_reservedNumbers)
 
+/-- The theorem in which the kernel evaluated the pipeline on the recording of the certificate `ns`, under
+`Config.lp64`. No report names it. -/
+private def checkedEquation (ns : Name) : Name := ns ++ `evaluation_eq ++ `_proof_1
+
+/-- A second module can give the same recording a new name, for example
+when extending its world with the functions held in closed terms. Reuse
+the checked equation (`checkedEquation`) only for a literal alias.
+Both the new definition and the equation at its new name go through the
+kernel. The remaining checks still run on the new module. -/
+private def aliasedEvaluation? (ns : Name) (doc : String) : MetaM (Option KernelCost) := do
+  let env ← getEnv
+  let record := ns ++ `record
+  let some (.defnInfo aliasInfo) := env.find? record | return none
+  let .const original [] := aliasInfo.value | return none
+  let source := original.modifyBase Name.getPrefix
+  unless source ++ `record == original do return none
+  let proof := checkedEquation source
+  let some (.thmInfo checked) := env.find? proof | return none
+  let some (_, lhs, rhs) := checked.type.eq? | return none
+  let evaluateAt := mkApp (mkConst ``evaluateInKernel) (mkConst ``Config.lp64)
+  let value := source ++ `evaluation
+  unless lhs == mkApp evaluateAt (mkConst original) && rhs.isAppOfArity ``Except.ok 3 &&
+      rhs.appArg! == mkConst value do return none
+  let some (.defnInfo result) := env.find? value | return none
+  let name := ns ++ `evaluation
+  addDefinition name (mkConst ``Evaluation) result.value doc
+  let goal ← mkEq (mkApp evaluateAt (mkConst record)) (mkApp rhs.appFn! (mkConst name))
+  return some (← addTheorem (checkedEquation ns) goal (mkConst proof)
+    s!"The checked equation `{proof}` on the same recording under its new name.")
+
 /-- K. Check the recording, rendering, global names and resolved calls before building a
 `Closing.Input`. Both the general routes and closed execution use these same kernel checks.
-`evaluation_eq` is checked once per environment, recording, configuration and options
-(`checkOnceUsing`). -/
+The kernel evaluates the pipeline under `Config.lp64` (`evaluation_eq._proof_1`), once per recording,
+constants and options (`checkOnceUsing`), in the cheaper form `evaluateInKernel`. `evaluation_eq` is that
+equation for `evaluate` (`evaluate_of_inKernel`) under the configuration of the decision, which has the same
+lowering context (`evaluate_of_context`). So a decision that tries the other configuration, or adds the
+claims of a second decision beside its own (`graft`), has the kernel evaluate nothing again. -/
 def checkEvaluation (spent : IO.Ref (Nat × Array StepCost)) (f ns : Name) (inline : Bool)
     (compiled : Except Evaluation.Error Evaluation) (prior? : Option String := none) :
     DecisionM (Evaluation × Bool × Expr × Expr × Array (String × Nat)) := do
@@ -50,36 +83,53 @@ def checkEvaluation (spent : IO.Ref (Nat × Array StepCost)) (f ns : Name) (inli
   let recordE := mkConst recordName
   let evaluationName := ns ++ `evaluation
   let evaluationE := mkConst evaluationName
+  let equationName := ns ++ `evaluation_eq
+  let checkedName := checkedEquation ns
   let inKernel {α : Type} (action : TermElabM α) : DecisionM α :=
     tryCatchThe Rejection (inPhase "K (kernel evaluation)"
         (withOptions (maxRecDepth.set · recordingRecDepth) action)) fun rejection =>
       match prior? with
       | some reason => do
-        trace[CertiLean.kernel] "certilean {f}: K rejects ({rejection.reason}); the \
-          rejection before K is kept"
-        reject "G (residual)" reason
+        noteDropped (ns.str "evaluation in the kernel") rejection.summary
+        throwThe Rejection { phase := "G (residual)", reason, timedOut := rejection.timedOut }
       | none => throwThe Rejection rejection
   let mut kernelHeartbeats : Array (String × Nat) := #[]
   let mut mark ← Mark.now
   -- Selection has already run the pipeline. Quote its result only on a cache miss.
   -- On failure keep the interpreter's diagnostic for the recorded term.
-  let check := match compiled with
-    | .ok e => checkOnceUsing (fun _ => return .ok (toExpr e))
-    | .error _ => checkOnce
-  let (heartbeats, milliseconds) ← inKernel <|
-    check evaluationName (ns ++ `evaluation_eq) (mkConst ``Evaluation)
-      (mkApp2 (mkConst ``evaluate) lp64 recordE)
-      s!"The evaluation of the pipeline under `{configName}` on `{recordName}`, \
-        checked by the kernel in `{ns ++ `evaluation_eq}`."
-  kernelHeartbeats := kernelHeartbeats.push ("evaluation_eq", heartbeats)
+  -- The form of the kernel has no code, so the interpreter evaluates `evaluate`.
+  let shared := mkConst ``Config.lp64
+  let propose : Expr → MetaM (Except String Expr) := fun _ => do
+    if let .ok e := compiled then return .ok (toExpr e)
+    let (_, quoted, _) ← quotation (mkConst ``Evaluation) (mkApp2 (mkConst ``evaluate) shared recordE)
+    evalQuoted quoted
+  let kernel : KernelCost ← inKernel do
+    -- Nothing in the check names the configuration of the decision, so that the other one reuses it.
+    let doc := s!"The evaluation of the pipeline on `{recordName}`, checked by the kernel (`{equationName}`)."
+    let checked : KernelCost ← match ← aliasedEvaluation? ns doc with
+      | some cost => pure cost
+      | none => do
+          let (heartbeats, milliseconds) ← checkOnceUsing propose evaluationName checkedName
+            (mkConst ``Evaluation) (mkApp2 (mkConst ``evaluateInKernel) shared recordE) doc
+            (reported := equationName)
+          pure { heartbeats, milliseconds }
+    let same ← mkEqRefl (mkApp (mkConst ``Config.context) lp64)
+    let proof := mkApp6 (mkConst ``evaluate_of_context) lp64 shared recordE evaluationE same
+      (mkApp4 (mkConst ``evaluate_of_inKernel) shared recordE evaluationE (mkConst checkedName))
+    let cost ← addTheorem equationName (← inferType proof) proof
+      s!"`{evaluationName}` is the evaluation of the pipeline under `{configName}` on `{recordName}`: \
+        the kernel evaluated it in `{checkedName}`, in the form `evaluateInKernel` and under a \
+        configuration with the same lowering context (`evaluate_of_context`)."
+    return ⟨checked.heartbeats + cost.heartbeats, checked.milliseconds + cost.milliseconds⟩
+  kernelHeartbeats := kernelHeartbeats.push ("evaluation_eq", kernel.heartbeats)
   push (← StepCost.since mark "evaluation_eq"
-    [evaluationName, ns ++ `evaluation_eq] { heartbeats, milliseconds })
+    (evaluationName :: checkedName :: equationName :: evaluationParts.map (equationName ++ ·)) kernel)
   mark ← Mark.now
   let validName := ns ++ `valid
   let kernel ← inKernel <|
     addTheorem validName (mkApp3 (mkConst ``Evaluation.Valid) lp64 recordE evaluationE)
       (mkApp4 (mkConst ``evaluate_valid) lp64 recordE evaluationE
-        (mkConst (ns ++ `evaluation_eq)))
+        (mkConst equationName))
       s!"The facts of every stage of `{evaluationName}`, the evaluation of the pipeline \
         under `{configName}` on `{recordName}`."
   kernelHeartbeats := kernelHeartbeats.push ("valid", kernel.heartbeats)
@@ -116,7 +166,7 @@ def checkEvaluation (spent : IO.Ref (Nat × Array StepCost)) (f ns : Name) (inli
   push (← StepCost.since mark "sections_eq" [ns ++ `sections, sectionsEqName] kernel)
   mark ← Mark.now
   let render := mkConst ``EmitC.Clight.GeneratedSections.render
-  let renderName := sectionsName.getPrefix ++ `sections_render
+  let renderName := sectionsName.modifyBase Name.getPrefix ++ `sections_render
   let text := mkApp (mkConst ``Recording.initializationText) recordE
   let string := mkConst ``String
   -- `evaluation.sections.render = text` for every valid evaluation, with no evaluation by the
@@ -143,12 +193,12 @@ def checkEvaluation (spent : IO.Ref (Nat × Array StepCost)) (f ns : Name) (inli
   -- The interpreter runs the first two tests of `Evaluation.globalsCheck` on the evaluation,
   -- so that a program whose lowered globals repeat a name, or take a name of the CompCert
   -- helpers or of the header, is rejected with the names instead of a kernel type error.
-  -- A unit that defines the internal `lean_dec` (`ToClight.ofBitVecUnitDefinitions`), which the
-  -- LP64 header declares external, fails these tests. Under `Config.lp64` (the Clight1 header)
+  -- A unit that defines an internal `lean_dec`, which the LP64 header declares external, fails
+  -- these tests; the lowering itself adds none. Under `Config.lp64` (the Clight1 header)
   -- its input is the `filtered` input against the header without the declarations that the unit
   -- defines (`Closing.Input.ofDefinedChecks`) when the interpreter's
   -- `Evaluation.definedGlobalsTest` passes on the evaluation; the kernel checks the same test on
-  -- the evaluation with its identifiers folded from character lists
+  -- the evaluation with its identifiers given by their digits
   -- (`Evaluation.definedChecks_of_definedGlobalsTest_of_eq`).
   let globalsReason? := globalsRejection? evaluation inline configName
   let filtered := globalsReason?.isSome && !inline &&
@@ -160,8 +210,9 @@ def checkEvaluation (spent : IO.Ref (Nat × Array StepCost)) (f ns : Name) (inli
     if let some reason := globalsReason? then
       reject "K (kernel evaluation)" reason
   let checksName := ns ++ `checks
-  -- The tests of `checks` and `ready` run on the evaluation with its identifiers folded from
-  -- character lists.
+  -- Filtered headers and the downstream readiness rules can use folded identifiers.
+  -- Standard headers already resolve every omitted prototype, so the common check
+  -- needs only the names of the original evaluation and no body conversion.
   let (evaluationBits, evaluationBits_eq) ←
     Quote.unquoteSourceIdentifiers (← getConstInfo evaluationName).value!
   let kernel ← inKernel do
@@ -180,15 +231,23 @@ def checkEvaluation (spent : IO.Ref (Nat × Array StepCost)) (f ns : Name) (inli
           drops names one of the assembled definitions, and the lowered definitions define no \
           header declaration outside `Closing.definableHeaderNames`."
     else
+      -- The declarations keep their original bodies. The proofs of the numbers of
+      -- their names check both projections in the kernel.
+      let (strings, stringsEq) := Quote.numbersProof (evaluation.lowered.stringGlobals.map (·.1))
+      let (numbers, numbersEq) := Quote.numbersProof (evaluation.lowered.definitions.map (·.1))
+      let (index, complete, covered) := if inline then
+          (``lp64InlineClosureReservedIndex, ``lp64InlineClosureReservedIndex_complete,
+            ``Evaluation.lp64InlineClosureCovers)
+        else (``lp64ReservedIndex, ``lp64ReservedIndex_complete, ``Evaluation.lp64Covers)
       addTheorem checksName (mkApp4 (mkConst ``Evaluation.Checks) lp64 facts recordE evaluationE)
-        (mkAppN (mkConst ``Evaluation.checks_of_globalsCheck_of_eq)
-          #[lp64, facts, mkConst reservedName, recordE, evaluationE, evaluationBits,
-            mkConst reservedEqName, renderEq, evaluationBits_eq,
+        (mkAppN (mkConst ``Evaluation.checks_of_globalNumbers)
+          #[lp64, facts, mkConst reservedName, mkConst index, recordE, evaluationE, strings, numbers,
+            mkConst reservedEqName, mkConst complete, renderEq, mkConst covered, stringsEq, numbersEq,
             mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)])
         s!"The checks of `{evaluationName}` that `evaluate` does not compute: its sections \
           render to the initialization text of `{recordName}` \
           (`EntryCheck.Render.render_eq_of_valid`), and, from \
-          `Evaluation.globalsCheck`, the names of its lowered globals are distinct, the \
+          `Evaluation.checks_of_globalNumbers`, the names of its lowered globals are distinct, the \
           CompCert helpers and the header of `{configName}` define none of them, and every \
           direct call to a function whose prototype the lowering drops names one of the \
           assembled definitions."

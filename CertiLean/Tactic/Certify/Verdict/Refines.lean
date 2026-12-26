@@ -182,6 +182,14 @@ def groundRefines (evaluation : Evaluation) (statics : Array (Name × String))
   let kernel ← match initial with
     | .ok kernel => pure kernel
     | .error _ =>
+        -- The kernel's check of a table of heap-valued statics (`Closing.Input.groundTableCheck`)
+        -- takes no declaration with a void parameter.
+        if heap && recording.localDeclarations.any fun declaration =>
+            declaration.name == f && declaration.params.any (·.type.isVoid) then
+          reject "S (selection)" s!"voidParameter: {f} has a void parameter, and the claim \
+            {``GroundCallRefines} of the ground route relates the argument values of its C \
+            function to the arguments of all of its parameters, which that function, with no C \
+            parameter at a void one, does not take"
         let (type, value) ← Statics.refinesClaim inputE entryReadyE calleeBodyE staticsE
           (mkConst bodyReadyName) programE functionE paramsE codeE heap headerCalls? scalar
         inPhase "I (instantiation)" <|
@@ -363,7 +371,9 @@ def arrayRefines (code : Lean.Compiler.LCNF.Code .impure) (paramsE : Expr) (arra
               {ns ++ `program} ghost)`, whose result has the generated type of the \
               declaration's result type. The source steps of the operations restrict the runs \
               the claim covers (`Source.Model.ArrayOp.Step`), as for `ArrayCallRefines`.")
-            fun _ => pure none
+            fun error => do
+              stepFails (refinesName.appendAfter " (from the initial memory)") error
+              return none
           if let some kernel := initial then
             return kernel
       let (valueType, table, theoremName) := if ground then
@@ -424,7 +434,9 @@ def arrayRefines (code : Lean.Compiler.LCNF.Code .impure) (paramsE : Expr) (arra
             {ns ++ `program} ghost)`, whose result has the generated type of the declaration's \
             result type. The source steps of the operations restrict the runs the claim covers \
             (`Source.Model.ArrayOp.Step`), as for `ArrayCallRefines`.")
-          fun _ => pure none
+          fun error => do
+            stepFails (refinesName.appendAfter " (from the initial memory)") error
+            return none
         if let some kernel := initial then
           return kernel
       return ← addTheorem refinesName type valueE

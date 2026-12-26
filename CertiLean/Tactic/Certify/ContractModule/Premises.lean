@@ -33,7 +33,6 @@ def callees (request : Request) (plan : Plan) (table : Table) (bodies : Bodies) 
         readsDropsRoute, .. } := plan
   let { calleeMembers, entryReadyOf, calleeBodyOf, staticsE, cellsE, natAbsTables, functionsE, .. } := table
   let { alone, .. } := bodies
-  let inputs := members.toList.map (·.input)
   let calleesType ← binderAt claimType arguments
   let declarationOf := mkConst ``Closing.Input.declaration
   let calleesE ←
@@ -70,7 +69,7 @@ def callees (request : Request) (plan : Plan) (table : Table) (bodies : Bodies) 
             return (member.input, mkAppN
               (mkConst ``Closing.Input.CalleeEntryReady.tablesModuleCallee)
               #[member.input, calleeArguments[1]!, calleeArguments[2]!, membersE,
-                ← WarmModule.memE inputType inputs index, programM, runtimeM,
+                ← Module.memOf membersE index, programM, runtimeM,
                 calleeArguments[5]!, idsM, declarationsE, primitivesE, functionsE, staticsE,
                 cellsE, toExpr counted, toExpr drops, Module.lookupOf member,
                 ← WarmModule.boolCheck
@@ -87,7 +86,7 @@ def callees (request : Request) (plan : Plan) (table : Table) (bodies : Bodies) 
             #[mkApp3 (mkConst ``Closing.Input.of_onceCellsCheck) member.input cellsE checked]
           -- With shaped members: the callee of the line route with its counted shaped body.
           if shapedOnce then
-            let input ← WarmModule.memE inputType inputs index
+            let input ← Module.memOf membersE index
             return (member.input, ← ContractOnceShaped.callee (mkApp pMember member.input).headBeta
               callee (Module.lookupOf member) externs
               (mkApp2 (mkConst member.bodyReady) entry entryHeap)
@@ -173,13 +172,14 @@ def premises (request : Request) (plan : Plan) (table : Table) (bodies : Bodies)
   -- (`natArithOnceModuleCallRefinesOver_linked`): `counted` with the premises `noMod` and
   -- `intFree`, decided by the kernel.
   let overOnce := once && natArith && (header || counted)
+  let readiness := members.toList.map fun member => (member.input, member.ready)
   -- At the reads of the `Array` table: the arguments of
   -- `countedContractArrayModuleCallRefinesOver_linked` before `callees`, with `unlinked` (no link
   -- names an operation of the table, `Closing.Input.notLinked_of_all` by `decide`) and `changes` by
   -- `rfl`, the base runtime, the projection
   -- identifiers and the `lean_is_scalar` layer of `baseArgs false` at the LP64 header and of
   -- `headerRuntime` at the inline-closure header, the externals of the table from the hook
-  -- `arrayExternals?` and `notArray`, `notExtern` and `membersNotArray` by `decide`, at
+  -- `arrayExternals?`, `notArray` and `membersNotArray` by `decide` and `notExtern` from the entry facts, at
   -- `drops = true`; with self calls in tail position (`tailMembers`) those of
   -- `countedContractArrayModuleCallRefinesOverWith_linked` at `tails = true`.
   let arrayArguments ← if released then
@@ -197,8 +197,9 @@ def premises (request : Request) (plan : Plan) (table : Table) (bodies : Bodies)
       base[2]!, base[1]!, selectionE, slicedE, Calls.natToIntIdsE, natSelectedE, natSlicedE,
       namesNodupE, ← externalsOf programE namesNodupE,
       mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.false)]
-    for _ in [0:3] do
-      arguments := arguments.push (← mkDecideProof (← binderAt claimType arguments))
+    arguments := arguments.push (← mkDecideProof (← binderAt claimType arguments))
+    arguments := arguments.push (← Module.notExterns (← binderAt claimType arguments) readiness)
+    arguments := arguments.push (← mkDecideProof (← binderAt claimType arguments))
     arguments := arguments.push (mkConst ``Bool.true)
     pure (if tailMembers then arguments.push (mkConst ``Bool.true) else arguments)
   let trueE := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
@@ -248,7 +249,7 @@ def premises (request : Request) (plan : Plan) (table : Table) (bodies : Bodies)
       else pure arguments
     else pure arguments
   let calleesE ← callees request plan table bodies shapedOnce claimType arguments
-  -- `notExtern` (at the reads of the `Array` table before `callees`), decided by the kernel;
+  -- `notExtern` (at the reads of the `Array` table before `callees`), from the entry facts of the members;
   -- `lines` by `Closing.Input.contractModuleLines` from the bodies of the members (`rfl`) and the
   -- readiness of each member (`values`).
   let arguments := arguments.push calleesE
@@ -261,7 +262,7 @@ def premises (request : Request) (plan : Plan) (table : Table) (bodies : Bodies)
         else pure #[]
       pure (arguments ++ nodups ++ #[checkedE, excludedE])
     else do
-    let notExtern ← mkDecideProof (← binderAt claimType arguments)
+    let notExtern ← Module.notExterns (← binderAt claimType arguments) readiness
     -- With self calls in tail position: the distinct names of the declarations and of the
     -- parameters of each (`namesNodup`, `parameterNamesNodup`), decided by the kernel.
     let decided ← if tailMembers then do

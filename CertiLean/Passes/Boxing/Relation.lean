@@ -244,7 +244,7 @@ def Payload.ReferencesBelow
       OptionalValueReferencesBelow next value ∧
         OptionalValueReferencesBelow next closureValue
   | .task state => state.ReferencesBelow next
-  | .ref value => value.ReferencesBelow next
+  | .ref value => OptionalValueReferencesBelow next value
   | .external .. | .reserved => True
 
 /-- Every heap address carried by the payload of a heap object is below the frontier `next`. -/
@@ -344,7 +344,7 @@ theorem Payload.ReferencesBelow.mono
   | task taskState =>
       exact TaskState.ReferencesBelow.mono hpayload hbound
   | ref value =>
-      exact Value.ReferencesBelow.mono hpayload hbound
+      exact OptionalValueReferencesBelow.mono hpayload hbound
   | external | reserved =>
       trivial
 
@@ -724,8 +724,8 @@ inductive ExplicitPayloadRelation
         (.task sourceState) (.task targetState)
   | ref
       (hvalue :
-        ExplicitValueRelation byteOrder target embedding
-          ImpureType.tobject sourceValue targetValue) :
+        ExplicitOptionalValueRelation byteOrder target embedding
+          sourceValue targetValue) :
       ExplicitPayloadRelation byteOrder target embedding
         (.ref sourceValue) (.ref targetValue)
   | external :
@@ -986,9 +986,7 @@ theorem ExplicitPayloadRelation.allocateBoth_old
           htarget extra)
   | ref hvalue =>
       exact .ref
-        (hvalue.allocateBoth_old
-          (by simpa [Payload.ReferencesBelow] using hsource)
-          htarget extra)
+        (hvalue.allocateBoth_old hsource htarget extra)
   | external =>
       exact .external
   | reserved =>

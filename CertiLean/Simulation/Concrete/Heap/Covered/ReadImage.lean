@@ -10,7 +10,7 @@ import CertiLean.Simulation.Concrete.Heap.Covered.ReadModule
 /-!
 # Covered read calls on the arguments of a heap image, from warm worlds
 
-The analogue of `CoveredModule.returning_of_imageArguments` (`Heap/CoveredImage.lean`) for a
+The analogue of `CoveredModule.returning_of_imageArguments` (`Heap/Covered/Image.lean`) for a
 module whose bodies read ground statics and once cells (`CoveredReadModule above`):
 
 * `CountedClightCallReturnAt.returning`: a top-level counted call from the caller worlds of a

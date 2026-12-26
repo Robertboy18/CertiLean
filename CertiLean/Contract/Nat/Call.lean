@@ -12,9 +12,10 @@ import CertiLean.Source.Claim.NatCall
 
 `Contract.NatCall.family` is the `Contract.Family` of the C functions of the table
 `Source.Model.NatCallOp` (`lean_nat_shiftl`, the `static inline` wrapper of `lean.h:1891` over the
-exported runtime function `lean_nat_big_shiftl`, and the exported runtime functions `lean_nat_pow`,
-`lean_nat_gcd`, `lean_nat_log2` and `lean_nat_powmod`, lean.h:1879-1883), each called as an
-external, one member per operation. Each statement below is one proof
+exported runtime function `lean_nat_big_shiftl`, `lean_nat_pred`, the `static inline` function of
+`lean.h:3792` that subtracts one with `lean_nat_sub`, and the exported runtime functions
+`lean_nat_pow`, `lean_nat_gcd`, `lean_nat_log2` and `lean_nat_powmod`, lean.h:1879-1883), each called
+as an external, one member per operation. Each statement below is one proof
 for every operation of the table; only the data of the table (`Source.Model.NatCallOp.symbol`,
 `arity`, `apply`, `Guard`) is given per operation.
 

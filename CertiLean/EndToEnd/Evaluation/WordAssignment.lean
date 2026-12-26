@@ -15,10 +15,6 @@ boundary, at any runtime and for local environments that do not bind the name of
 constant argument, and `smallWordStore` runs the call and the assignment of its result to an
 object-pointer local for a value below `2 ^ 63`, from a memory with `LocalAllocationInvariant`,
 with empty traces and the effects of `WordProgramBoundary.SmallWordStoreEffect`.
-`smallWordAssignment` applies this to the statement emitted and lowered for a let of a natural
-literal `value` with `UInt32.size ≤ value < 2 ^ 63` into an object local, in an emitter context
-with the LP64 target: the destination holds the tagged word, other valid blocks are unchanged and
-`LocalAllocationInvariant` still holds.
 -/
 
 namespace CertiLean.EndToEnd.Config.WordLinked

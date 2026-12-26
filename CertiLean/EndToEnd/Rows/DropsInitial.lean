@@ -50,9 +50,9 @@ open CertiLean.Tactic.Header
 /--
 `CountedDropsModuleInitialRunsAtPrims primitives base ghostOf program projectionIds P function
 declaration code`: `CountedDropsModuleCallRefinesAtPrims` from the initial memory of the program
-and the empty source heap. The program has an initial memory `memory` with a world
-`GroundValueInitialWorld` of no statics at some source addresses `address`, world `allocation` and
-objects `objects`. Every terminating run of `code` over the closed calls of `P` at `primitives`,
+and the empty source heap. The program has an initial memory `memory` with, for every table of
+digits, a world `GroundValueInitialWorld` of no statics at some source addresses `address`, world
+`allocation` with this table and objects `objects`. Every terminating run of `code` over the closed calls of `P` at `primitives`,
 entered with arguments of the parameter types of `declaration` bound in the frame
 `Source.Model.enter` of the source state `GroundStatics.initialSourceOf` of that world (which has
 no object), to `result` in `bodyState`, gives, from argument values related to the arguments that
@@ -74,8 +74,9 @@ def CountedDropsModuleInitialRunsAtPrims (primitives : CertiLean.Runtime.Primiti
     (P : List (Decl .impure)) (function : Clight.Function) (declaration : Decl .impure)
     (code : Code .impure) : Prop :=
   ∃ memory, Global.initialMemory program.input = some memory ∧
-    ∃ (address : Name → SourceAddress) (allocation : BlockAllocation)
+    ∀ digits : DigitTable, ∃ (address : Name → SourceAddress) (allocation : BlockAllocation)
       (objects : SourceAddress → CertiLean.Runtime.HeapObject),
+      allocation.digits = digits ∧
       GroundValueInitialWorld program [] [] [] memory address allocation objects ∧
       ∀ arguments entryState result bodyState,
         ParametersTyped declaration.params.toList arguments →
@@ -133,7 +134,8 @@ every entry precondition that the initial world gives.** From a world of no stat
 memory of the program, `Closing.Input.ContractModuleCallRefinesOnPrims` at a precondition `pre`
 gives `CountedDropsModuleInitialRunsAtPrims` when `pre` holds at the name of the declaration, every
 typed argument list and the empty source state of every such world (`entryPre`): the claim at the
-entry world `allocation` and the empty heap of the world; the world gives
+entry world `allocation` with the table of digits of the claim (`GroundValueInitialWorld.withDigits`)
+and the empty heap of the world; the world gives
 `AllocationStateRelation` at the projection identifiers
 (`GroundValueInitialWorld.allocationStateRelation_ids`) and the validity of the (no) pointer
 blocks; its empty source heap is `CountsReady` (`GroundValueInitialWorld.countsReady`) and every
@@ -160,8 +162,12 @@ theorem Closing.Input.ContractModuleCallRefinesOnPrims.initialRuns
       projectionIds P function declaration code) :
     CountedDropsModuleInitialRunsAtPrims primitives base ghostOf program projectionIds P function
       declaration code := by
-  obtain ⟨memory, initialized, address, allocation, objects, world⟩ := found
-  refine ⟨memory, initialized, address, allocation, objects, world, ?_⟩
+  obtain ⟨memory, initialized, address, first, objects, world⟩ := found
+  refine ⟨memory, initialized, fun digits => ?_⟩
+  obtain ⟨allocation, same, world⟩ : ∃ allocation : BlockAllocation, allocation.digits = digits ∧
+      GroundValueInitialWorld program [] [] [] memory address allocation objects :=
+    ⟨first.withDigits digits, rfl, world.withDigits digits⟩
+  refine ⟨address, allocation, objects, same, world, ?_⟩
   intro arguments entryState result bodyState typed bound execution argumentValues caller
     callerLocals callerTemps continuation temporary related casted
   have tied : MpzGhost.Ties

@@ -25,9 +25,7 @@ that, for every module and every premise that passes to later worlds:
   certified at a table of statics and a table of once cells (`CalleeBodyReadyWith`), when `warm`
   places the statics (`StaticValues.PlacedAt`), warms the cells (`OnceStatics.Warm`), passes to
   later worlds and larger sets of reserved blocks, and every closed call of a name of a table
-  returns its value; `warmTables` gives the last two premises for the premise that is exactly the
-  placement and the warm cells; `WarmModuleCallee.ofReadyCold` is its instance at no tables and
-  the trivial premise; `WarmModuleCallee.ofTables` is it over the primitives that answer the
+  returns its value; `WarmModuleCallee.ofTables` is it over the primitives that answer the
   stored names by the warm read, whose closed calls of a name of a table are that read
   (`closedCall_read`);
 * `lower_refines_warm`: the typed closed calls of the module refine from the caller worlds that
@@ -230,36 +228,6 @@ def WarmModuleCallee.ofReady
       (fun entry member => fun call => onceReads entry member (closed _ _ _ _ _ call))
       (fun allowed => nomatch allowed) ⟨transport, mono, holds⟩
 
-/-- `WarmModuleCallee.ofReady` at no statics and no once cells: a body certified without tables
-(`CalleeBodyReadyWith … false [] [] false`) is a `WarmModuleCallee` at the trivial premise, for
-every choice `value` of stored values (no name reads one). -/
-def WarmModuleCallee.ofReadyCold
-    {moduleName : Name} {declarationNames : Array Name} {output : String}
-    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
-    {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
-    (callee : GeneratedCallee program runtime)
-    (checkedProgramInput : program.input = certified.program)
-    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
-    (functionLookup : functions callee.declaration.name = some callee.lowered.function)
-    (ready :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        false [] [] false false callee.code)
-    (value : Name → SourceValue) :
-    WarmModuleCallee (fun _ _ _ => True) program runtime projectionIds P primitives functions
-      callee.declaration :=
-  WarmModuleCallee.ofReady callee checkedProgramInput baseContext_eq functionLookup ready value
-    (fun _ member => by cases member)
-    (fun _ _ _ _ => StaticValues.placed_nil _ _ _ _ _)
-    (fun _ _ _ _ => OnceStatics.warm_nil _ _ _ _ _)
-    (fun _ _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ _ _ => trivial)
-    (fun _ member => by cases member) (fun _ member => by cases member)
-
 /-- A closed call of the module `P` of a name that no declaration of `P` has is a primitive call:
 when every primitive call of the name leaves the state unchanged and returns `value` (`reads`), so
 does every closed call of it. -/
@@ -347,23 +315,6 @@ def WarmModuleCallee.ofTables
         (fun call =>
           CertiLean.Runtime.Primitives.withWarmCells_call_eq (storedCells entry member) call)
         fun d declared => (undeclared d declared).2 entry member)
-
-/-- The premise that a table of statics is placed at the signatures of a direct context and a
-table of once cells is warm passes to later worlds and to larger sets of reserved blocks: the
-premises `transport` and `mono` of `WarmModuleCallee.ofReady` at it, whose `placed` and
-`cellsWarm` are its two halves. -/
-theorem warmTables (context : EmitC.Direct.Context) (input : Clight.ProgramInput)
-    (statics : StaticValues) (cells : OnceStatics) :
-    WarmTransport (fun reserved allocation memory =>
-        statics.PlacedAt context input reserved allocation memory ∧
-          cells.Warm input reserved allocation memory) ∧
-      WarmMono (fun reserved allocation memory =>
-        statics.PlacedAt context input reserved allocation memory ∧
-          cells.Warm input reserved allocation memory) :=
-  ⟨(StaticValues.PlacedAt.warmTransport context input statics).and
-      (OnceStatics.Warm.warmTransport input cells),
-    (StaticValues.PlacedAt.warmMono context input statics).and
-      (OnceStatics.Warm.warmMono input cells)⟩
 
 /-- `ClightCallRunWarm` holds at every weaker result predicate. -/
 theorem ClightCallRunWarm.mono {warm : (Block → Prop) → BlockAllocation → Memory.State → Prop}

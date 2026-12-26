@@ -27,7 +27,7 @@ Assembling, linking and executing a binary remain outside the theorem.
 
 Import `CertiLeanMeta.Decision` to enable `by certified_decide +complete`.
 This module needs `deps/lean-compcert` (see Build below).
-It certifies the root of `decide p` itself on the kernel route of `certified_decide`,
+It certifies the root of `decide p` itself on the root route of `certified_decide`,
 requests an `Entry` instance for the exact generated scalar input with no arguments,
 and checks the axioms of the combined theorem.
 Missing evidence fails the tactic.

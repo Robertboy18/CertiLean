@@ -10,7 +10,7 @@ import CertiLeanExamples.Examples
 /-!
 # The assembly of a call of `answer` or `identity` computes the Lean definition
 
-`computes_witness` (`CertiLean.Entry`) adds, at a function of `CertiLean.EndToEnd.Examples` with
+`computes_witness` (`CertiLeanAsm.Entry`) adds, at a function of `CertiLean.EndToEnd.Examples` with
 a `UInt32` result and one argument, every premise of `computes_uint32`, each checked by the kernel,
 and `computes`: at every external-call model, the only behaviour of the x86-64 assembly `tp` that
 CompCert4Lean compiles from the entry `certilean_entry` calling the function on the argument is

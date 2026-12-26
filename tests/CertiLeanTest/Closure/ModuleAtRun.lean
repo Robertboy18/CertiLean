@@ -288,7 +288,7 @@ theorem pairApplied_steps (b c : UInt8) :
         (ClosureApplicationRuntimeLayer.Call appliedProgram
           (dispatcher appliedProgram))).stateRelation_of_initialization
       (function := ``natId) (arity := 1) (fixedArgs := []) (targets := [])
-      (GeneratedFunctionStateRelation.ofEmptyHeap (ids := dispatcherIds)
+      (GeneratedFunctionStateRelation.ofEmptyHeap (ids := dispatcherIds) (digits := .witness)
         (composites := appliedProgram.composites)
         (locals := ClightSemantics.emptyLocalEnvironment
           (clightModel appliedProgram appliedRuntime))

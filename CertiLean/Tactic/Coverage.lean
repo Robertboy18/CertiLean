@@ -4,7 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean.Elab.Command
+module
+public import Lean.Elab.Command
+public import Lean.Compiler.LCNF.Basic
+
+@[expose] public section
 
 /-!
 # The coverage inventory of impure LCNF

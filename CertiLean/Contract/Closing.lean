@@ -85,6 +85,11 @@ open CertiLean.EmitC.Simulation
 
 namespace MpzGhost
 
+/-- A call may use the digit table supplied by its entry world. Its allocation law
+holds at every memory, independently of the objects already mapped by the caller. -/
+instance digitsRoute (entry : BlockAllocation) : entry.digits.ghost.Route entry :=
+  ⟨entry.digits.ghost_framed, fun memory _ => Contract.digitsHeaded_satisfiable entry.digits memory⟩
+
 /-- The ghost of a heap through a world has the frame law: its reading of a block does not read
 the memory. -/
 theorem ofHeap_framed (allocation : BlockAllocation) (heap : CertiLean.Runtime.Heap) :
@@ -154,6 +159,22 @@ noncomputable def contractRuntime (program : CheckedProgram) (entry : BlockAlloc
     (entryHeap : CertiLean.Runtime.Heap) : Runtime.Interface :=
   ContractLayer.extend (dispatcher program) (MpzGhost.withWord entry entryHeap)
 
+/-- Refine a closed call with the same ghost in the entry tie, the runtime, and the
+return tie. In particular `entry.digits.ghost` fixes the digit table for the entire run. -/
+def ContractCallRefinesAt (entry : BlockAllocation) (ghost : MpzGhost)
+    (runtime : Runtime.Interface) (program : CheckedProgram)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (function : Clight.Function)
+    (declaration : Decl .impure) (code : Code .impure) : Prop :=
+  ∀ arguments state entryState result bodyState,
+    ParametersTyped declaration.params.toList arguments →
+    bindParams (CertiLean.Runtime.model (Source.Model.prims.closeCalls [declaration]))
+        declaration.params.toList arguments (Source.Model.enter state) = some entryState →
+    Exec (CertiLean.Runtime.model (Source.Model.prims.closeCalls [declaration])) .empty
+        entryState code (.returned result bodyState) →
+    ClightCallRunAt (MpzTied ghost entry) program runtime projectionIds function
+      (GeneratedValueType · declaration.type) arguments state
+      (Source.Model.leave state bodyState) result
+
 /--
 The Clight function `function` of the checked program `program` refines the impure LCNF body `code`
 of the declaration `declaration` with its calls closed under the contracts over the runtime `base
@@ -176,18 +197,10 @@ adds contracts at the route ghost, as the Nat arithmetic of `lean.h` does.
 def ContractCallRefinesOver (base : MpzGhost → Runtime.Interface) (program : CheckedProgram)
     (projectionIds : ProjectionHeaderClight.Identifiers) (function : Clight.Function)
     (declaration : Decl .impure) (code : Code .impure) : Prop :=
-  ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap) arguments state entryState
-    result bodyState,
-    ParametersTyped declaration.params.toList arguments →
-    bindParams (CertiLean.Runtime.model (Source.Model.prims.closeCalls [declaration]))
-        declaration.params.toList arguments (Source.Model.enter state) = some entryState →
-    Exec (CertiLean.Runtime.model (Source.Model.prims.closeCalls [declaration])) .empty
-        entryState code (.returned result bodyState) →
-    ClightCallRunAt (MpzTied (MpzGhost.withWord entry entryHeap) entry) program
+  ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
+    ContractCallRefinesAt entry (MpzGhost.withWord entry entryHeap)
       (ContractLayer.extend (base (MpzGhost.withWord entry entryHeap))
-        (MpzGhost.withWord entry entryHeap)) projectionIds function
-      (GeneratedValueType · declaration.type) arguments state
-      (Source.Model.leave state bodyState) result
+        (MpzGhost.withWord entry entryHeap)) program projectionIds function declaration code
 
 /-- `ContractCallRefinesOver` at a runtime `runtime` that does not depend on the ghost: the
 runtime of every run is `ContractLayer.extend runtime (MpzGhost.withWord entry entryHeap)`. -/
@@ -523,8 +536,8 @@ the source state and the memory in place of `MpzTied ghost entry`: when `good` a
 to the source state gives the tie of `ghost` at every memory that keeps every existing block
 (`tied`), when `good` holds at every later world and memory of such a step at the same source
 state (`keeps`), and when the typed calls of `Int.ofNat` refine under `good` if it is selected
-(`ints`), the typed calls of the top-half primitives refine under `good` at
-`ContractLayer.extend runtime ghost`, `projectionIds` and the function map
+(`ints`), the typed calls of the top-half primitives refine under `good` at every runtime `runtime`
+with the contracts of the registry at `ghost` (`contracts`), `projectionIds` and the function map
 `input.contractFunctionsTied links selection intSelected intIds` (`CallsRefineAt`). The calls are
 joined by `CallsRefineAt.or` as in `CalleeEntryReady.contractPrimitivesRefineAt`; the comparisons
 are `Contract.NatComparison.callsRefineAt_of_runs` of `Contract.NatComparison.clightCallRunAt`.
@@ -534,9 +547,10 @@ theorem CalleeEntryReady.contractPrimitivesRefineAt_of (ready : input.CalleeEntr
     (links : List (Name × Clight.Function))
     (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2) {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
-    (isScalar : IsScalarRuntimeLayer.Includes runtime)
+    (isScalar : IsScalarRuntimeLayer.Includes runtime) {ghost : MpzGhost}
+    (contracts : ContractLayer.Includes runtime ghost)
     {selection : ContractSelection} (sliced : selection.Slices input.program)
-    {intSelected : Bool} {intIds : NatToIntClight.Identifiers} {ghost : MpzGhost}
+    {intSelected : Bool} {intIds : NatToIntClight.Identifiers}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (tied :
       ∀ ⦃reserved : Block → Prop⦄ ⦃allocation : BlockAllocation⦄
@@ -553,14 +567,12 @@ theorem CalleeEntryReady.contractPrimitivesRefineAt_of (ready : input.CalleeEntr
               good laterAllocation state laterMemory)
     (ints :
       intSelected = true →
-        CallsRefineAt good input.program (ContractLayer.extend runtime ghost) projectionIds
-          [input.declaration] (Contract.IntOfNat.functions intIds) Source.Model.prims.call) :
-    CallsRefineAt good input.program (ContractLayer.extend runtime ghost)
-      projectionIds [input.declaration]
+        CallsRefineAt good input.program runtime projectionIds [input.declaration]
+          (Contract.IntOfNat.functions intIds) Source.Model.prims.call) :
+    CallsRefineAt good input.program runtime projectionIds [input.declaration]
       (input.contractFunctionsTied links selection intSelected intIds)
       Source.Model.prims.call := by
   obtain ⟨header⟩ := input.headerCertificates.2
-  have contracts := ContractLayer.includes_extend runtime ghost
   exact CallsRefineAt.or
     (CallsRefineAt.or
       (fun name _ _ _ _ call _ mapped => by
@@ -575,25 +587,25 @@ theorem CalleeEntryReady.contractPrimitivesRefineAt_of (ready : input.CalleeEntr
             keeps relation holds extension preserved).or
         (Contract.NatComparison.callsRefineAt_of_runs
           (fun c chosen => Contract.NatComparison.clightCallRunAt (sliced.comparisons c chosen)
-            (isScalar.lift _) contracts
+            isScalar contracts
             (fun _ _ _ _ relation holds preserved => tied relation holds preserved)
             (fun _ _ _ _ _ relation holds extension preserved =>
               keeps relation holds extension preserved))
           fun d member c =>
             ready.canonical_ne (f := c.source) (by cases c <;> decide +kernel) d member)).or
         ((Contract.OfNat.callsRefineAt_prim (signed := false) (sliced.ofNat false)
-          (isScalar.lift _) contracts keeps fun d member _ =>
+          isScalar contracts keeps fun d member _ =>
             ready.canonical_ne (Source.Model.ofNatNames_facts _
               (Source.ScalarKind.ofNatName_mem rfl)).1 d member).or
           ((Contract.OfNat.callsRefineAt_prim (signed := true) (sliced.ofNat true)
-            (isScalar.lift _) contracts keeps fun d member _ =>
+            isScalar contracts keeps fun d member _ =>
               ready.canonical_ne (Source.Model.ofNatNames_facts _
                 (Source.ScalarKind.ofNatName_mem rfl)).1 d member).or
-            ((Contract.OfNat.callsRefineAt_ofInt sliced.ofInt (isScalar.lift _) contracts
+            ((Contract.OfNat.callsRefineAt_ofInt sliced.ofInt isScalar contracts
               keeps fun d member _ =>
                 ready.canonical_ne (Source.Model.ofIntNames_facts _
                   (Source.ScalarKind.ofIntName_mem rfl)).1 d member).or
-              (Contract.OfBitVec.callsRefineAt_ofBitVec sliced.ofBitVec (isScalar.lift _)
+              (Contract.OfBitVec.callsRefineAt_ofBitVec sliced.ofBitVec isScalar
                 contracts keeps fun d member _ =>
                   ready.canonical_ne (Source.Model.ofBitVecNames_facts _
                     (Source.ScalarKind.ofBitVecName_mem rfl)).1 d member))))))
@@ -602,6 +614,36 @@ theorem CalleeEntryReady.contractPrimitivesRefineAt_of (ready : input.CalleeEntr
       · intro _ _ _ _ _ _ _ mapped
         cases mapped
       · exact ints rfl)
+
+/-- The only allocating conversion needs a route ghost exactly when it is selected. -/
+theorem CalleeEntryReady.contractPrimitivesAtRoute (ready : input.CalleeEntryReady)
+    (links : List (Name × Clight.Function))
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2) {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (isScalar : IsScalarRuntimeLayer.Includes runtime)
+    {selection : ContractSelection} (sliced : selection.Slices input.program)
+    {intSelected : Bool} {intIds : NatToIntClight.Identifiers}
+    (intSliced : intSelected = true → Contract.IntOfNat.Slice input.program intIds)
+    {entry : BlockAllocation} {ghost : MpzGhost} (framed : ghost.Framed)
+    (intGhost : intSelected = true → ghost.Route entry)
+    (layer : ContractLayer.IncludesOf Contract.layerRegistry runtime ghost) :
+    CallsRefineAt (MpzTied ghost entry) input.program runtime
+      projectionIds [input.declaration]
+      (input.contractFunctionsTied links selection intSelected intIds)
+      Source.Model.prims.call :=
+  ready.contractPrimitivesRefineAt_of links linked isScalar
+    (layer.mono Contract.mem_layerRegistry_of_mem_registry) sliced
+    (fun _ _ _ _ _ relation tied preserved =>
+      (MpzTied.of_preservesExistingBlocks framed relation tied (BlockAllocation.Extends.refl _)
+        preserved).2)
+    (fun _ _ _ _ _ _ relation tied extension preserved =>
+      MpzTied.of_preservesExistingBlocks framed relation tied extension preserved)
+    fun selected => by
+      haveI := intGhost selected
+      exact Contract.IntOfNat.callsRefineAt_prim_of
+        (fun step typed => Contract.IntOfNat.clightCallRunAt_route (intSliced selected)
+          isScalar layer step typed)
+        (ready.canonical_ne (by decide +kernel))
 
 /--
 **The primitive calls of the contract route refine under the memory-reading invariant.**
@@ -638,16 +680,9 @@ theorem CalleeEntryReady.contractPrimitivesRefineAt (ready : input.CalleeEntryRe
       projectionIds [input.declaration]
       (input.contractFunctionsTied links selection intSelected intIds)
       Source.Model.prims.call :=
-  ready.contractPrimitivesRefineAt_of links linked isScalar sliced
-    (fun _ _ _ _ _ relation tied preserved =>
-      (MpzTied.of_preservesExistingBlocks framed relation tied (BlockAllocation.Extends.refl _)
-        preserved).2)
-    (fun _ _ _ _ _ _ relation tied extension preserved =>
-      MpzTied.of_preservesExistingBlocks framed relation tied extension preserved)
-    fun selected => by
-      obtain ⟨entryHeap, rfl⟩ := intGhost selected
-      exact Contract.IntOfNat.callsRefineAt_prim (intSliced selected) (isScalar.lift _)
-        (ContractLayer.includesOf_extend _ _) (ready.canonical_ne (by decide +kernel))
+  ready.contractPrimitivesAtRoute links linked (isScalar.lift _) sliced intSliced framed (fun selected => by
+    obtain ⟨entryHeap, rfl⟩ := intGhost selected
+    infer_instance) (ContractLayer.includesOf_extend _ _)
 
 /--
 **The knot of one declaration.** For an input whose `CalleeEntryReady` holds, a function map
@@ -709,6 +744,44 @@ theorem CalleeEntryReady.closedCallRunAt (ready : input.CalleeEntryReady)
         (Source.Model.prims.closeCalls [input.declaration]).call _ _ _).symm.trans bound)
       execution)
 
+/-- Close the declaration over a framed ghost. Calls of Int.ofNat use route
+satisfiability, so the same proof works for every table of digits. -/
+theorem CalleeEntryReady.contractCallAtRoute (ready : input.CalleeEntryReady)
+    (body : input.CalleeBody) (links : List (Name × Clight.Function))
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2) {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (isScalar : IsScalarRuntimeLayer.Includes runtime)
+    {selection : ContractSelection} (sliced : selection.Slices input.program)
+    {intSelected : Bool} {intIds : NatToIntClight.Identifiers}
+    (intSliced : intSelected = true → Contract.IntOfNat.Slice input.program intIds)
+    {entry : BlockAllocation} {ghost : MpzGhost} (framed : ghost.Framed)
+    (intGhost : intSelected = true → ghost.Route entry)
+    (layer : ContractLayer.IncludesOf Contract.layerRegistry runtime ghost)
+    {extra : Name → Option Clight.Function}
+    (extraRefined :
+      CallsRefineAt (MpzTied ghost entry) input.program runtime
+        projectionIds [input.declaration] extra Source.Model.prims.call)
+    (bodyReady :
+      CalleeBodyReady input.programCertificate input.program
+        runtime projectionIds [input.declaration]
+        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
+        (fun name => (input.contractFunctionsTied links selection intSelected intIds name).or
+          (extra name))
+        (ready.callee body input.program runtime) input.code)
+    {excluded : List Name}
+    (line : ContractLine.check excluded [input.declaration] input.code = true) :
+    ContractCallRefinesAt entry ghost runtime input.program projectionIds
+      input.function input.declaration input.code := by
+  have own : (input.contractFunctionsTied links selection intSelected intIds
+      input.declaration.name).or (extra input.declaration.name) = some input.function := by
+    change (((input.functions input.declaration.name).or _).or _).or _ = _
+    rw [show input.functions input.declaration.name = some input.function from ite_eq_left rfl,
+      Option.some_or, Option.some_or, Option.some_or]
+  exact ready.closedCallRunAt own
+    ((ready.contractPrimitivesAtRoute links linked isScalar sliced intSliced framed
+      intGhost layer).or extraRefined)
+    (ready.bodiesRefineAt_mpzTied body own framed (entry := entry) bodyReady line).entries
+
 /--
 **The body of a declaration runs under the memory-reading invariant at every framed ghost, linked
 with header-row and conversion functions, the comparisons and `Int.ofNat`, over a runtime with the
@@ -764,16 +837,10 @@ theorem CalleeEntryReady.contractCallRunAt_with (ready : input.CalleeEntryReady)
           entryState input.code (.returned result bodyState) →
       ClightCallRunAt (MpzTied ghost entry) input.program (ContractLayer.extend runtime ghost)
         projectionIds input.function (GeneratedValueType · input.declaration.type) arguments state
-        (Source.Model.leave state bodyState) result := by
-  have own : (input.contractFunctionsTied links selection intSelected intIds
-      input.declaration.name).or (extra input.declaration.name) = some input.function := by
-    change (((input.functions input.declaration.name).or _).or _).or _ = _
-    rw [show input.functions input.declaration.name = some input.function from ite_eq_left rfl,
-      Option.some_or, Option.some_or, Option.some_or]
-  exact ready.closedCallRunAt own
-    ((ready.contractPrimitivesRefineAt links linked isScalar sliced intSliced framed
-      intGhost).or extraRefined)
-    (ready.bodiesRefineAt_mpzTied body own framed (entry := entry) bodyReady line).entries
+        (Source.Model.leave state bodyState) result :=
+  ready.contractCallAtRoute body links linked (isScalar.lift _) sliced intSliced framed (fun selected => by
+    obtain ⟨entryHeap, rfl⟩ := intGhost selected
+    infer_instance) (ContractLayer.includesOf_extend _ _) extraRefined bodyReady line
 
 /--
 **The body of a declaration runs under the memory-reading invariant at every framed ghost, linked
@@ -1225,13 +1292,15 @@ theorem CalleeEntryReady.contractCallRefinesAt_linked (ready : input.CalleeEntry
     · simp only [MpzGhost.ofHeap, mapped, ↓reduceDIte] at read
       cases read
 
-/-- A definition of the lowered file at `identifier` is a definition of the program, for example
+/-- A definition of the lowered file at `identifier` that no other file of a program replaces
+(`Kept`) is a definition of the program, for example
 the `lean_nat_big_*` runtime function and the compare function of a comparison
 (`Contract.NatComparison.Slice`), which certify finds by `List.lookup`. -/
 theorem lowered_mem {identifier : Clight.Ident} {definition : Clight.GlobDef}
-    (lookup : input.evaluation.lowered.definitions.lookup identifier = some definition) :
+    (lookup : input.evaluation.lowered.definitions.lookup identifier = some definition)
+    (kept : Kept (identifier, definition)) :
     (identifier, definition) ∈ input.program.input.definitions :=
-  input.mem_program (mem_of_lookup lookup)
+  input.mem_program (mem_of_lookup lookup) kept
 
 /-- A definition of the LP64 header at `identifier` is a definition of the program of an input
 with that header (`inlineClosure = false`, and not `filtered`: `Closing.Input.header`), for example
@@ -1246,7 +1315,7 @@ theorem header_mem {identifier : Clight.Ident} {definition : Clight.GlobDef}
     unfold Input.header
     rw [unfiltered, lp64]
     exact mem_of_lookup lookup
-  exact List.mem_append_left _ (List.mem_append_right _ member)
+  exact input.programCertificate.headerDefinition_mem member
 
 /-- A definition of the inline-closure header at `identifier` is a definition of the program of an
 input with that header (`inlineClosure = true`, and not `filtered`: `Closing.Input.header`), for
@@ -1263,7 +1332,7 @@ theorem inlineHeader_mem {identifier : Clight.Ident} {definition : Clight.GlobDe
     unfold Input.header
     rw [unfiltered, inline]
     exact mem_of_lookup lookup
-  exact List.mem_append_left _ (List.mem_append_right _ member)
+  exact input.programCertificate.headerDefinition_mem member
 
 end Input
 

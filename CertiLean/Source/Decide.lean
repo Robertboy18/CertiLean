@@ -22,22 +22,20 @@ them with `Claim.clightSystem`, `Claim.clightCallInputs` and `Claim.clightOutput
 steps of a call of the root's function in `Concrete.clightModel`, the encoded arguments, and the
 Clight value of the returned Boolean).
 
-* `PartialCorrect.eq_true_of_run`: partial correctness for `r` and one run from a represented input of `a`
-  that ends in an outcome representing `true` give `r a = true`.
+* `PartialCorrect.eq_of_run`: partial correctness for `r` and one run from a represented input of
+  `a` that ends in an outcome representing `b` give `r a = b`.
 * `TotalCorrect.of_run_true`: total correctness for `r`, `r a = decide p` and such an observed run give
   `p`. The observation is the one premise that is not a claim about all executions.
-* `TotalCorrect.of_exists_run_true`: the same with the run, its input and its outcome under one
-  existential. That premise is what a per-use axiom for a native run would state; nothing assumes
-  it.
 * `TotalCorrect.decide_eq` gives the exact Boolean, including a false result, by uniqueness
   of the function computed under the same input and output representations.
-* `TotalCorrect.of_totalCorrect_at`: total correctness for `r`, `r a = decide p` and total correctness of the
-  same system for the constant function `true` at one represented start of `a` give `p`. This is
-  the form of the default mode of `certified_decide`: `r` is the decision function with the
-  literals of `p` as parameters, and the second claim is a checked replay of its Clight call on
-  those literals (`EndToEnd.Replay.of_checkRounds`).
+* `TotalCorrect.decide_eq_at`: total correctness for `r`, `r a = decide p` and total correctness of the
+  same system for the constant function `b` at one represented start of `a` give `decide p = b`;
+  `TotalCorrect.of_totalCorrect_at` is the case `true` and gives `p`. This is the form of the run
+  route of `certified_decide`: `r` is the decision function with the literals of `p` as parameters,
+  and the second claim is a checked replay of its Clight call on those literals
+  (`EndToEnd.Replay.decide_eq_of_checkRounds`, `EndToEnd.Replay.of_checkRounds`).
 * `TotalCorrect.of_totalCorrect_true`: the same over the inputs of `r` itself. This is the form of
-  the kernel route of `certified_decide`: the kernel checks the second claim by evaluating the
+  the root route of `certified_decide`: the kernel checks the second claim by evaluating the
   denotation of the recorded impure LCNF body of the root (the code that EmitC prints) against
   `true`, and the refinement of `certify` carries that evaluation to the Clight program.
 
@@ -49,11 +47,11 @@ namespace CertiLean.Source.Claim
 
 variable {A X Q Y : Type}
 
-/-- Partial correctness for a Boolean function `r` and one run of `Run` from a represented input `x` of `a`
-that ends in an outcome `y` representing `true` give `r a = true`. -/
-theorem PartialCorrect.eq_true_of_run {Run : X → Y → Prop} {I : Inputs A X}
-    {O : Outputs X Bool Y} {r : A → Bool} (h : PartialCorrect Run I O r) {a : A} {x : X} {y : Y}
-    (hx : I.Rep a x) (hrun : Run x y) (hy : O.Rep x true y) : r a = true :=
+/-- Partial correctness for a function `r` and one run of `Run` from a represented input `x` of `a`
+that ends in an outcome `y` representing `b` give `r a = b`. -/
+theorem PartialCorrect.eq_of_run {B : Type} {Run : X → Y → Prop} {I : Inputs A X}
+    {O : Outputs X B Y} {r : A → B} (h : PartialCorrect Run I O r) {a : A} {x : X} {y : Y} {b : B}
+    (hx : I.Rep a x) (hrun : Run x y) (hy : O.Rep x b y) : r a = b :=
   O.distinguishes x _ _ y (h a x hx y hrun) hy
 
 /-- **Exact decision semantics.** For any input and any of its representations,
@@ -72,7 +70,7 @@ theorem TotalCorrect.decide_iff_run {S : StepSystem X Q Y} {I : Inputs A X}
   · rintro rfl
     exact h.returnsCorrectly a x hx
   · rintro ⟨y, run, out⟩
-    exact O.distinguishes x _ _ y (h.partialCorrect a x hx y run) out
+    exact h.partialCorrect.eq_of_run hx run out
 
 /-- **Soundness of an observed run.** Total correctness for a Boolean function `r` over the transition
 system `S`, `r a = decide p`, and one execution of `S` from a represented input `x` of `a` that ends
@@ -91,32 +89,30 @@ theorem TotalCorrect.decide_eq {S : StepSystem X Q Y} {I : Inputs A X} {O : Outp
     decide p = b :=
   hr.symm.trans (congrFun (h.unique observed) a)
 
-/-- **Soundness of a checked run.** Total correctness for `r`, `r a = decide p`, and total correctness of the
-same system for the constant `true` over other inputs `J`, at a start `x` that represents `a`
-under `I` and some `c` under `J`, prove `p`. `J` can fix more of the start than `I`, such as the
-entry memory of a checked replay; the second claim then covers that one start only. -/
+/-- **The decision from a checked run, for either answer.** Total correctness for `r`, `r a = decide p`, and
+total correctness of the same system for the constant `b` over other inputs `J`, at a start `x` that
+represents `a` under `I` and some `c` under `J`, prove `decide p = b`. `J` can fix more of the start
+than `I`, such as the entry memory of a checked replay; the second claim then covers that one start
+only. -/
+theorem TotalCorrect.decide_eq_at {C : Type} {S : StepSystem X Q Y} {I : Inputs A X}
+    {J : Inputs C X} {O : Outputs X Bool Y} {r : A → Bool} {p : Prop} [Decidable p]
+    (h : TotalCorrect S I O r) {a : A} (hr : r a = decide p) {c : C} {b : Bool}
+    (observed : TotalCorrect S J O fun _ => b) {x : X} (hx : I.Rep a x) (hc : J.Rep c x) :
+    decide p = b :=
+  let ⟨y, hrun⟩ := (observed.2 c x hc).ends
+  (h.decide_iff_run hr hx b).mpr ⟨y, hrun, observed.1 c x hc y hrun⟩
+
+/-- **Soundness of a checked run.** `TotalCorrect.decide_eq_at` for the answer `true` proves `p`. -/
 theorem TotalCorrect.of_totalCorrect_at {C : Type} {S : StepSystem X Q Y} {I : Inputs A X}
     {J : Inputs C X} {O : Outputs X Bool Y} {r : A → Bool} {p : Prop} [Decidable p]
     (h : TotalCorrect S I O r) {a : A} (hr : r a = decide p) {c : C}
     (htrue : TotalCorrect S J O fun _ => true) {x : X} (hx : I.Rep a x) (hc : J.Rep c x) : p :=
-  let ⟨_, hrun⟩ := (htrue.2 c x hc).ends
-  h.of_run_true hr hx hrun (htrue.1 c x hc _ hrun)
+  of_decide_eq_true (h.decide_eq_at hr htrue hx hc)
 
 /-- A certified observation of true over the same inputs proves the proposition. -/
 theorem TotalCorrect.of_totalCorrect_true {S : StepSystem X Q Y} {I : Inputs A X}
     {O : Outputs X Bool Y} {r : A → Bool} {p : Prop} [Decidable p] (h : TotalCorrect S I O r)
     {a : A} (hr : r a = decide p) (htrue : TotalCorrect S I O fun _ => true) : p :=
   of_decide_eq_true (h.decide_eq hr htrue)
-
-/-- **Soundness of an observed run, packed.** Total correctness for a Boolean function `r` over the
-transition system `S`, `r a = decide p`, and some execution of `S` from a represented input of `a`
-that ends in an outcome representing `true` prove `p`. The input and the execution are existential
-because a run of a binary does not determine them; a per-use axiom for a native run of
-`certified_decide` would state this premise, and nothing in the repository assumes it. -/
-theorem TotalCorrect.of_exists_run_true {S : StepSystem X Q Y} {I : Inputs A X}
-    {O : Outputs X Bool Y} {r : A → Bool} {p : Prop} [Decidable p] (h : TotalCorrect S I O r)
-    {a : A} (hr : r a = decide p) (hrun : ∃ x y, I.Rep a x ∧ S.Run x y ∧ O.Rep x true y) : p :=
-  let ⟨_, _, hx, hrun, hy⟩ := hrun
-  h.of_run_true hr hx hrun hy
 
 end CertiLean.Source.Claim

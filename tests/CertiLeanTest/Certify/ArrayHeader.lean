@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLeanTest.Certify.ArrayHeader.Projections
 import CertiLeanTest.Certify.EarlierDecision
 import CertiLeanTest.Certify.Verdict
 
@@ -18,9 +19,8 @@ runtime `EndToEnd.headerArrayRuntime` and the generated-main projection identifi
 `EndToEnd.HeaderArrayCallRefines` (`Closing.Input.CalleeEntryReady.arrayCallRunAt` at every
 ghost), for every such body, not these examples.
 
-`Table.width` projects the array of a structure and takes its size (the shape of
-`Std.DHashMap.Internal.Raw.numBuckets`); `Cursor.curr` projects a string and a position and reads
-the character there (the shape of `String.Iterator.curr`).
+`ArrayHeader.Projections` has the certificates of two such bodies, `Table.width` (the size of a
+projected array) and `Cursor.curr` (a character of a projected string).
 
 `Words.add` pushes a `UInt64` into a projected array: its box allocates
 (`lean_box_uint64`), which the line check does not take, so the array route rejects it. The counted
@@ -40,28 +40,6 @@ read); `Index.push` pushes into an array the body does not own, which only the c
 
 namespace CertiLeanTest.Certify.ArrayHeader
 
-/-- A count and an array of slots (the shape of `Std.DHashMap.Internal.Raw`). -/
-structure Table where
-  count : Nat
-  slots : Array Nat
-
-/-- The number of slots of a table: a projection, then `Array.size`. -/
-def Table.width (t : Table) : Nat := t.slots.size
-
-/-- A string and a byte position in it (the shape of `String.Iterator`). -/
-structure Cursor where
-  text : String
-  pos : String.Pos.Raw
-
-/-- The character at the cursor: two projections, then `String.Pos.Raw.get`. -/
-def Cursor.curr (c : Cursor) : Char := String.Pos.Raw.get c.text c.pos
-
-/--
-info: array: the array route at the inline-closure header states no total; CertiLeanTest.Certify.ArrayHeader.Cursor.curr.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.HeaderArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``Cursor.curr
-
 /-- `t.slots` with `0` pushed: a projection before `Array.push`, on an array the body does not own.
 The dispatcher leaves the projection open because the owned push fails the read-only check; the
 counted route certifies the body. -/
@@ -80,7 +58,7 @@ info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sou
 certilean Table.pushZero
 
 example := (Table.pushZero.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+  ∀ gives, CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-- A string and two byte positions in it (the shape of `Substring.Raw`). -/
 structure Span where
@@ -150,7 +128,7 @@ info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sou
 certilean Words.add
 
 example := (Words.add.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+  ∀ gives, CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-- An array of entries and a tag, over a type of entries. -/
 structure Index (α : Type) where
@@ -184,15 +162,7 @@ info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sou
 certilean Index.push
 
 example := (Index.push.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
-
-/--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
----
-info: array: the array route at the inline-closure header states no total; CertiLeanTest.Certify.ArrayHeader.Table.width.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.HeaderArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
--/
-#guard_msgs (drop warning, all) in
-certilean? Table.width
+  ∀ gives, CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /--
 info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
@@ -209,13 +179,6 @@ info: array: the array module route at the inline-closure header states no total
 -/
 #guard_msgs (drop warning, all) in
 certilean? Index.get
-
-/-- The claim of `Table.width`: the generated function refines its body at the source model with
-the `Array` calls under the array tie, at every ghost, at the runtime of the inline-closure
-header. -/
-example : CertiLean.EndToEnd.HeaderArrayCallRefines Table.width.certified.program
-    Table.width.certified.function Table.width.certified.declaration Table.width.certified.code :=
-  Table.width.certified.refines
 
 /-- The claim of `Index.size`: at a module of declarations, the claim of the array module route at
 the inline-closure header. -/

@@ -114,7 +114,7 @@ and otherwise the outcome of `Once.tryCold` on the attempt, which adds the theor
 reads are all scalar once reads at the head of the body `code`, after the join declarations at its
 head, if any (`Once.headJoins`), whose bodies read no once cell, and before a body with no once read
 (`Once.headReads`), and when twice the kernel time `kernel` of the warm claim fits in the heartbeats
-left (`notApplicable` otherwise); `failed` keeps the error of an attempt that throws, with the
+left (`needHeartbeats`); `failed` keeps the error of an attempt that throws, with the
 environment restored. After the theorem, the attempt adds the claim from the initial memory of the
 program, `refines_initial` (`Once.addInitialClaim`), and then `closed` of the closed terms read
 (`Once.addNoPremiseClaim`: `refines_initial_closed` or `refines_initial_nested`, that claim with
@@ -127,7 +127,7 @@ def joinColdClaim (joinOnces : List Once.Read) (recording : Recording) (code : C
     (programE functionE paramsE joinLinksE joinLinkedE reflE : Expr) (ns f : Name)
     (closed : List Name → TermElabM KernelCost := fun _ => pure {}) : TermElabM Once.ColdOutcome :=
   if joinOnces.isEmpty || recording.isCut then pure Once.ColdOutcome.notApplicable
-    else withOptions (maxRecDepth.set · recordingRecDepth) <| Once.tryCold do
+    else withOptions (maxRecDepth.set · recordingRecDepth) <| Once.tryCold (ns ++ `refines_cold) do
       let (joins, afterJoins, afterJoinsE) ← Once.headJoins code codeE
       if joins.any fun (declaration, _) =>
           !(Once.codeReads evaluation.functions declaration.value).isEmpty then
@@ -138,11 +138,7 @@ def joinColdClaim (joinOnces : List Once.Read) (recording : Recording) (code : C
       let joinsE ← mkListLit (mkApp (mkConst ``FunDecl) (mkConst ``Purity.impure))
         (joins.map (·.2))
       -- The cold claim costs about the kernel time of the warm claim again.
-      let context ← readThe Core.Context
-      let used := (← IO.getNumHeartbeats) - context.initHeartbeats
-      if context.maxHeartbeats != 0 &&
-          used + 2 * 1000 * kernel.heartbeats > context.maxHeartbeats then
-        return none
+      needHeartbeats (2 * 1000 * kernel.heartbeats)
       let coldRuntimeE := mkApp (mkConst ``EndToEnd.onceColdDispatcher) inputProgramE
       let coldProfileE ← Module.profileAtInput inputE
         (mkApp2 (mkConst ``CompCert.V318.Concrete.Runtime.BodyProfile.onceCold)

@@ -99,11 +99,7 @@ abbrev divExactRuntime (base : Interface) : Interface :=
 theorem arith_includes (base : Interface) :
     ContractLayer.IncludesOf Contract.IntArith.family.entries (divExactRuntime base)
       MpzGhost.ofExtent :=
-  ⟨fun call => by
-    cases call with
-    | entry member external_eq trace_eq rule =>
-        exact Or.inl ((Contract.IntArith.family.includes_ofExtent
-          (IsScalarRuntimeLayer.extend base)).call (.entry member external_eq trace_eq rule))⟩
+  (Contract.IntArith.family.includes_ofExtent (IsScalarRuntimeLayer.extend base)).lift _
 
 /-- **The satisfiability instance of `intDivExact_callReturn`.** At `divExactRuntime base`, from
 every memory, on every `x` and `y` that `ofExtent` reads as `a` and `b` with `b ∣ a` in every
@@ -232,10 +228,7 @@ noncomputable abbrev sliceRuntime (base : Interface) : Interface :=
 theorem sliceRuntime_includes (base : Interface) :
     ContractLayer.IncludesOf Contract.IntDivExact.callEntries (sliceRuntime base)
       MpzGhost.ofExtent :=
-  ⟨fun call => by
-    cases call with
-    | entry member external_eq trace_eq rule =>
-        exact Or.inr (.entry member external_eq trace_eq rule)⟩
+  ContractLayer.includesOf_union _ _ _
 
 /-- **The satisfiability instance of `Slice.divExactReturns`.** At `sliceProgram` and
 `sliceRuntime base`, from every memory, on every `x` and `y` that `ofExtent` reads as `a` and `b`

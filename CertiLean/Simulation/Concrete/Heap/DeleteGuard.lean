@@ -304,17 +304,11 @@ abbrev deletesLive := deletesLiveWith false
 /-- `deletesLiveFunDeclWith` with the original projection policy. -/
 abbrev deletesLiveFunDecl := deletesLiveFunDeclWith false
 
-/-- `deletesLiveCasesWith` with the original projection policy. -/
-abbrev deletesLiveCases := deletesLiveCasesWith false
-
 /-- `deletesLiveAltsWith` with the original projection policy. -/
 abbrev deletesLiveAlts := deletesLiveAltsWith false
 
 /-- `deletesLiveAltListWith` with the original projection policy. -/
 abbrev deletesLiveAltList := deletesLiveAltListWith false
-
-/-- `deletesLiveAltWith` with the original projection policy. -/
-abbrev deletesLiveAlt := deletesLiveAltWith false
 
 /-- A counted local that names constructors is live for a deletion. -/
 theorem State.CountedAt.deleteLive {state : State} {fvarId : FVarId}
@@ -619,16 +613,6 @@ theorem deletesLiveAltListWith_mem {fieldReads : Bool} {contracts : List DeleteC
       rcases List.mem_cons.mp member with rfl | later
       · cases alternative <;> exact checked.1
       · exact deletesLiveAltListWith_mem checked.2 later
-
-@[inherit_doc deletesLiveAltListWith_mem]
-theorem deletesLiveAltList_mem {contracts : List DeleteContract} {guards : List SetGuard}
-    {constructors : List FVarId} {discriminant : FVarId} {alternative : Alt .impure} :
-    ∀ {alternatives : List (Alt .impure)},
-      deletesLiveAltList contracts guards constructors discriminant alternatives = true →
-        alternative ∈ alternatives →
-          deletesLive contracts (SetGuard.arm guards discriminant alternative) constructors
-            alternative.getCode = true :=
-  @deletesLiveAltListWith_mem false contracts guards constructors discriminant alternative
 
 /-! ### The invariant of a run -/
 

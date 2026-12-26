@@ -34,7 +34,7 @@ private theorem keyMem (name : Name) (keys : List Name) (ok : keys.contains name
 private def pushEquations (head : Expr) (args : Array Expr) (count : Nat) : MetaM (Array Expr) := do
   let mut args := args
   for _ in [:count] do
-    args := args.push (← mkEqRefl (← nextBinder head args).appArg!)
+    args := args.push (← Place.evaluatedE (← nextBinder head args))
   return args
 
 private def pushReads (functions : Resolve.FunctionTable) (code : Code .impure)

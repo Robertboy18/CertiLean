@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanCertify.Claim.Report
 
 /-!
 # Tests for declarations with a void parameter
@@ -45,11 +46,17 @@ callee runs from the arguments at the parameters that are not void, and the call
 refine from those arguments (`EntriesCallee.ofReady`). So `nowCall` is certified. This is one
 example: the check and its proof hold for every such call of every module.
 
-The negative: `nowCount` calls itself, not in tail position, and passes the world token. The line
-route takes a self call whose arguments are variables or erased values at parameters of the erased
-or the void type (`Closing.selfCallsCheck`), so `nowCount` passes S (selection); the member call of
-the body validator needs a caller other than the callee (`BodyModule.checkMemberCall`), so the
-validator leaves a hole at the self call and `nowCount` stays not certified at G (residual).
+`nowCount` calls itself, not in tail position, and passes the world token. The line route takes a
+self call whose arguments are variables or erased values at parameters of the erased or the void
+type (`Closing.selfCallsCheck`), so `nowCount` passes S (selection). The member call of the body
+validator needs a caller other than the callee (`BodyModule.checkMemberCall`), but the counted
+route has the self call. So `nowCount` is certified, with the claim
+`EndToEnd.HeaderRouteModuleCallRefines`.
+
+`nowSome` reads the tag of its argument. Without the world token the shape checker takes this body and gives the claims
+`refines_any_memory`, `typed` and `refines_tag`. They relate the arguments of the C function to those of all parameters.
+So certify doesn't state them for `nowSome` (`CountedRoute.addAnyMemory`), and it states them for `keptSome`, the same
+body without the token.
 -/
 
 namespace CertiLean.Tactic.VoidParameterTests
@@ -97,9 +104,7 @@ partial def nowCount (more : Bool) (x : UInt8) : BaseIO UInt8 := do
     let y ← nowCount false x
     pure (y + 1)
 
-/--
-error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.VoidParameterTests.nowCount (witness cases [leaf, value (hole)]): let _x.5 := CertiLean.Tactic.VoidParameterTests.nowCount _uniq.4 x.2 ◾; the residual CertiLean.Tactic.VoidParameterTests.nowCount.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ nowCount.certified.holes → CompCert.V318.Concrete.Runtime.CalleeBodyReady nowCount.certified.input.programCertificate nowCount.certified.program (EndToEnd.dispatcher nowCount.certified.program) EndToEnd.dispatcherIds [nowCount.certified.declaration] (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [nowCount.certified.declaration])) (nowCount.certified.input.linkedFunctions nowCount.certified.links) (nowCount.certified.ready.callee nowCount.certified.program (EndToEnd.dispatcher nowCount.certified.program)) hole
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean nowCount
 
@@ -198,5 +203,37 @@ example :
           nowDown.certified.function.parameters.length ∧
       nowDown.certified.function.parameters.length = 2 := by
   decide
+
+set_option compiler.postponeCompile false in
+/-- Whether there is a value, in `BaseIO`. The body reads the tag of its argument. -/
+def nowSome (x : Option Nat) : BaseIO Bool := pure x.isSome
+
+set_option compiler.postponeCompile false in
+/-- The body of `nowSome` without the world token. -/
+def keptSome (x : Option Nat) : Bool := x.isSome
+
+open CertiLean.Tactic.Certify in
+run_elab do
+  for (f, shaped) in [(``nowSome, false), (``keptSome, true)] do
+    let action : DecisionM Certified := do
+      certifyRecorded f (← prepareDeclaration f).2.1 (← constructorCounts f) (← optionParameter f)
+        (retry := CertiLeanCertify.retryConditional f)
+    collectDropped
+    let .ok _ ← action.run | throwError "rejected {f}"
+    -- Only the world-token case must reject the shaped claim before the counted
+    -- proof checks the actual C parameters. Any other dropped step is a failure.
+    let dropped := (← takeDropped).filter fun item => (f ++ `certified).isPrefixOf item.1
+    if shaped then
+      unless dropped.isEmpty do throwError "unexpected rejections for {f}: {dropped}"
+    else
+      let #[(step, why)] := dropped | throwError "expected one shaped rejection for {f}: {dropped}"
+      let expected := s!"S (selection): voidParameter: {f} has a void parameter, and the claim \
+        CertiLean.CompCert.V318.Concrete.Runtime.TypedModuleCallRefines of the shaped route "
+      unless step == f ++ `certified.«routes before the last passes» && why.startsWith expected do
+        throwError "{step}: {why}"
+    let env ← Lean.getEnv
+    let added := [`refines_any_memory, `typed, `refines_selected, `refines_tag].filter fun suffix =>
+      env.contains (f ++ `certified ++ suffix)
+    unless added.isEmpty == !shaped do throwError "{f} has {added}"
 
 end CertiLean.Tactic.VoidParameterTests

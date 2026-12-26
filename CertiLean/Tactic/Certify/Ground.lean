@@ -12,6 +12,7 @@ import CertiLean.Program.Ground.Layout
 import CertiLean.Simulation.Ground.Refines
 import CertiLean.Program.Ground.Shapes
 import CertiLean.Tactic.Certify.Record
+import CertiLean.Base.Dropped
 import CertiLean.ToClight.Identifier
 
 /-!
@@ -182,7 +183,7 @@ declarations of a rejected declaration, these included. `certify_ground` keeps t
 The kernel time of `certify_ground` goes to `groundEvaluation_eq`, the kernel evaluation of the
 pipeline on the recording, which all names of one `certify_ground` share; to `groundChecks`
 (the rendering of the sections, and `Evaluation.globalsCheck`, which compares the numbers of the
-identifiers on the evaluation with its identifiers folded from character lists); and to each
+identifiers on the evaluation with its identifiers given by their digits); and to each
 `x.certified.groundRead`. Lean 4.37's `List.utf8Encode` already builds the byte array directly from
 the encoded characters. A read decides, in the kernel, the equalities of `findGlobalDefinition?`,
 which compares the UTF-8 bytes of the name it looks for with those of the names of the global
@@ -448,7 +449,9 @@ def addGroundTheoremIfChecked (name : Name) (type value : Expr) : TermElabM Bool
     addDeclSync <| .thmDecl
       { name, levelParams := [], type, value }
     return true)
-    fun _ => return false
+    fun error => do
+      stepFails name error
+      return false
 
 /--
 The ground route on the recording `recordName` (whose value is `recording`) for its declarations
@@ -476,9 +479,8 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
   let evaluation ← match evaluate Config.lp64InlineClosure recording with
     | .ok evaluation => pure evaluation
     | .error error => throwError "certify_ground: the evaluation fails: {repr error}"
-  -- Whether the lowered definitions define a declaration of the header (the `lean_dec` that the
-  -- lowering adds for `UIntN.ofBitVec`): the program is then assembled against the header without
-  -- those declarations (`Evaluation.DefinedChecks`, `Evaluation.Valid.definedCertificate`).
+  -- Whether the lowered definitions define a declaration of the header: the program is then assembled
+  -- against the header without those declarations (`Evaluation.DefinedChecks`, `Evaluation.Valid.definedCertificate`).
   let defined := match Config.lp64InlineClosure.header with
     | .ok header => header.definitions.any
         (Program.definesDeclaration evaluation.lowered.definitions)
@@ -525,7 +527,7 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
         ToClight.groundTable gives it and agrees with the value read from the C: the route adds \
         no {x}.certified.groundSource"
     pure (x, cName, value, indices, indexed, ← groundLayoutEquation? x value)
-  let ns := recordName.getPrefix
+  let ns := recordName.modifyBase Name.getPrefix
   let evaluationName := ns ++ `groundEvaluation
   let config := Lean.mkConst ``Config.lp64InlineClosure
   discard <| addValueReusing none evaluationName (evaluationName.appendAfter "_eq")
@@ -547,8 +549,8 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
   let evaluationI := mkCIdent evaluationName
   let recordI := mkCIdent recordName
   -- `own`, `disjoint` and `resolved` from `Evaluation.globalsCheck`, which compares the numbers
-  -- of the identifiers, run by the kernel on the evaluation with its identifiers folded from
-  -- character lists.
+  -- of the identifiers, run by the kernel on the evaluation with its identifiers given by
+  -- their digits.
   let (evaluationBits, evaluationBits_eq) ←
     Quote.unquoteSourceIdentifiers (← getConstInfo evaluationName).value!
   let renderEq ← withDeclName checksName <| withOptions (Elab.async.set · false) <|

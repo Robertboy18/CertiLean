@@ -27,6 +27,8 @@ takes the field reads in both functions without a comparison from the contract r
 
 namespace CertiLeanTest.Certify.ContractFields
 
+open CertiLean.CompCert.V318.Concrete.Runtime (Contract.registry Contract.NatArith.family)
+
 /-- An interval with optional bounds. -/
 structure Span where
   lo : Option Nat
@@ -86,7 +88,7 @@ certilean Span.width
 example := (Span.width.certified.refines :
   CertiLean.EndToEnd.HeaderRouteModuleCallRefines
     { drops := false, closures := false, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ false true)
+    _ _ _ _ _ .none true (asked := Contract.registry ++ Contract.NatArith.family.entries))
 
 /-- Whether both bounds are present: no call. -/
 def Span.both : Span → Bool
@@ -103,6 +105,6 @@ certilean Span.both
 example := (Span.both.certified.refines :
   CertiLean.EndToEnd.HeaderRouteModuleCallRefines
     { drops := false, closures := false, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ false true)
+    _ _ _ _ _ .none true (asked := []))
 
 end CertiLeanTest.Certify.ContractFields

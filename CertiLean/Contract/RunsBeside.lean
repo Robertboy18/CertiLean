@@ -187,13 +187,6 @@ theorem load_eq (drop : KeptDrop memory block laterMemory) (other : Block)
   · rfl
   · exact Memory.State.load_store_count stored other chunk above
 
-/-- It keeps every other block. -/
-theorem agreesAt_of_ne (drop : KeptDrop memory block laterMemory) {other : Block}
-    (different : other ≠ block) : memory.AgreesAt laterMemory other := by
-  obtain ⟨_, _, _, _, ⟨_, rfl⟩ | ⟨_, stored⟩⟩ := drop
-  · exact Memory.State.AgreesAt.refl _ _
-  · exact Memory.State.store_agreesAt_of_ne different stored
-
 /-- It allocates nothing. -/
 theorem nextBlock_eq (drop : KeptDrop memory block laterMemory) :
     laterMemory.nextBlock = memory.nextBlock := by

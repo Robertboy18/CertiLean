@@ -23,7 +23,10 @@ Changes made in this copy:
 * `mvcgen` is kept as upstream writes it, so the deprecation linter for its
   syntax (Lean 4.37 deprecates `mvcgen` in favor of `vcgen`) is turned off here.
 -/
-import Std.Tactic.Do
+module
+public import Std.Tactic.Do
+
+@[expose] public section
 
 open Std Do
 set_option mvcgen.warning false

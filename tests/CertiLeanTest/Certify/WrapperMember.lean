@@ -111,6 +111,6 @@ certilean_before_passes firstLast?
 certilean firstLast?
 
 example := (firstLast?.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ (asked := []))
 
 end CertiLeanTest.Certify.WrapperMember

@@ -29,32 +29,24 @@ def main():
     parser.add_argument("--cap", type=int, default=run.CAP)
     parser.add_argument("--slot", action="store_true")
     args = parser.parse_args()
-    sources = run.load(run.SOURCES, {})
-    corpus = run.load(run.CORPUS, {})
-    goal = next(g for g in corpus["goals"] if g["id"] == args.goal)
-    p = next(p for p in sources["projects"] if p["name"] == goal["project"])
-    origin = run.CORPUS_DIR / p["dir"] / goal["file"]
-    src = origin.read_text(errors="replace")
-    imports = next(f["imports"] for f in corpus["files"]
-                   if f["project"] == goal["project"] and f["file"] == goal["file"])
+    goal = next(g for g in run.load(run.CORPUS, {})["goals"] + run.control_goals() if g["id"] == args.goal)
     out = run.CORPUS_DIR / "diag"
     out.mkdir(parents=True, exist_ok=True)
     stem = re.sub(r"[^\w.-]", "_", f"{goal['id']}__{args.method}{'__u' if args.unlimited else ''}")
     events = out / f"{stem}.jsonl"
     events.unlink(missing_ok=True)
-    text = run.transform(src, imports)
-    _, body, _ = run.split_header(text)
     options = "".join(f"set_option {o.replace('=', ' ', 1)}\n" for o in args.option)
     slot = run.measure_slot() if args.slot else contextlib.nullcontext()
     with slot, tempfile.TemporaryDirectory(prefix="nb-diag-") as tmp:
-        f = pathlib.Path(tmp) / "Goal.lean"
+        f = run.goal_file(goal, pathlib.Path(tmp), args.method)
+        text = f.read_text()
+        _, body, _ = run.split_header(text)
         f.write_text(text[:body] + "\n" + options + text[body:])
-        run.stage_includes(src, origin, f.parent)
         env = {"AUDIT_TARGET": f"{goal['occ']}:{goal['k']}", "AUDIT_METHOD": args.method}
         if args.unlimited:
             env["AUDIT_UNLIMITED"] = "1"
         rc, _, seconds, rss, stopped, cpu = run.lean_run(
-            f, env, goal["project"], run.MEMORY, events, cap=args.cap, log=str(out / f"{stem}.log"),
+            f, env, run.project_of(goal), run.MEMORY, events, cap=args.cap, log=str(out / f"{stem}.log"),
             background=not args.slot)
     print(f"rc {rc}, {seconds:.0f} s wall, {cpu or 0:.0f} s CPU after the start, peak {rss} MB"
           + (f", stopped ({stopped})" if stopped else "") + f"; log {out / stem}.log")

@@ -9,7 +9,7 @@ import CertiLean.Simulation.Concrete.Heap.ReleaseShapeCheck
 /-!
 # Counted bodies with object `cases` and scalar field reads over a module
 
-A body certified by `CountedScalarShapedReady` (`Body/CountedScalarShapedCall.lean`: object
+A body certified by `CountedScalarShapedReady` (`Body/Counted/ScalarShapedCall.lean`: object
 `cases`, object projections, scalar and `size_t` field reads and the counted bodies of
 `CalleeBodyReadyWith`, among them the calls of the declarations of its module `P`) runs under the
 entry premises `CountsReady 0` and `ScalarHeapReady`. When the bodies of `P` pass `codeShapeOk` and

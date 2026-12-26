@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.EndToEnd.Closing.Route.CellFields
+import CertiLean.EndToEnd.Closing.Route.CellHeap
 import CertiLean.EndToEnd.Closing.Route.CellTable
 
 /-! # Jumps and object updates in source initializer runs
@@ -14,6 +15,7 @@ namespace CertiLean.EndToEnd.CellReplay
 
 open Lean Lean.Compiler.LCNF CertiLean.Runtime
 open CertiLean.Source Readback
+open Stored
 
 /-- Evaluate a local or an erased argument with the ordinary source rules. -/
 private abbrev locals := model Model.prims
@@ -39,34 +41,48 @@ private theorem localArgs {p : Primitives} {s : State} {as : List (Arg .impure)}
     cases h
     exact .cons (localArg read) (ih args)
 
-/-- Binding writes the same locals regardless of the primitive handlers. -/
-private theorem localBind (p : Primitives) (ps : List (Param .impure)) (vs : List Value)
-    (s : State) : bindParams (model p) ps vs s = bindParams locals ps vs s := by
+variable {σ : Type} [Stored σ]
+
+/-- Bind the parameters of a join point or of a helper to its arguments, in order. -/
+def bind : List (Param .impure) → List Value → σ → Option σ
+  | [], [], s => some s
+  | p :: ps, v :: vs, s => bind ps vs (write s p.fvarId v)
+  | _, _, _ => none
+
+/-- The bound state represents the state of the source semantics, for every runtime model of these primitives. -/
+theorem bind_sound {p : Primitives} {ps : List (Param .impure)} {vs : List Value} {s t : σ}
+    (h : bind ps vs s = some t) : bindParams (model p) ps vs (view s) = some (view t) := by
   induction ps generalizing s vs with
-  | nil => cases vs <;> rfl
+  | nil =>
+    cases vs with
+    | nil => cases h; rfl
+    | cons => contradiction
   | cons _ _ ih =>
     cases vs with
-    | nil => rfl
-    | cons => exact ih _ _
+    | nil => contradiction
+    | cons v vs =>
+      have rest := ih h
+      rw [view_write] at rest
+      exact rest
 
 /-- Follow a jump only when the target is in scope and the arities agree. -/
-def jump (joins : JoinEnv) (s : State) (x : FVarId) (args : Array (Arg .impure)) :
-    Option (State × Code .impure) := do
+def jump (joins : JoinEnv) (s : σ) (x : FVarId) (args : Array (Arg .impure)) :
+    Option (σ × Code .impure) := do
   let target ← joins x
-  let vs ← evalArgs? locals s args.toList
-  let t ← bindParams locals target.params.toList vs s
+  let vs ← evalArgs? locals (view s) args.toList
+  let t ← bind target.params.toList vs s
   return (t, target.value)
 
 /-- A returning target body completes the jump at the original environment. -/
-theorem jump_sound {p : Primitives} {joins : JoinEnv} {s t : State} {x : FVarId}
+theorem jump_sound {p : Primitives} {joins : JoinEnv} {s t : σ} {x : FVarId}
     {args : Array (Arg .impure)} {code : Code .impure} {r : ExecResult (model p)}
-    (h : jump joins s x args = some (t, code)) (body : Exec (model p) joins t code r) :
-    Exec (model p) joins s (.jmp x args) r := by
+    (h : jump joins s x args = some (t, code)) (body : Exec (model p) joins (view t) code r) :
+    Exec (model p) joins (view s) (.jmp x args) r := by
   obtain ⟨d, found, more⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨vs, read, more⟩ := Option.bind_eq_some_iff.mp more
   obtain ⟨_, bound, answer⟩ := Option.bind_eq_some_iff.mp more
   cases answer
-  exact .jump found (localArgs read) ((localBind p _ _ _).trans bound) body
+  exact .jump found (localArgs read) (bind_sound bound) body
 
 /-- Check the destination constructor, field bound and object representation before updating. -/
 def putField (s : State) (x : FVarId) (i : Nat) (a : Arg .impure) : Option State := do

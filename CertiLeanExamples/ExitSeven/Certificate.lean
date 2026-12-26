@@ -38,7 +38,7 @@ and `valid` gives the facts of every stage. From them:
   `checked`, its program with the checked composite environment of the header;
 * `entryPoint`, the typed process entry the emitter generates for `main`
   (`entryPoint_hasExitCode`: `main` returns the `UInt32` result as exit code;
-  `CertiLeanTest.EndToEnd.ExampleFacts` checks that `run_main` calls
+  `CertiLeanTest.EndToEnd.Examples` checks that `run_main` calls
   `_lean_main()` with no argument list),
   and `executable`, the `Program.ExecutableCertificate` of `programCertificate`
   with that entry point, so `entryPoint = some` holds for this module;
@@ -50,7 +50,7 @@ and `valid` gives the facts of every stage. From them:
   generated `main`), and the adapted program `adaptedProgram` checked against
   `header`, whose `EmittedProgram.Certificate`
   (`EmittedProgram.Certificate.ofEntryAdapter` at `adapter`, an example in
-  `CertiLeanTest.EndToEnd.HeaderForms`) keeps every transparent generated-main
+  `CertiLeanTest.EndToEnd.HeaderClaims`) keeps every transparent generated-main
   helper, as the generated-main body simulation `Body.exists_execution_returns`
   requires;
 * `generatedMain` and `loweringData`, the exact lowering certificate of the

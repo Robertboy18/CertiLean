@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.EndToEnd.Certify.Total
 import CertiLean.EndToEnd.Claim.Object
+import CertiLean.Base.Dropped
 
 /-!
 # Lean source → C correctness for an `Option UInt32` argument
@@ -50,10 +51,13 @@ binders of `type`) of the returns statement, at the conjunct `goal`
 checks: `proof` itself, else `proof` rewritten along `r = r'`, which `normalizedLeaf` proves under
 the binders (`simp` with `readbackLemmas` on `r'`), or `none` when the kernel rejects both. -/
 def objectConjunct? (f : Name) (type goal proof : Expr) : MetaM (Option Expr) := do
-  let check (value : Expr) : MetaM (Option Expr) := try
+  let check (value : Expr) (last := true) : MetaM (Option Expr) := try
       some <$> mkConst <$> mkAuxLemmaSync [] goal value
-    catch _ => pure none
-  if let some proofE ← check proof then return some proofE
+    catch error =>
+      -- The proof as it stands mostly has another form than `goal`: only the rewritten one can be at fault.
+      if last then stepFails (f.str "returned object") error
+      return none
+  if let some proofE ← check proof (last := false) then return some proofE
   let rewritten? ← try
       some <$> forallTelescope type fun xs body => do
         let goalBody ← instantiateForall goal xs
@@ -62,7 +66,9 @@ def objectConjunct? (f : Name) (type goal proof : Expr) : MetaM (Option Expr) :=
         let equation ← normalizedLeaf f (← mkEq left right)
         let congruence ← mkCongrArg body.appFn! equation
         mkLambdaFVars xs (← mkEqMP congruence (mkAppN proof xs))
-    catch _ => pure none
+    catch error =>
+      stepFails (f.str "returned object") error
+      pure none
   match rewritten? with
   | some value => check value
   | none => return none
@@ -131,7 +137,9 @@ def objectTotalTheorem? (f : Name) (programE functionE inputE returnsE : Expr) :
       (mkConst ``Bool.true)
     let checked? ← try
         some <$> mkAuxLemmaSync [] checkType trueEq
-      catch _ => pure none
+      catch error =>
+        stepFails (f.str "functions of the program") error
+        pure none
     if let some checkName := checked? then
       closure? := some (namesE, mkConst checkName)
       break
@@ -144,7 +152,9 @@ def objectTotalTheorem? (f : Name) (programE functionE inputE returnsE : Expr) :
     (mkConst ``Bool.true)
   let some isScalarE ← (try
         some <$> mkConst <$> mkAuxLemmaSync [] isScalarType trueEq
-      catch _ => pure none)
+      catch error =>
+        stepFails (f.str "lean_is_scalar of the program") error
+        pure none)
     | return .error "the program does not define `lean_is_scalar` as `AdaptedHeader.isScalar`"
   let certificateE := mkApp (mkConst ``Closing.Input.programCertificate) inputE
   let namesNodupE ← mkAppOptM ``EmitC.Program.Certificate.definitionNamesNodup

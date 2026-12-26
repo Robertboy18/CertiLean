@@ -40,9 +40,9 @@ def valueOf (n : Name) : List (Name × Nat) → Option Nat
 #guard_msgs (drop warning, all) in
 certilean valueOf
 
-example := (valueOf.certified.refines : HeaderRouteModuleCallRefines
+example := (valueOf.certified.refines : ∀ gives, HeaderRouteModuleCallRefines
   { drops := false, closures := false, tags := true, scalars := true, arrays := true }
-    _ _ _ _ _ true)
+    _ _ _ _ _ (.tables gives))
 
 /-- The hashes of the strings of a list mixed into `h`. -/
 def hashAll (h : UInt64) : List String → UInt64
@@ -53,9 +53,9 @@ def hashAll (h : UInt64) : List String → UInt64
 #guard_msgs (drop warning, all) in
 certilean hashAll
 
-example := (hashAll.certified.refines : HeaderRouteModuleCallRefines
+example := (hashAll.certified.refines : ∀ gives, HeaderRouteModuleCallRefines
   { drops := false, closures := false, tags := true, scalars := false, arrays := true }
-    _ _ _ _ _ true)
+    _ _ _ _ _ (.tables gives))
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in

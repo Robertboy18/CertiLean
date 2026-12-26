@@ -38,7 +38,7 @@ private def constructorInfo (decl : Expr) : MetaM Expr := do
 private def equations (head : Expr) (args : Array Expr) (count : Nat) : MetaM (Array Expr) := do
   let mut args := args
   for _ in [0:count] do
-    args := args.push (← mkEqRefl (← nextBinder head args).appArg!)
+    args := args.push (← Place.evaluatedE (← nextBinder head args))
   return args
 
 private def finishSource (head : Expr) (args : Array Expr) : MetaM Expr := do

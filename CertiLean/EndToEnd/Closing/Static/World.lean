@@ -3,6 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+import CertiLean.Base.ListPositions
 import CertiLean.EndToEnd.Closing.Closure.HeapPlaced
 import CertiLean.EndToEnd.Closing.Static.Held
 import CertiLean.Program.Ground.Source
@@ -70,7 +71,7 @@ theorem pointerPosition?_of_target {items : List Surface.ExternalItem} {name : S
     ∃ target, pointerTarget? items name = some target ∧
       staticPosition? items target = some position := by
   unfold pointerPosition? at found
-  rw [staticPositionOf?, lookup_staticPositions, ← findGlobalDefinition?_eq_bind] at found
+  rw [staticDefinitionOf?_eq] at found
   unfold pointerTarget?
   split at found
   · cases found
@@ -81,7 +82,7 @@ theorem pointerPosition?_of_target {items : List Surface.ExternalItem} {name : S
       simp only [type_eq, initializer_eq]
       split at found
       · rename_i target word
-        rw [staticPositionOf?, lookup_staticPositions] at found
+        rw [staticPositionOf?_eq] at found
         simp only [word]
         exact ⟨target, rfl, found⟩
       · cases found
@@ -97,6 +98,7 @@ open CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
 open CertiLean.EmitC.ToClight
+open CertiLean.ListPositions (allAt allAt_sound)
 
 /-- **The statics that a world holds**: the positions `positions` of their definitions among the
 items of the translation unit, in the order of their source addresses, the decoded items `table`
@@ -152,36 +154,40 @@ structure Sound (items : List Surface.ExternalItem) : Prop where
   statics : ∀ position ∈ plan.positions, ∃ definition shape,
     plan.StaticAt items position definition shape
 
+attribute [local instance high] KeyTrie.decideMember in
 /-- The check of a plan with the decoded items of `items`: the positions increase, and at each there
-is a static as `StaticAt` asks. -/
+is a static as `StaticAt` asks. It takes one pass over the items (`allAt`), and looks the fields of
+the statics up in one index of the positions (`KeyTrie.decideMember`). -/
 def check (items : List Surface.ExternalItem) : Bool :=
-  decide (plan.positions.Pairwise (· < ·)) &&
-    plan.positions.all fun position =>
-      match globalDefinitionAt? items position, plan.shape? position with
-      | some definition, some shape =>
-          definition.const && isSized definition &&
-            staticPositionOf? items definition.name == some position &&
-            decide (shape.Sound plan.positions (plan.split position))
-      | _, _ => false
+  allAt (fun position item =>
+    match item with
+    | .globalDefinition definition =>
+        match StaticShape.of? items definition with
+        | some shape =>
+            definition.const && isSized definition &&
+              staticPositionOf? items definition.name == some position &&
+              decide (shape.Sound plan.positions (plan.split position))
+        | none => false
+    | _ => false) 0 items plan.positions
 
 /-- The check of a plan is sound. -/
 theorem sound_of_check {items : List Surface.ExternalItem}
     (table_eq : plan.table = shapeTable items) (checked : plan.check items = true) :
-    plan.Sound items where
-  table_eq := table_eq
-  nodup := by
-    simp only [check, Bool.and_eq_true, decide_eq_true_eq] at checked
-    exact checked.1.imp Nat.ne_of_lt
-  statics := by
-    intro position member
-    simp only [check, Bool.and_eq_true, List.all_eq_true] at checked
-    have here := checked.2 position member
+    plan.Sound items := by
+  obtain ⟨increasing, found⟩ := allAt_sound checked
+  refine ⟨table_eq, increasing.imp Nat.ne_of_lt, fun position member => ?_⟩
+  obtain ⟨item, item_eq, here⟩ := found position member
+  split at here
+  · rename_i definition
     split at here
-    · rename_i definition shape definition_eq shape_eq
-      simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, staticPositionOf?,
-        lookup_staticPositions] at here
-      exact ⟨definition, shape, definition_eq, shape_eq, here.1.1.1, here.1.2, here.1.1.2, here.2⟩
+    · rename_i shape shape_eq
+      simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, staticPositionOf?_eq] at here
+      refine ⟨definition, shape, ?_, ?_, here.1.1.1, here.1.2, here.1.1.2, here.2⟩
+      · rw [globalDefinitionAt?, item_eq]
+      · rw [shape?, table_eq, shapeTable_getElem?, item_eq]
+        exact shape_eq
     · cases here
+  · cases here
 
 /-- The code map gives the function of every closure of the plan the pointer to the block of the
 symbol of its C function. The claims of the counted route hold at every code map with the code
@@ -271,6 +277,21 @@ structure StaticWorld (program : Clight.ProgramInput) (items : List Surface.Exte
     memory.load .int32 (allocation.embedding source) 0 = some (.int 0)
   notWritable : ∀ source, source < allocation.sourceNext →
     ∀ offset, memory.hasPermission .current (allocation.embedding source) offset .writable = false
+
+/-- A world of the statics is one at every table of digits. -/
+theorem StaticWorld.withDigits {program : Clight.ProgramInput} {items : List Surface.ExternalItem}
+    {codes : Name → Value} {plan : StaticPlan} {allocation : BlockAllocation}
+    {memory : Memory.State} (world : StaticWorld program items codes plan allocation memory)
+    (digits : DigitTable) :
+    StaticWorld program items codes plan (allocation.withDigits digits) memory where
+  sourceNext_eq := world.sourceNext_eq
+  frontier := world.frontier
+  sound := world.sound
+  linked := world.linked
+  valid := world.valid
+  held := fun source below => (world.held source below).withDigits digits
+  counts := world.counts
+  notWritable := world.notWritable
 
 /-- **The initial memory of a certified program holds every static of a sound plan.** In the initial
 memory of an LP64 complete-program certificate there is one allocation that is a world of the

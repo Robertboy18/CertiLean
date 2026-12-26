@@ -11,8 +11,8 @@ import CertiLean.Contract.Of.BitVec
 
 The call route joins the refinements of the functions that a body calls by `CallsRefine.or`
 (Simulation/Concrete/Call/Module.lean). This module states the Clight1 `lean_uintN_of_nat_mk`, the
-C function of `UInt8.ofBitVec`, …, `USize.ofBitVec` that a filtered unit defines
-(`ToClight.ofBitVecUnitDefinitions`), in that form. The five widths come from one table: the kinds
+C function of `UInt8.ofBitVec`, …, `USize.ofBitVec`, over a `lean_dec` that the unit defines
+(`OfBitVecSlice`), in that form. The five widths come from one table: the kinds
 `Contract.OfNat.kinds` through the map `Contract.OfBitVec.ofBitVecFunctions`, which every theorem
 here quantifies over (`selected`, `ids`, `mk`), so no theorem has a copy per width.
 
@@ -20,10 +20,6 @@ here quantifies over (`selected`, `ids`, `mk`), so no theorem has a copy per wid
   `callsRefineAt_ofBitVec`, as a `CallsRefine` over `ofBitVecFunctions selected ids mk`.
 * `Contract.OfBitVec.canonical_ne_ofBitVecName`: a module that declares no modeled extern
   (`Source.primNames`) declares no name whose canonical name is an `ofBitVec` extern.
-* `Header.callsRefine_externLinks_ofBitVec`: the header-row and conversion links
-  (`Header.callsRefine_externLinks`) joined with the `ofBitVec` functions of the selected kinds by
-  `CallsRefine.or`, the map a call-route node of `lean_uintN_of_nat_mk` would link beside the
-  links of `Header.ExternLink`.
 
 Scope. Both refinements hold at a runtime that includes the adapted `lean_is_scalar`
 (`IsScalarRuntimeLayer.Includes`) and the contracts of the registry at a ghost
@@ -35,7 +31,7 @@ needs an Entry form over a runtime family (such as `ContractLayer.extend runtime
 `runtime` with the `lean_is_scalar` layer), which is not stated here. A call exists only on
 the small domain `n < smallNatBound lean64` (`Source.Model.Prim.uintOfBitVec`); nothing is claimed
 for a larger `n`. No `certify` route uses these theorems;
-tests/CertiLeanTest/Header/OfBitVecRoundTrip.lean instantiates them.
+tests/CertiLeanTest/Header/OfBitVec.lean instantiates `callsRefine_ofBitVec`.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfBitVec
@@ -102,63 +98,3 @@ theorem canonical_ne_ofBitVecName {P : List (Lean.Compiler.LCNF.Decl .impure)}
   · exact List.mem_append_left _ mem
 
 end CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfBitVec
-
-namespace CertiLean.CompCert.V318.Concrete.Runtime.Header
-
-open Lean
-open CertiLean.CompCert.V318
-open CertiLean.CompCert.V318.Concrete
-open CertiLean.EmitC
-
-/-- **The modeled externs refine over header-row and conversion links joined with the `ofBitVec`
-functions.** For the program `program` of a certificate `certified` with its literal header
-`header`, a list `links` of `ExternLink`s, the slices `OfBitVecSlice` of the selected kinds in
-`program`, a runtime that includes the adapted `lean_is_scalar` and the contracts at a ghost
-`ghost`, and every module `P` that declares no modeled extern (`Source.primNames`), the modeled
-externs (`Source.Model.prim`) refine (`CallsRefine`) over the lookup of `links` and, at every name
-it does not map, the `ofBitVec` functions of the selected kinds
-(`Contract.OfBitVec.ofBitVecFunctions`): `callsRefine_externLinks` and
-`Contract.OfBitVec.callsRefine_ofBitVec` joined by `CallsRefine.or`. The scope is the runtime
-premises of `callsRefine_ofBitVec` (not every runtime interface) and, for a call of
-`UInt64.toNat`, `USize.toNat` or an `ofBitVec` extern, the small domain `n < smallNatBound
-lean64` of the source step. -/
-theorem callsRefine_externLinks_ofBitVec
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    (certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main)
-    (program : CheckedProgram)
-    (checkedProgramInput : program.input = certified.program)
-    (header :
-      Clight1.LiteralRuntimeHeader.BoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
-    {runtime : Runtime.Interface}
-    (projectionIds : ProjectionHeaderClight.Identifiers)
-    {P : List (Lean.Compiler.LCNF.Decl .impure)}
-    {links : List (Name × Clight.Function)}
-    (linked : ∀ link ∈ links, ExternLink link.1 link.2)
-    {selected : Source.ScalarKind → Bool}
-    {ids : Source.ScalarKind → OfNatClight.Identifiers}
-    {mk : Source.ScalarKind → OfNatClight.MkIdentifiers}
-    {decIds : CtorReleaseHeaderClight.Identifiers}
-    (slices : ∀ kind : Source.ScalarKind, selected kind = true →
-      Contract.OfBitVec.OfBitVecSlice program kind (ids kind) (mk kind) decIds)
-    (isScalar : IsScalarRuntimeLayer.Includes runtime) {ghost : MpzGhost}
-    (contracts : ContractLayer.Includes runtime ghost)
-    (undeclared : ∀ d ∈ P, d.name ∉ Source.primNames) :
-    CallsRefine program runtime projectionIds P
-      (fun name =>
-        (links.lookup name).or (Contract.OfBitVec.ofBitVecFunctions selected ids mk name))
-      Source.Model.prim :=
-  (callsRefine_externLinks certified program checkedProgramInput header runtime projectionIds
-    linked undeclared).or
-    (Contract.OfBitVec.callsRefine_ofBitVec slices isScalar contracts
-      (Contract.OfBitVec.canonical_ne_ofBitVecName undeclared))
-
-end CertiLean.CompCert.V318.Concrete.Runtime.Header

@@ -21,9 +21,7 @@ header, the 16-bit `m_num_fixed` at byte 18 and the fixed arguments `m_objs[i]` 
 * `ClosureBlockRelation.fixedRead`: `m_num_fixed` is the number of fixed arguments, when it is
   below `2 ^ 16`;
 * `ClosureBlockRelation.fixedArgumentLoad`: fixed argument `i` is the 8-byte word at byte
-  `8 + 8 * (2 + i)`, the word that `FieldDrops block 2` reads at index `2 + i`;
-* `ClosureBlockRelation.closureRelease`: the `dec` pass over the fixed arguments and the free of
-  the block are a `ClosureRelease` of the block.
+  `8 + 8 * (2 + i)`, the word that `FieldDrops block 2` reads at index `2 + i`.
 
 All results hold for every closure block of every memory.
 -/
@@ -101,27 +99,5 @@ theorem ClosureBlockRelation.fixedArgumentLoad
     congr 1
     omega
   exact ⟨targetValue, related, offset ▸ load⟩
-
-/--
-On a closure block whose source header has the closure tag and that has fewer than `2 ^ 16`
-fixed arguments, the `dec` pass of `lean_del_core` over the fixed arguments (`FieldDrops` from
-index 2, one drop for each argument) followed by the free of the block is a `ClosureRelease` of
-the block.
--/
-theorem ClosureBlockRelation.closureRelease
-    {sourceNext : SourceAddress} {targetNext : Block}
-    {embedding : BlockEmbedding sourceNext targetNext} {code : Name → Value}
-    {header : CertiLean.Runtime.Header} {function : Name} {arity : Nat}
-    {fixedArgs : List SourceValue} {memory dropped finalMemory : Memory.State} {block : Block}
-    {todo laterTodo : List Block}
-    (relation : ClosureBlockRelation embedding code header function arity fixedArgs memory block)
-    (tag : header.tag = CertiLean.Runtime.SpecialTag.encode .closure)
-    (fit : fixedArgs.length < 2 ^ 16)
-    (drops : RefCountRuntimeLayer.FieldDrops block 2 fixedArgs.length memory todo dropped
-      laterTodo)
-    (freed : dropped.mallocFree block = some finalMemory) :
-    RefCountRuntimeLayer.ClosureRelease memory block todo finalMemory laterTodo :=
-  .intro (relation.tagRead tag) (relation.fixedRead fit)
-    (Nat.lt_of_lt_of_le fit (by decide)) drops freed
 
 end CertiLean.CompCert.V318.Concrete.Runtime

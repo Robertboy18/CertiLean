@@ -15,23 +15,24 @@ open CertiLean.Runtime
 namespace CertiLean.Source.Model
 
 /-- A valid scalar array whose size fits the tagged representation has a size
-step and a read at every in-bounds index in either representation. -/
+step and a read at every in-bounds index, both in either representation. -/
 theorem ScalarKind.steps {k : ScalarKind} {s : State} {a : Address} {o : HeapObject}
     {n c : Nat} {bytes : List UInt8} {limits : RuntimeLimits} (valid : State.WellFormed limits s)
     (found : s.heap a = some o) (payload : o.payload = .scalarArray k.width n c bytes)
     (small : n < bound) :
-    k.Size [.heap a] s s (.tagged n) ∧
+    (∀ form : ScalarIndex, k.Size form [.heap a] s s (form.source n)) ∧
     ∀ (idx : ScalarIndex) (i : Nat), i < n → ∀ p : Value,
       ∃ x, (k.elements bytes)[i]? = some x ∧
         k.Get idx [.heap a, idx.source i, p] s s (.scalar (k.scalar x)) := by
-  refine ⟨⟨a, o, n, c, bytes, rfl, found, payload, small, rfl, rfl⟩, ?_⟩
+  have fits (idx : ScalarIndex) {i : Nat} (le : i ≤ n) : i < idx.limit :=
+    Nat.lt_of_lt_of_le (Nat.lt_of_le_of_lt le small) (by cases idx <;> decide)
+  refine ⟨fun form => ⟨a, o, n, c, bytes, rfl, found, payload, fits form (Nat.le_refl n), rfl, rfl⟩, ?_⟩
   intro idx i lt p
   have obj := valid.validObjects _ _ found
   rw [HeapObject.Valid, payload] at obj
   have len : (k.elements bytes).length = n := k.length obj.2.2.2.2.2
   have got := List.getElem?_eq_getElem (show i < (k.elements bytes).length by rwa [len])
-  have fits : i < idx.limit := Nat.lt_of_lt_of_le (Nat.lt_trans lt small) (by cases idx <;> decide)
-  exact ⟨_, got, a, o, n, c, bytes, i, p, _, rfl, found, payload, fits, got, rfl, rfl⟩
+  exact ⟨_, got, a, o, n, c, bytes, i, p, _, rfl, found, payload, fits idx (Nat.le_of_lt lt), got, rfl, rfl⟩
 
 namespace ByteWriteOp
 
@@ -100,10 +101,8 @@ theorem Step.unique {op : ByteWriteOp} {vs : List Value}
     exact ⟨rfl, rfl⟩
   | push => exact WriteStep.unique (op := .push) left right
   | empty =>
-    obtain ⟨c, _, rfl, rfl, rfl⟩ := left
-    obtain ⟨d, _, eq, rfl, rfl⟩ := right
-    obtain rfl : c = d := by simpa using eq
-    exact ⟨rfl, rfl⟩
+    exact Allocate.unique (make := ScalarKind.byte.empty)
+      (allowed := (· < ScalarKind.byte.capacityLimit)) left right
   | copySlice => exact WriteStep.unique (op := .copySlice) left right
 
 end ByteWriteOp
@@ -127,5 +126,11 @@ theorem RuntimeTable.step_unique {a b : RuntimeTable} {p : a.Op} {q : b.Op}
   | freshBytes => exact FreshBytesOp.Step.unique (op := p) left right
   | stringTests => exact StringTestOp.Step.unique (op := p) left right
   | arrayMarks => exact ArrayMarkOp.Step.unique (op := p) left right
+  | owners => exact OwnerOp.Step.unique (op := p) left right
+  | allocations =>
+    exact Allocate.unique (make := FreshCall.object p)
+      (allowed := (· < FreshCall.limit p)) left right
+  | promises => exact PromiseOp.Step.unique (op := p) left right
+  | waits => exact WaitOp.Step.unique (op := p) left right
 
 end CertiLean.Source.Model

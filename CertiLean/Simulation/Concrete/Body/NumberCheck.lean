@@ -42,6 +42,7 @@ def resultScalar : NumberOp → Option Name
   | .ofNatLT w => some w.kind.typeName
   | .mixHash w => some w.kind.typeName
   | .platformFlag _ => some ``UInt8
+  | .constant q => if q.isBool then some ``UInt8 else none
   | _ => none
 
 /-- A built integer has the object representation expected by the caller. -/
@@ -78,5 +79,11 @@ theorem generatedValueType {op : NumberOp} {arguments state finalState result} {
     obtain ⟨-, -, rfl⟩ := step
     obtain rfl : type = .const ``UInt8 [] := typed
     exact .scalar _
+  | constant q =>
+    obtain ⟨-, -, rfl⟩ := step
+    cases q
+    all_goals first
+      | exact .tagged _ _ typed
+      | obtain rfl : type = .const ``UInt8 [] := typed; exact .scalar _
 
 end CertiLean.Source.Model.NumberOp

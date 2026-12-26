@@ -18,7 +18,7 @@ well-founded induction (`Runtime.Header.Inline.computes_of_callsReturn_loop`) on
 the recursion pulled back to the arguments (`InvImage`, `recursionOf`): the derivation of
 `CallsReturn` from the statement of the label (`callsReturnFromWith`) ends each jump with the
 induction hypothesis at the arguments of the call (`LoopJump`), with the decreasing proof of the
-call among the theorems of `f` (`decreasingProof`) at the truth values of the branch of the jump;
+call by a theorem that `f` uses (`decreasingProof`) at the truth values of the branch of the jump;
 the return equations rewrite the body of `f` by its unfold equation (`bodyOf`).
 
 This is a procedure, not a completeness theorem: the `Computes` theorem is stated and proved for
@@ -29,9 +29,9 @@ value is a well-founded recursion through `WellFounded.fix` (also of several par
 no erased parameter and no small `Int` or `Nat`) and whose body starts at the label (no unboxing
 before it, `Node.loopLabel?`). Then the derivation of `CallsReturn` must succeed on every branch of
 the statement of the label (`callsReturnFromWith`, on the statement forms it supports), and at each
-jump `decreasingProof` must find, among the theorems of `f` that the functional `F` of its
-recursion uses (`Recursion.decreases`), one whose conclusion is the relation at the arguments of
-the call and whose premises are all among the truth values of the branch and their propositions
+jump `decreasingProof` must find, among the theorems that the functional `F` of its recursion uses
+(`Recursion.decreases`), one whose conclusion is the relation at the arguments of the call and
+whose premises are all among the truth values of the branch and their propositions
 (`branchFacts`, through `of_decide_eq_true` and `of_decide_eq_false`). A structural recursion is
 not covered.
 -/
@@ -46,8 +46,10 @@ open CertiLean.Runtime.Header.Inline
 
 /-- The well-founded recursion of a Lean function `f` at its parameters `xs`: the argument `pack`
 of the recursion at them (`fun xs => x` of the value `fun xs => WellFounded.fix wf F x`), the
-relation `relation` of the recursion and its proof `wf` of well-foundedness, and the theorems of
-`f` that `F` uses (`decreases`), the decreasing proofs of its recursive calls. -/
+relation `relation` of the recursion and its proof `wf` of well-foundedness, and the theorems that
+`F` uses (`decreases`), which prove that its recursive calls decrease. Lean makes a theorem `f._proof_n`
+of such a proof, under a private name in a `module`, except of the bare application of a lemma to
+variables (`decreasing_by exact lemma h`): there `F` uses the lemma itself. -/
 structure Recursion where
   pack : Expr
   relation : Expr
@@ -90,8 +92,8 @@ def recursionOf (lean : Expr) (arity : Nat) : MetaM Recursion := do
         let wf ← mkExpectedTypeHint wf (← mkAppM ``WellFounded #[relation])
         pure (relation, wf, functional, body.getArg! 4)
       | _, _ => throwError "the value of {f} is not a well-founded recursion"
-    let decreases ← functional.getUsedConstants.toList.filterM fun c => do
-      return f.isPrefixOf c && (← getConstInfo c) matches .thmInfo _
+    let decreases ← functional.getUsedConstants.toList.filterM fun c =>
+      return (← getConstInfo c) matches .thmInfo _
     return { pack := ← mkLambdaFVars xs x, relation, wf, decreases }
 
 /-- The truth values `hypotheses` of the conditions of a branch, and the propositions of the ones
@@ -105,8 +107,8 @@ def branchFacts (hypotheses : List Expr) : MetaM (List Expr) :=
     return facts ++ [h]
 
 /-- A proof of `goal`, the relation of a recursion at the arguments of a recursive call and at the
-parameters, by one of the decreasing theorems `decreases` of the function whose conclusion is
-`goal` and whose premises are among `facts`. -/
+parameters, by the first of the theorems `decreases` of the recursion whose conclusion is `goal`
+and whose premises are among `facts`. -/
 def decreasingProof (decreases : List Name) (goal : Expr) (facts : List Expr) : MetaM Expr := do
   for name in decreases do
     let found? ← withNewMCtxDepth do
@@ -232,11 +234,8 @@ def computesLoopTheoremAt (program namesNodup : Expr) (node : Node)
         let parts := node.decodeArguments (var.getArg! 2)
         withLocalDeclD `memory (mkApp (mkConst ``ClightSemantics.Model.Memory) model)
             fun memory => do
-          let conditions ← leanConditions (node.application parts)
-          let context : Context :=
-            { program, runtime, model, function := node.function, functionE, returned, memory,
-              namesNodup, callees, headers, result := node.signature.result, conditions,
-              externals, boundRuntime := runtime?.isNone }
+          let context ← node.context program runtime namesNodup callees headers externals
+            runtime?.isNone parts returned memory
           let jump (variables : List (Clight.Ident × Clight.CType × Entry)) (var tempsE : Expr)
               (hypotheses : List Expr) : MetaM (Expr × Expr) := do
             let entries ← node.function.parameters.mapM fun (x, _) => do

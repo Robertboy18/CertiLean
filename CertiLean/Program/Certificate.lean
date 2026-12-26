@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Program.ModuleInitializer
 import CertiLean.Program.Unit
 import CertiLean.Program.Assemble
 import CertiLean.ToClight.Strings
@@ -17,11 +18,13 @@ of function members with or without locals, and a `ProgramGlobalEnvironment`, al
 successful assembly. `AssembledFunctionResolution` records the checked lowering of one
 emitted C function with its membership in the program and its concrete CompCert lookup.
 
-`Certificate` combines a complete Clight certificate, the string-global order and a
-successful `Program.assemble`, and
+`Certificate` combines a complete Clight certificate, the string-global order, a
+successful `Program.assemble` and a program that the assembled file is linked into, and
 `Certificate.sound` yields `HasAssembledProgram`. From a certificate the module
 projects duplicate-free definition names, the program `main`, and the membership of
-header, lowered and assembled functions, globals and function declarations. `AssembledFunctionDeclarationResolution` resolves
+header, lowered and assembled functions and globals. What the program has at the name of a function
+that the file only declares is a function of the declared type (`Certificate.declaredFunction_mem`).
+`AssembledFunctionDeclarationResolution` resolves
 external declarations, and `AssembledFunctionRegistryResolution` resolves emitted
 functions while keeping them linked to the final string table.
 -/
@@ -204,8 +207,14 @@ theorem lowerFunction_functionType
   simp [ClightSemantics.functionType, parameterTypes]
 
 /--
-A successful checked lowering and CompCert-program assembly of the complete
-generated C translation unit.
+A successful checked lowering and CompCert-program assembly `unit` of the complete
+generated C translation unit, and a program that this file is linked into (`links`).
+
+Every theorem about the certified program `program` holds in all such programs
+(`Clight.ProgramInput.LinksInto`): other files may define the functions and constants that this one
+only declares, except those of its header (`keepsHeader`), and the program may have other bodies for
+the functions `own`, which are the initializers of the module at most (`ordinary`).
+`Certificate.ofUnit` is the case of the file itself.
 -/
 structure Certificate
     (moduleName : Name)
@@ -221,10 +230,41 @@ structure Certificate
       moduleName declarationNames output resolved runtime context
   strings :
     Program.StringGlobalOrder clight.lowered.stringGlobals
-  program : Clight.ProgramInput
+  unit : Clight.ProgramInput
   assemble_eq :
     Program.assemble context header clight.lowered strings main =
-      .ok program
+      .ok unit
+  program : Clight.ProgramInput
+  own : Clight.Function → Bool
+  ordinary :
+    ∀ {definition : Surface.FunctionDefinition} {stringTable : ToClight.StringTable}
+      {lowered : ToClight.LoweredFunction}, ¬ definition.InitializesModule →
+        ToClight.lowerFunction context definition stringTable = .ok lowered →
+          own lowered.function = false
+  links : unit.LinksInto program own
+  keepsHeader : ∀ definition ∈ header.definitions, definition ∈ program.definitions
+
+/-- The certificate of an assembled file in the file itself. -/
+@[reducible]
+def Certificate.ofUnit
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtime : Resolve.RuntimeBoundary}
+    {context : ToClight.Context} {header : Program.HeaderBoundary} {main : Clight.Ident}
+    (clight : Clight.Certificate moduleName declarationNames output resolved runtime context)
+    (strings : Program.StringGlobalOrder clight.lowered.stringGlobals)
+    (unit : Clight.ProgramInput)
+    (assemble_eq :
+      Program.assemble context header clight.lowered strings main = .ok unit) :
+    Certificate moduleName declarationNames output resolved runtime context header main where
+  clight := clight
+  strings := strings
+  unit := unit
+  assemble_eq := assemble_eq
+  program := unit
+  own _ := false
+  ordinary _ _ := rfl
+  links := .refl (Program.assemble_definitionNamesNodup _ _ _ _ _ _ assemble_eq)
+  keepsHeader _ member := Program.assemble_headerDefinition_mem _ _ _ _ _ _ member assemble_eq
 
 /--
 The exact combined Surface-C translation unit lowered by a complete-program
@@ -266,7 +306,7 @@ def HasAssembledProgram
         Program.assemble context header certified.lowered strings main =
           .ok program
 
-/-- The definition names of the certified program are duplicate-free (`Program.assemble_definitionNamesNodup`). -/
+/-- The definition names of the certified program are duplicate-free. -/
 theorem Certificate.definitionNamesNodup
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -280,9 +320,7 @@ theorem Certificate.definitionNamesNodup
       Certificate moduleName declarationNames output resolved runtime
         context header main) :
     (certificate.program.definitions.map Prod.fst).Nodup :=
-  Program.assemble_definitionNamesNodup
-    context header certificate.clight.lowered certificate.strings
-      main certificate.program certificate.assemble_eq
+  certificate.links.nodup
 
 /-- The `main` of the certified program is the supplied `main`. -/
 theorem Certificate.programMain_eq
@@ -298,9 +336,51 @@ theorem Certificate.programMain_eq
       Certificate moduleName declarationNames output resolved runtime
         context header main) :
     certificate.program.main = main :=
-  Program.assemble_main_eq
+  certificate.links.main.trans <| Program.assemble_main_eq
     context header certificate.clight.lowered certificate.strings
-      main certificate.program certificate.assemble_eq
+      main certificate.unit certificate.assemble_eq
+
+/-- The composite types of the certified program are those of the header. -/
+theorem Certificate.compositeTypes_eq
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtime : Resolve.RuntimeBoundary}
+    {context : ToClight.Context} {header : Program.HeaderBoundary} {main : Clight.Ident}
+    (certificate :
+      Certificate moduleName declarationNames output resolved runtime context header main) :
+    certificate.program.compositeTypes = header.compositeTypes :=
+  certificate.links.compositeTypes.trans <|
+    Program.assemble_compositeTypes_eq _ _ _ _ _ _ certificate.assemble_eq
+
+/-- What the certified program has at the name of a definition that the checked lowering produces:
+the definition itself, or the one that resolves it when it is a declaration, or another initializer
+of the module for one (`Clight.GlobDef.LinksTo`). -/
+theorem Certificate.loweredDefinition_links
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtime : Resolve.RuntimeBoundary}
+    {context : ToClight.Context} {header : Program.HeaderBoundary} {main : Clight.Ident}
+    (certificate :
+      Certificate moduleName declarationNames output resolved runtime context header main)
+    {definition : Clight.Ident × Clight.GlobDef}
+    (member : definition ∈ certificate.clight.lowered.definitions) :
+    ∃ resolved, (definition.1, resolved) ∈ certificate.program.definitions ∧
+      definition.2.LinksTo certificate.own resolved :=
+  certificate.links.definitions _ <|
+    Program.assemble_loweredDefinition_mem _ _ _ _ _ _ member certificate.assemble_eq
+
+/-- Every definition that the checked lowering produces and that is neither a declaration nor an
+initializer of the module (`final`) is one of the certified program. -/
+theorem Certificate.loweredDefinition_mem
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtime : Resolve.RuntimeBoundary}
+    {context : ToClight.Context} {header : Program.HeaderBoundary} {main : Clight.Ident}
+    (certificate :
+      Certificate moduleName declarationNames output resolved runtime context header main)
+    {definition : Clight.Ident × Clight.GlobDef}
+    (member : definition ∈ certificate.clight.lowered.definitions)
+    (final : definition.2.isFinal certificate.own = true) :
+    definition ∈ certificate.program.definitions :=
+  certificate.links.mem_of_isFinal
+    (Program.assemble_loweredDefinition_mem _ _ _ _ _ _ member certificate.assemble_eq) final
 
 /--
 Checked assembly preserves every definition supplied by the reconstructed
@@ -321,9 +401,7 @@ theorem Certificate.headerDefinition_mem
     {definition : Clight.Ident × Clight.GlobDef}
     (member : definition ∈ header.definitions) :
     definition ∈ certificate.program.definitions :=
-  Program.assemble_headerDefinition_mem
-    context header certificate.clight.lowered certificate.strings
-      main certificate.program member certificate.assemble_eq
+  certificate.keepsHeader _ member
 
 /--
 Any Surface-C function in the combined checked unit has an
@@ -443,8 +521,31 @@ theorem Certificate.surfaceLoweredFunctionDeclaration_mem
     context itemMember notDefined certificate.clight.lower_eq
 
 /--
+Checked assembly preserves every function definition from the complete generated-C translation unit
+in the assembled file.
+-/
+theorem Certificate.unitFunction_mem
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtime : Resolve.RuntimeBoundary}
+    {context : ToClight.Context} {header : Program.HeaderBoundary} {main : Clight.Ident}
+    (certificate :
+      Certificate moduleName declarationNames output resolved runtime context header main)
+    {definition : Surface.FunctionDefinition}
+    (itemMember :
+      .functionDefinition definition ∈
+        (certificate.clight.sections.withFunctionSection
+          certificate.clight.source.envelope.functionSection.unit
+          context.target.charSignedness).items) :
+    ToClight.LoweredFunctionDefinitionMember
+      context definition certificate.unit.definitions := by
+  obtain ⟨identifier, inputStringTable, loweredFunction, identifier_eq, lowering_eq, member⟩ :=
+    certificate.surfaceLoweredFunction_mem itemMember
+  exact ⟨identifier, inputStringTable, loweredFunction, identifier_eq, lowering_eq,
+    Program.assemble_loweredDefinition_mem _ _ _ _ _ _ member certificate.assemble_eq⟩
+
+/--
 Checked assembly preserves every function definition from the complete
-generated-C translation unit.
+generated-C translation unit that is not an initializer of the module.
 -/
 theorem Certificate.surfaceAssembledFunction_mem
     {moduleName : Name}
@@ -463,7 +564,8 @@ theorem Certificate.surfaceAssembledFunction_mem
       .functionDefinition definition ∈
         (certificate.clight.sections.withFunctionSection
           certificate.clight.source.envelope.functionSection.unit
-          context.target.charSignedness).items) :
+          context.target.charSignedness).items)
+    (ordinary : ¬ definition.InitializesModule) :
     ToClight.LoweredFunctionDefinitionMember
       context definition certificate.program.definitions := by
   obtain ⟨identifier, inputStringTable, loweredFunction,
@@ -472,13 +574,12 @@ theorem Certificate.surfaceAssembledFunction_mem
   exact
     ⟨identifier, inputStringTable, loweredFunction,
       identifier_eq, lowering_eq,
-      Program.assemble_loweredDefinition_mem
-        context header certificate.clight.lowered certificate.strings
-        main certificate.program member certificate.assemble_eq⟩
+      certificate.loweredDefinition_mem member
+        (Clight.GlobDef.isFinal_internal (certificate.ordinary ordinary lowering_eq))⟩
 
 /--
-Checked assembly retains the exact registry-aware function occurrence while
-preserving its link to the complete translation unit's final string table.
+Checked assembly retains the exact registry-aware function occurrence, except of an initializer of
+the module, while preserving its link to the complete translation unit's final string table.
 -/
 theorem Certificate.surfaceAssembledFunctionRegistry_mem
     {moduleName : Name}
@@ -497,7 +598,8 @@ theorem Certificate.surfaceAssembledFunctionRegistry_mem
       .functionDefinition definition ∈
         (certificate.clight.sections.withFunctionSection
           certificate.clight.source.envelope.functionSection.unit
-          context.target.charSignedness).items) :
+          context.target.charSignedness).items)
+    (ordinary : ¬ definition.InitializesModule) :
     ToClight.LoweredFunctionRegistryMember context definition
       certificate.program.definitions
       certificate.clight.lowered.stringTable := by
@@ -508,14 +610,13 @@ theorem Certificate.surfaceAssembledFunctionRegistry_mem
   exact
     ⟨identifier, inputStringTable, loweredFunction,
       identifier_eq, lowering_eq,
-      Program.assemble_loweredDefinition_mem
-        context header certificate.clight.lowered certificate.strings
-        main certificate.program definitionMember certificate.assemble_eq,
+      certificate.loweredDefinition_mem definitionMember
+        (Clight.GlobDef.isFinal_internal (certificate.ordinary ordinary lowering_eq)),
       finalStringEntryMember⟩
 
 /--
 Checked assembly preserves every global definition from the complete
-generated-C translation unit.
+generated-C translation unit in the assembled file.
 -/
 theorem Certificate.surfaceAssembledGlobal_mem
     {moduleName : Name}
@@ -536,18 +637,16 @@ theorem Certificate.surfaceAssembledGlobal_mem
           certificate.clight.source.envelope.functionSection.unit
           context.target.charSignedness).items) :
     ToClight.LoweredGlobalDefinitionMember
-      context definition certificate.program.definitions := by
+      context definition certificate.unit.definitions := by
   obtain ⟨loweredDefinition, lowering_eq, member⟩ :=
     certificate.surfaceLoweredGlobal_mem itemMember
   exact
     ⟨loweredDefinition, lowering_eq,
-      Program.assemble_loweredDefinition_mem
-        context header certificate.clight.lowered certificate.strings
-        main certificate.program member certificate.assemble_eq⟩
+      Program.assemble_loweredDefinition_mem _ _ _ _ _ _ member certificate.assemble_eq⟩
 
 /--
 Checked assembly preserves every unshadowed function declaration from the
-complete generated-C translation unit as an exact external Clight function.
+complete generated-C translation unit in the assembled file as an exact external Clight function.
 -/
 theorem Certificate.surfaceAssembledFunctionDeclaration_mem
     {moduleName : Name}
@@ -574,15 +673,54 @@ theorem Certificate.surfaceAssembledFunctionDeclaration_mem
           context.target.charSignedness).items).contains
           declaration.name = false) :
     ToClight.LoweredFunctionDeclarationMember
-      context declaration certificate.program.definitions := by
+      context declaration certificate.unit.definitions := by
   obtain ⟨loweredDefinition, lowering_eq, member⟩ :=
     certificate.surfaceLoweredFunctionDeclaration_mem
       itemMember notDefined
   exact
     ⟨loweredDefinition, lowering_eq,
-      Program.assemble_loweredDefinition_mem
-        context header certificate.clight.lowered certificate.strings
-        main certificate.program member certificate.assemble_eq⟩
+      Program.assemble_loweredDefinition_mem _ _ _ _ _ _ member certificate.assemble_eq⟩
+
+/--
+**What the certified program has at the name of a function that the file only declares**: a function
+of the declared type, which is the declaration itself or the definition that another file of the
+program gives.
+-/
+theorem Certificate.declaredFunction_mem
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtime : Resolve.RuntimeBoundary}
+    {context : ToClight.Context}
+    {header : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    (certificate :
+      Certificate moduleName declarationNames output resolved runtime
+        context header main)
+    {declaration : Surface.FunctionDeclaration}
+    (itemMember :
+      .functionDeclaration declaration ∈
+        (certificate.clight.sections.withFunctionSection
+          certificate.clight.source.envelope.functionSection.unit
+          context.target.charSignedness).items)
+    (notDefined :
+      (ToClight.definedFunctionNames
+        (certificate.clight.sections.withFunctionSection
+          certificate.clight.source.envelope.functionSection.unit
+          context.target.charSignedness).items).contains
+          declaration.name = false) :
+    ∃ identifier declared function,
+      ToClight.lowerFunctionDeclaration context declaration = .ok (identifier, .function declared) ∧
+        (identifier, .function function) ∈ certificate.program.definitions ∧
+        ClightSemantics.fundefType function = ClightSemantics.fundefType declared := by
+  obtain ⟨loweredDefinition, lowering_eq, member⟩ :=
+    certificate.surfaceLoweredFunctionDeclaration_mem itemMember notDefined
+  obtain ⟨identifier, declared, rfl⟩ :=
+    ToClight.lowerFunctionDeclaration_isFunction context declaration lowering_eq
+  obtain ⟨_, defined, links⟩ := certificate.loweredDefinition_links member
+  obtain ⟨function, rfl, typed⟩ := links.fundefType
+  exact ⟨identifier, declared, function, lowering_eq, defined, typed⟩
 
 /--
 One exact external-function declaration selected from the final assembled
@@ -725,36 +863,6 @@ noncomputable def AssembledFunctionDeclarationResolution.ofMember
               resolution :=
                 laws.resolveFunctionMemberWithoutLocals
                   definitionNamesNodup definitionMember }
-
-/--
-Complete-program assembly and concrete global-environment laws resolve any
-exact unshadowed Surface-C function declaration retained by the program.
--/
-noncomputable def Certificate.functionDeclarationResolutionOfMember
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {model : ClightSemantics.Model}
-    {memory : model.Memory}
-    (certificate :
-      Certificate moduleName declarationNames output resolved runtime
-        context header main)
-    (laws :
-      LeanObjectTagClight.ProgramGlobalEnvironmentLaws
-        model certificate.program memory)
-    {declaration : Surface.FunctionDeclaration}
-    (member :
-      ToClight.LoweredFunctionDeclarationMember
-        context declaration certificate.program.definitions) :
-    AssembledFunctionDeclarationResolution model context declaration
-      certificate.program.definitions memory :=
-  AssembledFunctionDeclarationResolution.ofMember laws
-    certificate.definitionNamesNodup member
 
 /--
 Any exact function supplied by the reconstructed header boundary resolves in
@@ -906,6 +1014,7 @@ theorem Certificate.emittedAssembledFunction_mem
       context definition certificate.program.definitions := by
   exact certificate.surfaceAssembledFunction_mem
     (certificate.emittedFunctionDefinition_mem declarationMember emitted)
+    (not_initializesModule emitted)
 
 /--
 The assembled program retains the same registry-aware occurrence selected
@@ -936,6 +1045,7 @@ theorem Certificate.emittedAssembledFunctionRegistry_mem
       certificate.clight.lowered.stringTable :=
   certificate.surfaceAssembledFunctionRegistry_mem
     (certificate.emittedFunctionDefinition_mem declarationMember emitted)
+    (not_initializesModule emitted)
 
 /--
 An assembled function resolution whose exact selected lowering remains linked
@@ -1141,6 +1251,6 @@ theorem Certificate.sound
     HasAssembledProgram moduleName declarationNames output
       resolved runtime context header main :=
   ⟨certificate.clight, certificate.strings,
-    certificate.program, certificate.assemble_eq⟩
+    certificate.unit, certificate.assemble_eq⟩
 
 end CertiLean.EmitC.Program

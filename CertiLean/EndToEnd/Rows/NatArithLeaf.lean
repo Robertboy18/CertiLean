@@ -336,10 +336,7 @@ theorem contractLayer_extend_includes {base : Concrete.Runtime.Interface}
       ContractLayer.IncludesOf Contract.NatArith.family.entries
         (ContractLayer.extend (extend base ghost) ghost) ghost :=
   ⟨(data.lift _).lift _, ContractLayer.includes_extend _ ghost,
-    ⟨fun call => by
-      cases call with
-      | entry member external_eq trace_eq rule =>
-          exact Or.inl (Or.inr (.entry member external_eq trace_eq rule))⟩⟩
+    (ContractLayer.includesOf_union _ _ _).lift _⟩
 
 section Header
 

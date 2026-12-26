@@ -43,7 +43,7 @@ the reset block and its reuse switch.
   guarded name; `LocatedEntryRelation.countedResetHeldCellsRecursive` is its case of the fact
   `True`. `LocatedEntryRelation.countedHeldIncCellsKeptRecursive`,
   `LocatedEntryRelation.countedHeldProjectionIncCellsKeptRecursive`,
-  `LocatedEntryRelation.countedHeldNaturalCellsKeptRecursive` and
+  `LocatedEntryRelation.countedHeldNaturalCellsKeptRecursiveWith` and
   `LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursiveWith` are its kept steps. These
   theorems on the whole code are in `CertiLean.Simulation.Concrete.Heap.Reset.HeldStepsWith`,
   beside `LocatedEntryRelation.countedResetHeldCellsKeptRecursiveWith`, their form at a further
@@ -60,7 +60,7 @@ the reset block and its reuse switch.
   is not the token's adds its copies in front of the owned locals;
   `ResetReuseEntryHeld.incrementArms` asks that only on the fast arm. `ResetCellFact.increment` is
   the case `[cell]` of `ResetCellsFact.increment` (the module of the fact at several reuse cells).
-* `HeldReach`, `ResetCellFact.reach_ne_cell`, `ResetReuseEntryHeld.incrementReach`: a local that is
+* `HeldReach`, `ResetReuseEntryHeld.incrementReach`: a local that is
   owned or reads a field of the object of an owned local is no reference to the reuse cell, so its
   `inc` adds its copies in front of the owned locals. `ResetCellsFact.reach_ne_cell` and
   `ResetReuseEntryHeldCells.incrementReach` do the same at several open cells, the enclosing ones
@@ -72,10 +72,6 @@ the reset block and its reuse switch.
   `LocatedEntryRelation.countedHeldIncCellsRecursive` and
   `LocatedEntryRelation.countedHeldProjectionIncCellsRecursive` do it at
   `ResetReuseEntryHeldCells`; the first two are their cases of no open enclosing cell.
-* `LocatedEntryRelation.countedHeldProjectionRecursive`: a field projection `let y := oproj[i] m`
-  extends a counted simulation at `ResetReuseEntryHeld` of the same owned locals.
-  `LocatedEntryRelation.countedHeldProjectionCellsRecursive` does it at `ResetReuseEntryHeldCells`;
-  the first is its case of no open enclosing cell.
 
 It holds for every program, runtime, context, frame, list of locals, list of indices, size, token,
 flag, set of signatures and state.
@@ -537,22 +533,6 @@ theorem ResetCellsFact.reach_ne_cell {frame : List CertiLean.Runtime.Value}
       (List.mem_filterMap.mpr ⟨holder, found, holderRead⟩) rfl) lookup synchronous value
       childMember
 
-/-- On the fast arm whose token reads the reuse cell `cell`, a local of `HeldReach held` reads no
-reference to `cell`, for every frame, list of owned locals, token, cell, state and value: no owned
-local of `held` reads it (`ResetCellFact.away`), so it is `ResetCellsFact.reach_ne_cell` at
-`[cell]`. -/
-theorem ResetCellFact.reach_ne_cell {frame : List CertiLean.Runtime.Value} {held : List FVarId}
-    {token objectId : FVarId} {cell : CertiLean.Runtime.Address}
-    {state : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
-    (holds : ResetCellFact frame (token :: held) cell [] state)
-    (tokenRead : state.read token = some (.heap cell)) (reach : HeldReach held objectId state)
-    (read : state.read objectId = some value) : value ≠ .heap cell :=
-  ResetCellsFact.reach_ne_cell (holds := holds) List.mem_cons_self
-    (fun other member found found_member => by
-      rw [List.mem_singleton.mp member]
-      exact holds.away tokenRead found (List.mem_append_left _ found_member))
-    reach read
-
 /-- A nonpersistent `inc` by `count` of the value of the local `objectId` keeps
 `ResetReuseEntryHeldCells` with `count` copies of `objectId` in front of `held`, for every
 context, frame, lists of locals and indices, size, token, flag, list of open cells, state and
@@ -775,142 +755,6 @@ theorem ResetReuseEntryHeld.incrementReach {context : Direct.Context}
       token flag later :=
   ResetReuseEntryHeldCells.incrementReach (holds := holds)
     (fun _ member => absurd member List.not_mem_nil) read step reach room
-
-section CountedHeldProjectionCellsRecursive
-
-open CertiLean.EmitC.GeneratedMain
-open CertiLean.EmitC.RuntimeRefinement
-open CertiLean.CompCert.V318.Concrete.Laws
-
-variable
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {root : Option LexicalRoot}
-
-include program runtime primitives directContext lowered functionContinuation executionContinuation
-    targetLocals rootAllocation reserved rootMemory sourceJoins sourceResult resultRelation root
-
-/--
-**A field projection before the reuse switch of a reset block, with open enclosing cells.** A
-`let y := oproj[i] m` at an object type extends a counted simulation of its continuation `next`
-from `headroom` at `ResetReuseEntryHeldCells` of the owned locals `held` to one of the `let` at the
-same fact, with the same frame, masked locals, indices, size, token, flag and open cells `cells`,
-at the same result relation, execution continuation, lexical root `root` and Clight tail
-`clightTail`, for every program, runtime, primitives, context, frame, list of locals, list of
-indices, list of cells and headroom, when `y` has a name that none of `held`, `masked`, `token`
-and `flag` has. It is `countedProjectionLetRecursive`: the `let` keeps the heap and writes `y`
-(`ResetReuseEntryHeldCells.writeFresh`); `y` is not owned until an `inc`.
--/
-theorem LocatedEntryRelation.countedHeldProjectionCellsRecursive
-    {clightTail : List Clight.Statement} {cells : List CertiLean.Runtime.Address}
-    (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
-    (composites_eq :
-      program.composites = GeneratedMain.Clight1Execution.Layout.composites)
-    (functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel program runtime)
-        (clightContext := LP64ClightContext.context)
-        directContext lowered.function)
-    (compatibility :
-      RuntimeRefinement.NatLiteralTargetCompatibility directContext LP64ClightContext.context)
-    {declaration : LetDecl .impure} {next : Code .impure} {index : Nat} {objectId : FVarId}
-    (valueShape : declaration.value = .oproj index objectId)
-    (objectType : Direct.isObjectType declaration.type = true)
-    {frame : List CertiLean.Runtime.Value} {held masked : List FVarId} {indices : List Nat}
-    {size : Nat} {token flag : FVarId}
-    (fresh : ∀ other ∈ held, other.name ≠ declaration.fvarId.name)
-    (maskedFresh : ∀ other ∈ masked, other.name ≠ declaration.fvarId.name)
-    (tokenFresh : token.name ≠ declaration.fvarId.name)
-    (flagFresh : flag.name ≠ declaration.fvarId.name)
-    {headroom : Nat}
-    (nextRecursive :
-      CountedLocatedRecursiveWith program runtime primitives
-        Program.GeneratedMainInlineHeader.identifiers.projection directContext lowered
-        functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-        sourceJoins sourceResult resultRelation headroom
-        (ResetReuseEntryHeldCells directContext frame held masked indices size token flag cells)
-        next root clightTail) :
-    CountedLocatedRecursiveWith program runtime primitives
-      Program.GeneratedMainInlineHeader.identifiers.projection directContext lowered
-      functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-      sourceJoins sourceResult resultRelation headroom
-      (ResetReuseEntryHeldCells directContext frame held masked indices size token flag cells)
-      (.let declaration next) root clightTail :=
-  LocatedEntryRelation.countedProjectionLetRecursive certificate composites_eq functionNames
-    compatibility valueShape objectType
-    (fun holds _ _ => holds.writeFresh fresh maskedFresh tokenFresh flagFresh)
-    nextRecursive
-
-/--
-**A field projection before the reuse switch of a reset block.** A `let y := oproj[i] m` at an
-object type extends a counted simulation of its continuation `next` from `headroom` at
-`ResetReuseEntryHeld` of the owned locals `held` to one of the `let` at the same fact, with the
-same frame, masked locals, indices, size, token and flag, at the same result relation, execution
-continuation, lexical root `root` and Clight tail `clightTail`, for every program, runtime,
-primitives, context, frame, list of locals, list of indices and headroom, when `y` has a name that
-none of `held`, `masked`, `token` and `flag` has. It is `countedProjectionLetRecursive`: the `let`
-keeps the heap and writes `y` (`ResetReuseEntryHeld.writeFresh`); `y` is not owned until an `inc`.
-It is the case of no open enclosing cell of
-`LocatedEntryRelation.countedHeldProjectionCellsRecursive`.
--/
-theorem LocatedEntryRelation.countedHeldProjectionRecursive
-    {clightTail : List Clight.Statement}
-    (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
-    (composites_eq :
-      program.composites = GeneratedMain.Clight1Execution.Layout.composites)
-    (functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel program runtime)
-        (clightContext := LP64ClightContext.context)
-        directContext lowered.function)
-    (compatibility :
-      RuntimeRefinement.NatLiteralTargetCompatibility directContext LP64ClightContext.context)
-    {declaration : LetDecl .impure} {next : Code .impure} {index : Nat} {objectId : FVarId}
-    (valueShape : declaration.value = .oproj index objectId)
-    (objectType : Direct.isObjectType declaration.type = true)
-    {frame : List CertiLean.Runtime.Value} {held masked : List FVarId} {indices : List Nat}
-    {size : Nat} {token flag : FVarId}
-    (fresh : ∀ other ∈ held, other.name ≠ declaration.fvarId.name)
-    (maskedFresh : ∀ other ∈ masked, other.name ≠ declaration.fvarId.name)
-    (tokenFresh : token.name ≠ declaration.fvarId.name)
-    (flagFresh : flag.name ≠ declaration.fvarId.name)
-    {headroom : Nat}
-    (nextRecursive :
-      CountedLocatedRecursiveWith program runtime primitives
-        Program.GeneratedMainInlineHeader.identifiers.projection directContext lowered
-        functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-        sourceJoins sourceResult resultRelation headroom
-        (ResetReuseEntryHeld directContext frame held masked indices size token flag) next root
-        clightTail) :
-    CountedLocatedRecursiveWith program runtime primitives
-      Program.GeneratedMainInlineHeader.identifiers.projection directContext lowered
-      functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-      sourceJoins sourceResult resultRelation headroom
-      (ResetReuseEntryHeld directContext frame held masked indices size token flag)
-      (.let declaration next) root clightTail := by
-  intro valid avoids below unreserved _ _ _ _ _ located counts holds
-  refine LocatedEntryRelation.countedHeldProjectionCellsRecursive (cells := []) certificate
-    composites_eq functionNames compatibility valueShape objectType fresh maskedFresh tokenFresh
-    flagFresh ?_ valid avoids below unreserved located counts holds
-  intro valid avoids below unreserved _ _ _ _ _ located counts holds
-  exact nextRecursive valid avoids below unreserved located counts holds
-
-end CountedHeldProjectionCellsRecursive
 
 /-- The call `let`s and boxed scalar `let`s of `ResetBodyReady … signatures held lets held' cost`
 followed by a reuse switch `inner` that is no `return` are code of `ResetHeldReady` with no
@@ -1670,41 +1514,6 @@ theorem LocatedEntryRelation.countedHeldNaturalCellsKeptRecursiveWith
       exact ⟨holds.1.writeOwned fresh maskedFresh tokenFresh flagFresh (by nofun)
         (fun same _ => by cases same), keepWrite holds.2 guardedFresh⟩)
     extraTransport nextRecursive
-
-/--
-**A `Nat` literal `let` before the reuse switch of a reset block, with open enclosing cells,
-keeping a fact.** A `let y := n` of a `Nat` literal below `UInt32.size` at an object type extends
-a counted simulation of its continuation `next` from `headroom` at `ResetReuseEntryHeldCells` of
-the owned locals `y :: held` and a fact `keep` to one of the `let` from `headroom` at
-`ResetReuseEntryHeldCells` of `held` and `keep`, when `y` has a name that none of `held`, `masked`,
-`token`, `flag` and the locals `guarded` has and a write of a local whose name no local of
-`guarded` has keeps `keep` (`keepWrite`). It is
-`LocatedEntryRelation.countedHeldNaturalCellsKeptRecursiveWith` at the premise `True`.
--/
-theorem LocatedEntryRelation.countedHeldNaturalCellsKeptRecursive
-    {keep : CertiLean.Runtime.State → Prop} {guarded : List FVarId}
-    (guardedFresh : ∀ other ∈ guarded, other.name ≠ declaration.fvarId.name)
-    (keepWrite : ∀ {state : CertiLean.Runtime.State} {localId : FVarId}
-        {value : CertiLean.Runtime.Value}, keep state →
-      (∀ other ∈ guarded, other.name ≠ localId.name) → keep (state.write localId value))
-    {headroom : Nat}
-    (nextRecursive :
-      CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
-        functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-        sourceJoins sourceResult resultRelation headroom
-        (fun state => ResetReuseEntryHeldCells directContext frame (declaration.fvarId :: held)
-          masked indices size token flag cells state ∧ keep state) next root clightTail) :
-    CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
-      functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-      sourceJoins sourceResult resultRelation headroom
-      (fun state => ResetReuseEntryHeldCells directContext frame held masked indices size token
-        flag cells state ∧ keep state)
-      (.let declaration next) root clightTail :=
-  LocatedRecursiveWith.withTrue_iff.mp
-    (LocatedEntryRelation.countedHeldNaturalCellsKeptRecursiveWith (certified := certified)
-      environment literalHeader literalRefinement valueShape range objectType fresh maskedFresh
-      tokenFresh flagFresh guardedFresh keepWrite (extra := fun _ _ _ => True)
-      (fun _ _ _ => trivial) (LocatedRecursiveWith.withTrue_iff.mpr nextRecursive))
 
 end HeldNaturalCells
 

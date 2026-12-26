@@ -57,15 +57,15 @@ are proved once at a `PresentLetTarget` (`Call/Present.lean`), whose callee is c
 arguments at the parameters that a test `drop` does not mark (`presentEntries`; `DroppedParameter`
 at the call of a standard extern with erased parameters, the void test at the ordinary call of a
 global with void parameters, whose emitted and lowered statement is
-`OrdinaryCallLet.lowering_setup`, `Call/Ordinary.lean`); `LocatedEntryRelation.exists_letCall` and
-`LocatedRecursiveWith.fundefCallLetAt_of_lowering` are their instances at a `FundefLetTarget`,
+`OrdinaryCallLet.lowering_setup`, `Call/Ordinary.lean`);
+`LocatedRecursiveWith.fundefCallLetAt_of_lowering` is the second at a `FundefLetTarget`,
 which drops no parameter (`FundefLetTarget.toPresent`). The statements for internal
-functions are their instances (`CallLetTarget.toFundef`, `CallLet.toFundef`,
+functions are instances (`CallLetTarget.toFundef`, `CallLet.toFundef`,
 `CallsRefineAt.fundefCalls`); `Call/ImportLet.lean` gives the instance at an external definition.
 The call keeps the reserved blocks of the frame, which the caller's world avoids
 (`GeneratedFunctionStateRelation.moduleCallAssignment_after_of_rootFrame`, from
 `moduleCallAssignment_after_of_avoids`). The step takes the `LetCall` of the `let` from its
-located entry (`LocatedEntryRelation.exists_letCall`).
+located entry (`LocatedEntryRelation.exists_presentLetCall`).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -584,15 +584,6 @@ def CallLet.toFundef {program : CheckedProgram} {directContext : Direct.Context}
   parametersNonempty := by
     simpa [CallLetTarget.toFundef] using call.parametersNonempty
 
-/-- Dropping the parameters that satisfy `drop` keeps every argument when no parameter satisfies
-it: `filterArguments_eq_present` at `presentEntries_of_present`. -/
-theorem filterArguments_of_present {drop : Param .impure → Bool}
-    {parameters : List (Param .impure)} {arguments : List Surface.Expr}
-    (present : ∀ parameter ∈ parameters, drop parameter = false)
-    (length : parameters.length = arguments.length) :
-    Direct.filterArguments drop parameters arguments = .ok arguments := by
-  rw [filterArguments_eq_present length, presentEntries_of_present present]
-
 namespace AllocationRemainingFVarReads
 
 /--
@@ -974,8 +965,7 @@ structure ExternCallLet (program : CheckedProgram) (directContext : Direct.Conte
   identifierResolution : LP64ClightContext.context.identifier cName = some identifier
   functionTypeTranslation :
     ToClight.ofType LP64ClightContext.context
-        (.function resultSurfaceType
-          (surfaceArguments.map fun argument => argument.typeOf.decayArgument)) =
+        (Direct.externFunctionType resultSurfaceType surfaceArguments) =
       .ok (ClightSemantics.functionType function)
   parameterCount : info.signature.params.size = function.parameters.length
 
@@ -983,7 +973,7 @@ namespace ExternCallLet
 
 /--
 The emission of the `let` of an `ExternCallLet` is the single assignment of the call of the
-runtime designator of `cName` (`Direct.runtimeFunction`) to the `let`'s local, and that assignment
+designator of `cName` (`Direct.externFunction`) to the `let`'s local, and that assignment
 lowers to the setup `setup` of the arguments, the call of the Clight function `function` defined
 under `cName`'s identifier into a fresh temporary of the lowering state after the arguments, and
 the store into the local, when the emitted arguments, one for each parameter, lower with the setup
@@ -1014,11 +1004,11 @@ theorem lowering_setup
     Direct.emitLet directContext declaration =
         .ok
           [projectionSurfaceStatement destination
-            (Direct.runtimeFunction call.cName call.resultSurfaceType call.surfaceArguments)
+            (Direct.externFunction call.cName call.resultSurfaceType call.surfaceArguments)
             call.surfaceArguments call.resultSurfaceType] ∧
       (ToClight.lowerStatement LP64ClightContext.context
         (projectionSurfaceStatement destination
-          (Direct.runtimeFunction call.cName call.resultSurfaceType call.surfaceArguments)
+          (Direct.externFunction call.cName call.resultSurfaceType call.surfaceArguments)
           call.surfaceArguments call.resultSurfaceType)).run loweringState =
         .ok
           (.sequence
@@ -1103,8 +1093,7 @@ and every result of a call of `target.name` with the result type of a declaratio
 `let`'s type, and the present arguments have a `CallArgumentsSetup` `setup` (from
 `argumentsSetup`), after which the call of the argument expressions into the destination local
 `destination` through every fresh temporary `fresh` of the lowering state after the arguments is a
-`LetCall`. The source call evaluates every argument. `exists_letCall` is its instance at a callee
-that drops no parameter.
+`LetCall`. The source call evaluates every argument.
 -/
 theorem exists_presentLetCall
     (located :
@@ -1246,59 +1235,6 @@ theorem exists_presentLetCall
     ⟨⟨_, untypedRun, goodNow, keepsReads, resolution, fundefTyped, _, setup.argumentEvaluation,
       setup.argumentsRelated,
       destinationType, _, destinationLookup, byValue, resultCasted⟩⟩⟩
-
-/-- `exists_presentLetCall` at a callee that drops no parameter (`FundefLetTarget.toPresent`):
-the setup, the callee run and the `LetCall` are on every argument. -/
-theorem exists_letCall
-    (located :
-      LocatedEntryRelation program runtime projectionIds directContext
-        lowered.function lowered.stringTable functionContinuation loweringState targetLocals
-        targetTemps allocation targetMemory sourceJoins sourceState (.let declaration next) clightTail
-        root)
-    (target : FundefLetTarget program directContext lowered.function declaration)
-    (calls :
-      ∀ values state finalState result,
-        EvalArgs (Runtime.model primitives) state target.arguments.toList values →
-        typedCalls P primitives.call target.name values state finalState result →
-          (∀ fvarId, finalState.read fvarId = state.read fvarId) ∧
-            FundefCallRunWith pre post program runtime projectionIds target.fundef
-              target.parameterTypes (ModuleResultTyped P target.name) values state finalState
-              result)
-    (goodAt :
-      ∀ later memory, allocation.Extends later → later.sourceNext = allocation.sourceNext →
-        targetMemory.PreservesExistingBlocks memory → pre later sourceState memory)
-    (parameterTypes :
-      ∀ d ∈ P, d.name = target.name →
-        CallParameterTypes directContext target.arguments.toList d.params.toList)
-    (argumentsSetup :
-      CallArgumentsSetups primitives program runtime projectionIds directContext targetLocals
-        target.arguments.toList target.parameterTypes)
-    (resultTyped :
-      ∀ values state finalState result,
-        primitives.call target.name values state finalState result →
-          ModuleResultTyped P target.name result → GeneratedValueType result declaration.type)
-    (sourceTyped : SourceStateTyped directContext sourceState)
-    (valueStep :
-      EvalLet (Runtime.model primitives) sourceState declaration.type declaration.value
-        evaluatedState value)
-    (destination :
-      LetLocal directContext LP64ClightContext.context loweringState declaration) :
-    GeneratedValueType value declaration.type ∧
-      ∃ (values : List CertiLean.Runtime.Value)
-        (setup :
-          CallArgumentsSetup program runtime projectionIds directContext loweringState
-            targetLocals targetTemps allocation sourceState targetMemory target.arguments.toList
-            target.parameterTypes values),
-        ∀ fresh :
-          ToClight.FreshTemporaryCertificate LP64ClightContext.context setup.finalState
-            target.resultType,
-          Nonempty
-            (LetCall program runtime projectionIds pre post targetLocals setup.finalTemps
-              setup.laterAllocation sourceState evaluatedState setup.finalMemory target.fundef
-              target.parameterTypes target.resultType target.convention target.identifier
-              setup.clightArguments (setup.rebaseDestination destination) fresh value) :=
-  located.exists_presentLetCall target.toPresent calls goodAt parameterTypes argumentsSetup
-    resultTyped sourceTyped valueStep destination
 
 end ExistsPresentLetCall
 

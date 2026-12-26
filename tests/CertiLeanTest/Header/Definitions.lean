@@ -4,8 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EmitC.NumberTrie
 import CertiLean.Runtime.Header.Inline.UIntDefinitions
+import CertiLean.ToClight.SelectionBytes
 import CertiLean.Contract.Rows.Table
+import CertiLeanTest.Header.Packs
 
 /-!
 # Tests for the table of the header functions on unboxed scalars
@@ -66,33 +69,42 @@ example (ident : String → Clight.Ident) :
 example : UIntHeaderClight.function? "lean_isize_dec_lt" =
     UIntHeaderClight.function? "lean_int64_dec_lt" := rfl
 
-example : UIntHeaderClight.symbols.Nodup := by decide +kernel
+/-- A symbol that the table does not list has no body. -/
+example (ident : String → Clight.Ident) : UIntHeaderClight.function? "lean_uint8_ad" ident = none := rfl
 
-/-- The statement `∀ ident, function? symbol ident = some f` for the function `f` of the
+example : UIntHeaderClight.symbols.Nodup :=
+  List.Pairwise.of_map (fun symbol => Utf8.number (Utf8.bytes symbol))
+    (fun _ _ differ same => differ (same ▸ rfl))
+    (of_decide_eq_true ((KeyTrie.nodupCheck_eq_decide _).symm.trans (by decide +kernel)))
+
+/-- The statement `function? symbol ident = some f` for the function `f` of the
 `Computes` statement of the theorem `computes`, whose parameters of type `Clight.Ident` are `ident`
 at the C names of the entry of `symbol` (`UIntHeaderClight.Definition.names`), in order. -/
-def bodyStatement (symbol : String) (computes : Name) : MetaM Expr := do
+def bodyStatementAt (ident : Expr) (symbol : String) (computes : Name) : MetaM Expr := do
   let some definition := UIntHeaderClight.definitions.find? (·.symbol == symbol)
     | throwError "{symbol} is not in `UIntHeaderClight.definitions`"
   let info ← getConstInfo computes
   forallTelescope info.type fun xs body => do
     unless body.isAppOfArity ``Computes 5 do
       throwError "the statement of {computes} is not a `Computes` statement"
-    withLocalDeclD `ident (← mkArrow (mkConst ``String) (mkConst ``Clight.Ident)) fun ident => do
-      let mut function := body.getArg! 2
-      let mut names := definition.names
-      for x in xs do
-        if (← inferType x).isConstOf ``Clight.Ident then
-          let name :: rest := names
-            | throwError "{computes} has more identifiers than the C names of {symbol}"
-          function := function.replaceFVar x (mkApp ident (toExpr name))
-          names := rest
-      unless names.isEmpty do
-        throwError "{computes} has fewer identifiers than the C names of {symbol}"
-      if function.hasAnyFVar (fun fvarId => xs.any (·.fvarId! == fvarId)) then
-        throwError "the function of {computes} depends on more than its identifiers"
-      let lookup := mkAppN (mkConst ``UIntHeaderClight.function?) #[toExpr symbol, ident]
-      mkForallFVars #[ident] (← mkEq lookup (← mkAppM ``Option.some #[function]))
+    let mut function := body.getArg! 2
+    let mut names := definition.names
+    for x in xs do
+      if (← inferType x).isConstOf ``Clight.Ident then
+        let name :: rest := names
+          | throwError "{computes} has more identifiers than the C names of {symbol}"
+        function := function.replaceFVar x (mkApp ident (toExpr name))
+        names := rest
+    unless names.isEmpty do
+      throwError "{computes} has fewer identifiers than the C names of {symbol}"
+    if function.hasAnyFVar (fun fvarId => xs.any (·.fvarId! == fvarId)) then
+      throwError "the function of {computes} depends on more than its identifiers"
+    let lookup := mkAppN (mkConst ``UIntHeaderClight.function?) #[toExpr symbol, ident]
+    mkEq lookup (← mkAppM ``Option.some #[function])
+
+/-- `bodyStatementAt` for every naming `ident`. -/
+def bodyStatement (symbol : String) (computes : Name) : MetaM Expr :=
+  withNaming fun ident => do mkForallFVars #[ident] (← bodyStatementAt ident symbol computes)
 
 /-- The theorem `name` of `bodyStatement symbol computes`, proved by `rfl`. -/
 def bodyTheorem (name : Name) (symbol : String) (computes : Name) : MetaM Declaration := do
@@ -116,12 +128,13 @@ info: 210 integer and Bool header rows and 58 rows on floats, each the body of i
 #guard_msgs (whitespace := lax) in
 run_meta do
   let (rows, outside) := (← integerRows).partition (UIntHeaderClight.symbols.contains ·.symbol)
-  for row in rows do
-    addDecl (← bodyTheorem (`CertiLeanTest.Header.Definitions.body ++ row.computes) row.symbol
-      row.computes)
-  for row in Generate.floatRows do
-    addDecl (← bodyTheorem (`CertiLeanTest.Header.Definitions.body ++ row.rowName) row.symbol
-      row.header)
+  let entries := rows.map (fun row => (row.computes, row.symbol, row.computes)) ++
+    Generate.floatRows.toArray.map fun row => (row.rowName, row.symbol, row.header)
+  for i in [0:entries.size:16] do
+    withNaming fun ident => do
+      addPack (`CertiLeanTest.Header.Definitions.pack |>.appendIndexAfter (i / 16 + 1)) #[ident] <|
+        ← (entries.extract i (i + 16)).mapM fun (row, symbol, computes) =>
+          return (`CertiLeanTest.Header.Definitions.body ++ row, ← bodyStatementAt ident symbol computes)
   for symbol in UIntHeaderClight.symbols do
     unless rows.any (·.symbol == symbol) || Generate.floatRows.any (·.symbol == symbol) ||
         UIntHeaderClight.toNatDefinitions.any (·.symbol == symbol) ||

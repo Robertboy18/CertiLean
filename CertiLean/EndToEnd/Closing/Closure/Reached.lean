@@ -30,6 +30,8 @@ derived under this restriction.
 * `ClosureEntryReached.heap_singleThreaded_one`, `ClosureEntryReached.countsFit` and
   `ClosureEntryReached.singleThreaded_below`: every object of the source heap of a reached state
   (a placed closure or a constructor object) has the count 1 and lies below its frontier;
+* `ClosureEntryReached.sharedValues_noObject`: the premise `SharedValues` of the owned and spine claims holds at a
+  reached state only of arguments without an object, so there it excludes every call with a closure in such a parameter;
 * `ClosureEntryReached.of_found`: the initial memory of every program with an initial world of no
   statics (every closing input) is reached, so the run holds from that memory.
 
@@ -119,6 +121,26 @@ theorem ClosureEntryReached.countsFit {program : CheckedProgram} {code : Name �
   intro address object lookup
   rw [(reached.heap_singleThreaded_one address object lookup).1]
   exact fits
+
+/-- **No object of a reached source state is shared.** `SharedValues values state` asks that every object which `values`
+names has a saturated count or one above the number of times that `values` names it. In a source state reached from the
+initial memory by emitted closure placements and constructor objects (`ClosureEntryReached`) every count is 1
+(`ClosureEntryReached.heap_singleThreaded_one`), and `values` names each of its objects at least once. So the premise
+holds there only of values without an object, and a closure claim that has it says nothing of a call with one from a
+reached memory. For every program, code map and list of values. -/
+theorem ClosureEntryReached.sharedValues_noObject {program : CheckedProgram} {code : Name → Value}
+    {allocation : BlockAllocation} {state : CertiLean.Runtime.State} {memory : Memory.State}
+    (reached : ClosureEntryReached program code allocation state memory)
+    {values : List CertiLean.Runtime.Value} (shared : CertiLean.Runtime.SharedValues values state)
+    (address : CertiLean.Runtime.Address) : .heap address ∉ values := by
+  intro named
+  obtain ⟨object, lookup, _, count⟩ := shared address named
+  have one := (reached.heap_singleThreaded_one address object lookup).1
+  rcases count with stuck | ⟨references, single, below⟩
+  · exact nomatch stuck.symm.trans one
+  · have same : references = 1 := by simpa using single.symm.trans one
+    have := List.count_pos_iff.mpr named
+    omega
 
 /-- The bound of `ClosureEntryReached.countsFit` from the Boolean test `Nat.blt room (2 ^ 31 - 1)`,
 which the kernel decides at a numeral `room`. -/

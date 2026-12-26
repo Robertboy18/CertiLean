@@ -3,6 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+import CertiLean.EmitC.NameTable
 import CertiLean.EndToEnd.Closing.Static.ByteArea
 import CertiLean.EndToEnd.Closing.CompleteReached
 import CertiLean.EndToEnd.Closing.Static.Tie
@@ -51,6 +52,7 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 open CertiLean.EmitC.ToClight
+open CertiLean.ListPositions (allAt allAt_sound)
 
 /-! ## Memories reached without a store into the reserved blocks -/
 
@@ -127,6 +129,7 @@ end Reached
 
 /-! ## The closed terms at the statics of a plan -/
 
+attribute [local instance high] Utf8.Name.bytesDecEq Utf8.Name.bytesBEq in
 /-- The closed terms `names`, each with its C name, as a table of statics: the identifiers of their
 pointer globals, and for each the source address of the static of `plan` to which its pointer global
 points (`pointerPosition?`). -/
@@ -140,14 +143,18 @@ def StaticPlan.value (plan : StaticPlan) (items : List Surface.ExternalItem)
     (names : List (Name × String)) (name : Name) : SourceValue :=
   .heap ((plan.statics items names).address name)
 
+attribute [local instance high] KeyTrie.decideMember in
 /-- The check that each closed term of `names`, which has one C name, has a pointer global that
-points to a static of the plan. -/
-def StaticPlan.readsCheck (plan : StaticPlan) (items : List Surface.ExternalItem)
+points to a static of the plan. The closed terms, the globals and the positions of the plan are looked
+up in one index each. -/
+noncomputable def StaticPlan.readsCheck (plan : StaticPlan) (items : List Surface.ExternalItem)
     (names : List (Name × String)) : Bool :=
-  names.all fun entry => names.lookup entry.1 == some entry.2 &&
-    match pointerPosition? items entry.2 with
-    | some position => plan.positions.contains position
-    | none => false
+  let table := NameTable.ofList (NameTable.depthFor names.length) names
+  names.all fun entry =>
+    (table.find entry.1).any (fun cName => Utf8.nameNumber cName == Utf8.nameNumber entry.2) &&
+      match pointerPosition? items entry.2 with
+      | some position => decide (position ∈ plan.positions)
+      | none => false
 
 /-- `readsCheck` is sound: the address of each closed term is that of a static of the plan to which
 its pointer global points. -/
@@ -157,12 +164,15 @@ theorem StaticPlan.of_readsCheck {plan : StaticPlan} {items : List Surface.Exter
     ∃ position ∈ plan.positions, pointerPosition? items entry.2 = some position ∧
       (plan.statics items names).address entry.1 = plan.address position := by
   have here := List.all_eq_true.mp checked entry member
-  simp only [Bool.and_eq_true, beq_iff_eq] at here
-  obtain ⟨named, points⟩ := here
+  simp only [Bool.and_eq_true, NameTable.find_ofList, Option.any_eq_true, beq_iff_eq,
+    Utf8.nameNumber_inj] at here
+  obtain ⟨⟨_, named, rfl⟩, points⟩ := here
   split at points
   · rename_i position found
-    exact ⟨position, List.contains_iff_mem.mp points, found, by
-      simp only [StaticPlan.statics, named, Option.bind_some, found, Option.elim_some]⟩
+    exact ⟨position, of_decide_eq_true (inst := _) points, found, by
+      unfold StaticPlan.statics
+      rw [Utf8.Name.bytesBEq_eq]
+      simp only [named, Option.bind_some, found, Option.elim_some]⟩
   · cases points
 
 /-- **The closed terms are placed in the initial memory.** In a world of the statics at the initial
@@ -267,8 +277,7 @@ def StaticModuleRunsAt (codes : Name → Value) (globals : GlobalInfo)
     ((plan.statics input.programCertificate.surfaceUnit.items names).PointerBlock
       input.program.input)
     (fun entry entryHeap =>
-      contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-        (MpzGhost.withMalloc entry entryHeap).headed)
+      base (MpzGhost.withMalloc entry entryHeap).headed)
     projectionIds (primitives.closeCallsAt globals P) (nonvoidEntries declaration.params.toList)
     function declaration code
 
@@ -345,7 +354,7 @@ theorem RouteWarmModuleCallRefinesAt.staticRuns {codes : Name → Value} {global
     have world := world codes coded
     exact ⟨allocation, memory, .start
       ⟨initialized, world, (input.staticWorld_placed initialized world reads).2, rfl⟩
-      ((world.routeTie ⟨true, true, true, true, true, true, true, true, false⟩ True
+      ((world.routeTie ⟨true, true, true, true, true, true, true, true, false, true, true, true⟩ True
         (MpzGhost.withMalloc allocation plan.state.heap)).scalarHeap rfl)⟩
   · intro arguments state entryState result bodyState typed bound execution allocation memory
       argumentValues built related casted caller callerLocals callerTemps continuation temporary
@@ -359,8 +368,7 @@ theorem RouteWarmModuleCallRefinesAt.staticRuns {codes : Name → Value} {global
       callerLocals callerTemps continuation temporary
     · rintro reserved allocation _ memory ⟨initialized, world, -, rfl⟩
       subst items_eq
-      exact ⟨MpzGhost.withMalloc allocation plan.state.heap, allocation,
-        MpzGhost.withMalloc_framed allocation plan.state.heap, world.writerTie (input := input) initialized _ _ _⟩
+      exact ⟨allocation, world.writerTie (input := input) initialized _ _ _⟩
     · rintro state _ allocation memory ⟨rfl, built⟩
       exact (built.reachedFrom unreserved).warm
         (Closing.tablesWarm_transport members input.program.input _ [] _) ready warmed
@@ -372,9 +380,10 @@ theorem RouteWarmModuleCallRefinesAt.staticRuns {codes : Name → Value} {global
 The premises are those of `RouteWarmModuleCallRefinesAt.staticRuns`, for the table `pointers` of the
 closed terms `names` and their addresses `value`, with the function table `context` naming the
 functions of the closures of the plan (`StaticPlan.Named`). The closed terms may be static
-closures. At `externs = true` the source model has the calls of the tables of standard externs, and
-the runtime their contracts (`externBase`), and at `smallTags = true` a `cases` reads only tags
-below `2 ^ 32`, as in the claims. -/
+closures. The runtime is any one of the claims, with the contracts `asked` (`RouteRuntime`). At
+`externs = .tables gives` the source model has the calls of the tables of standard externs, and the
+runtime their contracts, and at `smallTags = true` a `cases` reads only tags below `2 ^ 32`, as in the
+claims. -/
 
 section Forms
 
@@ -382,7 +391,8 @@ variable {need : RouteConfig} {input : Closing.Input} {context : Direct.Context}
   {members : List Closing.Input} {plan : StaticPlan} {names : List (Name × String)}
   {pointers : List (Name × Clight.Ident)} {value : Name → SourceValue} {globals : GlobalInfo}
   {P : List (Decl .impure)} {function : Clight.Function} {declaration : Decl .impure}
-  {code : Code .impure} {externs smallTags : Bool}
+  {code : Code .impure} {externs : Source.Model.Externs} {smallTags : Bool}
+  {asked : List Contract.Entry} {base : MpzGhost → Concrete.Runtime.Interface}
   (table : pointers = names.map fun entry => (entry.1, LP64ClightContext.sourceIdentifier entry.2))
   (values : value = plan.value input.programCertificate.surfaceUnit.items names)
   (sound : plan.Sound input.programCertificate.surfaceUnit.items) (named : plan.Named context)
@@ -396,31 +406,32 @@ map with the code pointers of the program, from the initial memory and every mem
 (`StaticModuleRunsAt`), with no premise on the memory or on the arguments. -/
 theorem HeaderRouteBuiltModuleCallRefines.staticRuns
     (refines : HeaderRouteBuiltModuleCallRefines need input.program context members pointers []
-      value globals P function declaration code externs smallTags) :
+      value globals P function declaration code externs smallTags asked)
+    (runtime : RouteRuntime input.program base externs asked) :
     ∀ codes : Name → Value, CodePointers input.program context codes →
-      StaticModuleRunsAt codes globals (externBase externs (routeBase input.program))
+      StaticModuleRunsAt codes globals base
         ((Source.Model.routePrims externs smallTags).withWarmCells
           (Closing.tablesStored pointers [] value))
         input plan names
         Program.GeneratedMainInlineHeader.identifiers.projection P function declaration code := by
   subst table values
   exact fun codes codePointers =>
-    (refines codes codePointers).staticRuns sound (named.codesAt codePointers) reads objects
+    (refines base runtime codes codePointers).staticRuns sound (named.codesAt codePointers) reads objects
 
 /-- **The claim of a module that builds no closure, from the statics**: that of
 `HeaderRouteBuiltModuleCallRefines.staticRuns` at the arities of the declarations of the module. -/
 theorem HeaderRouteTablesModuleCallRefines.staticRuns
     (refines : HeaderRouteTablesModuleCallRefines need input.program members pointers [] value P
-      function declaration code externs smallTags) :
+      function declaration code externs smallTags asked)
+    (runtime : RouteRuntime input.program base externs asked) :
     ∀ codes : Name → Value, CodePointers input.program context codes →
-      StaticModuleRunsAt codes (GlobalInfo.ofDecls P)
-        (externBase externs (routeBase input.program))
+      StaticModuleRunsAt codes (GlobalInfo.ofDecls P) base
         ((Source.Model.routePrims externs smallTags).withWarmCells
           (Closing.tablesStored pointers [] value))
         input plan names
         Program.GeneratedMainInlineHeader.identifiers.projection P function declaration code :=
   HeaderRouteBuiltModuleCallRefines.staticRuns table values sound named reads objects
-    fun codes _ => refines codes
+    (fun base runtime codes _ => refines base runtime codes) runtime
 
 /-- **The claim of a module that builds and applies closures, from the statics**
 (`StaticModuleRunsAt`), at every code map with the code pointers of the program and every nesting
@@ -429,17 +440,17 @@ relation for each depth, that meet `RouteForeignClosuresAt` at each depth up to 
 premise of `HeaderRouteClosuresModuleCallRefines.reachedRuns`, at the placed statics. -/
 theorem HeaderRouteClosuresModuleCallRefines.staticRuns {built : List Name}
     (refines : HeaderRouteClosuresModuleCallRefines need input.program context members pointers []
-      value globals built P function declaration code externs smallTags) :
+      value globals built P function declaration code externs smallTags asked)
+    (runtime : RouteRuntime input.program base externs asked) :
     ∀ codes : Name → Value, CodePointers input.program context codes →
       ∀ (calls : Nat → SourceCalls) (depth : Nat),
         (∀ below ≤ depth,
-          RouteForeignClosuresAt need (externBase externs (routeBase input.program)) input.program
+          RouteForeignClosuresAt need base input.program
             Program.GeneratedMainInlineHeader.identifiers.projection codes built
             (Closing.TablesWarm members input.program.input pointers [] value) (calls below)
             below) →
           StaticModuleRunsAt codes globals
-            (nestedRouteBase input.program (externBase externs (routeBase input.program))
-              (depth + 1))
+            (nestedRouteBase input.program base (depth + 1))
             (((Source.Model.routePrims externs smallTags).withWarmCells
               (Closing.tablesStored pointers [] value)).withApplyClosure
                 (MatchedApplyClosure
@@ -451,7 +462,7 @@ theorem HeaderRouteClosuresModuleCallRefines.staticRuns {built : List Name}
             declaration code := by
   subst table values
   exact fun codes codePointers calls depth foreign =>
-    (refines codes codePointers _ (Closing.tablesWarm_transport _ _ _ _ _)
+    (refines base runtime codes codePointers _ (Closing.tablesWarm_transport _ _ _ _ _)
       (Closing.tablesWarm_mono _ _ _ _ _) (fun _ _ _ held => held) calls depth foreign).staticRuns
         sound (named.codesAt codePointers) reads objects
 
@@ -472,20 +483,22 @@ def StaticPlan.ofTables (items : List Surface.ExternalItem) (positions : List Na
 /-- The check of `StaticPlan.Named`: the table of `context` gives the function of each closure of
 the plan its C function, whose C types translate (`papSourceCheck`). -/
 def StaticPlan.namedCheck (plan : StaticPlan) (context : Direct.Context) : Bool :=
-  plan.positions.all fun position =>
-    match plan.shape? position with
+  allAt (fun _ shape =>
+    match shape with
     | some (.closure cName _ _) =>
         match Direct.requireFunction context (plan.function cName) with
         | .ok info => papSourceCheck info && info.cName == cName
         | .error _ => false
-    | _ => true
+    | _ => true) 0 plan.table plan.positions
 
 /-- `namedCheck` is sound. -/
 theorem StaticPlan.named_of_check {plan : StaticPlan} {context : Direct.Context}
     (checked : plan.namedCheck context = true) : plan.Named context := by
   intro position member cName arity fixed shape_eq
-  have here := List.all_eq_true.mp checked position member
-  simp only [shape_eq] at here
+  obtain ⟨shape, found, here⟩ := (allAt_sound checked).2 position member
+  rw [StaticPlan.shape?, found] at shape_eq
+  cases (shape_eq : shape = _)
+  dsimp only at here
   split at here
   · rename_i info require
     simp only [Bool.and_eq_true, beq_iff_eq] at here

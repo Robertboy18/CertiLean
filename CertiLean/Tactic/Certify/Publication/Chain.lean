@@ -25,7 +25,8 @@ private inductive StageUse where
 
 /-- The same certificate applies to direct builders, to builders that end in a call to a linked
 helper and to initializers that return a value they read. -/
-private def prepareBuilder (root f : Name) (ev : Evaluation) (record : Recording)
+private def prepareBuilder (root : Name) (ev : Evaluation) (record : Recording)
+    (bits : Expr × Expr) (helpersReady : IO.Ref (NameMap Name)) (f : Name)
     (node : PublicationNode) (use : StageUse) : TermElabM (Array PublicationFact) := do
   let helpers ← match node.kind with
     | .helper _ (some i) => pure [i]
@@ -44,11 +45,19 @@ private def prepareBuilder (root f : Name) (ev : Evaluation) (record : Recording
     if Name.isSuffixOf `body_ready name || name == ns ++ `refines then
       pending.modify (·.push ⟨name, type, value, doc⟩)
       return 0
+    -- Two initializers can call the very same helper. Each keeps its own
+    -- statement. The kernel compares its input to the one already checked.
+    if (ns ++ `callee).isPrefixOf name && Name.isSuffixOf `ready name then
+      let key := name.replacePrefix ns type.getAppFn.constName
+      if let some earlier := (← helpersReady.get).find? key then
+        return (← addTheorem name type (mkConst earlier) doc).heartbeats
+      let cost ← addTheorem name type value doc
+      helpersReady.modify (·.insert key name)
+      return cost.heartbeats
     return (← addTheorem name type value doc).heartbeats⟩
-  let (bits, bitsEq) ← Quote.unquoteSourceIdentifiers (← getConstInfo evaluationE.constName).value!
   let ctx : Module.Context := {
     f, evaluation := ev, members := node.index :: helpers, recordE, evaluationE, validE, checksE,
-    evaluationBits := bits, evaluationBitsEq := bitsEq }
+    evaluationBits := bits.1, evaluationBitsEq := bits.2 }
   let _ ← CountedRead.certify hooks ctx record (some node.name)
   let callees ← helpers.mapM fun i => do
     let some d := ev.definitions[i]? | throwError "helper is missing"
@@ -58,7 +67,7 @@ private def prepareBuilder (root f : Name) (ev : Evaluation) (record : Recording
   let refines := mkConst (ns ++ `refines)
   let equations (ctor : Expr) (args : Array Expr) (n : Nat) : MetaM (Array Expr) :=
     n.foldM (init := args) fun _ _ args => do
-      return args.push (← mkEqRefl (← nextBinder ctor args).appArg!)
+      return args.push (← Place.evaluatedE (← nextBinder ctor args))
   -- A property of `compute` at every table of values and every state, by reduction.
   let everywhere (type : Expr) : MetaM Expr := do
     forallTelescope (← whnf type) fun xs t => do mkLambdaFVars xs (← mkEqRefl t.appArg!)
@@ -95,7 +104,7 @@ private def replicateStage (ev : Evaluation) (index : Nat) (name refines : Name)
   let ctor := mkConst ``Replicates.mk
   let mut args := #[input, init, obj, mkNatLit n, tag]
   for _ in [:5] do
-    args := args.push (← mkEqRefl (← nextBinder ctor args).appArg!)
+    args := args.push (← Place.evaluatedE (← nextBinder ctor args))
   let proof := mkAppN ctor (args ++ #[literal, mkConst refines])
   return ⟨name, ← inferType proof, proof,
     "The initializer returns an array of equal tagged elements."⟩
@@ -158,17 +167,19 @@ private def stages (root batch : Name) (ev : Evaluation) (record : Recording)
   let data ← builderReads ev (constructors.map (fun (n, x, j) => (key n.index, x, j, n.name)) ++
     arrayCells.map fun (n, x, j) => (array n.index ++ `certified, x, j, n.name))
   let reads ← certifyStageInputs batch ev calls ready data
+  let bits ← Quote.unquoteSourceIdentifiers (← getConstInfo (root ++ `evaluation)).value!
+  let prepare := prepareBuilder root ev record bits (← IO.mkRef {})
   let mut builders := #[]
   for (node, input, _) in constructors, obj in reads do
-    builders := builders ++ (← prepareBuilder root (f node.index) ev record node (.cell input obj))
+    builders := builders ++ (← prepare (f node.index) node (.cell input obj))
   for (node, input, _) in arrayCells, (init, refines, _) in arrayClaims,
       obj in reads.extract constructors.size reads.size do
     builders := builders.push (← replicateStage ev node.index
       (array node.index ++ `certified ++ `stage) refines input init obj)
   for (node, symbol) in assigned do
-    builders := builders ++ (← prepareBuilder root (f node.index) ev record node (.global symbol))
+    builders := builders ++ (← prepare (f node.index) node (.global symbol))
   unless getter do
-    builders := builders ++ (← prepareBuilder root (f index) ev record caller .reader)
+    builders := builders ++ (← prepare (f index) caller .reader)
   -- Composition only needs the stage types. Supply the pending constructor
   -- terms directly until their joint proof has passed the kernel.
   let stages := builders.foldl (fun (m : NameMap Expr) f => m.insert f.name f.value) {}
@@ -176,18 +187,9 @@ private def stages (root batch : Name) (ev : Evaluation) (record : Recording)
   return (results.map term, if getter then none else some (term (mkConst (key index ++ `stage))),
     builders)
 
-/-- A positional witness avoids comparing large closed reads for equality. -/
-private def atIndex (items : Array Expr) (idx : Nat) : MetaM Expr := do
-  let ty ← inferType items[idx]!
-  let tail := fun j => mkListLit ty (items.toList.drop (j + 1))
-  let mut h := mkApp3 (mkConst ``List.mem_cons_self [.zero]) ty items[idx]! (← tail idx)
-  for j in (List.range idx).reverse do
-    h := mkApp5 (mkConst ``List.mem_cons_of_mem [.zero]) ty items[j]! items[idx]! (← tail j) h
-  return h
-
 /-- Discharge a closed equality when the kernel checks the generated term. -/
 private def eqArg (ctor : Expr) (args : Array Expr) : MetaM (Array Expr) := do
-  return args.push (← mkEqRefl (← nextBinder ctor args).appArg!)
+  return args.push (← Place.evaluatedE (← nextBinder ctor args))
 
 /-- Thread one initialized world through the published objects, in the order of `nodes`, and
 their reader: the getter of the last cell, or the certified call `reader?`. Each stage consumes
@@ -234,7 +236,8 @@ private def compose (root : Name) (fuelLimit : Nat) (nodes : Array PublicationNo
       let a := args[i]!
       -- `Prefix program ps cs empty done globals arrays path`
       let b := (← inferType proof).getAppArgs
-      let mem ← atIndex entries i
+      -- The position is the witness, so large closed reads are not compared.
+      let mem ← Module.memOf cs i
       if let .push _ array := nodes[i].kind then
         let some (size, cap) := match arrays.find? (·.1 == array) with
             | some e => some e.2
@@ -309,6 +312,9 @@ complete cost of both batches, including their exported declarations and the ker
 them, which have a heartbeat count of their own (`allHeartbeats`). -/
 def certifyChain (root : Name) (ev : Evaluation) (record : Recording)
     (nodes : Array PublicationNode) (caller : PublicationNode) : TermElabM (Name × KernelCost) := do
+  -- The inputs of the initializers are stated at the header of `Config.lp64`.
+  if ← Module.inputInline (mkConst (root ++ `input)) then
+    throwError "the publication of a sequence of objects requires a different header"
   let start ← IO.monoMsNow
   let (name, used) ← withAllHeartbeats do
     let (proofs, reader?, builders) ←

@@ -394,19 +394,6 @@ theorem ResetCellFact.deleteObject {frame : List CertiLean.Runtime.Value}
   ResetCellsFact.nil_iff.mp (ResetCellsFact.deleteObject (holds := holds) read delete
     List.not_mem_nil)
 
-/-- The release of the first pending field leaves the object at the reuse cell as it was, for
-every frame, list of owned locals, cell, list of pending fields and pair of states
-(`State.CoversExcept.referenceDecrement`). -/
-theorem ResetCellFact.heap_cell_of_referenceDecrement {frame : List CertiLean.Runtime.Value}
-    {owned : List FVarId} {cell : CertiLean.Runtime.Address}
-    {value : CertiLean.Runtime.Value} {pending : List CertiLean.Runtime.Value}
-    {state later : CertiLean.Runtime.State} {check : Bool}
-    (holds : ResetCellFact frame owned cell (value :: pending) state)
-    (decrement : CertiLean.Runtime.ReferenceDecrement value 1 check false none state later) :
-    later.heap cell = state.heap cell :=
-  ResetCellsFact.heap_cell_of_referenceDecrement (holds := holds) decrement
-    (List.mem_singleton_self cell)
-
 /-- `ResetArmCellsFact frame owned x cells cell fields j c code state`: the state at the code `code`
 of a fast arm of the reset switch on `x` before the join point `j`, with the reuse cells `cells` of
 enclosing reset blocks open. The code parses as a fast arm (`releasedFields j x c`) with the

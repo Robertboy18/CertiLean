@@ -11,8 +11,8 @@ import CertiLean.Simulation.Concrete.Heap.Counted.GroundRead
 
 The once read `let x := c` of an extracted closed term `c` whose reference mode is `closedTerm`
 (`lean_obj_once(&c, &c_once, _init_c)` and its typed variants) at a warm cell is the step
-`LocatedRecursiveWith.onceReadLet_entryPremise` (`Body/OnceReadLet.lean`), at an entry premise and the premise of its continuation.
-This module states it on the counted route:
+`LocatedRecursiveWith.onceReadLet_entryPremise` (`Body/Once/ReadLet.lean`), at an entry premise and
+the premise of its continuation. This module states it on the counted route:
 
 * `LocatedEntryRelation.countedOnceReadLetRecursive`: a once read at a cell that the root memory
   holds filled (`RootFrame.OnceFilled`) extends a counted simulation of its continuation to the

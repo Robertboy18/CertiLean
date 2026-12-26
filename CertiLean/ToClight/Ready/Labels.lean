@@ -8,6 +8,7 @@ import CertiLean.EmitC.Direct.SwitchArms
 import CertiLean.EmitC.Ready.Basic
 import CertiLean.EmitC.Resolve
 import CertiLean.ToClight.Labels
+import CertiLean.ToClight.Ready.LabelFold
 import CertiLean.EmitC.TailCall
 import CertiLean.Base.LoweringCases
 
@@ -157,6 +158,99 @@ def Code.GeneratedLabelsUnique
     (context : Direct.Context)
     (code : Code .impure) : Prop :=
   (Code.emittedLabels context code).Nodup
+
+mutual
+
+/-- Both components are exactly the emitter's inventories, including the
+join-point suffix of a block whose main path ends at a tail call. -/
+theorem inventory_eq (context : Direct.Context) (code : Code .impure) :
+    inventory code =
+      (Code.basicBlockLabels context code, Code.joinPointLabels context code) := by
+  cases code with
+  | «let» d tail =>
+    rw [Code.basicBlockLabels, Code.joinPointLabels]
+    have ht : (if Direct.isTailCall context (.let d tail) then [] else Code.basicBlockLabels context tail) =
+        Code.basicBlockLabels context tail := by
+      split
+      · rename_i h
+        cases tail <;> first | contradiction | cases h | rw [Code.basicBlockLabels]
+      · rfl
+    rw [ht]
+    exact inventory_eq context tail
+  | jp decl tail =>
+    cases decl with
+    | mk f n p t body =>
+      have step : inventory (.jp ⟨f, n, p, t, body⟩ tail) =
+          ((inventory tail).1, (Direct.binderName n ::
+            ((inventory body).1 ++ (inventory body).2)) ++
+            (inventory tail).2) := rfl
+      rw [step, inventory_eq context tail, inventory_eq context body,
+        Code.basicBlockLabels, Code.joinPointLabels, Code.emittedLabels]
+      rfl
+  | cases c =>
+    obtain ⟨n, t, x, ⟨alts⟩⟩ := c
+    rw [Code.basicBlockLabels, Code.joinPointLabels]
+    exact inventory_cases context n t x alts
+  | oset _ _ _ tail | uset _ _ _ tail | sset _ _ _ _ _ tail | setTag _ _ tail
+  | inc _ _ _ _ tail | dec _ _ _ _ _ tail | del _ tail =>
+    rw [Code.basicBlockLabels, Code.joinPointLabels]
+    exact inventory_eq context tail
+  | «fun» _ _ h => contradiction
+  | jmp _ _ | «return» _ | unreach _ =>
+    rw [Code.basicBlockLabels, Code.joinPointLabels]
+    rfl
+termination_by sizeOf code
+
+/-- The alternatives contribute their complete inventories in source order. -/
+theorem inventory_cases (context : Direct.Context) (n : Name) (t : Expr) (x : FVarId)
+    (alts : List (Alt .impure)) :
+    inventory (.cases ⟨n, t, x, ⟨alts⟩⟩) =
+      (Alternatives.emittedLabels context alts, []) := by
+  cases alts with
+  | nil =>
+    rw [Alternatives.emittedLabels]
+    rfl
+  | cons a tail =>
+    cases a with
+    | alt _ _ _ _ => contradiction
+    | default body | ctorAlt _ body =>
+      rw [Alternatives.emittedLabels, Code.emittedLabels]
+      have h := inventory_eq context body
+      have k := inventory_cases context n t x tail
+      have first : (inventory body).1 = Code.basicBlockLabels context body := congrArg Prod.fst h
+      have later : (inventory body).2 = Code.joinPointLabels context body := congrArg Prod.snd h
+      have rest : (inventory (.cases ⟨n, t, x, ⟨tail⟩⟩)).1 =
+          Alternatives.emittedLabels context tail := congrArg Prod.fst k
+      rw [← first, ← later, ← rest]
+      rfl
+termination_by sizeOf alts + 1
+
+end
+
+/-- Check the inventory through a trie of exact numbers, retaining source
+order and avoiding pairwise scans through the mangled names. -/
+noncomputable def distinct (_context : Direct.Context) (code : Code .impure) : Bool :=
+  let names := inventory code
+  KeyTrie.nodupCheck ((names.1 ++ names.2).map fun s => Utf8.number (Utf8.bytes s))
+
+section ByteComparisons
+
+attribute [local instance high] CertiLean.EmitC.Utf8.decEq
+attribute [-instance] String.instLinearOrderPackage
+
+/-- Decide the same predicate on the original context-sensitive inventory. -/
+def distinctCompiled (context : Direct.Context) (code : Code .impure) :=
+  decide (Code.emittedLabels context code).Nodup
+
+/-- Compiled code uses the emitter's original decision. The kernel evaluates
+the equivalent single walk and exact numeric check. -/
+@[csimp] theorem distinct_eq : distinct = distinctCompiled := by
+  funext context code
+  apply Bool.eq_iff_iff.mpr
+  simp only [distinct, inventory_eq context code, KeyTrie.nodupCheck_eq_decide, decide_eq_true_eq,
+    number_nodup, distinctCompiled, Code.emittedLabels]
+
+end ByteComparisons
 
 /-- Surface-C label inventories distribute over statement-list append. -/
 theorem surfaceDeclaredLabels_append
@@ -895,53 +989,14 @@ unique. -/
 inductive CheckError where
   | repeatedGeneratedLabel (declaration : Name)
 
-section ByteComparisons
-
-attribute [local instance high] CertiLean.EmitC.Utf8.decEq
-attribute [-instance] String.instLinearOrderPackage
-
-/- The string comparisons of this check decide the C names by their UTF-8 bytes (`Utf8.decEq`, which is
-`instDecidableEqString` by `Utf8.decEq_eq`), so that a kernel evaluation of an entry check does not decide
-`String.decEq`. -/
-private def generatedLabelsUniqueDecidable
-    (context : Direct.Context)
-    (code : Code .impure) :
-    Decidable
-      (GeneratedLabelReadiness.Code.GeneratedLabelsUnique
-        context code) := by
-  unfold GeneratedLabelReadiness.Code.GeneratedLabelsUnique
-  infer_instance
-
-end ByteComparisons
-
-/-- A linear block ending in a return has no case or join-point labels. -/
-private def linear : Code .impure → Bool
-  | .let _ next => linear next
-  | .return _ => true
-  | _ => false
-
 open GeneratedLabelReadiness in
-/-- A tail call may end a block early, but neither it nor the continuation
-of a straight-line let can introduce a label. -/
-private theorem noLabels (context : Direct.Context) (code : Code .impure)
-    (h : linear code = true) :
-    Code.basicBlockLabels context code = [] ∧ Code.joinPointLabels context code = [] := by
-  cases code with
-  | «return» _ => simp only [Code.basicBlockLabels, Code.joinPointLabels, and_self]
-  | «let» d tail =>
-    have ih := noLabels context tail h
-    simp only [Code.basicBlockLabels, Code.joinPointLabels, ih.1, ih.2, ite_self, and_self]
-  | _ => cases h
-
-open GeneratedLabelReadiness in
-/-- Short-circuit the well-founded label inventory only on a body with a
-structural proof that both source-order lists are empty. -/
-private theorem linearUnique {context : Direct.Context} {code : Code .impure}
-    (h : linear code = true) : Code.GeneratedLabelsUnique context code := by
-  have lists := noLabels context code h
-  unfold Code.GeneratedLabelsUnique
-  rw [Code.emittedLabels, lists.1, lists.2]
-  exact List.nodup_nil
+/-- Retain the original label certificate, using a single structural walk
+and the numeric uniqueness check when reduced by the kernel. -/
+private def generatedLabelsUniqueDecidable (context : Direct.Context) (code : Code .impure) :
+    Decidable (Code.GeneratedLabelsUnique context code) :=
+  decidable_of_iff (distinct context code = true) (by
+    rw [distinct_eq]
+    simp only [distinctCompiled, decide_eq_true_eq, Code.GeneratedLabelsUnique])
 
 /-- Check one exact internalized declaration and retain the kernel proof. -/
 def checkDeclaration
@@ -955,9 +1010,6 @@ def checkDeclaration
         simp [DeclarationLabelsUnique, hvalue]⟩
   | code code =>
       let context := declarationContext baseContext declaration
-      by_cases line : linear code = true
-      · exact .ok ⟨by
-          simpa [DeclarationLabelsUnique, hvalue, context] using linearUnique (context := context) line⟩
       letI := generatedLabelsUniqueDecidable context code
       if unique :
           GeneratedLabelReadiness.Code.GeneratedLabelsUnique

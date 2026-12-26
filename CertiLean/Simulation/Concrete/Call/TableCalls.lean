@@ -16,12 +16,14 @@ extern, a `let` of an `ErasedExternCallLet`, whose definition in the program is 
 the operation.
 
 * `TableCallsRefineAt T good program runtime projectionIds P primitives directContext caller R
-  accepts`: for every such `let` of `caller` that calls an operation `op` of `T`
+  accepts definitions`: for every such `let` of `caller` that calls an operation `op` of `T`
   (`call.name = T.name op`, `call.cName = T.symbol op`), at a name that no declaration of `P` has
-  and that has no call in `primitives`, whose parameters `accepts op` admits, every typed call of
-  the name under `R` keeps the local reads and runs the Clight definition that the call names
-  under `good` on the values at the present parameters (`FundefCallRunAt`). By default `accepts op`
-  admits the parameters that the callee drops exactly as `T.dropped op` marks.
+  and that has no call in `primitives`, whose parameters `accepts op` admits and whose C function is
+  one of `definitions`, every typed call of the name under `R` keeps the local reads and runs the
+  Clight definition that the call names under `good` on the values at the present parameters
+  (`FundefCallRunAt`). By default `accepts op` admits the parameters that the callee drops exactly
+  as `T.dropped op` marks, and `definitions` are those of the program. The definitions of one C file
+  are enough for the calls of its functions in every program that contains the file.
 * `TableCallsRefineAt.of_closedCall`: it holds with no call, at every `accepts`, at the call
   relations within the closed calls over every call relation `calls` whose calls of the names of
   `T` are calls of `primitives`: the name of such a `let` has no call in `calls`.
@@ -29,6 +31,8 @@ the operation.
   each operation has a `FundefCallRunAt good` of its callee, at the call relations within the
   closed calls over the primitives `q` with the calls of `T`, where `q` has no call of a name of
   `T` that `primitives` has none of.
+* `TableCallsRefineAt.own`: when the C function of every call of the table in `caller` is one of
+  `definitions`, the calls whose C function is there are all calls.
 * `CallResultType.closedCall_of_checkExtern_table`: a closed call with the calls of `T` of a name
   that `CallResultType.checkExtern` accepts is a closed call without them, for every `T` none of
   whose names has an entry in `CallResultType.externType?`.
@@ -51,11 +55,13 @@ open CertiLean.EmitC
 accepts`: the calls of the operations of the table `T` refine under `good`. For every `let` of
 `caller` that calls an operation `op` of `T` as a standard extern (`ErasedExternCallLet` whose
 name is `T.name op` and whose C name is `T.symbol op`), at a name that no declaration of `P` has
-and that has no call in `primitives`, whose parameters `accepts op` admits, every typed call of the
-name under `R` (`typedCalls`) keeps the local reads and runs the Clight definition that the call
-names under `good` on the values at the present parameters (`FundefCallRunAt`). The default
-`accepts op` admits the parameters that the callee drops exactly as `T.dropped op` marks; the
-`Nat` table also has the form at the callees that drop no parameter (`NatCallsRefineAt`).
+and that has no call in `primitives`, whose parameters `accepts op` admits and whose C function is
+one of `definitions`, every typed call of the name under `R` (`typedCalls`) keeps the local reads
+and runs the Clight definition that the call names under `good` on the values at the present
+parameters (`FundefCallRunAt`). The default `accepts op` admits the parameters that the callee drops
+exactly as `T.dropped op` marks; the `Nat` table also has the form at the callees that drop no
+parameter (`NatCallsRefineAt`). The default `definitions` are those of `program`, which every call
+meets.
 -/
 def TableCallsRefineAt {Op : Type} (T : Source.Model.CallTable Op)
     (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
@@ -66,19 +72,41 @@ def TableCallsRefineAt {Op : Type} (T : Source.Model.CallTable Op)
     (R : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop)
     (accepts : Op → List (Param .impure) → Prop :=
-      fun op parameters => parameters.map DroppedParameter = T.dropped op) : Prop :=
+      fun op parameters => parameters.map DroppedParameter = T.dropped op)
+    (definitions : List (Clight.Ident × Clight.GlobDef) := program.input.definitions) : Prop :=
   ∀ ⦃declaration : LetDecl .impure⦄
     (call : ErasedExternCallLet program directContext caller declaration) (op : Op),
     call.name = T.name op → call.cName = T.symbol op → (∀ d ∈ P, d.name ≠ call.name) →
     (∀ arguments state finalState result,
       ¬ primitives.call call.name arguments state finalState result) →
     accepts op call.parameters →
+    (call.identifier, .function call.fundef) ∈ definitions →
     ∀ values state finalState result,
       typedCalls P R call.name values state finalState result →
         (∀ fvarId, finalState.read fvarId = state.read fvarId) ∧
           FundefCallRunAt good program runtime projectionIds call.fundef call.parameterTypes
             (ModuleResultTyped P call.name)
             (presentEntries DroppedParameter call.parameters values) state finalState result
+
+/-- **The calls whose C function is one of `definitions` are all calls** of a function each of whose
+calls of the table has its C function there (`own`). -/
+theorem TableCallsRefineAt.own {Op : Type} {T : Source.Model.CallTable Op}
+    {accepts : Op → List (Param .impure) → Prop}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
+    {primitives : CertiLean.Runtime.Primitives} {directContext : Direct.Context}
+    {caller : Clight.Function} {R : Source.CallRel (CertiLean.Runtime.model primitives)}
+    {definitions : List (Clight.Ident × Clight.GlobDef)}
+    (calls : TableCallsRefineAt T good program runtime projectionIds P primitives directContext
+      caller R accepts definitions)
+    (own : ∀ ⦃declaration : LetDecl .impure⦄
+      (call : ErasedExternCallLet program directContext caller declaration) (op : Op),
+        call.cName = T.symbol op → (call.identifier, .function call.fundef) ∈ definitions) :
+    TableCallsRefineAt T good program runtime projectionIds P primitives directContext caller R
+      accepts :=
+  fun _ call op named symbol outside stuck accepted _ =>
+    calls call op named symbol outside stuck accepted (own call op symbol)
 
 /-- **No call of the table at a closed call relation.** At a call relation `R` within the closed
 calls over a call relation `calls` whose calls of the name of every operation of `T` are calls of
@@ -94,6 +122,7 @@ theorem TableCallsRefineAt.of_closedCall {Op : Type} {T : Source.Model.CallTable
     {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
     {primitives : CertiLean.Runtime.Primitives} {directContext : Direct.Context}
     {caller : Clight.Function} {R calls : Source.CallRel (CertiLean.Runtime.model primitives)}
+    {definitions : List (Clight.Ident × Clight.GlobDef)}
     (within :
       ∀ (op : Op) arguments state finalState result,
         calls (T.name op) arguments state finalState result →
@@ -103,20 +132,21 @@ theorem TableCallsRefineAt.of_closedCall {Op : Type} {T : Source.Model.CallTable
         Source.closedCall (rt := CertiLean.Runtime.model primitives) P calls
           Source.Model.enter Source.Model.leave name arguments state finalState result) :
     TableCallsRefineAt T good program runtime projectionIds P primitives directContext caller R
-      accepts := by
-  intro _ _ op named _ outside stuck _ _ _ _ _ typed
+      accepts definitions := by
+  intro _ _ op named _ outside stuck _ _ _ _ _ _ typed
   have called := Source.prim_of_closedCall_outside outside (closed _ _ _ _ _ typed.2)
   rw [named] at called stuck
   exact absurd (within op _ _ _ _ called) (stuck _ _ _ _)
 
-/-- **The calls of a table refine at every invariant at which their callees run.** In every
-program whose definitions at the identifier of the C name of an operation `op` of `T` are
+/-- **The calls of a table refine at every invariant at which their callees run.** When the
+definitions of `definitions` at the identifier of the C name of an operation `op` of `T` are
 `callee op` (`defines`), a function of the parameter types `parameters op` (`typed`), the calls of
-`T` refine under `good` (`TableCallsRefineAt`) at every call relation within the closed calls of
-`P` over the primitives `q` with the calls of `T`, where `q` has no call of a name of `T` that
-`primitives` has none of (`lift`), at every invariant `good` at which every source step of each
-operation that the program defines has a `FundefCallRunAt good` of its callee on the values after
-the dropped arguments (`runs`), when every step keeps the local reads (`reads`): a call of `op` at
+`T` whose C function is one of `definitions` refine under `good` (`TableCallsRefineAt`) in every
+program, at every call relation within the closed calls of `P` over the primitives `q` with the
+calls of `T`, where `q` has no call of a name of `T` that `primitives` has none of (`lift`), at every
+invariant `good` at which every source step of each operation that `definitions` define has a
+`FundefCallRunAt good` of its callee on the values after the dropped arguments (`runs`), when every
+step keeps the local reads (`reads`): a call of `op` at
 a name that no declaration of `P` has and that has no call in `q` is a step of `op`
 (`CallTable.step_of_closedCall`); the callee of the `let` is `callee op` (`defines` at the
 definition of the call), and it runs on the values after the erased arguments
@@ -128,6 +158,7 @@ theorem TableCallsRefineAt.of_runs {Op : Type} {T : Source.Model.CallTable Op}
     {directContext : Direct.Context} {caller : Clight.Function} {P : List (Decl .impure)}
     {primitives q : CertiLean.Runtime.Primitives}
     {R : Source.CallRel (CertiLean.Runtime.model primitives)}
+    {definitions : List (Clight.Ident × Clight.GlobDef)}
     (callee : Op → Clight.Fundef) (parameters : Op → List Clight.CType)
     (typed :
       ∀ op, ∃ result convention,
@@ -142,7 +173,7 @@ theorem TableCallsRefineAt.of_runs {Op : Type} {T : Source.Model.CallTable Op}
     (defines :
       ∀ (op : Op) (identifier : Clight.Ident) (fundef : Clight.Fundef),
         LP64ClightContext.context.identifier (T.symbol op) = some identifier →
-          (identifier, .function fundef) ∈ program.input.definitions → fundef = callee op)
+          (identifier, .function fundef) ∈ definitions → fundef = callee op)
     (closed :
       ∀ name arguments state finalState result, R name arguments state finalState result →
         Source.closedCall (rt := CertiLean.Runtime.model primitives) P (q.withTable T).call
@@ -150,7 +181,7 @@ theorem TableCallsRefineAt.of_runs {Op : Type} {T : Source.Model.CallTable Op}
     (runs :
       ∀ (op : Op) (identifier : Clight.Ident) (fundef : Clight.Fundef),
         LP64ClightContext.context.identifier (T.symbol op) = some identifier →
-          (identifier, .function fundef) ∈ program.input.definitions →
+          (identifier, .function fundef) ∈ definitions →
           ∀ {resultTyped : CertiLean.Runtime.Value → Prop}
             {values : List CertiLean.Runtime.Value}
             {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
@@ -158,10 +189,10 @@ theorem TableCallsRefineAt.of_runs {Op : Type} {T : Source.Model.CallTable Op}
               FundefCallRunAt good program runtime projectionIds (callee op) (parameters op)
                 resultTyped (presentBy (T.dropped op) values) state finalState result) :
     TableCallsRefineAt T good program runtime projectionIds P primitives directContext caller
-      R := by
-  intro _ call op named symbol outside stuck dropped values state finalState result typedCall
+      R (definitions := definitions) := by
+  intro _ call op named symbol outside stuck dropped member values state finalState result typedCall
   have resolution := symbol ▸ call.identifierResolution
-  have fundef_eq := defines op call.identifier call.fundef resolution call.member
+  have fundef_eq := defines op call.identifier call.fundef resolution member
   have types_eq : call.parameterTypes = parameters op := by
     obtain ⟨_, _, fundefType⟩ := typed op
     have fundefTyped := call.fundefTyped
@@ -175,7 +206,7 @@ theorem TableCallsRefineAt.of_runs {Op : Type} {T : Source.Model.CallTable Op}
   have step : T.Step op _ _ _ _ :=
     Source.Model.CallTable.step_of_closedCall named outside stuckAt (closed _ _ _ _ _ called)
   rw [presentEntries_eq_presentBy, dropped, fundef_eq, types_eq]
-  exact ⟨reads op _ _ _ _ step, runs op call.identifier call.fundef resolution call.member
+  exact ⟨reads op _ _ _ _ step, runs op call.identifier call.fundef resolution member
     (resultTyped := ModuleResultTyped P call.name) step
     (fun ⟨d, member, same⟩ => absurd same (outside d member))⟩
 

@@ -3,10 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.World
+import CertiLean.EndToEnd.Closing.Closure.Everywhere
 import CertiLean.EndToEnd.Closing.FilledClosures
 import CertiLean.EndToEnd.Body.Search
-import CertiLean.Tactic.Certify.Route.SuffixClaim
+import CertiLean.Tactic.Certify.Built.Cells
+import CertiLean.Base.Dropped
+import CertiLean.Tactic.Certify.Route.Closures
 import CertiLeanCertify.Template
 
 /-!
@@ -27,6 +29,7 @@ namespace CertiLeanCertify
 open Lean Meta
 open Lean.Compiler.LCNF
 open CertiLean.CompCert.V318.Concrete.Runtime
+open CertiLean.Tactic.Certify (noteOtherForm stepFails)
 
 /-- The functions whose runs a form of the hypothesis is about. -/
 inductive RunsCovered where
@@ -57,10 +60,10 @@ def closureRunForms : List (Name × RunsCovered) := [
 
 /-- The predicates of claims that state one of these forms in their definition. -/
 def closureRunClaims : List Name := [
-  ``CertiLean.EndToEnd.HeaderSuffixClosuresRefines,
   ``CertiLean.EndToEnd.HeaderRouteClosuresModuleCallRefines,
   ``CertiLean.EndToEnd.RouteClosuresModuleCallRefines,
-  ``CertiLean.EndToEnd.RouteFunction.Refines]
+  ``CertiLean.EndToEnd.RouteFunction.Refines,
+  ``CertiLean.EndToEnd.RouteFunction.RefinesIn]
 
 /-- The form of the hypothesis that `e` is an application of. -/
 def closureRunForm? (e : Expr) : Option (Name × RunsCovered) :=
@@ -298,29 +301,42 @@ partial def unfoldedClaim (type : Expr) : MetaM Expr :=
       | throwError "the predicate of the claim does not unfold:{indentExpr conclusion}"
     mkForallFVars binders (← unfoldedClaim unfolded)
 
+/-- The statements about a module that applies closures in the last argument of a claim after
+initializers: from every reached memory, at one code map, and over the graphs of a caller. -/
+def closureReaders : List Name := [
+  ``CertiLean.EndToEnd.AfterCells.closures,
+  ``CertiLean.EndToEnd.ReaderAtCodes.applications,
+  ``CertiLean.EndToEnd.AfterCells.closureGraphs,
+  ``CertiLean.EndToEnd.AfterCells.closureGraphsAt]
+
 /-- **The runs of closures that the claim of statement `type` assumes**, none when it has no such
 hypothesis. The names that the bodies of the module partially apply come from the declarations that
-the statement names (`modulePartialApplications`). A claim from filled once cells says what it assumes
-in its last argument, a statement about the module of its function (`EndToEnd.AfterCells`), whose
+the statement names (`modulePartialApplications`). A claim after initializers says what it assumes
+in its last argument, a statement about the module of its function (`closureReaders`), whose
 definition is unfolded; its other arguments are about the whole program. -/
 def closureRuns? (type : Expr) : MetaM (Option ClosureRuns) := do
   let type := withoutLets type
   forallTelescope (← unfoldedClaim type) fun binders conclusion => do
     -- Every assignment and static-plan variant keeps the same continuation last.
-    let after := conclusion.isApp && conclusion.appArg!.isAppOf ``CertiLean.EndToEnd.AfterCells.closures ||
+    let after := conclusion.isApp && closureReaders.any conclusion.appArg!.isAppOf ||
       conclusion.isAppOf ``CertiLean.EndToEnd.FilledCellRuns ||
       conclusion.isAppOf ``CertiLean.EndToEnd.EvaluatedCellRuns
     let conclusion := if after then conclusion.appArg! else conclusion
-    let stated := (← if after then unfoldDefinition? conclusion else pure none).getD conclusion
+    -- A reader may specialize a storage-aware graph to a read-only heap.
+    -- Expose the continuation body in either form before looking for callbacks.
+    let stated ← if after then whnf conclusion else pure conclusion
     let mut hypotheses ← runHypotheses stated
     for binder in binders do hypotheses := hypotheses ++ (← runHypotheses (← inferType binder))
     if hypotheses.isEmpty then return none
-    let applied? ← try modulePartialApplications type conclusion catch _ => pure none
+    let dropped {α : Type} (error : Exception) : MetaM (Option α) := do
+      stepFails (.mkSimple "partial applications of the claim") error
+      return none
+    let applied? ← try modulePartialApplications type conclusion catch error => dropped error
     let names? (list : Expr) : MetaM (Option (Array Name)) := do
       try
         let elements ← CertiLean.Tactic.Body.listElements list
         return (← elements.mapM CertiLean.Tactic.Body.decodeName).mapM id
-      catch _ => return none
+      catch error => dropped error
     let mut runs : ClosureRuns :=
       { conditions := ((closureHypotheses ((leadingBinders type).map (·.2))).filterMap (·.2)).toList.eraseDups.toArray }
     for hypothesis in hypotheses do
@@ -341,6 +357,19 @@ def closureRuns? (type : Expr) : MetaM (Option ClosureRuns) := do
             if built.contains name then built else built.push name) built }
     return some runs
 
+/-- Records a claim, `claim` of the type `type`, whose hypothesis on the runs of closures `closureRuns?` does not
+find: its predicate, or the statement about its module in its last argument, names such a hypothesis or claim in its
+definition and is neither in `closureRunClaims` nor in `closureReaders` (`noteOtherForm`). -/
+def noteUnreadRuns (claim : Name) (type : Expr) : CoreM Unit := do
+  let env ← getEnv
+  let known := closureRunForms.map (·.1) ++ closureRunClaims ++ closureReaders
+  let conclusion := (withoutLets type).getForallBody
+  for part in conclusion :: (if conclusion.isApp then [conclusion.appArg!] else []) do
+    let some head := part.consumeMData.getAppFn.constName? | continue
+    if known.contains head then continue
+    if ((env.find? head).bind (·.value?)).any (·.getUsedConstants.any known.contains) then
+      noteOtherForm claim "the hypothesis on the runs of closures" part
+
 /-- What a claim of the report assumes about the runs of the functions of closures. -/
 structure ClosureRunRow where
   /-- The role of the claim in the report. -/
@@ -354,13 +383,14 @@ structure ClosureRunRow where
   deriving Inhabited
 
 /-- The rows of the claims among `claims`, each with its role, whose statements have a hypothesis on
-the runs of the functions of closures; `reported?` is the claim whose premises the report gives. -/
+the runs of the functions of closures; `reported?` is the claim whose premises the report gives. A claim that seems to
+have one in another form is recorded (`noteUnreadRuns`). -/
 def closureRunRows (claims : List (String × Name)) (reported? : Option Name) :
     MetaM (Array ClosureRunRow) := do
   let mut rows := #[]
   for (role, claim) in claims.eraseDups do
     let some info := (← getEnv).find? claim | continue
-    let some runs ← closureRuns? info.type | continue
+    let some runs ← closureRuns? info.type | noteUnreadRuns claim info.type; continue
     rows := rows.push { role, claim, reported := reported? == some claim, runs }
   return rows
 

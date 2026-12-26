@@ -136,16 +136,10 @@ theorem CalleeEntryReady.natAbsTableCalls
       ((dataRuntimeIncludes_dispatcher input.program).lift _).lift _
     have contracts : ContractLayer.IncludesOf Contract.NatAbs.family.entries
         (ContractLayer.extend base ghost) ghost :=
-      ⟨fun call => by
-        cases call with
-        | entry member external_eq trace_eq rule =>
-            exact Or.inl (Or.inr (.entry member external_eq trace_eq rule))⟩
+      (ContractLayer.includesOf_union _ _ _).lift _
     have intContracts : ContractLayer.IncludesOf Contract.IntArith.family.entries
         (ContractLayer.extend base ghost) ghost :=
-      ⟨fun call => by
-        cases call with
-        | entry member external_eq trace_eq rule =>
-            exact Or.inl (Or.inl (Or.inr (.entry member external_eq trace_eq rule)))⟩
+      ((ContractLayer.includesOf_union _ _ _).lift _).lift _
     exact callsRefineAt_contractModuleFunctions_or
       ((ready.countedModulePrimitivesRefineAt notExtern links linked lifted.isScalar sliced
           (intIds := intIds) (MpzGhost.mallocHeaded_route entry entryHeap).framed).or

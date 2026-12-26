@@ -744,10 +744,10 @@ root frame, here `none`.
 function, a self tail call `site` has a recursive simulation, followed by any Clight tail, under
 the execution continuation of `placement`, at every root.
 
-This is `selfTailSimulation` at the world-indexed result relation rooted at `rootAllocation`. What
-happens after the jump is the hypothesis `restart` (`SelfTailRestart`): from the target frame
-after the assignments, the function body at `_start` runs to a state related to the source
-result of the `let`. A module discharges `restart` by induction on its closed calls.
+This is `selfTailSimulationOrdered` at the world-indexed result relation rooted at
+`rootAllocation`. What happens after the jump is the hypothesis `restart` (`SelfTailRestart`):
+from the target frame after the assignments, the function body at `_start` runs to a state related
+to the source result of the `let`. A module discharges `restart` by induction on its closed calls.
 -/
 example
     {moduleName : Name}
@@ -806,8 +806,8 @@ returnType⟩`.
 **The framed located step of a self tail call.** In the complete-program environment of the
 current function, a self tail call `site` has a framed recursive simulation
 (`FramedLocatedRecursive`) under the execution continuation of `placement`, when its framed
-restart `restart` holds. This is `selfTailSimulation` at the framed result relation: the jump
-assignments write only blocks of the function's locals, which are not reserved
+restart `restart` holds. This is `selfTailSimulationOrdered` at the framed result relation: the
+jump assignments write only blocks of the function's locals, which are not reserved
 (`AllocationJumpArgumentsResult.reservedPreservation`), so the memory after them preserves
 the `reserved` blocks of `rootMemory`.
 -/

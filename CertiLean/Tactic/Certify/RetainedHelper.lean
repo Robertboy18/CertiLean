@@ -126,7 +126,7 @@ def add (primary : Name) (recording : Recording) (roots : List Name) (result : C
       throwError "open retained proof for {name}"
     let cost ← addCallsTheorem name type proof
       s!"Computation of the independently recorded member `{raw}` in `{ns ++ `program}`."
-    let axioms ← collectAxioms name
+    let axioms ← Axioms.of name
     unless axioms.all Axioms.defaultAllowed.contains do throwError "unapproved axioms in {name}: {axioms}"
     result := { result with
       axioms := (result.axioms ++ axioms).toList.eraseDups.toArray

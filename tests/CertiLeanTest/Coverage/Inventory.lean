@@ -227,16 +227,15 @@ def letValueRows : List Row := [
       global and its address follow from the function's string table lying in the final one. \
       A checked word boundary and its allocator, required only in the word interval, extend this to every natural and string literal \
       (`LocatedRecursiveWith.allocatingLiteralLetOfWordBoundary`); at a root frame whose reserved blocks \
-      cover the initial program memory (`Global.ProgramRooted`) and over any runtime that \
-      includes the decimal and string layers (and the word allocator when needed), the same step needs no entry premise \
+      cover the initial program memory (`Global.ProgramRooted`) the same step needs no entry premise \
       (`LocatedRecursiveWith.allocatingLiteralLetRootedOfWordBoundary`). \
-      Natural literals from `UInt64.size` on have a recursive step over the \
-      `lean_cstr_to_nat` layer (`LocatedRecursiveWith.decimalNaturalLet`) at the entry premise \
+      Natural literals from `UInt64.size` on have a recursive step at every runtime with a call of \
+      `lean_cstr_to_nat` on their digits (`LocatedRecursiveWith.decimalNaturalLet`) at the entry premise \
       `FrameReady` (the initialized program globals beneath the locals); the call target comes \
       from the header's `lean_cstr_to_nat` certificate. The string globals of the function and \
       their addresses follow from the function's string table lying in the final one \
-      (`LocatedRecursiveWith.decimalNaturalLetOfFinal`): every identifier of the final table is a \
-      `__stringlit_N` name (`ToClight.lowerTranslationUnit_stringNames`) and the initial memory \
+      (`LocatedRecursiveWith.decimalNaturalLetOfFinal`): every identifier of the final table is the \
+      name of its literal (`ToClight.lowerTranslationUnit_stringNames`) and the initial memory \
       comes from `FrameReady`; the containment is a premise. Every natural literal has one step \
       at `FrameReady` with that boundary (`LocatedRecursiveWith.natLiteralLetOfWordBoundary`); below \
       `UInt32.size` it is `naturalLetFramed`, below `UInt64.size` it is `wordNaturalLet`, and \

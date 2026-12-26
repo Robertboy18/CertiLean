@@ -38,7 +38,8 @@ open CertiLean.EmitC
 
 /--
 Complete-program assembly whose program entry atom is exactly the checked
-generated non-Windows `main` definition.
+generated non-Windows `main` definition. The program is the assembled file itself
+(`program_eq_unit`).
 -/
 structure ExecutableCertificate
     (moduleName : Name)
@@ -57,6 +58,7 @@ structure ExecutableCertificate
     assembled.clight.sections.entryPoint = some entryPoint
   mainIdentifier_eq :
     context.identifier "main" = some main
+  program_eq_unit : assembled.unit = assembled.program := by rfl
 
 /-- The combined Surface-C unit of the program: the items of the certified function section followed by those of the
 initialization program and the non-Windows entry point at the target's character signedness
@@ -360,7 +362,7 @@ theorem ExecutableCertificate.setupArgumentsAssembledDeclaration_mem
       (EntryPointClight.setupArgumentsDeclaration
         context.target.charSignedness)
       certificate.assembled.program.definitions :=
-  certificate.assembled.surfaceAssembledFunctionDeclaration_mem
+  certificate.program_eq_unit ▸ certificate.assembled.surfaceAssembledFunctionDeclaration_mem
     certificate.setupArgumentsDeclaration_mem
     separation.setupArgumentsNotDefined
 
@@ -386,7 +388,7 @@ theorem ExecutableCertificate.initializationAssembledDeclaration_mem
       (InitializationClight.runtimeInitializationDeclaration
         certificate.runtimeInitialization)
       certificate.assembled.program.definitions :=
-  certificate.assembled.surfaceAssembledFunctionDeclaration_mem
+  certificate.program_eq_unit ▸ certificate.assembled.surfaceAssembledFunctionDeclaration_mem
     certificate.initializationDeclaration_mem
     separation.runtimeInitializationNotDefined
 
@@ -445,8 +447,8 @@ theorem ExecutableCertificate.runMainAssembledFunction_mem :
       (EntryPointClight.runMainDefinition certificate.entryPoint
         context.target.charSignedness)
       certificate.assembled.program.definitions :=
-  certificate.assembled.surfaceAssembledFunction_mem
-    certificate.runMainFunctionDefinition_mem
+  certificate.program_eq_unit ▸
+    certificate.assembled.unitFunction_mem certificate.runMainFunctionDefinition_mem
 
 /--
 The literal generated two-argument process-entry definition occurs in the
@@ -473,8 +475,8 @@ theorem ExecutableCertificate.mainAssembledFunction_mem :
       (EntryPointClight.mainDefinition certificate.entryPoint
         context.target.charSignedness)
       certificate.assembled.program.definitions :=
-  certificate.assembled.surfaceAssembledFunction_mem
-    certificate.mainFunctionDefinition_mem
+  certificate.program_eq_unit ▸
+    certificate.assembled.unitFunction_mem certificate.mainFunctionDefinition_mem
 
 end CertificateMembers
 

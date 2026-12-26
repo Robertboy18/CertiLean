@@ -10,6 +10,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.CompCert.V318.Concrete.Relocate
+import CertiLean.CompCert.V318.LinkOrder
 import CertiLean.CompCert.V318.TypeEq
 import CertiLean.Base.Utf8
 
@@ -21,7 +22,7 @@ CompCert 3.18 links two Clight programs by `Ctypes.link_program` (cfrontend/Ctyp
 definition map of its result for all programs, and a link that keeps the definitions in place,
 which is not CompCert's link:
 
-* `Clight.definitionMap` is CompCert's `prog_defmap` (common/AST.v:355,
+* `Clight.definitionMap` is CompCert's `prog_defmap` (common/AST.v:358,
   `PTree_Properties.of_list`): of several definitions of one name the last one wins
   (`definitionMap_cons`); on distinct names it is `List.lookup` (`definitionMap_eq_lookup`).
 * `Clight.ProgramInput.Linkable first second` is CompCert's condition for the link to succeed,
@@ -50,7 +51,7 @@ which is not CompCert's link:
 
 Definitions link as follows:
 
-* two functions (`Fundef.link?`, CompCert's `link_fundef`, cfrontend/Ctypes.v:1798): two internal
+* two functions (`Fundef.link?`, CompCert's `link_fundef`, cfrontend/Ctypes.v:1799): two internal
   definitions never link; two external declarations link, to the first, when their external
   functions, argument types, result types and calling conventions are equal; an internal
   definition and an external declaration link, in either order, to the internal definition when
@@ -118,15 +119,8 @@ def GlobDef.isInternal : GlobDef → Bool
   | .function (.internal _) => true
   | _ => false
 
-/-- Whether a global definition is the declaration of an external function of kind `EF_external`
-(`ExternalFunction.external`), the declarations that CompCert links with an internal
-definition. -/
-def GlobDef.isExternalDeclaration : GlobDef → Bool
-  | .function (.external (.external _ _) _ _ _) => true
-  | _ => false
-
 open Classical in
-/-- CompCert 3.18's `link_fundef` (cfrontend/Ctypes.v:1798): two internal definitions do not
+/-- CompCert 3.18's `link_fundef` (cfrontend/Ctypes.v:1799): two internal definitions do not
 link; two external declarations link, to the first, when their external functions, argument
 types, result types and calling conventions are equal; an internal definition and an external
 declaration of kind `EF_external` link, in either order, to the internal definition, without
@@ -203,7 +197,7 @@ def setDefinition (map : Ident → Option GlobDef) (entry : Ident × GlobDef) :
     Ident → Option GlobDef :=
   fun identifier => if identifier = entry.1 then some entry.2 else map identifier
 
-/-- CompCert 3.18's `prog_defmap` (common/AST.v:355) of the definition list `definitions`:
+/-- CompCert 3.18's `prog_defmap` (common/AST.v:358) of the definition list `definitions`:
 `PTree_Properties.of_list`, which sets the entries of the list in turn over the empty tree
 (`setDefinition`), so that of several definitions of one name the last one wins. -/
 def definitionMap (definitions : List (Ident × GlobDef)) : Ident → Option GlobDef :=
@@ -309,7 +303,7 @@ theorem definitionMap_filter {keep : Ident × GlobDef → Bool}
           rw [definitionMap_cons, inductionHypothesis restKept]
           simp [other]
 
-/-- CompCert 3.18's `link_prog_merge` (common/Linking.v:268), the function that
+/-- CompCert 3.18's `link_prog_merge` (common/Linking.v:269), the function that
 `PTree.combine` applies at every name of two definition maps: the definition of the one map that
 defines the name, or the link of the two definitions (`GlobDef.link?`) when both do. -/
 noncomputable def combineDefinitions : Option GlobDef → Option GlobDef → Option GlobDef
@@ -324,28 +318,6 @@ definition map of `definitions` (`definitionMap`, CompCert's `prog_defmap`), or 
 noncomputable def linkEntry (definitions : List (Ident × GlobDef)) (entry : Ident × GlobDef) :
     Ident × GlobDef :=
   (entry.1, ((definitionMap definitions entry.1).bind entry.2.link?).getD entry.2)
-
-/-- The global definition `definition` declares the internal function `function`: it is an
-external function of kind `EF_external` whose argument types are the parameter types of
-`function`, whose result type is its return type and whose calling convention is its calling
-convention. CompCert's `link_fundef` does not compare these types when it links such a declaration
-with an internal definition (it compares them only between two external declarations); a call
-through the declaration's type reaches the internal function only when they agree, since
-`Step.call` compares the type of the called function with the type of the call. -/
-def GlobDef.DeclaresFunction : GlobDef → Function → Prop
-  | .function (.external (.external _ _) arguments result convention), target =>
-      arguments = target.parameters.map Prod.snd ∧ result = target.returnType ∧
-        convention = target.callingConvention
-  | _, _ => False
-
-/-- A definition that declares a function is an `EF_external` declaration. -/
-theorem GlobDef.DeclaresFunction.isExternalDeclaration {definition : GlobDef}
-    {function : Function} (declares : definition.DeclaresFunction function) :
-    definition.isExternalDeclaration = true := by
-  unfold DeclaresFunction at declares
-  split at declares
-  · rfl
-  · exact declares.elim
 
 /-- `linkEntry` keeps the name of the entry. -/
 @[simp]

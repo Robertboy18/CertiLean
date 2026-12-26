@@ -44,7 +44,7 @@ states `ParametersShaped entry`, and `andAt.certified.refines_reached_assumed` d
 The report reads those names among the theorems that the certification added to the certifying
 environment (`addedTheorems`: every theorem of the environment after it that the one before it
 lacks, not a definition, not a constant it copied), and lists the premises of each other listed
-claim off its own statement (`listedPremises`; none for an unclassified statement).
+claim off its own statement (`listClaims`; none for an unclassified statement).
 -/
 
 namespace CertiLeanTest.Certify.ArgumentsAssumed
@@ -167,7 +167,7 @@ info: "CertiLean.Tactic.WrapperTypedTests.isEmptyAt.certified.typed_assumed | (s
   setEnv before
   return addedTheorems before after (NameSet.empty.insert copied)
 
--- `listedPremises` reads the premises of each claim off its own statement, and none of a statement
+-- `listClaims` reads the premises of each claim off its own statement, and none of a statement
 -- that certify does not classify.
 /--
 info: #[("typed", `CertiLean.Tactic.ShapedTableTests.andAt.certified.typed,
@@ -176,9 +176,11 @@ info: #[("typed", `CertiLean.Tactic.ShapedTableTests.andAt.certified.typed,
   ("other", `Nat.add_comm, none)]
 -/
 #guard_msgs in
-#eval show CoreM _ from do
-  return listedPremises (← getEnv) [("typed", ``ShapedTableTests.andAt.certified.typed),
-    ("reached", ``ShapedTableTests.andAt.certified.refines_reached), ("other", ``Nat.add_comm)]
+#eval show MetaM _ from do
+  let rows ← listClaims ``ShapedTableTests.andAt (← takenBy ``ShapedTableTests.andAt)
+    [("typed", ``ShapedTableTests.andAt.certified.typed),
+      ("reached", ``ShapedTableTests.andAt.certified.refines_reached), ("other", ``Nat.add_comm)]
+  return rows.map fun row => (row.role, row.claim, row.reading.premises?)
 
 /-- info: #assert_axioms: checked 5, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

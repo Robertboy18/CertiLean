@@ -204,7 +204,7 @@ certilean pickEmpty
 example := (pickEmpty.certified.refines :
   CertiLean.EndToEnd.HeaderRouteModuleCallRefines
     { drops := false, closures := false, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ false true)
+    _ _ _ _ _ .none true (asked := []))
 
 /-- The head of the first component of a pair of a list of `UInt32`s, or `0`: an arm reads a
 field and unboxes it. -/
@@ -235,7 +235,8 @@ certilean_before_passes firstHead
 certilean firstHead
 
 example :=
-  (firstHead.certified.refines : CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
+  (firstHead.certified.refines : CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _
+    (asked := []))
 
 /-- A heap whose object at address `0` is a constructor object with the fields `lean_box(0)` and
 `lean_box(1)`. -/

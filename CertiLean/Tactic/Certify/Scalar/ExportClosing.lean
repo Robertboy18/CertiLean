@@ -26,7 +26,7 @@ namespace CertiLean.Tactic.Certify.ScalarExport
 
 /-- The C declaration of an exported function, from the signature of its contract. -/
 def callee (op : ScalarOp) : Clight.Fundef :=
-  RuntimeHeaderClight.externalFundef LP64ClightContext.context (Contract.ScalarExport.entry op).spec
+  (Contract.ScalarExport.entry op).fundef
 
 /-- Every exported function that the program defines is the external function of its contract. -/
 def Externals (program : CheckedProgram) : Prop :=
@@ -35,14 +35,16 @@ def Externals (program : CheckedProgram) : Prop :=
       functionAt program.input.definitions (LP64ClightContext.sourceIdentifier op.symbol) =
         some (callee op)
 
-/-- Every call of the table refines, at every invariant `good` and in every runtime with the
-contracts. -/
+/-- Every call of the table whose C function is one of the definitions of `unit`, which pass the check,
+refines, at every program, every invariant `good` and in every runtime with the contracts. -/
 theorem calls {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    {ids : ProjectionHeaderClight.Identifiers} {program : CheckedProgram} {P : List (Decl .impure)}
+    {ids : ProjectionHeaderClight.Identifiers} {unit program : CheckedProgram}
+    {P : List (Decl .impure)}
     {primitives : CertiLean.Runtime.Primitives} {runtime : Runtime.Interface} {ghost : MpzGhost}
-    (nodup : (program.input.definitions.map Prod.fst).Nodup) (externals : Externals program)
+    (nodup : (unit.input.definitions.map Prod.fst).Nodup) (externals : Externals unit)
     (available : ContractLayer.IncludesOf Contract.ScalarExport.entries runtime ghost) :
-    EndToEnd.TableCallsAt .scalars good program runtime ids P primitives := by
+    EndToEnd.TableCallsAt .scalars good program runtime ids P primitives
+      unit.input.definitions := by
   intro R closed context caller
   refine TableCallsRefineAt.of_runs (T := ScalarOp.table) (q := primitives)
     callee (fun op => (Contract.ScalarExport.entry op).spec.arguments) (fun _ => ⟨_, _, rfl⟩)

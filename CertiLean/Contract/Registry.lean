@@ -13,7 +13,9 @@ import CertiLean.Contract.Array.Swap
 import CertiLean.Contract.Array.SwapIfInBounds
 import CertiLean.Contract.Byte.Array
 import CertiLean.Contract.Byte.ArrayGrow
-import CertiLean.Contract.Byte.ArrayPush
+import CertiLean.Contract.Byte.Copy
+import CertiLean.Contract.Byte.Slice
+import CertiLean.Contract.BuildText
 import CertiLean.Contract.IntArith
 import CertiLean.Contract.IntDivExact
 import CertiLean.Contract.IP
@@ -23,6 +25,9 @@ import CertiLean.Contract.Nat.Arith
 import CertiLean.Contract.Nat.Call
 import CertiLean.Contract.Nat.DivExact
 import CertiLean.Contract.Number
+import CertiLean.Contract.Platform
+import CertiLean.Contract.Scalar.Empty
+import CertiLean.Contract.Scalar.Export
 import CertiLean.Contract.Scalar.Reads
 import CertiLean.Contract.String.Append
 import CertiLean.Contract.String.Byte

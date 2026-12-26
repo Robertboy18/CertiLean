@@ -54,10 +54,8 @@ def contractRuntime (entries : List Contract.Entry) (ghost : MpzGhost) : Runtime
 
 /-- It includes the contracts. -/
 theorem includesOf_contractRuntime (entries : List Contract.Entry) (ghost : MpzGhost) :
-    ContractLayer.IncludesOf entries (contractRuntime entries ghost) ghost where
-  call {_ _ _ _ _ _} call := by
-    cases call with
-    | entry member external_eq _ rule => exact ⟨_, member, external_eq, rule⟩
+    ContractLayer.IncludesOf entries (contractRuntime entries ghost) ghost :=
+  .of_calls fun member _ _ _ _ rule => ⟨_, member, rfl, rule⟩
 
 /-- The steps of a call of an external function up to a caller with nothing left to run are one
 transition of the runtime, with the value and the memory that the caller gets. -/

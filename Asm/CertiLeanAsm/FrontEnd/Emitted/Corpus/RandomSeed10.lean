@@ -9,11 +9,11 @@ import CertiLeanAsm.FrontEnd.Emitted
 import CertiLeanAsm.FrontEnd.Witness.Corpus.RandomSeed10
 
 /-!
-# Emitter-facing instances of CertiLean.FrontEnd.Witness.Corpus.RandomSeed10
+# Emitter-facing instances of CertiLeanAsm.FrontEnd.Witness.Corpus.RandomSeed10
 
-`emitted_computes` (`CertiLean.FrontEnd.Emitted`) at each instance of
-`CertiLean.FrontEnd.Witness.Corpus.RandomSeed10`: in its namespace, `covered`, the coverage check of
-the reading of the C unit that Lean's emitter prints for the recording (evaluated by the kernel),
+`emitted_computes` (`CertiLeanAsm.FrontEnd.Emitted`) at each instance of
+`CertiLeanAsm.FrontEnd.Witness.Corpus.RandomSeed10`: in its namespace, `covered`, the coverage check
+of the reading of the C unit that Lean's emitter prints for the recording (evaluated by the kernel),
 and `computesE`, the statement of its `computes` for the same caller, arguments and return theorem,
 with `simplified`, `lowered`, `compiledC`, `readSource` and `covered` for its compile premise. Each
 instance covers one program:

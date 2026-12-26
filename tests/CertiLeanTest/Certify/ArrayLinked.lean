@@ -19,20 +19,20 @@ residual of the body validator (`G (residual)`, hole `let _x.2 := Array.usize �
 
 * `sizeSucc` is `xs.usize + 1` (`Array.usize`, then `lean_usize_add`);
 * `sizeLt` is `xs.usize < 5` (`Array.usize`, then `lean_usize_dec_lt`);
-* `bytesSucc` is `b.usize + 1` on a `ByteArray`: `ByteArray.usize` is no operation of the table,
-  and the body keeps its rejection.
+* `wordsSucc` is `wordsIn b + 1`, where `wordsIn` is a function of a C library that no table has:
+  the body keeps its rejection.
 
 The array module route (`ArrayModule.certify`) takes header rows the same way: its function map
 is `Closing.moduleLinkedFunctions` of the members and the links, and the members claims
 (`Closing.arrayMembersCallRunAt` and its three variants) hold over every such linked map. Before,
 the route took no module with header rows, and the first two bodies below stopped at the call
-of their reduced-arity copy (`G (residual)`, as `bytesSuccOf` still does).
+of their reduced-arity copy (`G (residual)`, as `wordsSuccOf` still does).
 
 * `usizeSuccOf` is `sizeSucc` at any element type: the wrapper calls `usizeSuccOf._redArg`, whose
   body is `Array.usize` and `lean_usize_add`;
 * `usizeLtOf` is `sizeLt` at any element type, the same with `lean_usize_dec_lt`;
-* `bytesSuccOf` is `bytesSucc` with an argument of any type: its copy calls `ByteArray.usize`, and
-  the body keeps its rejection.
+* `wordsSuccOf` is `wordsSucc` with an argument of any type: its copy calls `wordsIn`, and the body
+  keeps its rejection.
 
 The array module route takes members with a self call in tail position on its counted route: the
 loop of `Array.map` (`Array.mapMUnsafe.map`) jumps back to its start, and its body is certified at
@@ -56,8 +56,12 @@ def sizeSucc (xs : Array Nat) : USize := xs.usize + 1
 /-- Whether `xs` has fewer than five elements, compared as `USize`. -/
 def sizeLt (xs : Array Nat) : Bool := xs.usize < 5
 
-/-- The size of the byte array `b` as a `USize`, plus one. -/
-def bytesSucc (b : ByteArray) : USize := b.usize + 1
+/-- The number of words that `b` fills, by a C function that no table and no header row has. -/
+@[extern "certilean_test_words_in"]
+opaque wordsIn (b : @& ByteArray) : USize
+
+/-- The number of words of the byte array `b`, plus one. -/
+def wordsSucc (b : ByteArray) : USize := wordsIn b + 1
 
 /--
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayLinked.sizeLt.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
@@ -66,10 +70,10 @@ info: array: the array route states no total; CertiLeanTest.Certify.ArrayLinked.
 #eval verdictOf ``sizeLt
 
 /--
-info: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ArrayLinked.bytesSucc (witness hole, without node checks): let _x.2 := ByteArray.usize b.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+info: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ArrayLinked.wordsSucc (witness hole, without node checks): let _x.3 := CertiLeanTest.Certify.ArrayLinked.wordsIn b.2; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``bytesSucc
+#eval verdictOf ``wordsSucc
 
 /--
 info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
@@ -101,8 +105,8 @@ def usizeSuccOf {α : Type} (xs : Array α) : USize := xs.usize + 1
 /-- `sizeLt` at any element type: the copy calls `Array.usize` and `lean_usize_dec_lt`. -/
 def usizeLtOf {α : Type} (xs : Array α) : Bool := xs.usize < 5
 
-/-- `bytesSucc` with an argument of any type: the copy calls `ByteArray.usize`. -/
-def bytesSuccOf {α : Type} (_a : α) (b : ByteArray) : USize := b.usize + 1
+/-- `wordsSucc` with an argument of any type: the copy calls `wordsIn`. -/
+def wordsSuccOf {α : Type} (_a : α) (b : ByteArray) : USize := wordsIn b + 1
 
 /--
 info: array: the array module route states no total; CertiLeanTest.Certify.ArrayLinked.usizeLtOf.certified.refines holds at the source model with the `Array` calls under the calls of the module and the array tie (`EndToEnd.ArrayModuleCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
@@ -111,10 +115,10 @@ info: array: the array module route states no total; CertiLeanTest.Certify.Array
 #eval verdictOf ``usizeLtOf
 
 /--
-info: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ArrayLinked.bytesSuccOf (witness hole, without node checks): let _x.8 := CertiLeanTest.Certify.ArrayLinked.bytesSuccOf._redArg b.7; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+info: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ArrayLinked.wordsSuccOf (witness hole, without node checks): let _x.9 := CertiLeanTest.Certify.ArrayLinked.wordsSuccOf._redArg b.8; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``bytesSuccOf
+#eval verdictOf ``wordsSuccOf
 
 /--
 info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]

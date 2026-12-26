@@ -53,6 +53,30 @@ variable {need : RouteConfig} {projectionIds : ProjectionHeaderClight.Identifier
   {reserved : Block → Prop} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
   {memory : Memory.State}
 
+/-- A reader can change its number representation exactly when the new ghost
+reads every mapped big integer correctly. No other part of the caller changes. -/
+theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.TieHeld.retarget_iff
+    {room : Nat} {other : MpzGhost}
+    (held : TieHeld projectionIds reserved room (RouteTie need codes strings ghost entry)
+      allocation state memory) :
+    TieHeld projectionIds reserved room (RouteTie need codes strings other entry)
+      allocation state memory ↔ other.Ties allocation state.heap memory :=
+  ⟨fun h => h.tied.mpz.2, fun reads =>
+    ⟨held.relation, held.counts, { held.tied with mpz := ⟨held.tied.mpz.1, reads⟩ }⟩⟩
+
+/-- With no mapped big integers, the caller of any of the three `runsAfter`
+lemmas may supply its tie at an arbitrary ghost. -/
+theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.TieHeld.digits_of_noMpz
+    {room : Nat}
+    (held : TieHeld projectionIds reserved room (RouteTie need codes strings ghost entry)
+      allocation state memory)
+    (none : ∀ address < allocation.sourceNext, ∀ object,
+      state.heap address = some object → ∀ value, object.payload ≠ .mpz value) :
+    TieHeld projectionIds reserved room
+      (RouteTie need codes strings allocation.digits.ghost entry) allocation state memory :=
+  held.retarget_iff.mpr fun address object value mapped found payload =>
+    (none address mapped object found value payload).elim
+
 /-- A world where the state relation, the counts and the tie at `noCode` hold meets the caller
 conditions of the reached memories at every code map, when the tie has the closures of the heap
 (with `drops` or `closures`): the heap has none (`EmbeddedClosureHeapRelation.no_closures`). -/
@@ -90,7 +114,8 @@ arguments. With `scalars`, for a body that reads scalar fields or compares names
 object on the way is placed together with all its scalar fields (`AtScalars`). The source model is
 that of `primitives` with the calls of the module `P` closed, at the arities `globals` of the
 partial applications, and the runtime is that of the counted route over `base`. -/
-def RunsAfterAt (scalars : Bool) (codes : Name → Value) (globals : GlobalInfo)
+def RunsAfterWithReader (reader : BlockAllocation → CertiLean.Runtime.Heap → MpzGhost)
+    (scalars : Bool) (codes : Name → Value) (globals : GlobalInfo)
     (base : MpzGhost → Runtime.Interface) (primitives : CertiLean.Runtime.Primitives)
     (warm : (Block → Prop) → BlockAllocation → Memory.State → Prop) (program : CheckedProgram)
     (projectionIds : ProjectionHeaderClight.Identifiers) (P : List (Decl .impure))
@@ -99,11 +124,21 @@ def RunsAfterAt (scalars : Bool) (codes : Name → Value) (globals : GlobalInfo)
     (memory : Memory.State) : Prop :=
   CountedRunsFromAt (AtWorld reserved world state memory) codes program
     (fun entry entryHeap =>
-      contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-        (MpzGhost.withMalloc entry entryHeap).headed)
+      base (reader entry entryHeap).headed)
     projectionIds (primitives.closeCallsAt globals P) (nonvoidEntries declaration.params.toList)
     (AtScalars scalars (AtWorld reserved world state memory) program codes warm) function
     declaration code
+
+/-- The counted run at the concrete reader of the digit table of the entry allocation. -/
+def RunsAfterAt (scalars : Bool) (codes : Name → Value) (globals : GlobalInfo)
+    (base : MpzGhost → Runtime.Interface) (primitives : CertiLean.Runtime.Primitives)
+    (warm : (Block → Prop) → BlockAllocation → Memory.State → Prop) (program : CheckedProgram)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (P : List (Decl .impure))
+    (function : Clight.Function) (declaration : Decl .impure) (code : Code .impure)
+    (reserved : Block → Prop) (world : BlockAllocation) (state : CertiLean.Runtime.State)
+    (memory : Memory.State) : Prop :=
+  RunsAfterWithReader MpzGhost.withMalloc scalars codes globals base primitives warm program
+    projectionIds P function declaration code reserved world state memory
 
 section
 variable {globals : GlobalInfo}
@@ -112,18 +147,21 @@ variable {globals : GlobalInfo}
     {P : List (Decl .impure)} {function : Clight.Function} {declaration : Decl .impure}
     {code : Code .impure} {scalars : Bool}
 
-/-- A caller proof can come from the initialized heap before projecting its tie
-to the reader. The reader need not inspect or release any closure itself. -/
-theorem RouteWarmModuleCallRefinesAt.runsAfterCodes
+/-- Transfer one world's caller and scalar conditions to all reached memories.
+The entry reader must preserve the allowed framed ghosts on mapped integers. -/
+private theorem RouteWarmModuleCallRefinesWith.runsAfterUsing
+    {reader : BlockAllocation → CertiLean.Runtime.Heap → MpzGhost}
+    {allowed : DigitTable → MpzGhost → Prop}
+    (readerLaw : ReadsFrom reader allowed)
+    (accepted : allowed allocation.digits ghost) (framed : ghost.Framed)
     (reads : need.scalars = scalars)
     (caller : ClosureCallerReady projectionIds codes allocation state memory reserved)
-    (framed : ghost.Framed)
     (held : TieHeld projectionIds reserved 0
-      (RouteTie need codes (RouteStrings program) ghost.headed entry) allocation state memory)
+      (RouteTie need codes (RouteStrings program) ghost entry) allocation state memory)
     (valid : ∀ block, reserved block → memory.validBlock block)
-    (refines : RouteWarmModuleCallRefinesAt codes globals need base primitives warm program
+    (refines : RouteWarmModuleCallRefinesWith reader codes globals need base primitives warm program
       projectionIds P function declaration code) :
-    RunsAfterAt scalars codes globals base primitives warm program projectionIds P function
+    RunsAfterWithReader reader scalars codes globals base primitives warm program projectionIds P function
       declaration code reserved allocation state memory := by
   have ready : ∀ {blocks start source target},
       AtWorld reserved allocation state memory blocks start source target →
@@ -132,30 +170,44 @@ theorem RouteWarmModuleCallRefinesAt.runsAfterCodes
     rintro _ _ _ _ ⟨rfl, rfl, rfl, rfl⟩
     exact ⟨caller, valid⟩
   intro _ _ _ _ _ typed bound execution
-  refine refines.runFrom ready ?_ ?_ typed bound execution
+  refine refines.runFromWith readerLaw ready ?_ ?_ typed bound execution
   · rintro _ _ _ _ ⟨-, rfl, rfl, rfl⟩
-    exact ⟨ghost, entry, framed, held.tied.withoutScalars⟩
+    exact ⟨ghost, entry, accepted, framed, held.tied.withoutScalars⟩
   · cases scalars with
     | false => exact .of_noScalars reads
     | true => exact .completeFrom ready
 
-/-- A closure-free heap permits every choice of code map. -/
-theorem RouteWarmModuleCallRefinesAt.runsAfterWith
+/-- A caller proof can come from the initialized heap before projecting its tie
+to the reader. The reader need not inspect or release any closure itself. -/
+theorem RouteWarmModuleCallRefinesAt.runsAfterCodes
     (reads : need.scalars = scalars)
     (caller : ClosureCallerReady projectionIds codes allocation state memory reserved)
-    (framed : ghost.Framed)
     (held : TieHeld projectionIds reserved 0
-      (RouteTie need noCode (RouteStrings program) ghost.headed entry) allocation state memory)
+      (RouteTie need codes (RouteStrings program) allocation.digits.ghost entry) allocation state memory)
     (valid : ∀ block, reserved block → memory.validBlock block)
     (refines : RouteWarmModuleCallRefinesAt codes globals need base primitives warm program
       projectionIds P function declaration code) :
     RunsAfterAt scalars codes globals base primitives warm program projectionIds P function
       declaration code reserved allocation state memory :=
-  refines.runsAfterCodes reads caller framed
+  RouteWarmModuleCallRefinesWith.runsAfterUsing ReadsFrom.digits rfl
+    allocation.digits.ghost_framed reads caller held valid refines
+
+/-- A closure-free heap permits every choice of code map. -/
+theorem RouteWarmModuleCallRefinesAt.runsAfterWith
+    (reads : need.scalars = scalars)
+    (caller : ClosureCallerReady projectionIds codes allocation state memory reserved)
+    (held : TieHeld projectionIds reserved 0
+      (RouteTie need noCode (RouteStrings program) allocation.digits.ghost entry) allocation state memory)
+    (valid : ∀ block, reserved block → memory.validBlock block)
+    (refines : RouteWarmModuleCallRefinesAt codes globals need base primitives warm program
+      projectionIds P function declaration code) :
+    RunsAfterAt scalars codes globals base primitives warm program projectionIds P function
+      declaration code reserved allocation state memory :=
+  refines.runsAfterCodes reads caller
     ⟨held.relation, held.counts, held.tied.changeCode codes⟩ valid
 
 /-- **The claim of the counted route at one code map, from a world where the tie holds.** Let the
-state relation, the counts and the tie at `noCode` and some headed ghost with the frame law hold at
+state relation, the counts and the tie at `noCode` and the ghost of the world's table of digits hold at
 a world with valid reserved blocks (`held`), such as the world after the initializers of the once
 cells (`InitializersRun.called`), and let the tie have the closures of the heap (`closures`). At
 `noCode` the heap of this world has no closure, so the tie holds at every code map
@@ -164,14 +216,60 @@ the switch `scalars` of the need (`reads`). For every need, table of arities, ba
 primitives, caller premise, program, module, function and body. -/
 theorem RouteWarmModuleCallRefinesAt.runsAfter
     (reads : need.scalars = scalars)
-    (closures : (need.drops || need.closures) = true) (framed : ghost.Framed)
+    (closures : (need.drops || need.closures) = true)
     (held : TieHeld projectionIds reserved 0
-      (RouteTie need noCode (RouteStrings program) ghost.headed entry) allocation state memory)
+      (RouteTie need noCode (RouteStrings program) allocation.digits.ghost entry) allocation state memory)
     (valid : ∀ block, reserved block → memory.validBlock block)
     (refines : RouteWarmModuleCallRefinesAt codes globals need base primitives warm program
       projectionIds P function declaration code) :
     RunsAfterAt scalars codes globals base primitives warm program projectionIds P function
       declaration code reserved allocation state memory :=
+  refines.runsAfterWith reads (held.caller closures codes) held valid
+
+/-- An abstract heap certificate runs from any framed, headed starting ghost.
+The entry heap supplies the numbers and the starting tie supplies their headers. -/
+theorem RouteWarmModuleCallRefinesWith.runsAfterCodes
+    (reads : need.scalars = scalars)
+    (caller : ClosureCallerReady projectionIds codes allocation state memory reserved)
+    (framed : ghost.Framed)
+    (held : TieHeld projectionIds reserved 0
+      (RouteTie need codes (RouteStrings program) ghost.headed entry) allocation state memory)
+    (valid : ∀ block, reserved block → memory.validBlock block)
+    (refines : RouteWarmModuleCallRefinesWith MpzGhost.abstractHeap codes globals need base primitives
+      warm program projectionIds P function declaration code) :
+    RunsAfterWithReader MpzGhost.abstractHeap scalars codes globals base primitives warm program
+      projectionIds P function declaration code reserved allocation state memory :=
+  refines.runsAfterUsing (ReadsFrom.heap MpzGhost.abstractHeap_ties)
+    ⟨ghost, rfl⟩ framed.headed reads caller held valid
+
+/-- In a closure-free heap the abstract certificate also runs at every code map. -/
+theorem RouteWarmModuleCallRefinesWith.runsAfterWith
+    (reads : need.scalars = scalars)
+    (caller : ClosureCallerReady projectionIds codes allocation state memory reserved)
+    (framed : ghost.Framed)
+    (held : TieHeld projectionIds reserved 0
+      (RouteTie need noCode (RouteStrings program) ghost.headed entry) allocation state memory)
+    (valid : ∀ block, reserved block → memory.validBlock block)
+    (refines : RouteWarmModuleCallRefinesWith MpzGhost.abstractHeap codes globals need base primitives
+      warm program projectionIds P function declaration code) :
+    RunsAfterWithReader MpzGhost.abstractHeap scalars codes globals base primitives warm program
+      projectionIds P function declaration code reserved allocation state memory :=
+  refines.runsAfterCodes reads caller framed
+    ⟨held.relation, held.counts, held.tied.changeCode codes⟩ valid
+
+/-- The abstract reader after initialization, when the tie itself supplies
+the caller conditions. No agreement with a concrete digit table is needed. -/
+theorem RouteWarmModuleCallRefinesWith.runsAfter
+    (reads : need.scalars = scalars)
+    (closures : (need.drops || need.closures) = true)
+    (framed : ghost.Framed)
+    (held : TieHeld projectionIds reserved 0
+      (RouteTie need noCode (RouteStrings program) ghost.headed entry) allocation state memory)
+    (valid : ∀ block, reserved block → memory.validBlock block)
+    (refines : RouteWarmModuleCallRefinesWith MpzGhost.abstractHeap codes globals need base primitives
+      warm program projectionIds P function declaration code) :
+    RunsAfterWithReader MpzGhost.abstractHeap scalars codes globals base primitives warm program
+      projectionIds P function declaration code reserved allocation state memory :=
   refines.runsAfterWith reads (held.caller closures codes) framed held valid
 
 end
@@ -303,22 +401,22 @@ theorem CellReady.of_route {base : MpzGhost → Runtime.Interface} {first : Clos
     (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap) :
     CellReady (WithCounts 0 (RouteTie need noCode (RouteStrings first.program)
         (MpzGhost.withMalloc entry entryHeap).headed entry)) first.program
-      (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-        (MpzGhost.withMalloc entry entryHeap).headed)
+      (base (MpzGhost.withMalloc entry entryHeap).headed)
       projectionIds declarations inits members pointers filled unit := by
   have inside : ∀ other ∈ unit.calls, other ∈ declarations := by
     rw [module]
     exact List.forall_mem_map.mpr recorded
   have delFree := DelFree.of_bodies free
   refine ⟨function, ownMembers,
-    ⟨⟨init, List.mem_of_getElem? listed, first.mem_program (List.mem_of_getElem? defined)⟩,
+    ⟨⟨init, List.mem_of_getElem? listed, first.mem_program (List.mem_of_getElem? defined)
+        (.internal (Program.isModuleInitializer_of_parameters_eq_nil parameters.1))⟩,
       parameters.1, ⟨declaration, inside _ member, same.1, same.2.2⟩, inside⟩, within,
     ⟨delFree declaration member unit.code same.2.2, delFree⟩,
     fun value typed state result last execution => ?_⟩
   have run := refines value typed noCode entry entryHeap [] state (Source.Model.enter state) result
-    last
+    last (by rw [parameters.2]; exact .nil) (by rw [parameters.2]; rfl) execution
   rw [parameters.2, same.2.1] at run
-  exact run .nil rfl execution
+  exact run
 
 /-- A statement about a function after the initializers of its once cells: about the values of the
 closed terms, the reserved blocks, and the world, the source state and the memory that the
@@ -339,7 +437,7 @@ def AfterCells.tables (base : MpzGhost → Runtime.Interface) (program : Checked
     (pointers : List (Name × Clight.Ident))
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) (P : List (Decl .impure))
     (function : Clight.Function) (declaration : Decl .impure) (code : Code .impure)
-    (externs smallTags scalars : Bool) : AfterCells := fun value reserved world state memory =>
+    (externs : Source.Model.Externs) (smallTags scalars : Bool) : AfterCells := fun value reserved world state memory =>
   (scalars = true → ScalarHeapReady world state memory) ∧
     ∀ codes : Name → Value,
       RunsAfterAt scalars codes (GlobalInfo.ofDecls P) base
@@ -349,20 +447,19 @@ def AfterCells.tables (base : MpzGhost → Runtime.Interface) (program : Checked
         function declaration code reserved world state memory
 
 /-- **`after` holds wherever the counted route can start**: at every world where the state relation,
-the counts and the tie at `noCode` and some headed ghost with the frame law hold, with valid
+the counts and the tie at `noCode` and the ghost of the world's table of digits hold, with valid
 reserved blocks, for all values of the cells `cells` of their types. The world after the
 initializers is one of these (`InitializersRun.called`). -/
 def AfterCells.FromTie (after : AfterCells) (need : RouteConfig) (program : CheckedProgram)
     (projectionIds : ProjectionHeaderClight.Identifiers)
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) : Prop :=
-  ∀ ⦃value : Name → SourceValue⦄ ⦃reserved : Block → Prop⦄ ⦃ghost : MpzGhost⦄
+  ∀ ⦃value : Name → SourceValue⦄ ⦃reserved : Block → Prop⦄
     ⦃entry world : BlockAllocation⦄ ⦃state : CertiLean.Runtime.State⦄ ⦃memory : Memory.State⦄,
     (∀ cell ∈ cells, GeneratedValueType (value cell.1) cell.2.1) →
-      ghost.Framed →
-        TieHeld projectionIds reserved 0
-          (RouteTie need noCode (RouteStrings program) ghost.headed entry) world state memory →
-          (∀ block, reserved block → memory.validBlock block) →
-            after value reserved world state memory
+      TieHeld projectionIds reserved 0
+        (RouteTie need noCode (RouteStrings program) world.digits.ghost entry) world state memory →
+        (∀ block, reserved block → memory.validBlock block) →
+          after value reserved world state memory
 
 /-- **The claims of the counted route with closed terms hold after the initializers.** The claim
 `RouteTablesModuleCallRefinesOver` at every value of the cells of their types gives
@@ -375,7 +472,7 @@ theorem RouteTablesModuleCallRefinesOver.fromTie {need : RouteConfig}
     {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {P : List (Decl .impure)}
     {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}
-    {externs smallTags scalars : Bool} (reads : need.scalars = scalars)
+    {externs : Source.Model.Externs} {smallTags scalars : Bool} (reads : need.scalars = scalars)
     (closures : (need.drops || need.closures) = true)
     (refines : ∀ value : Name → SourceValue,
       (∀ cell ∈ cells, GeneratedValueType (value cell.1) cell.2.1) →
@@ -383,9 +480,9 @@ theorem RouteTablesModuleCallRefinesOver.fromTie {need : RouteConfig}
           value P function declaration code externs smallTags) :
     (AfterCells.tables base program projectionIds members pointers cells P function declaration code
       externs smallTags scalars).FromTie need program projectionIds cells :=
-  fun _ _ _ _ _ _ _ typed framed held valid =>
+  fun _ _ _ _ _ _ typed held valid =>
     ⟨fun on => held.tied.scalarHeap (reads.trans on), fun codes =>
-      (refines _ typed codes).runsAfter reads closures framed held valid⟩
+      (refines _ typed codes).runsAfter reads closures held valid⟩
 
 /-- **The runs after the initializers of the once cells, at one start.** The start is the world
 `allocation` with the source state `start` at `memory`, where the closed terms `pointers` have the
@@ -395,7 +492,8 @@ and each source state `state`: if the initializers `units` run in the source one
 a memory `filled` and fill the cells (`InitializersCalled` at their identifiers in `inits`),
 `filled` represents `state` in a world where the closed terms are placed and the cells hold their
 values, and `after` holds there: a statement about the function, such as that it runs from every
-memory reached from there (`AfterCells.tables`). -/
+memory reached from there (`AfterCells.tables`). This world has the table of digits of
+`allocation`, so the initializers and the function run at the same table. -/
 def FilledRunsAt (base : MpzGhost → Runtime.Interface) (program : CheckedProgram)
     (projectionIds : ProjectionHeaderClight.Identifiers) (members : List Closing.Input)
     (pointers : List (Name × Clight.Ident)) (units : List CellUnit)
@@ -408,7 +506,8 @@ def FilledRunsAt (base : MpzGhost → Runtime.Interface) (program : CheckedProgr
     (∀ static ∈ pointers, value static.1 = .heap (address static.1)) →
       InitializersRun value units start state →
         ∃ (world : BlockAllocation) (filled : Memory.State),
-          InitializersCalled program (contractArrayRuntimeOver (base ghost) ghost) inits value
+          world.digits = allocation.digits ∧
+          InitializersCalled program (base ghost) inits value
             (units.map (·.cell)) memory filled ∧
           (∀ codes, ClosureCallerReady projectionIds codes world state filled reserved) ∧
           Closing.TablesWarm members program.input pointers (units.map (·.cell)) value reserved
@@ -416,7 +515,8 @@ def FilledRunsAt (base : MpzGhost → Runtime.Interface) (program : CheckedProgr
           after value reserved world state filled
 
 /-- **What holds of a function after the initializers of its once cells, from the initial memory.**
-  There are the initial memory of `program` and its world, with the ground statics `pointers` in it
+  For every table of digits there are the initial memory of `program` and its world with this table,
+  with the ground statics `pointers` in it
   (`GroundValueInitialWorld` over `declarations` and `strings`), at which `FilledRunsAt` holds from
   the source state of these statics: for all terminating source runs of the initializers `units`,
   one after another from this state, they run in C from the initial memory and fill the cells, and
@@ -435,8 +535,9 @@ def FilledCellRuns (base : MpzGhost → Runtime.Interface) (program : CheckedPro
     (ownPointers : List (Name × Clight.Ident))
     (own : List (Name × Expr × Clight.Ident × Clight.Ident)) (after : AfterCells) : Prop :=
   (ownMembers ⊆ members ∧ ownPointers ⊆ pointers ∧ own ⊆ units.map (·.cell)) ∧
-    ∃ (memory : Memory.State) (address : Name → SourceAddress) (allocation : BlockAllocation)
-      (objects : SourceAddress → CertiLean.Runtime.HeapObject),
+    ∀ digits : DigitTable, ∃ (memory : Memory.State) (address : Name → SourceAddress)
+      (allocation : BlockAllocation) (objects : SourceAddress → CertiLean.Runtime.HeapObject),
+      allocation.digits = digits ∧
       Global.initialMemory program.input = some memory ∧
       GroundValueInitialWorld program declarations pointers strings memory address allocation
         objects ∧
@@ -457,8 +558,9 @@ def EvaluatedCellRuns (base : MpzGhost → Runtime.Interface) (program : Checked
     (ownPointers : List (Name × Clight.Ident))
     (own : List (Name × Expr × Clight.Ident × Clight.Ident)) (after : AfterCells) : Prop :=
   (ownMembers ⊆ members ∧ ownPointers ⊆ pointers ∧ own ⊆ units.map (·.cell)) ∧
-    ∃ (memory : Memory.State) (address : Name → SourceAddress) (allocation : BlockAllocation)
-      (objects : SourceAddress → CertiLean.Runtime.HeapObject),
+    ∀ digits : DigitTable, ∃ (memory : Memory.State) (address : Name → SourceAddress)
+      (allocation : BlockAllocation) (objects : SourceAddress → CertiLean.Runtime.HeapObject),
+      allocation.digits = digits ∧
       Global.initialMemory program.input = some memory ∧
       GroundValueInitialWorld program declarations pointers strings memory address allocation
         objects ∧
@@ -473,7 +575,7 @@ def EvaluatedCellRuns (base : MpzGhost → Runtime.Interface) (program : Checked
   module `P` that builds no closure, whose function then refines from every memory reached from the
   filled one (`AfterCells.tables`), with no premise on the memory or on the arguments.
 
-At `externs = true` the source model of `P` has the calls of the tables of standard externs, and at
+At `externs = .tables gives` the source model of `P` has the calls of the tables of standard externs, and at
 `smallTags = true` a `cases` of it reads only tags below `2 ^ 32`. Each initializer has its own
 switches (`CellUnit.externs`, `CellUnit.smallTags`). At `scalars = true`, for a function whose
 module or whose initializers read a scalar field or compare names, the memories reached from the
@@ -486,7 +588,7 @@ def CountedFilledCellRuns (base : MpzGhost → Runtime.Interface) (program : Che
     (ownPointers : List (Name × Clight.Ident))
     (own : List (Name × Expr × Clight.Ident × Clight.Ident)) (P : List (Decl .impure))
     (function : Clight.Function) (declaration : Decl .impure) (code : Code .impure)
-    (externs smallTags scalars : Bool := false) : Prop :=
+    (externs : Source.Model.Externs := .none) (smallTags scalars : Bool := false) : Prop :=
   FilledCellRuns base program projectionIds declarations strings members pointers units inits
     ownMembers ownPointers own
     (.tables base program projectionIds ownMembers ownPointers own P function declaration code
@@ -504,7 +606,7 @@ def CountedEvaluatedCellRuns (base : MpzGhost → Runtime.Interface) (program : 
     (ownPointers : List (Name × Clight.Ident))
     (own : List (Name × Expr × Clight.Ident × Clight.Ident)) (P : List (Decl .impure))
     (function : Clight.Function) (declaration : Decl .impure) (code : Code .impure)
-    (externs smallTags scalars : Bool := false) : Prop :=
+    (externs : Source.Model.Externs := .none) (smallTags scalars : Bool := false) : Prop :=
   EvaluatedCellRuns base program projectionIds declarations strings members pointers units inits
     ownMembers ownPointers own
     (.tables base program projectionIds ownMembers ownPointers own P function declaration code
@@ -525,10 +627,13 @@ def _root_.CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds.filled (scalars :
   arrays := true
   bytes := true
   writes := true
+  handles := true
+  cells := true
+  tasks := true
 
 /-- At the switches `RouteNeeds.filled` the walk can mark every object but a closure. -/
 theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds.filled_marksAll
-    (scalars : Bool) : (RouteNeeds.filled scalars).MarksAll := ⟨rfl, rfl, rfl⟩
+    (scalars : Bool) : (RouteNeeds.filled scalars).MarksAll := ⟨rfl, rfl, rfl, rfl⟩
 
 /-- **The counted route after the initializers of the once cells, at one start.** At the world
 `allocation` with the source state `start` at `memory`, let the state relation, the counts and the
@@ -574,8 +679,7 @@ theorem AfterCells.FromTie.filledRunsAt {after : AfterCells} {need : RouteConfig
           allocation memory)
     (ready : CellsReady (WithCounts 0 (RouteTie need noCode (RouteStrings program)
         (MpzGhost.withMalloc allocation start.heap).headed allocation)) program
-      (contractArrayRuntimeOver (base (MpzGhost.withMalloc allocation start.heap).headed)
-        (MpzGhost.withMalloc allocation start.heap).headed)
+      (base (MpzGhost.withMalloc allocation start.heap).headed)
       projectionIds declarations inits members pointers [] units)
     (within : own ⊆ units.map (·.cell)) :
     FilledRunsAt base program projectionIds members pointers units inits address allocation start
@@ -595,8 +699,9 @@ theorem AfterCells.FromTie.filledRunsAt {after : AfterCells} {need : RouteConfig
     execution.called framed all ready distinct apart globals old held valid
       (fun member inside => valuesPlaced.placedAt
         (Closing.Input.of_tableObjectsCheck objects member inside)) (cold value)
-  exact ⟨later, filled, called, held.caller all.2.2, warm,
-    runs (fun cell member => typed cell (within member)) framed held stillValid⟩
+  have held := held.withDigits allocation.digits
+  exact ⟨later.withDigits allocation.digits, filled, rfl, called, held.caller all.2.2.1, warm,
+    runs (fun cell member => typed cell (within member)) held stillValid⟩
 
 /-- Each checked slot and its once state are cold in the initial memory when its value has
 the declared type. No condition on values of other cells is needed. -/
@@ -663,8 +768,7 @@ theorem AfterCells.FromTie.filledCellRuns {after : AfterCells} {need : RouteConf
     (ready : ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
       CellsReady (WithCounts 0 (RouteTie need noCode (RouteStrings input.program)
           (MpzGhost.withMalloc entry entryHeap).headed entry)) input.program
-        (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-          (MpzGhost.withMalloc entry entryHeap).headed)
+        (base (MpzGhost.withMalloc entry entryHeap).headed)
         projectionIds input.recording.internalized.declarations.toList inits members pointers []
         units)
     {ownMembers : List Closing.Input} {ownPointers : List (Name × Clight.Ident)}
@@ -683,8 +787,12 @@ theorem AfterCells.FromTie.filledCellRuns {after : AfterCells} {need : RouteConf
     ⟨_, _, _, _, _, initialized, world, fun block inside => inside.imp_right fun cell =>
       ⟨cellsValid block cell, fun source below equal =>
         objectNotCell source below (equal ▸ cell)⟩, rfl⟩
+  refine ⟨within, fun digits => ?_⟩
+  -- The same start at the table `digits`.
+  have world := world.withDigits digits
+  have started := started.withDigits digits
   obtain ⟨callerReady, valid⟩ := started.ready (code := noCode) projectionIds
-  refine ⟨within, memory, address, allocation, objects, initialized, world,
+  refine ⟨memory, address, allocation.withDigits digits, objects, rfl, initialized, world,
     runs.filledRunsAt all distinct ?_
       (fun _ _ symbol => Global.initialMemory_findSymbol_validBlock
         input.programCertificate.definitionNamesNodup initialized symbol)
@@ -699,7 +807,7 @@ theorem AfterCells.FromTie.filledCellRuns {after : AfterCells} {need : RouteConf
       (List.mem_map_of_mem inside) named namedMember).2
     exact ⟨fun same => (identifiers _ (.inl rfl)).1 same.symm,
       fun same => (identifiers _ (.inr rfl)).1 same.symm⟩
-  · exact Closing.Input.coldUnit initialized cellsChecked distinctNames allocation pointers address
+  · exact Closing.Input.coldUnit initialized cellsChecked distinctNames _ pointers address
 
 /-- **The hypothesis of `FilledCellRuns` is met** when every initializer has its source runs after
 the cells before it (`CellsSource`), as one evaluation of its body gives them
@@ -742,8 +850,10 @@ theorem FilledCellRuns.evaluated {base : MpzGhost → Runtime.Interface} {progra
     (distinct : ((units.map (·.cell)).map (·.1)).Nodup) :
     EvaluatedCellRuns base program projectionIds declarations strings members pointers units inits
       ownMembers ownPointers own after := by
-  obtain ⟨within, memory, address, allocation, objects, initialized, world, runs⟩ := claim
-  exact ⟨within, memory, address, allocation, objects, initialized, world,
+  obtain ⟨within, claim⟩ := claim
+  refine ⟨within, fun digits => ?_⟩
+  obtain ⟨memory, address, allocation, objects, same, initialized, world, runs⟩ := claim digits
+  exact ⟨memory, address, allocation, objects, same, initialized, world,
     world.exists_initializersRun sources apart distinct, runs⟩
 
 end CertiLean.EndToEnd

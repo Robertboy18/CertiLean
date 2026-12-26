@@ -3,12 +3,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.EndToEnd.Closing.RetainedRoute
 import CertiLean.EndToEnd.Certify.Total
+import CertiLean.Tactic.Certify.Answers
+import CertiLean.Tactic.Certify.Route.Total
 
 /-!
 # The total of a body that returns a retained argument
 
 `retainedTotal?` builds the statement and proof of `f.certified.total`, which
-`Tactic.Certify.Verdict` adds for a counted root. It needs `ns.refines_reached`.
+`Tactic.Certify.Verdict` and the counted route (`CountedRoute.addTotal`) add for a counted root. It needs
+`ns.refines_reached`.
 
 The impure body must be one of two shapes. It either increments and returns its one parameter
 that is not erased (`inc x; return x`), or projects field 0 of that parameter and increments and
@@ -26,7 +29,8 @@ The proof applies `Closing.Input.retainedUnary` (through `Closing.Input.retained
 projection), for every `Encoding` of the field type. The result is `TotalCorrect` on the tree
 inputs of the program, at its generated runtime with the empty interface. The call graph, the
 external calls, the signature and the equation of the computed result are premises checked by
-kernel reduction.
+kernel reduction. The runs of the counted route are at the contracts of its tables, which have the
+same calls of the two increments (`headerRouteBaseAt_includedOn_retained`).
 
 It returns `none` when the body or the Lean function does not have this shape or
 `ns.refines_reached` is missing. It throws an error when the type of `ns.refines_reached` or of
@@ -38,17 +42,38 @@ namespace CertiLean.Tactic.Certify
 open Lean Lean.Compiler.LCNF Meta Elab EndToEnd Source.Claim
 
 /-- Form each proof by reflexivity on the small side. The kernel checks against
-the actual recording, including the function lookup and the computed source equation. -/
-private def routeProof (input reached : Expr) (before after : Nat) (tag : Option Nat) (dom enc fn : Expr) : MetaM Expr := do
-  let ty ← inferType reached
+the actual recording, including the function lookup and the computed source equation. With `route` the
+claim `reached` is that of the counted route, at the runtime with the contracts that it asks for, else that of the
+older counted decision. -/
+private def routeProof (route : Bool) (input : Expr) (reached : Name) (before after : Nat) (tag : Option Nat)
+    (dom enc fn : Expr) : MetaM Expr := do
+  let (ty, reached) ← if route then Answers.atLeast reached else
+    pure (← inferType (mkConst reached), mkConst reached)
+  let some runtimes := ty.getAppArgs[1]? | throwError "missing counted runtimes"
   let some primitives := ty.getAppArgs[3]? | throwError "missing counted primitives"
   let some ids := ty.getAppArgs[2]? | throwError "missing counted identifiers"
   let yes ← mkEqRefl (mkConst ``Bool.true)
-  let reached := if tag.isSome then
+  let reached := if tag.isSome && !route then
       mkAppN (mkConst ``Closing.Input.retainedHeader) #[input, yes, primitives, reached]
     else reached
-
-  let base := mkAppN (mkConst ``Closing.Input.retainedUnary) #[input, ids, primitives, reached, yes]
+  let included ← if route then lambdaTelescope runtimes fun worlds runtime => do
+      let_expr headerRouteBaseAt asked _ _ ghost := runtime | throwError "counted runtime"
+      mkLambdaFVars worlds (mkApp4 (mkConst ``headerRouteBaseAt_includedOn_retained) asked yes
+        (mkApp (mkConst ``Closing.Input.program) input) ghost)
+    else do
+      let world := mkConst ``CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation
+      let heap := mkConst ``CertiLean.Runtime.Heap
+      let runtime ← mkAppM ``CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime
+        #[mkConst ``CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty,
+          mkApp (mkConst ``Closing.Input.program) input, ids]
+      let external := mkConst ``CertiLean.CompCert.V318.Clight.ExternalFunction
+      let retained ← withLocalDeclD `external external fun e => do
+        mkLambdaFVars #[e] (← mkAppM ``Membership.mem #[mkConst ``Closing.Input.retainedExternals, e])
+      pure (.lam `world world (.lam `heap heap (mkApp2
+        (mkConst ``CertiLean.CompCert.V318.Concrete.Runtime.Interface.IncludedOn.refl) retained runtime)
+          .default) .default)
+  let base := mkAppN (mkConst ``Closing.Input.retainedUnary)
+    #[input, ids, primitives, runtimes, reached, included, yes]
   let .forallE _ lookup _ _ ← inferType base | throwError "entry"
   let some (_, _, rhs) := lookup.eq? | throwError "entry type"
   let val := mkAppN base #[← mkEqRefl rhs, toExpr tag, yes, yes, toExpr before,
@@ -101,9 +126,10 @@ private def projection? (fn dom : Expr) (after : Nat) : MetaM (Option (Nat × Ex
   return none
 
 /-- A transparent unary return or a projection selected by erased domain proofs.
-The Lean function and the selected constructor stay in the total statement. -/
-def retainedTotal? (f ns : Name) (params : List (Param .impure)) (code : Code .impure) :
-    MetaM (Option TotalStatement) := do
+The Lean function and the selected constructor stay in the total statement. With `route`,
+`ns.refines_reached` is the claim of the counted route, whose program has the inline header. -/
+def retainedTotal? (f ns : Name) (params : List (Param .impure)) (code : Code .impure)
+    (route : Bool := false) : MetaM (Option TotalStatement) := do
   let projecting ← match code with
     | .inc _ _ true _ (.return _) => pure false
     | .let decl (.inc _ _ true _ (.return _)) =>
@@ -133,9 +159,10 @@ def retainedTotal? (f ns : Name) (params : List (Param .impure)) (code : Code .i
         unless ← isDefEq dom cod do return none
         pure (none, dom, applied)
     withLocalDeclD `encoding (mkApp (mkConst ``Encoding) field) fun enc => do
-      let term ← routeProof (mkConst (ns ++ `input)) (mkConst reached) before tail.length tag field enc spec
+      let term ← routeProof route (mkConst (ns ++ `input)) reached before tail.length tag
+        field enc spec
       let value ← mkLambdaFVars (erased.push enc) term
-      let runtime : TotalRuntime := if projecting then .headerDispatcher else .dispatcher
+      let runtime : TotalRuntime := if projecting || route then .headerDispatcher else .dispatcher
       return some { type := ← inferType value, value, scope := ⟨runtime, [.retainedTree], .retainedTree⟩ }
 
 end CertiLean.Tactic.Certify

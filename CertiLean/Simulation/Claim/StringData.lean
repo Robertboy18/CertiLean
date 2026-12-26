@@ -139,7 +139,7 @@ theorem stringRep_holds_markPersistentMemoryRun [ObjectReading] {input : Clight.
     | scalar => exact holds
     | persistent => exact holds
     | mark _ _ _ _ _ _ _ store | closure _ _ _ _ _ store | array _ _ _ _ _ store
-    | atom _ _ _ _ _ store => exact stringRep_holds_store_count store holds
+    | atom _ _ _ _ _ store | task _ _ _ _ _ store => exact stringRep_holds_store_count store holds
 
 /-- The model `stringAllocationMemory` of `lean_mk_string_unchecked` leaves the count word of its
 string (`memory.nextBlock`) writable: it stored the count there, and its later stores keep every

@@ -171,7 +171,7 @@ def getBang : Code where
   callees := defined "lean_array_uget" ObjectBody.arrayUget :: unbox :: Inline.isScalar ::
     sizeWord :: owning
   fields := [dataField, sizeField]
-  dropped := ArrayOp.getBangBorrowed.dropped
+  dropped := ArrayOp.getBang.dropped
 
 /-- `lean_array_get_borrowed`. -/
 def getBangBorrowed : Code where
@@ -225,15 +225,11 @@ theorem get_refines : Refines (ArrayOp.table.Step .getInternal) Objects get :=
         ⟨_, 0, _, _, _, _, 0, _, rfl, rfl, rfl, by decide, rfl, trivial, .taggedChecked ..⟩,
         by passes⟩)
 
-/-- **`Array.get!` at an index in bounds**: the element, with one more reference. -/
-def GetBang : Step := fun arguments state finalState result =>
-  ∃ t d a o n c elements i, arguments = [t, d, .heap a, .tagged i] ∧ state.heap a = some o ∧
-    o.payload = .array n c elements ∧ i < n ∧ elements[i]? = some result ∧ result.IsObject ∧
-    Increment result 1 true false state finalState
-
-/-- These calls are calls of `Array.get!Internal`, whose default element is an argument. -/
-theorem GetBang.within : GetBang.Within (.calls @_root_.Array.get!Internal.{0}) := by
-  rintro _ state _ result wellFormed ⟨t, d, a, o, n, c, elements, i, rfl, found, payload, below,
+/-- **The calls of the table's step of `Array.get!Internal` are calls of the Lean function**, whose
+default element is an argument. -/
+theorem getBang_within :
+    Step.Within (ArrayOp.table.Step .getBang) (.calls @_root_.Array.get!Internal.{0}) := by
+  rintro _ state _ result wellFormed ⟨t, a, o, n, c, elements, i, d, rfl, found, payload, below,
     got, -, -⟩
   obtain ⟨-, array⟩ := exists_array wellFormed found payload
   refine ⟨t, _, rfl, ⟨d⟩, _, _, rfl, rfl, elements.toArray, _, _, rfl, array, i, _, _, rfl,
@@ -251,11 +247,12 @@ theorem canonical_first {program : CheckedProgram} {runtime : Runtime.Interface}
 
 /-- **`lean_array_get` implements `Array.get!Internal`** at an index in bounds. -/
 @[inline_row _root_.Array.get!Internal]
-theorem getBang_refines : Refines (.of _ GetBang GetBang.within) Objects getBang :=
+theorem getBang_refines :
+    Refines (.of _ (ArrayOp.table.Step .getBang) getBang_within) Objects getBang :=
   refines_of_updates objects_keep
     (by
-      rintro program runtime ids ghost within data - _ state finalState _ ⟨_, d, a, o, n, c,
-        elements, i, rfl, found, payload, below, got, -, step⟩ reserved allocation memory values
+      rintro program runtime ids ghost within data - _ state finalState _ ⟨_, a, o, n, c,
+        elements, i, d, rfl, found, payload, below, got, -, step⟩ reserved allocation memory values
         relation tied related casted
       obtain ⟨x, _, rfl, others⟩ : ∃ x others, values = x :: others ∧
           allocation.ArgumentsRelation [.heap a, .tagged i] others := by
@@ -280,7 +277,7 @@ theorem getBang_refines : Refines (.of _ GetBang GetBang.within) Objects getBang
     (by simp [getBang])
     (Sample.covers (by decide +kernel) (by decide +kernel) Sample.tied
       ⟨[.tagged 0, .tagged 0, .heap 0, .tagged 0], _, .tagged 0,
-        ⟨_, _, 0, _, _, _, _, 0, rfl, rfl, rfl, by decide, rfl, trivial, .taggedChecked ..⟩,
+        ⟨_, 0, _, _, _, _, 0, _, rfl, rfl, rfl, by decide, rfl, trivial, .taggedChecked ..⟩,
         by passes⟩)
 
 /-- **`lean_array_get_borrowed` implements `Array.get!InternalBorrowed`** at an index in bounds. -/

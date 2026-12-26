@@ -11,9 +11,10 @@ import CertiLean.ToClight.Strings
 
 The string relation `StringNamesCovered context` (an instance of `StringRelation` and of
 `RegisterClosed` at `context`, see `ToClight.Strings`) relates two states when every string table
-entry of the second is inherited from the first or has the resolved name `__stringlit_N` of some
-index `N`. Translation-unit lowering starts from the empty table, so every entry of the final
-string table of a lowered translation unit has such a name (`lowerTranslationUnit_stringNames`).
+entry of the second is inherited from the first or has the resolved name of its literal
+(`stringSymbol`). Translation-unit lowering starts from the empty table, so every entry of the final
+string table of a lowered translation unit has the name of its literal
+(`lowerTranslationUnit_stringNames`).
 -/
 
 namespace CertiLean.EmitC.ToClight
@@ -21,13 +22,11 @@ namespace CertiLean.EmitC.ToClight
 open CertiLean.CompCert.V318
 
 /-- `StringNamesCovered context initialState finalState`: every entry of the string table of
-`finalState` is an entry of `initialState` or has the resolved name `__stringlit_N` of some index
-`N` at `context`. -/
+`finalState` is an entry of `initialState` or has the resolved name of its literal at `context`. -/
 def StringNamesCovered (context : Context) (initialState finalState : State) : Prop :=
   ∀ entry, entry ∈ finalState.stringTable.entries →
     entry ∈ initialState.stringTable.entries ∨
-      ∃ index : Nat,
-        context.identifier ("__stringlit_" ++ toString index) = some entry.2
+      context.identifier (stringSymbol entry.1) = some entry.2
 
 /-- `StringNamesCovered context` is a string relation: it is transitive, and it relates two states whose string tables
 have the same entries. -/
@@ -40,16 +39,16 @@ instance StringNamesCovered.stringRelation (context : Context) :
   ofProjections entries _ entry member := Or.inl (entries ▸ member)
 
 /-- `StringNamesCovered context` is closed under string registration at `context`: the new entry has the resolved name
-`__stringlit_N` of the next string index `N`, and the other entries are inherited. -/
+of its literal, and the other entries are inherited. -/
 instance StringNamesCovered.registerClosed (context : Context) :
     RegisterClosed context (StringNamesCovered context) where
   register _ _ _ resolved entry member := by
     rcases List.mem_cons.mp member with rfl | inherited
-    · exact Or.inr ⟨_, resolved⟩
+    · exact Or.inr resolved
     · exact Or.inl inherited
 
 /-- Every entry of the string table of a lowered function is an entry of its input table or has
-the resolved name `__stringlit_N` of some index `N`. -/
+the resolved name of its literal. -/
 theorem FunctionRegistryCertificate.stringNamesCovered
     {context : Context}
     {definition : Surface.FunctionDefinition}
@@ -59,8 +58,7 @@ theorem FunctionRegistryCertificate.stringNamesCovered
       FunctionRegistryCertificate context definition inputStringTable lowered) :
     ∀ entry, entry ∈ lowered.stringTable.entries →
       entry ∈ inputStringTable.entries ∨
-        ∃ index : Nat,
-          context.identifier ("__stringlit_" ++ toString index) = some entry.2 := by
+        context.identifier (stringSymbol entry.1) = some entry.2 := by
   rw [certificate.stringTable]
   exact
     functionComputation_preservesRelation (relation := StringNamesCovered context) context
@@ -68,7 +66,7 @@ theorem FunctionRegistryCertificate.stringNamesCovered
       certificate.finalState certificate.computation
 
 /-- Every entry of the string table of lowered items is an entry of the input table or has the
-resolved name `__stringlit_N` of some index `N`. -/
+resolved name of its literal. -/
 theorem lowerItems_stringNamesCovered
     (context : Context)
     (definedFunctions : List String)
@@ -79,14 +77,12 @@ theorem lowerItems_stringNamesCovered
       lowerItems context definedFunctions items inputStringTable = .ok lowered) :
     ∀ entry, entry ∈ lowered.stringTable.entries →
       entry ∈ inputStringTable.entries ∨
-        ∃ index : Nat,
-          context.identifier ("__stringlit_" ++ toString index) = some entry.2 := by
+        context.identifier (stringSymbol entry.1) = some entry.2 := by
   refine lowerItems_induction
     (motive := fun _ inputStringTable lowered =>
       ∀ entry, entry ∈ lowered.stringTable.entries →
         entry ∈ inputStringTable.entries ∨
-          ∃ index : Nat,
-            context.identifier ("__stringlit_" ++ toString index) = some entry.2)
+          context.identifier (stringSymbol entry.1) = some entry.2)
     (fun _ _ member => Or.inl member) ?_ lowering
   intro _ _ _ _ _ _ _ tailCovered step
   rw [step.stringTable_eq]
@@ -99,8 +95,8 @@ theorem lowerItems_stringNamesCovered
       · exact Or.inr named
   | _ => exact tailCovered
 
-/-- Every entry of the final string table of a lowered translation unit has the resolved name
-`__stringlit_N` of some index `N`: lowering starts from the empty table. -/
+/-- Every entry of the final string table of a lowered translation unit has the resolved name of its
+literal: lowering starts from the empty table. -/
 theorem lowerTranslationUnit_stringNames
     {context : Context}
     {unit : Surface.TranslationUnit}
@@ -109,8 +105,7 @@ theorem lowerTranslationUnit_stringNames
     {value : String}
     {identifier : Clight.Ident}
     (member : (value, identifier) ∈ lowered.stringTable.entries) :
-    ∃ index : Nat,
-      context.identifier ("__stringlit_" ++ toString index) = some identifier := by
+    context.identifier (stringSymbol value) = some identifier := by
   obtain ⟨items, _bodies, itemsLowering, _bodiesLowering, _resolved, loweredEq⟩ :=
     lowerTranslationUnit_eq_ok lowering
   rw [loweredEq] at member

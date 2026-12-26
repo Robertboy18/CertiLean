@@ -445,7 +445,7 @@ theorem scalarBranch_of_tagged (isScalar : IsScalarRuntimeLayer.Includes runtime
 /-- The heap branch (`HeapBranch`, over the concrete model) on two values that the ghost `ghost`
 reads as `a` and `b` at `memory`, not both tagged words, at a runtime that includes the adapted
 `lean_is_scalar` and the contracts at `ghost`: the `&&` is false, and the slow path `c.symbol`
-returns the C `bool` of `c.test a b` by its contract (`ContractLayer.Includes.external`). -/
+returns the C `bool` of `c.test a b` by its contract (`ContractLayer.IncludesOf.exact`). -/
 theorem heapBranch_of_not_tagged (isScalar : IsScalarRuntimeLayer.Includes runtime)
     {ghost : MpzGhost} (contracts : ContractLayer.Includes runtime ghost) (c : NatComparison)
     {x y : Value} {a b : Int} {memory : Memory.State}
@@ -453,7 +453,7 @@ theorem heapBranch_of_not_tagged (isScalar : IsScalarRuntimeLayer.Includes runti
     (notTagged : ¬ (IsTaggedWord x ∧ IsTaggedWord y)) :
     HeapBranch (clightModel program runtime) memory c.entry.external x y
       (.int (if c.test a b then 1 else 0)) := by
-  refine ⟨?_, ⟨_, contracts.external c.entry_mem_registry
+  refine ⟨?_, ⟨_, contracts.exact c.entry_mem_registry
     ⟨x, y, a, b, rfl, notTagged, readX, readY, rfl, rfl⟩, ?_⟩⟩
   · rcases read_shape readX with ⟨wx, rfl, oddX⟩ | ⟨_, rfl⟩
     · rcases read_shape readY with ⟨wy, rfl, oddY⟩ | ⟨_, rfl⟩
@@ -490,7 +490,7 @@ theorem UnboxMember.callReturn {unbox : Clight.Ident} (unboxMember : UnboxMember
   cases unboxMember with
   | external member =>
       exact ⟨_, member, rfl, memory, .refl memory, _, fun _ _ _ _ _ =>
-        .cons (.externalFunction (contracts.external unboxEntry_mem_registry ⟨w, rfl, rfl, rfl⟩))
+        .cons (.externalFunction (contracts.exact unboxEntry_mem_registry ⟨w, rfl, rfl, rfl⟩))
           (.cons .returnState (.refl _))⟩
   | internal pointer_eq member =>
       obtain ⟨finalMemory, preservation, run⟩ :=

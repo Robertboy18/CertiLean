@@ -4,9 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.CompCert.V318.Concrete.Value
-import CertiLean.EmitC.NameBytes
-import CertiLean.Contract.Rows.Generate.FloatRows
+module
+public import CertiLean.CompCert.V318.Concrete.Value
+public import CertiLean.EmitC.NameBytes
+public import CertiLean.Contract.Rows.Generate.FloatRows
+
+@[expose] public section
 
 /-!
 # The header rows of the source model

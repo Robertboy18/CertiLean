@@ -52,14 +52,15 @@ certilean insert
 
 example := fun value typed =>
   (insert.certified.refines value typed : HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
-example := (insert.certified.refines_initial_cells :
+example := fun base runtime => (insert.certified.refines_initial_cells base runtime :
   EvaluatedStaticRuns _ _ _ _ insert.certified.initializer_plan _ _ insert.certified.once_units
-    _ _ _ _ (AfterCells.tables _ _ _ _ _ _ _ _ _ _ false false false))
+    _ _ _ _ (AfterCells.tables _ _ _ _ _ _ _ _ _ _ .none false false))
 
 /-- The same refinement without the evaluation conjunct, to exercise the report of
 the remaining hypothesis separately from the generated, unconditional claim. -/
-theorem beforeReplay : type_of% insert.certified.refines_initial_cells.1 :=
-  insert.certified.refines_initial_cells.1
+theorem beforeReplay :
+    type_of% (fun base runtime => (insert.certified.refines_initial_cells base runtime).1) :=
+  fun base runtime => (insert.certified.refines_initial_cells base runtime).1
 
 /-- Linear sums. -/
 inductive Sum where
@@ -76,7 +77,7 @@ certilean ofVar
 -- The claim of the once route keeps its place, and the other one is beside it.
 example := fun value typed =>
   (ofVar.certified.refines value typed : OnceCallRefines _ ⟨_, value⟩ _ _ _)
-example := (ofVar.certified.refines_initial_cells :
+example := fun base runtime => (ofVar.certified.refines_initial_cells base runtime :
   CountedEvaluatedCellRuns _ _ _ _ _ _ _ ofVar.certified.once_units _ _ _ _ _ _ _ _)
 
 /-! ## Names -/
@@ -130,7 +131,10 @@ run_meta
 info:   refines claim: CertiLeanTest.Certify.FilledCells.ofVar.certified.refines
     refines premise: OnceStatics.Warm caller
   initialCells claim: CertiLeanTest.Certify.FilledCells.beforeReplay
+    initialCells domain: reachedNumbers: a Nat that the function takes is below 2^63 and an Int from -2^31 to 2^31 - 1 (the claim covers no call with a big number)
     initialCells initializers run: the claim is for the terminating source runs of the initializers of CertiLeanTest.Certify.FilledCells.insert._closed_2, CertiLeanTest.Certify.FilledCells.insert._closed_3, which certify does not show to terminate
+  evaluatedCells claim: CertiLeanTest.Certify.FilledCells.insert.certified.refines_initial_cells
+    evaluatedCells domain: reachedNumbers: a Nat that the function takes is below 2^63 and an Int from -2^31 to 2^31 - 1 (the claim covers no call with a big number)
 -/
 #guard_msgs in
 run_meta
@@ -143,8 +147,7 @@ run_meta
     verdict := .certified {
       fragment := "contract", refines := ``ofVar.certified.refines, returns? := none, axioms := #[]
       kernelHeartbeats := #[] }
-    listedPremises := CertiLeanCertify.listedPremises env claims
-    listedRuns := CertiLeanCertify.listedRuns env claims }
+    listed := ← CertiLeanCertify.listClaims ``ofVar .numbers claims }
   let rows ← ofExcept ((entry.json false).getObjValAs? (Array Json) "listedClaims")
   let runs := rows.map fun row =>
     ((row.getObjValAs? String "role").toOption, (row.getObjValAs? (Array String) "initializersRun").toOption)

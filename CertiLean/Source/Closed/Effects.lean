@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Closed
+module
+public import CertiLean.Runtime.Closed
+
+@[expose] public section
 
 /-!
 # Monotonicity of closed calls in the effect relations of the runtime model

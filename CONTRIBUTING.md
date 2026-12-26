@@ -2,7 +2,8 @@
 
 Thanks for helping! [docs/ROADMAP.md](docs/ROADMAP.md) lists the open work, with a check for each item and a list of
 good first tasks. This file says how to build and test, and the rules every contribution keeps.
-[AGENTS.md](AGENTS.md) has the same rules as a checklist for coding agents, which are very welcome here.
+[AGENTS.md](AGENTS.md) is the checklist for coding agents, which are very welcome here. An agent doesn't change an
+existing statement or a trusted definition. It reports what looks wrong.
 
 ## Building and checking
 
@@ -10,7 +11,7 @@ You need [elan](https://github.com/leanprover/elan), which installs the toolchai
 The library has no dependencies (no Mathlib).
 
 ```bash
-lake build                       # the library
+lake build                       # the library and CertiLeanExamples
 lake test                        # the regression tests (CertiLeanTest)
 lake env lean audit/Axioms.lean  # the axiom audit, after lake build CertiLean CertiLeanTest
 lake exe certify <Module>        # a verdict and the theorems for each function of <Module>
@@ -25,6 +26,15 @@ set `LAKE_CACHE_DIR` to a persistent private directory shared by your jobs.
 function it doesn't certify. With `--strict` it exits with 1 when a function isn't certified or the trust policy names
 anything beyond the three axioms. There's no CI: run these locally before you open a pull request, and say in the pull
 request which ones you ran.
+
+A step of certify that fails costs a claim and no error of the build. After a change to certify, compare its
+certificates in the tests and examples with those of an older build:
+
+```bash
+lean --run scripts/Lost.lean OLD/.lake/build/lib/lean .lake/build/lib/lean
+```
+
+The script lists each theorem that only one of the builds has, and exits with 1 when one is lost.
 
 The assembly package (`Asm/`) builds on its own, against this library and a copy of CompCert4Lean from its
 authors ([Asm/README.md](Asm/README.md), [Asm/PORTING.md](Asm/PORTING.md)).
@@ -60,7 +70,7 @@ for a probe that should discard its declarations.
 - **Axioms.** Every declaration depends only on `propext`, `Classical.choice` and `Quot.sound`. No `sorry`, `admit`,
   `native_decide` or new `axiom`: `#assert_axioms` and the audit fail on anything else, and a test that declares an
   axiom on purpose (to check that certify catches it) says so in its docstring. The library and plain
-  `certified_decide` keep exactly these three; a proof by the opt-in `certified_decide +native` of the `Asm` package
+  `certified_decide` use at most these three; a proof by the opt-in `certified_decide +native` of the `Asm` package
   also depends on the one axiom of its run, `<root>.native.observed` ([docs/TRUST.md](docs/TRUST.md)).
 - **The audit sees what `CertiLean.lean` imports.** A new library module that no other library module imports goes
   into `CertiLean.lean`. `audit/Axioms.lean` also checks a list of named declarations; if you rename or delete one,

@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.Verdict.State
 import CertiLean.Tactic.Certify.Verdict.Routes
+import CertiLean.Tactic.Certify.Verdict.JoinContractModule
 import CertiLean.Tactic.Certify.JoinedModule
 import CertiLean.Tactic.Certify.Warm.Module
 import CertiLean.Tactic.Certify.Tagged.Call
@@ -81,9 +82,31 @@ def keptRejections (frame : Frame) (selection? : Option (Except Rejection BodySe
   -- arms are counted bodies after field reads (`Shaped.Candidate.countedReads`). A candidate of the
   -- contract route with its own body check (`coveredContract`) goes on to that route, and so
   -- does a wrapper of a member with reset blocks or join points (`RouteFlags.joinsWrapper?`).
-  if closeResidual?.isNone && wrapperCandidate?.isNone && !runHeader && !coveredHeader &&
+  let noFallback := closeResidual?.isNone && wrapperCandidate?.isNone && !runHeader && !coveredHeader &&
       !shapedCandidate?.any (fun candidate => candidate.scalarReads || candidate.countedReads) &&
-      !coveredContract && !flags.tableHeader && flags.joinsWrapper?.isNone then
+      !coveredContract && !flags.tableHeader && flags.joinsWrapper?.isNone
+  -- The arithmetic and comparison targets of JoinShaped.calleeNodes are all
+  -- externs. Other uncovered calls need an acyclic order of members. A join
+  -- selected through callsJoin needs at least one member in that order.
+  if let some (.ok selection) := selected? then
+    let shaped := selection.fragmentText == "joinShaped"
+    let needsMembers := flags.callsJoin && frame.memberRoots.isEmpty &&
+      (shaped || selection.fragmentText == "joinCalls")
+    let shapedOnly := noFallback && frame.inline && !frame.object && shaped &&
+      flags.joinMembers?.isNone && flags.coveredJoins?.isNone && !flags.coveredJoinsCalls
+    if !selection.callee && (needsMembers || shapedOnly) then
+      if let .ok evaluation := compiled then
+        let headers ← Calls.lineHeaders evaluation selection.index (mkConst ``Unit.unit)
+        let missing := Calls.untargetedCallees headers selection.code
+        -- memberOrder? ignores names outside this evaluation. They cannot be
+        -- supplied by a member, even if the members it found are acyclic.
+        let required := missing.filter (!Source.externNames.contains ·)
+        if !required.isEmpty &&
+            (required.any (fun name => !evaluation.definitions.any (·.declaration.name == name)) ||
+              !(JoinContractModule.memberOrder? evaluation f missing).any
+                (fun order => !needsMembers || !order.isEmpty)) then
+          rejectUntargeted f missing
+  if noFallback then
     if let some (.ok selection) := selected? then
       if selection.callee then
         let module := match compiled with

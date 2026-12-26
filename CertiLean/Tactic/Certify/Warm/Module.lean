@@ -7,6 +7,7 @@ import CertiLean.EndToEnd.Closing.Warm.Tables
 import CertiLean.EndToEnd.Closing.Warm.Initial
 import CertiLean.EndToEnd.Closing.Warm.CellInitial
 import CertiLean.EndToEnd.Closing.Counted.CellInitial
+import CertiLean.Tactic.Certify.Answers
 import CertiLean.Tactic.Certify.Module
 import CertiLean.Tactic.Certify.Once
 import CertiLean.Tactic.Certify.Once.InitCalls
@@ -56,17 +57,6 @@ open CertiLean.EmitC
 open CertiLean.EndToEnd
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete.Runtime
-
-/-- The proof of `elements[index] ∈ elements` for the elements `elements` of the type `type`
-(`List.mem_cons_self`, `List.mem_cons_of_mem`). -/
-def memE (type : Expr) : List Expr → Nat → MetaM Expr
-  | [], _ => throwError "memE: no element at the index"
-  | element :: rest, 0 => do
-      return mkApp3 (mkConst ``List.mem_cons_self [0]) type element (← mkListLit type rest)
-  | element :: rest, index + 1 => do
-      let target := rest[index]!
-      return mkAppN (mkConst ``List.mem_cons_of_mem [0])
-        #[type, element, target, ← mkListLit type rest, ← memE type rest index]
 
 /-- `Eq.refl true` at the type `checkE = true`, for the kernel to check `checkE` by reduction. -/
 def boolCheck (checkE : Expr) : MetaM Expr := do
@@ -138,14 +128,24 @@ structure ClosedCells where
   or of `CellsInitializedAt` at the runtime map of a counted claim (`closedCells`). -/
   initializedE : Expr
 
+/-- The runtime interface `runtime` with its definition unfolded once; `none` when it has none. A definition by
+cases on its arguments, such as `headerRouteBaseAt` at the contracts that a module asks for, gives the case of
+these arguments. -/
+private def unfoldRuntime? (runtime : Expr) : MetaM (Option Expr) := do
+  let some unfolded ← unfoldDefinition? runtime | return none
+  return some (← whnfCore unfolded)
+
 /-- The proof of `IsScalarRuntimeLayer.Includes runtime` at a runtime interface `runtime` that adds
 rules to the dispatcher of a program or to a `DataRuntime` by `externalUnion`
 (`ContractLayer.extend` and the other layer extensions unfold to it): the `lean_is_scalar` layer
 of the dispatcher (`Calls.dispatcherIsScalar`) or of the data layers
 (`DataRuntimeIncludes.dataRuntime`) lifted through each union
-(`IsScalarRuntimeLayer.Includes.lift`). -/
+(`IsScalarRuntimeLayer.Includes.lift`). The base runtime of a scope has it (`RouteRuntime.isScalar`). -/
 partial def isScalarIncludes (runtime : Expr) : MetaM Expr := do
   let runtime := runtime.headBeta
+  if let some own ← Answers.runtime? then
+    if runtime.isApp && runtime.appFn! == own.base then
+      return mkApp (own.fact ``EndToEnd.RouteRuntime.isScalar) runtime.appArg!
   if runtime.isAppOfArity ``EndToEnd.dispatcher 1 then
     return ← Calls.dispatcherIsScalar runtime.appArg!
   if runtime.isAppOfArity ``CompCert.V318.Concrete.Runtime.DataRuntime 3 then
@@ -153,9 +153,8 @@ partial def isScalarIncludes (runtime : Expr) : MetaM Expr := do
       runtime (runtime.getArg! 1) (runtime.getArg! 2)
       (mkAppN (mkConst ``CompCert.V318.Concrete.Runtime.DataRuntimeIncludes.dataRuntime)
         runtime.getAppArgs)
-  let some unfolded ← unfoldDefinition? runtime
+  let some unfolded ← unfoldRuntime? runtime
     | throwError "no lean_is_scalar layer in the runtime interface {← ppExpr runtime}"
-  let unfolded := unfolded.headBeta
   unless unfolded.isAppOfArity ``CompCert.V318.Concrete.Runtime.externalUnion 2 do
     return ← isScalarIncludes unfolded
   let base := unfolded.getArg! 0
@@ -184,11 +183,14 @@ registry (`registryMember?`), and the proof that `runtime` has the contracts of 
 (`ContractLayer.Includes`). A contract layer is the union with the calls `ContractLayer.Call` of a
 table, to which `ContractLayer.extend` and `contractArrayRuntimeOver` unfold: its contracts are
 those of its table (`ContractLayer.includesOf_union`), and each union above it keeps them
-(`ContractLayer.Includes.lift`). -/
+(`ContractLayer.IncludesOf.lift`). The base runtime of a scope has the contracts that it is asked for. -/
 partial def registryIncludes (runtime : Expr) : MetaM (Expr × Expr) := do
   let runtime := runtime.headBeta
+  if let some own ← Answers.runtime? then
+    if runtime.isApp && runtime.appFn! == own.base then
+      return (runtime.appArg!, mkApp (← own.contracts (mkConst ``Contract.registry)) runtime.appArg!)
   unless runtime.isAppOfArity ``externalUnion 2 do
-    let some unfolded ← unfoldDefinition? runtime
+    let some unfolded ← unfoldRuntime? runtime
       | throwError "no contract layer in the runtime interface {← ppExpr runtime}"
     return ← registryIncludes unfolded
   let (base, added) := (runtime.getArg! 0, runtime.getArg! 1)
@@ -202,7 +204,8 @@ partial def registryIncludes (runtime : Expr) : MetaM (Expr × Expr) := do
       return (ghost, ← mkAppM ``ContractLayer.IncludesOf.mono
         #[mkApp3 (mkConst ``ContractLayer.includesOf_union) entries base ghost, sub])
   let (ghost, includes) ← registryIncludes base
-  return (ghost, mkApp4 (mkConst ``ContractLayer.Includes.lift) base ghost includes added)
+  return (ghost, mkApp5 (mkConst ``ContractLayer.IncludesOf.lift) (mkConst ``Contract.registry) base ghost
+    includes added)
 
 /-- The stored value and the proof of `OnceInitRefinesAt program runtime function value` at the
 runtime map `runtime` of a counted claim (at each entry world and entry heap a runtime with a
@@ -213,8 +216,8 @@ contracts (`Calls.contractRuntimePremises`), the ghost of the contract layer, it
 `OnceInitRefinesAt.of_computes_tagged` at the tagged word of `lean_box(p)` with `p` below the
 small-number bound of the 64-bit runtime (by `decide`), with the stored value `.tagged p`, or
 `OnceInitRefinesAt.of_computes_scalar` at the Clight value of a scalar `s`, with `.scalar s`. The
-proof is checked (`Meta.check`). -/
-def initRefinesAtProof (program function runtimeMap : Expr) (computes : Name) :
+proof is checked (`Meta.check`). Without `contracts` it throws when `computes` takes these hypotheses. -/
+def initRefinesAtProof (program function runtimeMap : Expr) (computes : Name) (contracts : Bool := true) :
     MetaM (Expr × Expr) := do
   withLocalDeclD `entry (mkConst ``BlockAllocation) fun entry => do
   withLocalDeclD `entryHeap (mkConst ``CertiLean.Runtime.Heap) fun entryHeap => do
@@ -228,6 +231,7 @@ def initRefinesAtProof (program function runtimeMap : Expr) (computes : Name) :
       statement := body.instantiate1 runtime
   if let .forallE _ domain _ _ := statement then
     if domain.isConstOf ``CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost then
+      unless contracts do throwError "{computes} is at the contracts of the functions that the initializer calls"
       let (ghost, contracts) ← registryIncludes runtime
       let contracts ← mkExpectedTypeHint contracts
         (mkApp2 (mkConst ``ContractLayer.Includes) runtime ghost)
@@ -271,11 +275,12 @@ under `ns.initAt.<c>.certified.*` at its whole name `<c>`, with the contract nod
 `lean_nat_to_int`. Where the total theorem fails and the `computes` theorem stands, as for the
 initializer of a small `Int` literal, which calls `lean_nat_to_int`, the value is taken from
 `computes` (as `Once.intInitRefines` does). Throws when the closed term has no meaning or no
-definition or the call route rejects its initializer before its `computes` theorem, and with
-`runtime?` when its scope is declared already, with the cells `cells` of the claim in the message. -/
+definition or the call route rejects its initializer before its `computes` theorem, with
+`runtime?` when its scope is declared already, with the cells `cells` of the claim in the message, and
+without `contracts` when the initializer calls a function with a contract. -/
 def closedCell (context : Module.Context) (ns configName : Name)
     (spent : IO.Ref (Nat × Array StepCost)) (read : Once.Read) (cells : List Name) (programE : Expr)
-    (runtime? : Option Expr) : TermElabM (Expr × Expr × Expr × Expr) := do
+    (runtime? : Option Expr) (contracts : Bool := true) : TermElabM (Expr × Expr × Expr × Expr) := do
   let c := read.name
   let lean ← match ← Once.closedMeaning? context.evaluation c with
     | .ok lean => pure lean
@@ -296,12 +301,14 @@ def closedCell (context : Module.Context) (ns configName : Name)
       context.checksE lean fail (contracts := runtime?.isSome)) with
     | .ok names => pure names
     | .error rejection =>
-      if (← getEnv).contains computes then pure #[computes]
-      else throwError "the call route rejects {c}: {rejection.reason}"
+      unless (← getEnv).contains computes do
+        throwError "the call route rejects {c}: {rejection.reason}"
+      noteDropped (scope ++ `certified ++ `total) rejection.summary
+      pure #[computes]
   unless names.contains computes do throwError "no {computes}"
   let functionE := mkConst (scope ++ `certified ++ `function)
   let (value, proof) ← match runtime? with
-    | some runtimeMap => initRefinesAtProof programE functionE runtimeMap computes
+    | some runtimeMap => initRefinesAtProof programE functionE runtimeMap computes contracts
     | none => Once.initRefinesProof programE functionE computes
   return (value, Once.identifierE read.initName, functionE, proof)
 
@@ -382,7 +389,7 @@ def initializerProof (goal firstInput initE functionE proof : Expr) : MetaM Expr
   let found := mkApp2 (mkConst ``Option.some [.zero]) (mkConst ``Clight.GlobDef)
     (mkApp (mkConst ``Clight.GlobDef.function) (mkApp (mkConst ``Clight.Fundef.internal) functionE))
   let mem := mkAppN (mkConst ``Closing.Input.lowered_function_mem)
-    #[firstInput, initE, functionE, ← mkEqRefl found]
+    #[firstInput, initE, functionE, ← mkEqRefl found, ← mkEqRefl (mkConst ``Bool.false)]
   let looked ← mkEqRefl (mkApp2 (mkConst ``Option.some [.zero]) (mkConst ``Clight.Ident) initE)
   let conjunctionProof := mkApp4 (mkConst ``And.intro) lookupType rest looked
     (mkApp4 (mkConst ``And.intro) memType refinesType mem proof)
@@ -400,13 +407,14 @@ reads) and the facts of `cellFacts` at it. The initializer of
 `closedCell` throws. With the runtime map `runtime?` of a counted claim, the initializers are
 those of `ns.initAt.<c>.certified.*` (the dispatcher theorems of `ns.init.<c>` may stand already,
 and closed terms of two declarations may share their last component), the proofs are those of
-`OnceInitRefinesAt` and the last one that of `CellsInitializedAt` at that map.
+`OnceInitRefinesAt` and the last one that of `CellsInitializedAt` at that map. Without `contracts`
+no initializer may call a function with a contract.
 -/
 def closedCells (context : Module.Context) (ns : Name) (reads : List Once.Read)
-    (firstInput programE cellsValue : Expr) (runtime? : Option Expr := none) :
+    (firstInput programE cellsValue : Expr) (runtime? : Option Expr := none) (contracts : Bool := true) :
     TermElabM ClosedCells := do
   let configName :=
-    if ← Once.inputInline firstInput then ``Config.lp64InlineClosure else ``Config.lp64
+    if ← Module.inputInline firstInput then ``Config.lp64InlineClosure else ``Config.lp64
   let spent ← IO.mkRef ((0 : Nat), (#[] : Array StepCost))
   let mut proved : Array (Name × Expr × Expr × Expr × Expr) := #[]
   -- The object cells first: one whose initializer the call route rejects fails before the route
@@ -417,7 +425,7 @@ def closedCells (context : Module.Context) (ns : Name) (reads : List Once.Read)
     -- A cell read twice has one initializer.
     if proved.any (·.1 == read.name) then continue
     let (value, initE, functionE, proof) ← closedCell context ns configName spent read
-      (reads.map (·.name)) programE runtime?
+      (reads.map (·.name)) programE runtime? contracts
     proved := proved.push (read.name, value, initE, functionE, proof)
   -- The values and initializers in the order of the cells.
   let ordered ← reads.toArray.mapM fun read => match proved.find? (·.1 == read.name) with
@@ -666,7 +674,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
         let member := members[index]
         let programE := mkApp (mkConst ``Closing.Input.program) member.input
         let calleeE := mkAppN (mkConst ``Closing.Input.LineCalleeReady.tablesCallee)
-          #[member.input, membersE, member.ready, ← memE inputType inputs index,
+          #[member.input, membersE, member.ready, ← Module.memOf membersE index,
             mkApp (mkConst ``EndToEnd.dispatcher) programE, idsE, declarationsE, primitivesE,
             functionsE, Module.lookupOf member, staticsE, cellsE,
             ← boolCheck (mkApp2 (mkConst ``Closing.Input.staticTableCheck) member.input staticsE),
@@ -709,7 +717,8 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
   -- With once cells: the claim from the initial memory of the program with the value of each
   -- closed term stored in its cell (`closedCellsClaim`), when the call route certifies every
   -- initializer and the kernel passes the checks, with half of the heartbeats left and the
-  -- environment and the messages of before when it fails.
+  -- environment and the messages of before when it fails. Then the claim below takes the name
+  -- `refines`, so a stop is recorded under the name that this claim has beside another `refines`.
   if !reads.isEmpty then
     let bounded := boundedHeartbeats (← IO.getNumHeartbeats) (· / 2)
     let attempt : TermElabM Nat := do
@@ -719,7 +728,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
       hooks.addTheorem refinesName type value (closedCellsDoc ns context.f staticsName cellsName)
     let closed ← attemptOr (some <$> withTheReader Core.Context bounded attempt)
       fun e => do
-        trace[CertiLean.kernel] "no closed cells claim of {context.f}: {e.toMessageData}"
+        claimFails (ns ++ `refines_initial_closed) e
         pure none
     if let some heartbeats := closed then
       costs := costs.push (refinesName, heartbeats)
@@ -762,7 +771,9 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
           run of the call from related argument values cast to the parameter types \
           (`Closing.WarmModuleCallRefinesFrom`). A call refinement from that world, not the \
           startup of the program.")
-      fun _ => pure none
+      fun error => do
+        stepFails (refinesName.appendAfter " (from the initial memory)") error
+        return none
     if let some heartbeats := initial then
       costs := costs.push (refinesName, heartbeats)
       return costs

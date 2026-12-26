@@ -26,8 +26,8 @@ The step has three parts:
 
 * `indexCallLowering`: a `let` emitted as the one assignment `y = f(x, e)` of a runtime call at the
   prototype `(lean_object *, unsigned)` lowers at the LP64 context to `{ ; t = g(x, e'); } y = t;`;
-* `scalarProjectionArguments` and `usizeProjectionArguments`: its arguments evaluate to the object
-  read from `x` and to the byte offset or index as a `uint32_t`;
+* `scalarProjectionArguments`: the arguments of a scalar read evaluate to the object read from `x`
+  and to the byte offset as a `uint32_t`;
 * `GeneratedFunctionStateRelation.scalarProjectionAssignment` and `usizeProjectionAssignment`
   (`Data/ScalarProjCall.lean`) run the statement.
 

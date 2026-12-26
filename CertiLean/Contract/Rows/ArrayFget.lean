@@ -89,7 +89,7 @@ theorem _root_.CertiLean.Tactic.Header.Unbox.UnboxCall.callsReturnFrom
       refine .external target (fun memory var temps state => ?_) hrest
       obtain ⟨w, hargs, next⟩ := hcall memory var temps state
       exact ⟨[.long w], hargs, _, memory, _, .refl memory,
-        contracts.external Contract.unboxEntry_mem_registry ⟨w, rfl, rfl, rfl⟩,
+        contracts.exact Contract.unboxEntry_mem_registry ⟨w, rfl, rfl, rfl⟩,
         next _ (.refl memory)⟩
 
 /-- **`lean_array_fget_borrowed` on every slot.** In every program whose `lean_unbox` at

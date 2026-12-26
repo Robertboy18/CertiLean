@@ -14,11 +14,9 @@ fails with "maximum recursion depth has been reached". `deep` binds 300 locals i
 recording nests one `List.cons` per element of each of its lists (`mkList`), so Lean's
 compiler, compiling `deep.certified.record` for `evalConst`, exceeds the default `maxRecDepth`.
 The test runs the steps of phase R (`recordDeclaration`'s, then `addRecorded`, which compiles
-under `recordingRecDepth`) and checks that they add `deep.certified.record`. It leaves out the size
-limit of `recordDeclaration`, which rejects `deep`: its body has a chain of 595 `let`s, more
-than `Size.maxChain` (`CertiLeanTest.Certify.Size` tests the limit). Without that limit
-certify would go on to phase K, where the kernel evaluates the recording of `deep`
-(`evaluation_eq`) for more than three minutes, past 25 GB of memory.
+under `recordingRecDepth`) and checks that they add `deep.certified.record`. Its body has a chain of
+595 `let`s, so it is under the size limit of `recordDeclaration` (`Size.maxChain`, which
+`CertiLeanTest.Certify.Size` tests), and the test leaves the limit out.
 -/
 
 namespace CertiLean.Tactic.DeepRecordTests
@@ -340,5 +338,20 @@ open Lean Elab Term Lean.Compiler.LCNF CertiLean.Tactic.Certify in
   match ← (addRecorded recording).run with
   | .ok (name, _) => logInfo m!"{name}"
   | .error rejection => logInfo m!"{rejection.phase}: {rejection.reason}"
+
+-- The segmented quotation must reduce to exactly the original list. Check
+-- empty, partial and full segments and distinguish a list in reverse order.
+open Lean in
+run_meta do
+  let env ← getEnv
+  let type := mkConst ``Nat
+  for width in #[0, 1, 32, 512] do
+    for n in #[0, width, width + 1, 2 * width + 3] do
+      let entries := (Array.range n).map toExpr
+      let quoted := Quote.mkSegmentedList type entries width
+      let agrees (xs : List Expr) := (Kernel.isDefEq env {} quoted (Quote.mkList type xs)).toOption
+      unless agrees entries.toList == some true &&
+          agrees entries.toList.reverse == some (decide (n ≤ 1)) do
+        throwError "incorrect list quotation at length {n} and segment width {width}"
 
 end CertiLean.Tactic.DeepRecordTests

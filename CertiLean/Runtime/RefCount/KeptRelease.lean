@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.RefCount.KeptFields
+module
+public import CertiLean.Runtime.RefCount.KeptFields
+
+@[expose] public section
 
 /-!
 # The release of an object whose fields are kept

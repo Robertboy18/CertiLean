@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Tactic.Closing.GroundPublished
 import CertiLean.Tactic.Certify.Decision
+import CertiLean.Tactic.Certify.Place
 
 /-!
 # The published-image claims of the once and ground routes
@@ -27,15 +28,17 @@ hold by kernel conversion.
 namespace CertiLean.Tactic.Certify.Once
 open Lean Meta Elab CertiLean.EndToEnd
 
-/-- Discharge a prefix of equalities by kernel conversion. A failed check
-leaves the more general reader certificate available. -/
+/-- Discharge a prefix of equalities by kernel conversion, lookups in the lowered file at the places
+of the definitions (`Place.reducedPremise`). A failed check leaves the more general reader
+certificate available. -/
 private def specialize? (term : Expr) (count : Nat) : MetaM (Option Expr) := do
   let mut proof := term
   for _ in [:count] do
     let .forallE _ premise _ _ ← inferType proof | return none
-    let some (_, lhs, rhs) := premise.eq? | return none
-    unless (Kernel.isDefEq (← getEnv) (← getLCtx) lhs rhs).toOption == some true do return none
-    proof := mkApp proof (← mkEqRefl rhs)
+    let (needed, prove) ← Place.reducedPremise premise
+    let some (_, lhs, rhs) := needed.eq? | return none
+    unless ← kernelEqual (.mkSimple "published image") lhs rhs do return none
+    proof := mkApp proof (prove (← mkEqRefl rhs))
   return some proof
 
 /-- Attach the post-publication claim only for a checked singleton object

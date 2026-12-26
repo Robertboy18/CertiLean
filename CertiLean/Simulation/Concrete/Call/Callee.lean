@@ -1401,7 +1401,7 @@ related to `result`, and `result` has the generated type `callee.declaration.typ
 
 At `kept := reserved` it is `GeneratedCallee.callRun_at`. The body of a once read of a cold cell
 keeps the caller's blocks outside the slot and the cell of the read, which it writes
-(`LocatedRecursiveWith.onceColdReadLet`, `Closing.Input.CalleeEntryReady.onceColdCallRefines`).
+(`LocatedRecursiveWith.onceColdReadLet`, `Closing.Input.CalleeEntryReady.onceColdReadsCallRefines`).
 -/
 theorem GeneratedCallee.callRun_kept
     {program : CheckedProgram} {runtime : Runtime.Interface}

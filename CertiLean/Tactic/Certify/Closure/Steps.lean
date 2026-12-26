@@ -75,6 +75,7 @@ def constructorType (type : Expr) : CoreM Bool := do
 
 /-- The LCNF mono type of the declaration `name`, when the compiler gives one. -/
 def monoType? (name : Name) : CoreM (Option Expr) :=
+  -- No record: a declaration without a type in the compiler has none.
   tryCatch (some <$> (toMonoType =<< getOtherDeclBaseType name [])) fun _ => pure none
 
 /-- The domain of the parameter of binder name `binderName` in the LCNF mono type `type` of its
@@ -1633,18 +1634,12 @@ def papReady (parameters : Array Expr) (input profile declaration next value : E
     (paps : List Name) (function : Name) (nextReady : Expr) : TermElabM Expr := do
   let nameType := mkConst ``Name
   let papsE ← mkListLit nameType (paps.map toExpr)
-  let rec member : List Name → MetaM Expr
-    | [] => throwError "counted: {function} is not partially applied"
-    | name :: rest => do
-      let restE ← mkListLit nameType (rest.map toExpr)
-      if name == function then
-        return mkApp3 (mkConst ``List.Mem.head [0]) nameType (toExpr function) restE
-      return mkApp5 (mkConst ``List.Mem.tail [0]) nameType (toExpr function) (toExpr name) restE
-        (← member rest)
+  let some position := paps.idxOf? function
+    | throwError "counted: {function} is not partially applied"
   let valueEq ← mkExpectedTypeHint (← mkEqRefl value)
     (← mkEq (mkApp2 (mkConst ``LetDecl.value) (mkConst ``Purity.impure) declaration) value)
   let memberProof := mkAppN (mkConst ``ClosureBodyReadyOn.papMember_of_value)
-    #[declaration, value.getArg! 1, value.getArg! 2, papsE, valueEq, ← member paps]
+    #[declaration, value.getArg! 1, value.getArg! 2, papsE, valueEq, ← Module.memOf papsE position]
   let checked (type : Expr) : MetaM Expr := do
     let some (_, check, _) := type.eq? | throwError "counted: unexpected premise {type}"
     unless ← Body.kernelTrue check do

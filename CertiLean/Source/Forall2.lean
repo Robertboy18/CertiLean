@@ -4,6 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+module
+
+@[expose] public section
+
 /-!
 # Lists related elementwise
 
@@ -14,6 +18,8 @@ relate their argument values to numbers by it, and the entry of a generated func
 
 * `List.Forall₂.unique`: when `R` relates each entry to at most one entry, `Forall₂ R` relates
   each list to at most one list.
+* `List.Forall₂.length_eq`, `.append`, `.reverse`: related lists have the same length, and stay
+  related one behind the other and read from the end.
 -/
 
 namespace CertiLean
@@ -34,5 +40,29 @@ theorem List.Forall₂.unique {α β : Type _} {R : α → β → Prop}
   | cons head _ tail =>
     cases related' with
     | cons head' tail' => rw [functional head head', tail tail']
+
+/-- Lists that are related elementwise have the same length. -/
+theorem List.Forall₂.length_eq {α β : Type _} {R : α → β → Prop} {as : List α} {bs : List β}
+    (all : List.Forall₂ R as bs) : as.length = bs.length := by
+  induction all with
+  | nil => rfl
+  | cons _ _ ih => exact congrArg (· + 1) ih
+
+/-- Two pairs of lists that are related elementwise, one behind the other. -/
+theorem List.Forall₂.append {α β : Type _} {R : α → β → Prop} {as as' : List α}
+    {bs bs' : List β} (first : List.Forall₂ R as bs) (second : List.Forall₂ R as' bs') :
+    List.Forall₂ R (as ++ as') (bs ++ bs') := by
+  induction first with
+  | nil => exact second
+  | cons head _ ih => exact .cons head ih
+
+/-- Lists that are related elementwise, read from the end. -/
+theorem List.Forall₂.reverse {α β : Type _} {R : α → β → Prop} {as : List α}
+    {bs : List β} (all : List.Forall₂ R as bs) : List.Forall₂ R as.reverse bs.reverse := by
+  induction all with
+  | nil => exact .nil
+  | cons head _ ih =>
+    rw [List.reverse_cons, List.reverse_cons]
+    exact ih.append (.cons head .nil)
 
 end CertiLean

@@ -45,9 +45,9 @@ def raised (s : Mark) (xs : List Int) : List Int :=
 #guard_msgs (drop warning, all) in
 certilean raised
 
-example := (raised.certified.refines_initial_cells :
+example := fun base runtime => (raised.certified.refines_initial_cells base runtime :
   CountedEvaluatedCellRuns _ _ _ _ _ _ _ raised.certified.once_units _ _ _ _ _ _ _ _
-    false false true)
+    .none false true)
 
 /-- A strong mark. -/
 @[noinline] def strongMark (names : List Nat) : Mark := { names, level := 7, strong := true }
@@ -66,9 +66,9 @@ def replaceFirst (xs : List (List Nat)) : List (List Nat) :=
 #guard_msgs (drop warning, all) in
 certilean replaceFirst
 
-example := (replaceFirst.certified.refines_initial_cells :
+example := fun base runtime => (replaceFirst.certified.refines_initial_cells base runtime :
   CountedEvaluatedCellRuns _ _ _ _ _ _ _ replaceFirst.certified.once_units _ _ _ _ _ _ _ _
-    false false true)
+    .none false true)
 
 /-- A branch that projects the level and decrements the temporary natural number. -/
 @[noinline] def higher (s : Mark) : List Nat :=
@@ -84,9 +84,9 @@ def withLevel (xs : List (List Nat)) : List (List Nat) :=
 #guard_msgs (drop warning, all) in
 certilean withLevel
 
-example := (withLevel.certified.refines_initial_cells :
+example := fun base runtime => (withLevel.certified.refines_initial_cells base runtime :
   CountedEvaluatedCellRuns _ _ _ _ _ _ _ withLevel.certified.once_units _ _ _ _ _ _ _ _
-    false false true)
+    .none false true)
 
 /-- Puts an integer at the end of `xs` for every entry of `ys`. -/
 def extended (xs : Array Int) (ys : List Nat) : Array Int :=
@@ -98,8 +98,9 @@ def extended (xs : Array Int) (ys : List Nat) : Array Int :=
 #guard_msgs (drop warning, all) in
 certilean extended
 
-example := (extended.certified.refines_initial_cells :
-  CountedEvaluatedCellRuns _ _ _ _ _ _ _ extended.certified.once_units _ _ _ _ _ _ _ _ true)
+example := fun gives base runtime => (extended.certified.refines_initial_cells gives base runtime :
+  CountedEvaluatedCellRuns _ _ _ _ _ _ _ (extended.certified.once_units gives) _ _ _ _ _ _ _ _
+    (.tables gives))
 
 /-! ## Reports -/
 
@@ -118,8 +119,24 @@ run_meta
     unless run.isEmpty do throwError "{f}: initializers {run}"
     if f == ``replaceFirst || f == ``withLevel then
       let some info := env.find? claim | throwError "missing claim"
-      unless (CertiLeanCertify.initializerCells? env info.type.getAppArgs).any (·.size == 2) do
+      unless (CertiLeanCertify.initializerCells? env (CertiLean.Tactic.Certify.Answers.opened info.type).getAppArgs).any (·.size == 2) do
         throwError "{f}: expected two evaluated cells"
+
+-- The module of `extended` calls `Array.push`, a function of the tables. So its claim holds for every
+-- relation of answers, and the table of its cells takes the relation. The report reads the cell in the
+-- statement at one relation and below the quantifier, and the scope names the calls of the tables.
+run_meta
+  let env ← getEnv
+  let claim := ``extended.certified.refines_initial_cells
+  let some info := env.find? claim | throwError "missing claim"
+  unless CertiLean.Tactic.Certify.Answers.quantified info.type do throwError "expected a relation of answers"
+  for type in [CertiLean.Tactic.Certify.Answers.opened info.type, info.type.getForallBody] do
+    let cells? := CertiLeanCertify.initializerCells? env type.getAppArgs
+    unless cells?.any (·.size == 1) do throwError "expected one evaluated cell: {cells?}"
+  let scope := (CertiLeanCertify.claimReport env claim).2
+  unless scope == CertiLeanCertify.CountedRuntime.plainScope { externs := true, asked := ["the comparisons of numbers and Int.ofNat"] } ++ CertiLeanCertify.evaluatedCellsScope false ++
+      CertiLeanCertify.everyAnswersScope do
+    throwError "scope {repr scope}"
 
 /-! ## Full-word initialization -/
 
@@ -168,8 +185,8 @@ def fillText (f : Name) : Elab.Term.TermElabM Unit := do
 #guard_msgs (drop warning, all) in
 certilean paired
 
-example := (paired.certified.refines_initial_cells :
+example := fun base runtime => (paired.certified.refines_initial_cells base runtime :
   CountedEvaluatedCellRuns _ _ _ _ _ _ _ paired.certified.once_units _ _ _ _ _ _ _ _
-    false false true)
+    .none false true)
 
 end CertiLeanTest.Certify.FilledScalars

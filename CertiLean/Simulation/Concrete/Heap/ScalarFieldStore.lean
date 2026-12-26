@@ -73,6 +73,14 @@ theorem nextBlock_eq (step : ScalarFieldStore allocation state memory later late
   cases step with
   | intro _ _ _ _ _ _ storedEquation => exact Memory.State.nextBlock_store storedEquation
 
+/-- The step does not read the table of digits of the world. -/
+theorem withDigits (step : ScalarFieldStore allocation state memory later laterMemory)
+    (digits : DigitTable) :
+    ScalarFieldStore (allocation.withDigits digits) state memory later laterMemory := by
+  cases step with
+  | intro found payload wordCount byteCount beyond startFit stored =>
+      exact .intro found payload wordCount byteCount beyond startFit stored
+
 /-- **The objects after the step.** Every object is one from before, or it is the constructor object
 that replaces one with the same header and the same object fields at its address. -/
 theorem object_cases (step : ScalarFieldStore allocation state memory later laterMemory)

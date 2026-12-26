@@ -151,7 +151,7 @@ theorem SelfTailFunction.execution_closed_scalars {program : CheckedProgram}
         ResultRelation program runtime f.closedPrimitives projectionIds
           continuation.callContinuation entryLocals rootAllocation sourceResult targetState :=
   f.execution_closed continuation
-    (AllocationStateRelation.ofEmptyHeap (reserved := fun _ => False) rfl rfl)
+    (AllocationStateRelation.ofEmptyHeap (reserved := fun _ => False) (digits := .witness) rfl rfl)
     (argumentsRelation_scalars _ arguments)
     (argumentsCasted_of_parametersReady checked typed) (parametersTyped_of_scalars typed) bound
     execution

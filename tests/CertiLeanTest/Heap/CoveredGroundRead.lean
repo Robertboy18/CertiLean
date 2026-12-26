@@ -182,18 +182,19 @@ info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sou
 #guard_msgs (drop warning, all, whitespace := lax) in
 certilean pickBigX
 
--- Pin the full claim and its small-tag check, including which calls read a once cell.
-local macro "checkGroundRead " f:ident cells:term : command => do
+-- Pin the full claim and its small-tag check, including which calls read a once cell and which claims
+-- are over the runtime without contracts for numbers.
+local macro "checkGroundRead " f:ident cells:term:max asked:term:max : command => do
   let proof := Lean.mkIdent (f.getId ++ `certified.refines)
   `(example := fun value typed => ($proof value typed :
     CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines
       { drops := true, closures := false, tags := true, scalars := false, arrays := false }
-      _ _ _ $cells value _ _ _ _ false true))
+      _ _ _ $cells value _ _ _ _ .none true $asked))
 
-checkGroundRead pickHello []
-checkGroundRead pickBig pickBig.certified.cells
-checkGroundRead chooseFlags []
-checkGroundRead pickName []
+checkGroundRead pickHello [] []
+checkGroundRead pickBig pickBig.certified.cells []
+checkGroundRead chooseFlags [] []
+checkGroundRead pickName [] []
 
 -- `nameIf` has the claim of borrowed reads, `greetIf`, `pickFlag` and `pickBigX` the one of owned
 -- reads.
