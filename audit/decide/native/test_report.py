@@ -64,6 +64,19 @@ class ReportTest(unittest.TestCase):
         return [[c.strip() for c in line.strip("| ").split(" | ")] for line in self.text(**results).splitlines()
                 if line.startswith(f"| {start}")]
 
+    def test_elapsed(self):
+        """Count only matched successes, even when the omitted record is the fastest."""
+        def timings(method, times):
+            return {i: dict(proof(i), method=method, us=u, kernel_us=100) for i, u in zip(OLD, times)}
+
+        rows = {m: timings(m, t) for m, t in (
+            ("native", [3000, 4000, 2000, 5000]), ("certified", [3000, 2000, 100, 100]),
+            ("fast", [2000, 2000, 9000]))}
+        rows["fast"][OLD[2]]["outcome"] = "failed"
+        result = list(report.elapsed(rows, OLD))
+        self.assertIn("| `certified_decide` | 2 | 2.50 | 0.10 | 1 |", result)
+        self.assertIn("| `certified_decide +fast` | 2 | 2.00 | 0.10 | 2 |", result)
+
     def test_counts(self):
         failed = proof(OLD[1], outcome="failed", route=None, message="no\nproof | here")
         both = report.also_controls(run.load(run.CORPUS, {}), run.control_goals())

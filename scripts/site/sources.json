@@ -26,5 +26,21 @@
   "paired": [
     "audit/decide/native/paired.md",
     "\\| \\*\\*All public\\*\\* \\| \\d+/\\d+ \\| (?P<paired_solved>\\d+)/(?P<paired_total>\\d+) \\| \\d+/\\d+ \\| (?P<paired_native>\\d+\\.\\d+) \\| (?P<paired_default>\\d+\\.\\d+) \\| (?P<paired_fast>\\d+\\.\\d+) \\|"
+  ],
+  "elapsed_native": [
+    "audit/decide/native/results.md",
+    "\\| `native_decide` \\| \\d+ \\| (?P<elapsed_native>\\d+\\.\\d+) \\|"
+  ],
+  "elapsed_default": [
+    "audit/decide/native/results.md",
+    "\\| `certified_decide` \\| \\d+ \\| (?P<elapsed_default>\\d+\\.\\d+) \\| (?P<elapsed_kernel>\\d+\\.\\d+) \\| (?P<elapsed_wins>\\d+) \\|"
+  ],
+  "elapsed_fast": [
+    "audit/decide/native/results.md",
+    "\\| `certified_decide \\+fast` \\| \\d+ \\| (?P<elapsed_fast>\\d+\\.\\d+) \\|"
+  ],
+  "countdown": [
+    "README.md",
+    "by induction in \\*\\*(?P<loop_default>\\d+) ms\\*\\*\\. The native evaluation took \\*\\*(?P<loop_native>\\d+\\.\\d+) s\\*\\*"
   ]
 }

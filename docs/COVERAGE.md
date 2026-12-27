@@ -2,11 +2,11 @@
 
 <!-- census -->
 
-**Compiler verification in Init and Std · Lean 4.37.0 · [17e17baa96](https://github.com/Robertboy18/CertiLean/commit/17e17baa96112d2e29db2e6f5432a1d71f77a5bb)**
+**Compiler verification in Init and Std · Lean 4.37.0 · [3c2cfc2aab](https://github.com/Robertboy18/CertiLean/commit/3c2cfc2aab305afbc1d3893e60bc1c3ea2472935)**
 
-- **Level 1 · Optimized Lean → C.** We verified **11,275 of 11,470 eligible functions (98.30%)**
+- **Level 1 · Optimized Lean → C.** We verified **11,396 of 11,470 eligible functions (99.35%)**
   under their stated conditions. Each terminating run of the optimized code has a matching run in the C model.
-- **Level 2 · Lean source → C.** For **842 of those functions** (7.34% of all eligible functions),
+- **Level 2 · Lean source → C.** For **919 of those functions** (8.01% of all eligible functions),
   we proved the C terminates and returns the Lean result on every input the theorem covers.
 - **Level 3 · Lean source → assembly.** We verify selected calls down to the x86-64 model.
   These have separate compilation proofs.
@@ -15,16 +15,16 @@ The census excludes 247 names with no declaration or no code of their own.
 
 | Result | Functions | What it means |
 | --- | ---: | --- |
-| Green | 11,275 | Lean checked the claim under its stated conditions |
+| Green | 11,396 | Lean checked the claim under its stated conditions |
 | Initializers | 1 | Initialization must terminate |
 | Assumed | 0 | One or more registered assumptions |
-| Conditional | 96 | Further premises or an unclassified claim |
-| Red | 98 | No certificate |
+| Conditional | 23 | Further premises or an unclassified claim |
+| Red | 50 | No certificate |
 | Missing | 0 | Name absent from a completed report |
 | Unreported | 0 | No report for the module |
 
-Among the green results, 8,319 have extra memory conditions and
-3,737 require callbacks supplied by the caller to run correctly.
+Among the green results, 8,430 have extra memory conditions and
+3,835 require callbacks supplied by the caller to run correctly.
 A function can have both conditions.
 
 <!-- /census -->
@@ -45,7 +45,7 @@ these restrictions in [`argumentDomains`](TRUST.md#premises).
 
 A function can have several theorems. For the principal claim, we count a callback
 condition in its premises or a caller-supplied closure marked `reported` in
-`closuresRun`. At `17e17baa96`, five green functions had such a condition only on
+`closuresRun`. At `3c2cfc2aab`, five green functions had such a condition only on
 another theorem. Counting every theorem together would overstate what those five
 principal claims require.
 

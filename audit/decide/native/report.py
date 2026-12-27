@@ -221,6 +221,25 @@ def by_project(listed, corpus, runs):
                   *(sum(proved(runs[m].get(i)) for i in eligible) for m in methods[1:]), len(timed), *times)
 
 
+def elapsed(runs, goals):
+    """Compare wall times on identical successful goals with all three clocks present."""
+    methods = ("native", "certified", "fast")
+    triples = [[runs[m].get(i) for m in methods] for i in goals]
+    timed = [t for t in triples if all(proved(r) and r.get("us", 0) and r.get("kernel_us") is not None for r in t)]
+    if not timed:
+        return
+    yield "## Elapsed time against `native_decide`\n"
+    yield ("We matched goals solved by all three tactics. Elapsed time includes the final kernel check. "
+           "The two medians are computed separately. Faster means strictly less elapsed time on that goal.\n")
+    yield head("Tactic", "Matched goals", "Median ms", "Median kernel ms", "Faster than `native_decide`")
+    for method, records in zip(methods, zip(*timed)):
+        def ms(key):
+            return f"{statistics.median(r[key] for r in records) / 1000:.2f}"
+
+        wins = sum(r["us"] < t[0]["us"] for r, t in zip(records, timed))
+        yield row(f"`{METHODS[method][1]}`", len(records), ms("us"), ms("kernel_us"), wins if method != "native" else "–")
+
+
 def facts(files, listed, corpus, controls):
     """What README.md says about the benchmark, word for word: the table of the tactics that prove a goal without
     an axiom of their own, the number of goals and why some do not count, the share proved, the goals of Lean's own
@@ -316,6 +335,10 @@ def text(files, others, listed, corpus, controls, sources, sample):
             w("![Share of uses replaced by project](replacement.svg)\n")
             w("![Cumulative share of matched proofs by CPU time](timing.svg)\n")
         out.extend(by_project(listed, corpus, runs))
+        times = list(elapsed(runs, groups["Public goals"]))
+        if times:
+            w("")
+            out.extend(times)
     w("\n## Routes\n")
     w("The direct check, symbolic evaluation and rewriting prove the goal in Lean. The C routes prove it from "
       "[certified C](../../../docs/COVERAGE.md#how-the-decision-proof-works): the root route from the function of the "

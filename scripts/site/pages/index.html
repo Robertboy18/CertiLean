@@ -125,15 +125,17 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <h3>How often did it find a proof?</h3>
 <p>In {{num:src:public}} public goals accepted by <code>native_decide</code>, we found both false statements and computations with partial or opaque operations for which we know of no proof. After <a href="{{blob:audit/decide/native/results.md}}#goals-that-do-not-count">setting those aside</a>, the default tactic proved <strong>{{num:src:proved}} of {{num:src:eligible}} eligible goals</strong>.</p>
 {{block:goals}}
-<p>The default and <code>+fast</code> runs measured revision <code>5e4f218745</code>. All the default proofs succeeded in Lean. In a separate run on earlier code, forcing the C route with <code>(share := 0)</code> proved {{num:src:compiled}} of the eligible goals.</p>
+<p>All the default proofs succeeded in Lean. We also tested the C route on its own at <a href="{{blob:audit/decide/native/results.md}}"><code>3c2cfc2aab</code></a>. Forcing it with <code>(share := 0)</code> proved {{num:src:compiled}} of the eligible goals.</p>
 <h3>What if a single use has several goals?</h3>
 <p>A use counts as replaced only if every goal at that location passes. The plot includes uses with excluded goals. It covers selected files in each project.</p>
 {{block:replacement}}
 <div class="buttons"><a class="btn primary" href="{{blob:audit/decide/native/results.md}}#replacement-by-project">Results by project</a><a class="btn" href="{{blob:audit/decide/native/results.md}}#every-goal">Every goal</a><a class="btn" href="{{blob:audit/comparator/README.md}}">Check with Comparator</a></div>
-<h3>How much does checking the proof cost?</h3>
+<h3>How fast is it compared with <code>native_decide</code>?</h3>
+<p>For each goal we ran the three tactics on the same processor. Median elapsed time on the {{num:src:timed}} goals all three solved was <strong>{{num:src:elapsed_native}} ms</strong> with <code>native_decide</code>, <strong>{{num:src:elapsed_default}} ms</strong> with <code>certified_decide</code> and <strong>{{num:src:elapsed_fast}} ms</strong> with <code>+fast</code>. The median final kernel check for <code>certified_decide</code> took {{num:src:elapsed_kernel}} ms.</p>
+<p>The default tactic was faster on {{num:src:elapsed_wins}} goals. For <code>countdown 100000000 = 0</code>, it proved the result by induction in <strong>{{num:src:loop_default}} ms</strong>. Running all the iterations with <code>native_decide</code> took <strong>{{num:src:loop_native}} seconds</strong>.</p>
 <p>On the same {{num:src:timed}} public goals solved by all three tactics, median CPU time was <strong>{{num:src:native_ms}} ms</strong> for <code>native_decide</code>, <strong>{{num:src:default_ms}} ms</strong> for <code>certified_decide</code> and <strong>{{num:src:fast_ms}} ms</strong> with <code>+fast</code>. These times include the tactic and kernel check. They exclude imports and <a href="{{blob:audit/decide/native/results.md}}#cost">failed attempts</a>.</p>
 {{block:timing}}
-<h3>Elapsed time by proof route</h3>
+<h3>A separate timing study by proof route</h3>
 {{block:paired}}
 <p>In a <a href="{{blob:audit/decide/native/paired.md}}">separate timing run</a>, both certified modes proved {{num:src:paired_solved}} of {{num:src:paired_total}} public goals, including {{num:src:heldout_solved}} of {{num:src:heldout_total}} held-out goals. These goals use only standard library imports and come from files also used during development. Each proof stayed within Lean’s three standard axioms.</p>
 <p>Across the sample, median elapsed time was {{num:src:paired_native}} ms for <code>native_decide</code>, {{num:src:paired_default}} ms for <code>certified_decide</code> and {{num:src:paired_fast}} ms with <code>+fast</code>. The proofs used direct evaluation, symbolic evaluation or rewriting.</p>

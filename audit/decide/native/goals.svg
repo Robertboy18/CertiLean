@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="318" viewBox="0 0 800 318" role="img" font-family="DejaVu Sans, Arial, sans-serif">
 <title>How many public goals did each tactic prove?</title>
-<desc>decide +kernel proved 216 of 312. certified_decide proved 290 of 312. certified_decide +fast proved 290 of 312. Through C only proved 125 of 312. Default proof routes. Direct check 208   ·   Symbolic evaluation 70   ·   Rewriting 12   ·   Via C 0</desc>
+<desc>decide +kernel proved 216 of 312. certified_decide proved 296 of 312. certified_decide +fast proved 296 of 312. Through C only proved 128 of 312. Default proof routes. Direct check 204   ·   Symbolic evaluation 65   ·   Rewriting 27   ·   Via C 0</desc>
 <rect width="100%" height="100%" rx="14" fill="#f6f9fa"/>
 <text x="24" y="38" font-size="22" fill="#152e38" text-anchor="start" font-weight="700">How many public goals did each tactic prove?</text>
 <text x="24" y="65" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Eligible goals only. Each proof stays within Lean’s three standard axioms.</text>
@@ -11,20 +11,20 @@
 <text x="776" y="105" font-size="15" fill="#275891" text-anchor="end" font-weight="700">69.2%</text>
 <text x="24" y="141" font-size="15" fill="#152e38" text-anchor="start" font-weight="700">certified_decide</text>
 <rect x="270" y="128" width="324" height="14" rx="3" fill="#d8e3e8"/>
-<rect x="270" y="128" width="301.15" height="14" rx="3" fill="#08664f"/>
-<text x="702" y="141" font-size="15" fill="#152e38" text-anchor="end" font-weight="700">290 / 312</text>
-<text x="776" y="141" font-size="15" fill="#08664f" text-anchor="end" font-weight="700">92.9%</text>
+<rect x="270" y="128" width="307.38" height="14" rx="3" fill="#08664f"/>
+<text x="702" y="141" font-size="15" fill="#152e38" text-anchor="end" font-weight="700">296 / 312</text>
+<text x="776" y="141" font-size="15" fill="#08664f" text-anchor="end" font-weight="700">94.9%</text>
 <text x="24" y="177" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">certified_decide +fast</text>
 <rect x="270" y="164" width="324" height="14" rx="3" fill="#d8e3e8"/>
-<rect x="270" y="164" width="301.15" height="14" rx="3" fill="#08664f"/>
-<text x="702" y="177" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">290 / 312</text>
-<text x="776" y="177" font-size="15" fill="#08664f" text-anchor="end" font-weight="700">92.9%</text>
+<rect x="270" y="164" width="307.38" height="14" rx="3" fill="#08664f"/>
+<text x="702" y="177" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">296 / 312</text>
+<text x="776" y="177" font-size="15" fill="#08664f" text-anchor="end" font-weight="700">94.9%</text>
 <text x="24" y="213" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Through C only</text>
 <rect x="270" y="200" width="324" height="14" rx="3" fill="#d8e3e8"/>
-<rect x="270" y="200" width="129.81" height="14" rx="3" fill="#a24918"/>
-<text x="702" y="213" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">125 / 312</text>
-<text x="776" y="213" font-size="15" fill="#a24918" text-anchor="end" font-weight="700">40.1%</text>
+<rect x="270" y="200" width="132.92" height="14" rx="3" fill="#a24918"/>
+<text x="702" y="213" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">128 / 312</text>
+<text x="776" y="213" font-size="15" fill="#a24918" text-anchor="end" font-weight="700">41.0%</text>
 <path d="M24 240H776" stroke="#d8e3e8"/>
 <text x="24" y="269" font-size="16" fill="#152e38" text-anchor="start" font-weight="700">How the default tactic proved its goals</text>
-<text x="24" y="295" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Direct check 208   ·   Symbolic evaluation 70   ·   Rewriting 12   ·   Via C 0</text>
+<text x="24" y="295" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Direct check 204   ·   Symbolic evaluation 65   ·   Rewriting 27   ·   Via C 0</text>
 </svg>

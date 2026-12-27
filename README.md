@@ -11,19 +11,19 @@ and that you can use in another proof.
 
 <!-- census -->
 
-**Compiler verification in Init and Std · Lean 4.37.0 · [17e17baa96](https://github.com/Robertboy18/CertiLean/commit/17e17baa96112d2e29db2e6f5432a1d71f77a5bb)**
+**Compiler verification in Init and Std · Lean 4.37.0 · [3c2cfc2aab](https://github.com/Robertboy18/CertiLean/commit/3c2cfc2aab305afbc1d3893e60bc1c3ea2472935)**
 
-- **Level 1 · Optimized Lean → C.** We verified **11,275 of 11,470 eligible functions (98.30%)**
+- **Level 1 · Optimized Lean → C.** We verified **11,396 of 11,470 eligible functions (99.35%)**
   under their stated conditions. Each terminating run of the optimized code has a matching run in the C model.
-- **Level 2 · Lean source → C.** For **842 of those functions** (7.34% of all eligible functions),
+- **Level 2 · Lean source → C.** For **919 of those functions** (8.01% of all eligible functions),
   we proved the C terminates and returns the Lean result on every input the theorem covers.
 - **Level 3 · Lean source → assembly.** We verify selected calls down to the x86-64 model.
   These have separate compilation proofs.
 
 The census excludes 247 names with no declaration or no code of their own.
 
-Among the green results, 8,319 have extra memory conditions and
-3,737 require callbacks supplied by the caller to run correctly.
+Among the green results, 8,430 have extra memory conditions and
+3,835 require callbacks supplied by the caller to run correctly.
 A function can have both conditions.
 
 <!-- /census -->
@@ -495,25 +495,26 @@ for functions whose proof covered memory just after initialization.
 ## What does `certified_decide` prove?
 
 Try replacing `native_decide` with `certified_decide`. Lean’s kernel checks the proof.
-It proved every sampled goal at **284 of 344 uses** in
+It proved every sampled goal at **290 of 344 uses** in
 [the public benchmark](audit/decide/native/results.md#replacement-by-project).
 Some uses have several goals. We tried it on 350 goals that `native_decide` proves
 in the tests of Lean and Mathlib and in 31 other public projects. Two of them are false for their
 Lean definitions, and 36 compute with partial or opaque operations, for which Lean states no
-equation, so we know of no proof. `certified_decide` proves **290 of the other 312 (93%)**. 108 of
+equation, so we know of no proof. `certified_decide` proves **296 of the other 312 (95%)**. 108 of
 the 312 come from the tests of Lean and Mathlib. It also proves 116 of the 116 goals that count in
 Lean’s own tests of `native_decide`, on which we developed it. No proof uses an axiom beyond Lean’s
 standard three.
 
 ![Proofs of eligible goals by tactic and how the default tactic found its proofs](audit/decide/native/goals.svg)
 
-The default and `+fast` results measure [`5e4f218745`](audit/decide/native/results.md).
-Forcing the C route with `(share := 0)` was a separate experiment on earlier code.
+We ran `native_decide`, `certified_decide` and `certified_decide +fast` on the same
+processor for each goal at [`3c2cfc2aab`](audit/decide/native/results.md). We also forced
+the compiler path with `(share := 0)` to measure it separately.
 
-**None of these 372 proofs needed the C code.** 34 goals are in both groups and count once here. The
-kernel evaluated 223 of the decisions directly, 133 took symbolic evaluation and 16 took rewriting.
-The route through the C is for goals where evaluation in Lean finds nothing, and alone it proves 125
-of the 312 public goals. [How the decision proof works](docs/COVERAGE.md#how-the-decision-proof-works).
+**None of these 378 proofs needed the C code.** 34 goals are in both groups and count once here.
+The kernel evaluated 219 of the decisions directly, 71 took symbolic evaluation and 88 took rewriting.
+We can also isolate the compiler check. Used alone it proves 128 of the 312 public goals.
+[How the decision proof works](docs/COVERAGE.md#how-the-decision-proof-works).
 
 The `addOne` certificate covers every input. If all you need is the wraparound case,
 you can also prove it directly.
@@ -571,23 +572,23 @@ The table leaves out [goals that are false or have no known proof](audit/decide/
 
 | Goals | `decide +kernel` | `certified_decide` | `certified_decide +fast` | `certified_decide (share := 0)` |
 | --- | ---: | ---: | ---: | ---: |
-| Public goals | 216 / 312 | 290 / 312 | 290 / 312 | 125 / 312 |
+| Public goals | 216 / 312 | 296 / 312 | 296 / 312 | 128 / 312 |
 | First 92 public goals | 61 / 88 | 82 / 88 | 82 / 88 | 41 / 88 |
 | of these, outside Lean and Mathlib | 42 / 55 | 49 / 55 | 49 / 55 | 17 / 55 |
-| The other 258 public goals | 155 / 224 | 208 / 224 | 208 / 224 | 84 / 224 |
-| of these, 157 never used to develop the tactic | 96 / 136 | 124 / 136 | 124 / 136 | 33 / 136 |
+| The other 258 public goals | 155 / 224 | 214 / 224 | 214 / 224 | 87 / 224 |
+| of these, 157 never used to develop the tactic | 96 / 136 | 129 / 136 | 129 / 136 | 34 / 136 |
 | Lean’s own tests | 33 / 116 | 116 / 116 | 116 / 116 | 116 / 116 |
 
 The 350 goals come from 344 uses of `native_decide`, and `certified_decide` proves every measured
-goal of 284 of them. It proves every goal that `decide +kernel` proves, and 141 more
-across both samples, with 74 additional public goals and 67 others from Lean’s own tests.
+goal of 290 of them. It proves every goal that `decide +kernel` proves, and 147 more
+across both samples, with 80 additional public goals and 67 others from Lean’s own tests.
 It looks for a proof in Lean first and then tries to certify the compiled C.
 `+fast` leaves out the C. With `(share := 0)` every proof goes through the C, so the last column shows
 what certified C proves alone.
 
 The [public goals](audit/decide/README.md#the-goals) keep their files’ options.
 We developed the tactic on the first 92, some of the next 60 and Lean’s own tests.
-Of the 157 never used in development, 136 are eligible. The default tactic proved 124
+Of the 157 never used in development, 136 are eligible. The default tactic proved 129
 of them. Many share a source file with development examples.
 
 </details>
@@ -595,14 +596,23 @@ of them. Many share a source file with development examples.
 ### How much time does the proof take?
 
 [See every project and its timings](audit/decide/native/results.md#replacement-by-project).
-On the 290 public goals all three tactics solved, median CPU time including kernel
-checking was 13.3 ms with `native_decide` and 50.0 ms with either `certified_decide` or
-`certified_decide +fast`. These medians exclude imports and unsuccessful attempts.
+On the **296 public goals** all three tactics solved, median elapsed time was **8.70 ms**
+with `native_decide`, **86.71 ms** with `certified_decide` and **86.35 ms** with `+fast`.
+The median final kernel check took 0.34 ms for `certified_decide`. We measured the tactic
+and final check together, excluding imports and unsuccessful attempts.
 
-![Cumulative CPU times for the same 290 solved goals](audit/decide/native/timing.svg)
+The default tactic was faster than `native_decide` on 3 of those 296 goals.
+For example, it proved `countdown 100000000 = 0` by induction in **25 ms**.
+The native evaluation took **14.10 s** on the same processor. An induction proof can
+skip the loop entirely.
 
-Half of the 290 proofs of public goals take at most 0.050 s of CPU time, nine in ten at most 3.9 s,
-and all at most 431 s. See [every run](audit/decide/native/results.md#every-goal), including
+Median **CPU time** was 10.0 ms with `native_decide`, 89.3 ms with `certified_decide` and
+90.0 ms with `+fast`. This includes CPU time spent in child processes.
+
+![Cumulative CPU times for the same 296 solved goals](audit/decide/native/timing.svg)
+
+Half of the 296 proofs of public goals take at most 0.089 s of CPU time, nine in ten at most 2.3 s,
+and all at most 165 s. See [every run](audit/decide/native/results.md#every-goal), including
 [the cost of failures](audit/decide/native/results.md#cost). The benchmark and Comparator
 results refer to the revisions in their reports.
 
