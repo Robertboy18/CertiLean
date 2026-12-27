@@ -428,7 +428,7 @@ theorem RouteRuntime.single (digits : DigitTable) (runtime : Runtime.Interface)
   let other := headerRouteBaseAt asked externs program
   have least : RouteRuntime program other externs asked := .least _ _ _
   let family := fun g : MpzGhost => if g = digits.ghost then runtime else other g
-  have selected : family digits.ghost = runtime := if_pos rfl
+  have selected : family digits.ghost = runtime := ite_eq_left rfl
   have atEach (law : MpzGhost → Runtime.Interface → Prop)
       (here : law digits.ghost runtime) (there : ∀ g, law g (other g)) :
       ∀ g, law g (family g) := by
@@ -437,7 +437,7 @@ theorem RouteRuntime.single (digits : DigitTable) (runtime : Runtime.Interface)
     · subst g
       rw [selected]
       exact here
-    · rw [show family g = other g from if_neg h]
+    · rw [show family g = other g from ite_eq_right h]
       exact there g
   refine ⟨family, ?_, selected, ?_⟩
   · exact {
@@ -508,9 +508,44 @@ def joinsOf (declaration : Decl .impure) : Bool :=
   | .code code => declaresJoin code
   | .extern _ => false
 
-/-- Whether every declaration of a module with a join point has at most `maxArgs` parameters. -/
+/-- A direct entry takes individual arguments, regardless of arity. A boxed
+entry does so only up to the fixed arity limit. -/
+def directEntry (limit : Nat) (d : Decl .impure) : Bool :=
+  decide (d.params.size ≤ limit) || !Resolve.endsInBoxed d.name
+
+/-- Any accepted entry exceeding the limit has an ordinary function name. -/
+theorem directEntry_wide {limit : Nat} {d : Decl .impure}
+    (ok : directEntry limit d = true) (wide : limit < d.params.size) :
+    Resolve.endsInBoxed d.name = false := by
+  simpa [directEntry, Nat.not_le.mpr wide] using ok
+
+/-- Declarations with join points must take individual arguments. -/
 def joinEntries (maxArgs : Nat) (P : List (Decl .impure)) : Bool :=
-  P.all fun declaration => !joinsOf declaration || decide (declaration.params.size ≤ maxArgs)
+  P.all fun declaration => !joinsOf declaration || directEntry maxArgs declaration
+
+/-- Every module accepted by the arity-only check still passes. -/
+theorem joinEntries_of_small {limit : Nat} {P : List (Decl .impure)}
+    (small : ∀ d ∈ P, joinsOf d = true → d.params.size ≤ limit) :
+    joinEntries limit P = true := by
+  refine List.all_eq_true.mpr fun d mem => ?_
+  by_cases has : joinsOf d = true
+  · simp [directEntry, small d mem has]
+  · simp [Bool.eq_false_iff.mpr has]
+
+/-- Extract the two facts the module rule needs about any body with a
+join point. Its declaration occurs in the recording and the C entry
+passes arguments individually. -/
+theorem joinEntries.ready {members : List Closing.Input} {limit : Nat}
+    {decls : List (Decl .impure)}
+    (entries : joinEntries limit (members.map Closing.Input.declaration) = true)
+    (recorded : ∀ member ∈ members, member.declaration ∈ decls) :
+    ∀ d ∈ members.map Closing.Input.declaration, joinsOf d = true →
+      d ∈ decls ∧ directEntry limit d = true := by
+  intro d found on
+  obtain ⟨other, memberFound, rfl⟩ := List.mem_map.mp found
+  have passed := List.all_eq_true.mp entries _ found
+  rw [on, Bool.not_true, Bool.false_or] at passed
+  exact ⟨recorded other memberFound, passed⟩
 
 /-- The profile of the members of a module on the counted route at a runtime that includes the data
 layers at the generated-main projection identifiers (`data`): `BodyProfile.headerDropsOver`, with
@@ -727,7 +762,7 @@ theorem RouteCalleeReady.tablesCallee (ready : input.RouteCalleeReady) {members 
 every code map `codes` of the closures, every base runtime `base` with the adapted `lean_is_scalar`
 (`isScalar`), every module `members` of distinct names (`nodups`) that is recorded (`recorded`),
 declares no modeled extern (`notExtern`), passes the checks of the setters and of the deletions
-(`inPlace`) and whose members with join points have few enough parameters (`joinEntries`), every
+(`inPlace`) and whose members with join points take individual arguments (`joinEntries`), every
 function map `functions` over which the calls of the modeled externs refine (`map`; the maps with
 the arithmetic of `lean.h` and with `lean_nat_abs` are such maps, `CalleeEntryReady.routeFunctions`
 and `CalleeEntryReady.routeFunctions_natAbs`), and every table of statics `pointers` and of once
@@ -856,7 +891,8 @@ theorem routeWarmModuleCallRefinesAtWith {codes : Name → Value} {globals : Glo
     | tables =>
       exact CertiLean.Runtime.Primitives.call_of_notMem_tableNames
         (fun listed => nomatch found.symm.trans (map.outside rfl _ listed)) call
-  refine RouteBodyReady.moduleCallRunOnWith (gives := externs.gives)
+  refine RouteBodyReady.moduleCallRunOnFor (fun n d => directEntry n d = true)
+    (@directEntry_wide) (gives := externs.gives)
     (certified := input.programCertificate)
     (RouteTie.step (projectionIds := projectionIds) framed.headed)
     (fun on _ _ _ held => held.releasedTie on) (fun _ _ _ _ held => held.mpzHeaders)
@@ -866,11 +902,7 @@ theorem routeWarmModuleCallRefinesAtWith {codes : Name → Value} {globals : Glo
       ((Source.Model.primsAt smallTags).withWarmCells stored).withApplyClosure applyClosure)
     value transport mono valueTyped cellsWarm (joins := joinsOf) (callees entry entryHeap)
     (fun on => closureNodes on entry entryHeap)
-    (fun d found on => by
-      obtain ⟨other, memberFound, rfl⟩ := List.mem_map.mp found
-      have passed := List.all_eq_true.mp entries _ found
-      rw [on, Bool.not_true, Bool.false_or, decide_eq_true_eq] at passed
-      exact ⟨recorded other memberFound, passed⟩)
+    (joinEntries.ready entries recorded)
     inPlace declarationsNotExtern undeclared
     (calls := ((Source.Model.routePrims externs smallTags).withWarmCells stored).call)
     (fun _ _ _ _ _ call => withTables_of_withWarmCells call)

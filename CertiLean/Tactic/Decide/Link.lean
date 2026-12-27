@@ -43,6 +43,12 @@ def linkRecorded (root : Name) (limit : Nat) (source? : Option Environment) (clo
     (declarations : Nat) : CoreM Links :=
   linkCalleesWith hasHeader root limit source? closedTerms (some declarations)
 
+/-- Recompute the section after each link so a new direct call to a function
+whose address was taken earlier brings its body into the search. -/
+def linkRecordedSection (select : BodySelection) (root : Name) (limit : Nat)
+    (source? : Option Environment) (declarations : Nat) : CoreM Links :=
+  linkSelectedWith (some select) hasHeader root limit source? true (some declarations)
+
 /-- An explicit request for imports must link at least one body. -/
 def linkRequired (root : Name) (limit : Nat) (source? : Option Environment := none) :
     CoreM (Array Linked) := do

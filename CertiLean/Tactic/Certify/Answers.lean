@@ -156,6 +156,10 @@ open CompCert.V318.Concrete.Runtime.Contract in
 /-- The contracts of one part of the list that a claim asks for, in words. None for a part that has no words here. -/
 private def contractName? (part : Expr) : Option String :=
   match part.getAppFnArgs with
+  | (``ArrayLinear.entries, _) =>
+      some "`lean_array_mark_linear` on an exclusive array (single-threaded count one)"
+  | (``OwnedCall.entries, _) =>
+      some "`lean_array_set` at a tagged index below the original array size, with the counted copy and release rules"
   | (``registry, _) => some "the comparisons of numbers"
   | (``layerRegistry, _) => some "the comparisons of numbers and `Int.ofNat`"
   | (``BigWord.entries, _) => some "`lean_intN_of_big_int` and `lean_big_uint64_to_nat`"

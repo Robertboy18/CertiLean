@@ -159,7 +159,12 @@ with these bodies when those need more of the caller.
 - For a certified function `externs`, `otherModuleCalls` and `domains` are about the C file of
   the certificate. A function in `linkedCallees` has its body there, so it is not in
   `otherModuleCalls`. When the file leaves out the initializer of a closed term (`bridge` is
-  `adapted` or `linked-adapted`), what only this initializer calls is in none of these lists.
+  `adapted` or `linked-adapted`), the lists omit calls made only by that initializer.
+  With `closure-section` the C file keeps direct calls and the prototypes of callbacks whose
+  addresses it takes. `linked-closure-section` applies this check after recompiling imports.
+  The suffix `-adapted` indicates that the enclosing file omitted initializer chains.
+  Only retained bodies count as `linkedCallees`. A callback in `otherModuleCalls` can
+  come from the same module. `cDigest` identifies the exact section checked.
   Claims with the role `unlinked` are about a second file, without the linked bodies. Then the
   lists also have what the code of the module calls, with every initializer, which is never less
   than this file has. So a linked function is in `otherModuleCalls` too.
@@ -305,15 +310,25 @@ The first three modes use at most `propext`, `Classical.choice` and `Quot.sound`
 The tactic takes the first proof that it finds, and it looks in Lean first. The kernel evaluates
 the decision, as `decide +kernel` does. Then Lean's symbolic evaluator `cbv` computes it by proved
 equations, which also covers recursion that the kernel cannot unfold. Then rewriting changes the
-goal. Four kinds of goals start with rewriting, since a rule can avoid building a container: those
-about the size of a list or an array, about its members, with `all` or `any`, and with a comparison
-`a == a`. An attempt that shows that the goal is false ends the search. Rewriting shows this only
+goal. To avoid building containers, rewriting goes first for goals about the size or members of
+a list or array, with `all` or `any`, or with a comparison `a == a`. It also goes first for four
+kinds of equations. It checks a range's `toList` against a nonempty list literal up to the first
+position past the end. For `ISize` and `USize` it also checks empty lists this way and replaces
+the size of a full range by `2 ^ System.Platform.numBits`.
+It compares the hashes of a string and a slice by proving the strings equal. For
+conversions between `ISize` and a fixed-width signed integer, it checks both platform widths.
+A disjunction of two word-size equations can likewise allow a different result at each width.
+An attempt that shows that the goal is false ends the search. Rewriting shows this only
 when the kernel has checked that the goal equals the false one, with the standard axioms.
 
 If none of this gives a proof, the tactic certifies the compiled decision. `+fast` stops before
 that step, and `(share := 0)` starts with it, for when you need the certificate about the C.
 `+verbose` says which proof succeeded and why the attempts before it failed. The trace option is
 `set_option trace.CertiLean.decide true`.
+
+For a string and a slice, the tactic can prove that the hashes agree by proving the strings
+equal. In a module where copying a slice does not reduce, the public equations for `drop`,
+`take`, `dropEnd` and `takeEnd` let the kernel compare the character lists instead.
 
 The proof through C has two routes. Both end at Clight, in [one fixed model of the
 runtime](TRUST.md#closed-decision-procedures), where a big number is stored inside its own block. The goal does not
@@ -341,8 +356,12 @@ A goal can have universe parameters. It is then proved in Lean only. C code has 
 The two routes can reuse one recording. When both the root and a separate
 callee allocate closures, the tactic tries replay first. Before compilation,
 [checked simplification](../CertiLean/Tactic/Decide/Fusion.lean) may turn a
-list length into a range size. Lean proves that the decisions agree. The C
-proof covers the simplified program. The assembly entry keeps the original root.
+list length into a range size. For `List.range` and `Array.range`, `all` and `any`
+can check one index at a time, stopping at the first counterexample or witness.
+The proof respects the array's start and stop bounds. On a whole range it can
+also apply a `map` as it visits each index.
+Lean proves that the decisions agree. The C proof covers the simplified
+program. The assembly entry keeps the original root.
 
 The [tactic](../CertiLean/Tactic/Decide.lean) disables closed-term extraction for the Boolean root.
 It can recompile imported bodies and constants from stored mono declarations. It checks signatures.

@@ -11,6 +11,8 @@ public meta import CertiLean.Tactic.Certify.Counted.Locks
 public meta import CertiLean.Tactic.Certify.Held.Reader
 public meta import CertiLean.Tactic.Certify.OwnAccount
 public meta import CertiLean.Tactic.Certify.Route.Decimal
+public meta import CertiLean.Tactic.Certify.Route.Linear
+public meta import CertiLean.Tactic.Certify.Route.Owned
 
 public import CertiLean.EndToEnd.Closing.Closure.Everywhere
 public import CertiLean.EndToEnd.Closing.FilledClosures
@@ -24,6 +26,7 @@ public import CertiLean.EndToEnd.Closing.Route.RunStatic
 public import CertiLean.EndToEnd.Closing.Route.Table
 public import CertiLean.Tactic.Certify.Answers
 public import CertiLean.Tactic.Certify.Built.Claim
+public import CertiLean.Tactic.Certify.Built.Linear
 public import CertiLean.Tactic.Certify.Closure.Forward
 public import CertiLean.Tactic.Certify.Contract.Cells
 public import CertiLean.Tactic.Certify.ContractModule.Table
@@ -39,6 +42,7 @@ public import CertiLean.Tactic.Certify.Held.Reader
 public import CertiLean.Tactic.Certify.OwnAccount
 public import CertiLean.Tactic.Certify.Route.Closures
 public import CertiLean.Tactic.Certify.Route.DecimalBuilder
+public import CertiLean.Tactic.Certify.Route.Owned
 public import CertiLean.Tactic.Certify.Static.Initial
 
 /-!
@@ -268,11 +272,15 @@ def closureUse (bodies : List (Code .impure)) : ClosureUse :=
   else if anyLet (· matches .pap ..) then .builds
   else .none
 
-/-- Whether the claim of a module with the bodies `bodies` is at the tables of standard externs
-(`takesTables`) and the program of `evaluation` defines an operation of the `Array` table that writes
-an array or makes one. -/
+/-- A store whose bounds are checked by the runtime needs the counted array
+write rules, just like a store with an erased proof of the bounds. -/
+private def usesCheckedStore (bodies : List (Code .impure)) : Bool :=
+  bodies.any (anyNode (callsName [Source.Model.OwnedOp.setBang.name]))
+
+/-- Whether a module uses a checked store or has a claim at the tables of
+standard externs and defines an ordinary array write or allocation. -/
 def writesArrays (evaluation : Evaluation) (bodies : List (Code .impure)) : Bool :=
-  takesTables bodies && definesSymbol evaluation
+  usesCheckedStore bodies || takesTables bodies && definesSymbol evaluation
     ((Source.Model.ArrayOp.all.filter (·.givesArray)).map (·.symbol))
 
 /-- Whether the claim of a module with the bodies `bodies` is at the tables of standard externs
@@ -298,6 +306,10 @@ def writesStrings (evaluation : Evaluation) (bodies : List (Code .impure)) : Boo
 An unrelated declaration in the same C unit should not add a caller premise. -/
 private def usesFamily (bodies : List (Code .impure)) (kind : Source.Model.CallFamily) : Bool :=
   bodies.any (anyNode (callsName (kind.all.map kind.name)))
+
+/-- Marking writes the carrier. Propagation reads a clear carrier on the ordinary route. -/
+private def usesLinear (bodies : List (Code .impure)) : Bool :=
+  bodies.any (anyNode (callsName [Source.Model.ArrayHeaderOp.linear.name]))
 
 /-- The switches of each foreign call that a body makes (`ForeignCalls.needs`). -/
 private def foreignNeeds (bodies : List (Code .impure)) : List RouteNeeds :=
@@ -326,7 +338,8 @@ externs (`takesTables`), `arrays`, `bytes` and `floats` when the program defines
 `Array` table, a read of a byte array or one of a float array, and `writes` and `drops` when it
 defines an operation that writes an array or makes one (`writesArrays`), since that call may release
 an element.
-Mark propagation uses `arrays` for its clear carrier. A function on names
+Marking an exclusive array uses `drops` for the array header and a separate
+tie for the packed word. Mark propagation uses `arrays` for its clear carrier. A function on names
 (`NameOp`) needs `arrays` for its strings, and the comparison of names also `scalars` for their hash
 words (`RouteTable.names`). A function that panics (`definesPanic`) needs `drops` and `arrays`, since it
 releases its message, a string (`RouteTable.panics`). Reads and writes of references, the calls on a promise, those
@@ -344,7 +357,8 @@ def needsOf (evaluation : Evaluation) (bodies : List (Code .impure)) (applies : 
     usesFamily bodies (.fixed .waits) ||
     takesTables bodies && definesSymbol evaluation
       ((Source.Model.RefOp.all.filter (·.accesses)).map (·.symbol))
-  { drops := callsObjectTag bodies || writesArrays evaluation bodies || definesPanic evaluation bodies ||
+  { drops := callsObjectTag bodies || usesLinear bodies ||
+    writesArrays evaluation bodies || definesPanic evaluation bodies ||
     foreign.any (·.drops) || threads ||
     (usesFamily bodies (.fixed .freshBytes) && definesSymbol evaluation
       [Source.Model.FreshBytesOp.chars.symbol, Source.Model.FreshBytesOp.encode.symbol,
@@ -358,11 +372,11 @@ def needsOf (evaluation : Evaluation) (bodies : List (Code .impure)) (applies : 
       | .let declaration _ => (declaration.value matches .sproj .. | .uproj ..)
       | _ => false) ||
     takesTables bodies && definesSymbol evaluation [Source.Model.NameOp.beq.symbol]
-    arrays := foreign.any (·.arrays) || takesTables bodies &&
+    arrays := usesCheckedStore bodies || foreign.any (·.arrays) || takesTables bodies &&
     definesSymbol evaluation
       (Source.Model.ArrayOp.all.map (·.symbol) ++ Source.Model.NameOp.all.map (·.symbol) ++
         Source.Model.IPOp.all.map (·.symbol)) ||
-    usesFamily bodies (.fixed .stringTests) || usesFamily bodies (.fixed .arrayMarks) ||
+    usesFamily bodies (.fixed .stringTests) || bodies.any (anyNode (callsName [Source.Model.ArrayHeaderOp.propagate.name])) ||
     (usesFamily bodies (.fixed .freshBytes) &&
       definesSymbol evaluation [Source.Model.FreshBytesOp.encode.symbol]) ||
     definesPanic evaluation bodies || writesStrings evaluation bodies
@@ -557,7 +571,7 @@ def wideConstructor? (declaration : Decl .impure) : Option String := do
     {codeText (localNames declaration code) node}"
 
 /-- Whether the route may take the module of the definitions `members` of `evaluation`, or the first
-reason why not: every member with a join point has at most 16 parameters
+reason why not: every member with a join point receives its parameters individually
 (`joinEntries`), each node has a case (`witness`), each `let` is an exclusiveness test, a box, an
 unbox, a read of a scalar field, a partial application, an application of a local or passes
 `ContractLine.checkValue`, in a module that reads scalar fields each wide constructor
@@ -584,12 +598,17 @@ def checkModule (recording : Recording) (evaluation : Evaluation) (members : Lis
       (Contract.contractCallee? call).isSome || (Calls.natArithCall? call).isSome ||
       (Calls.intArithCall? call).isSome || Calls.natToIntNames.contains name ||
       Calls.natAbsNames.contains name
-  unless joinEntries 16 declarations do
-    throw "a member with join points has more than 16 parameters"
+  unless joinEntries LeanHeader.constants.closureMaxArgs declarations do
+    throw "a boxed entry with join points takes an argument array"
   let need := needsOf evaluation (bodiesOf declarations) applies
-  if takesTables (bodiesOf declarations) && (undefinedReason? evaluation need).isSome then
+  if usesLinear (bodiesOf declarations) then
+    unless !need.arrays && !need.closures && reads.isEmpty && linearOnly (tableFunctions evaluation) do
+      throw "the array mark rule needs a module without other table calls, closed terms or closures"
+  else if takesTables (bodiesOf declarations) && (undefinedReason? evaluation need).isSome then
     let excluded := excludedFamilies evaluation need (bodiesOf declarations)
-    if let some reason := undefinedReason? evaluation need excluded then throw reason
+    let checkedStore := usesCheckedStore (bodiesOf declarations)
+    let omitted := if checkedStore then ownedNames ++ excluded else excluded
+    if let some reason := undefinedReason? evaluation need omitted then throw reason
   if callsObjectTag (bodiesOf declarations) && !definesSymbol evaluation ["lean_obj_tag_nat"] then
     throw "the translation unit does not define lean_obj_tag_nat"
   for declaration in declarations do
@@ -1329,7 +1348,8 @@ function of `lean.h` in the function map of the module (`Closing.selectedContrac
 conversion of a bit vector. A function of these families handles small numbers itself and calls a function of the
 runtime for big ones. A module without them asks for none. The second part is the proof that the list has the
 contracts of the map. -/
-private def askedOf (table : ContractModule.Table) (natSelectedE arithSelectedE : Expr) :
+private def askedOf (table : ContractModule.Table) (natSelectedE arithSelectedE : Expr)
+    (linear checkedStore : Bool) :
     MetaM (Expr × Expr) := do
   let lemmaE := mkAppN (mkConst ``Closing.selectedContracts_among)
     #[table.selectionE, table.intSelectedE, natSelectedE, arithSelectedE]
@@ -1344,6 +1364,8 @@ private def askedOf (table : ContractModule.Table) (natSelectedE arithSelectedE 
   let mut parts := families.filterMap fun (family, _, used) => if used then some family else none
   let registry := mkConst ``Contract.registry
   if table.conversions?.isSome && !parts.contains registry then parts := parts.push registry
+  if linear then parts := parts.push (mkConst ``Contract.ArrayLinear.entries)
+  if checkedStore then parts := parts.push (mkConst ``OwnedCall.entries)
   let askedE ← Answers.appended parts
   let proofs ← families.mapM fun (family, condition, used) =>
     withLocalDeclD `chosen condition fun chosen => do
@@ -1478,11 +1500,22 @@ private def prepareModule (shared : Option SharedFacts)
     statics := reads.statics, reads := reads.cells, tables }
   let (table, selection) ← ContractModule.tableWithSelection request plan (shared.map (·.selection))
     (conversions := true)
-  let (askedE, amongE) ← askedOf table natSelectedE arithSelectedE
+  let linear := usesLinear bodies
+  let checkedStore := usesCheckedStore bodies
+  if (linear || checkedStore) && (tables || applies || (closureUse bodies).any) then
+    throwError "array marking and checked stores require a module without closed terms or closures"
+  let table ← if linear then do
+      unless table.otherNames.isEmpty do
+        throwError "the array mark rule needs a module without other direct calls"
+      let functionsE := mkApp (mkConst ``Closing.moduleFunctions) membersE
+      let targets ← Module.memberTargets members functionsE namesNodupE
+      pure { table with functionsE, targets }
+    else pure table
+  let (askedE, amongE) ← askedOf table natSelectedE arithSelectedE linear checkedStore
   let externsE ← Answers.externsE externs
   Answers.withRuntime programE externsE askedE fun runtime => do
   let needE := needsExpr need
-  let excluded := if externs && (undefinedReason? evaluation need).isSome then
+  let excluded := if !linear && externs && (undefinedReason? evaluation need).isSome then
     excludedFamilies evaluation need bodies else []
   let excludedE ← mkListLit (mkConst ``Name) (excluded.map toExpr)
   let use := if applies then .applies else closureUse bodies
@@ -1509,7 +1542,9 @@ private def prepareModule (shared : Option SharedFacts)
     | .builds => ``Closing.Input.routeBuiltModuleCallRefines
     | .applies => ``Closing.Input.routeClosuresModuleCallRefines
     | .none =>
-      if CertiLean.Runtime.declsInPlace declarations then
+      if linear then ``Closing.Input.linearModuleCallRefinesOver
+      else if checkedStore then ``Closing.Input.checkedArrayModuleCallRefinesOver
+      else if CertiLean.Runtime.declsInPlace declarations then
         if tables then ``Closing.Input.routeTablesModuleCallRefinesOver
         else ``Closing.Input.routeModuleCallRefinesOver
       else if tables then ``Closing.Input.routeTablesModuleCallRefinesOverFields
@@ -1536,9 +1571,18 @@ private def prepareModule (shared : Option SharedFacts)
   if use.any then arguments := arguments.push RunCheck.trueRefl
   -- The calls of the tables of standard externs.
   let inputsE := mkApp3 (mkConst ``List.cons [0]) inputType inputE membersE
-  let readyArguments := #[needE, programE, baseE, inputsE, excludedE]
-  let unitArguments := #[needE, baseE, inputE, membersE, excludedE]
-  let tablesE ← if externs then do
+  -- Ordinary table checks omit the ownership family when `ownedTables`
+  -- restores it. Body validation always uses the actual exclusion list.
+  let omittedE ← if checkedStore then mkListLit (mkConst ``Name) ((ownedNames ++ excluded).map toExpr)
+    else pure excludedE
+  let readyArguments := #[needE, programE, baseE, inputsE, omittedE]
+  let unitArguments := #[needE, baseE, inputE, membersE, omittedE]
+  let tableProof ← if linear then do
+      let name := ns ++ `table_functions
+      addTableFunctions hooks context name inputE programE
+      let defined ← Verdict.definitionChecks (.runtime .arrayMarks) evaluation inputE programE namesNodupE
+      pure (.inl (mkConst name, defined) : Sum (Expr × Expr) Expr)
+    else if externs then do
       let name := ns ++ `externs_ready
       let gives ← Answers.current
       let readyType := mkAppN (mkConst ``ExternsReady) (#[gives] ++ readyArguments)
@@ -1553,24 +1597,37 @@ private def prepareModule (shared : Option SharedFacts)
         let (type, proof) ← Answers.atLeast known
         let_expr ExternsReady _ switches program _ _ omitNames := type | pure none
         let known := mkAppN (mkConst ``ExternsReady.defined) (type.getAppArgs.push proof)
-        pure <| some <| if switches == needE && omitNames == excludedE then known else
-          restrictTables evaluation program switches omitNames known (mkConst functions) needE excludedE
+        pure <| some <| if switches == needE && omitNames == omittedE then known else
+          restrictTables evaluation program switches omitNames known (mkConst functions) needE omittedE
       let defined ← match checked? with
         | some proof => pure proof
-        | none => tablesDefined evaluation needE inputE programE namesNodupE excludedE (mkConst functions)
+        | none => tablesDefined evaluation needE inputE programE namesNodupE omittedE (mkConst functions)
       let proof := mkAppN (mkConst ``ExternsReady.mk) (#[gives] ++ readyArguments ++
         #[mkApp (runtime.fact ``RouteRuntime.tables) RunCheck.trueRefl,
           mkApp (runtime.fact ``RouteRuntime.arrays) RunCheck.trueRefl, defined,
           mkApp2 (mkConst ``declaresTable_eq_false) inputsE falseE])
       discard <| hooks.addTheorem name readyType proof
         s!"The program of `{f}` defines the C functions of the tables of standard externs as their \
-          contracts describe them, except for families excluded by all the body checks \
+          contracts describe them. The module proof treats any omitted family separately \
           (`ExternsReady`)."
       let ready ← Answers.constE name
-      pure (.lam `on (← mkEq onE (mkConst ``Bool.true))
-        (mkAppN (mkConst ``ExternsReady.unit) (#[gives] ++ unitArguments ++ #[ready])) .default)
-    else pure (mkAppN (mkConst ``ExternsUnit.none) unitArguments)
-  arguments := arguments ++ #[externsE, smallTagsE, excludedE, tablesE]
+      pure (.inr (.lam `on (← mkEq onE (mkConst ``Bool.true))
+        (mkAppN (mkConst ``ExternsReady.unit) (#[gives] ++ unitArguments ++ #[ready])) .default))
+    else pure (.inr (mkAppN (mkConst ``ExternsUnit.none) unitArguments))
+  match tableProof with
+  | .inl (functions, defined) =>
+    arguments := #[inputE, membersE, baseE, idsE, needE, givesE, smallTagsE,
+      toExpr (!CertiLean.Runtime.declsInPlace declarations), RunCheck.trueRefl, falseE,
+      toExpr (tableFunctions evaluation), functions, RunCheck.trueRefl, defined,
+      ← runtime.contracts (mkConst ``Contract.ArrayLinear.entries)]
+  | .inr tablesE =>
+    if checkedStore then
+      arguments := arguments ++ #[givesE, smallTagsE,
+        toExpr (!CertiLean.Runtime.declsInPlace declarations), excludedE,
+        tablesE.beta #[RunCheck.trueRefl], RunCheck.trueRefl,
+        ← runtime.contracts (mkConst ``OwnedCall.entries)]
+    else
+      arguments := arguments ++ #[externsE, smallTagsE, excludedE, tablesE]
   -- Entry readiness already excludes every primitive for each member.
   let ordinary ← Module.memPredicate (← ContractModule.binderAt claimType arguments)
   let notExternE ← Module.forallMem inputType ordinary (members.toList.map fun m =>
@@ -1596,40 +1653,47 @@ private def prepareModule (shared : Option SharedFacts)
   -- Even with empty tables, the closure claims take the proof of disjointness.
   let selected := #[inputE, membersE, linksE, table.selectionE, table.intSelectedE,
     Calls.natToIntIdsE, natSelectedE, arithSelectedE]
-  let (mapE, unmappedE) ← match table.natAbsNode? with
-    | none =>
-        let closed := #[table.staticsE, table.cellsE]
-        pure (mkAppN (mkConst ``Closing.Input.CalleeEntryReady.routeFunctions)
-            (module ++ slices ++ #[givesE, onE, excludedE, tablesE, notExternE] ++ closed),
-          mkAppN (mkConst ``Closing.Input.contractModuleTableFunctionsNatInt_unmapped)
-            (selected ++ closed))
-    | some node => do
-        let mapE := mkAppN (mkConst ``Closing.Input.CalleeEntryReady.routeFunctions_natAbs)
-          (module ++ slices ++ #[givesE, excludedE, tablesE.beta #[RunCheck.trueRefl], notExternE,
-            runtime.fact ``RouteRuntime.refCount] ++ node.claimArgs)
-        if tables || use.any then
-          let functionsE := mkAppN (mkConst ``Closing.Input.natAbsIntFunctions)
-            (selected.push (mkConst ``Contract.NatAbs.lp64Identifiers))
-          pure (← mkAppM ``RouteFunctions.withoutTables #[mapE, table.staticsE, table.cellsE],
-            mkApp3 (mkConst ``Closing.withoutTables_unmapped) functionsE table.staticsE
-              table.cellsE)
-        else pure (mapE, mapE)
-  -- The calls of the `ofBitVec` conversions.
-  let (mapE, unmappedE) ← match table.conversions? with
-    | none => pure (mapE, unmappedE)
-    | some (selectedE, slicesE) => do
-        let .app _ functionsE ← inferType mapE | throwError "expected a map of the route"
-        let closed := #[table.staticsE, table.cellsE]
-        pure (mkAppN (mkConst ``RouteFunctions.withConversions)
-            (#[needE, onE, programE, baseE, idsE, membersE, functionsE, mapE, selectedE,
-              slicesE, isScalarE, runtime.fact ``RouteRuntime.refCount,
-              ← runtime.contracts (mkConst ``Contract.registry), notExternE] ++ closed),
-          mkAppN (mkConst ``Closing.withConversions_unmapped) (#[functionsE, selectedE] ++ closed))
-  arguments := arguments ++ #[table.functionsE, mapE]
-  if tables || use.any then
-    arguments := arguments ++ #[table.staticsE, table.cellsE, unmappedE]
-    arguments := arguments.push (mkApp4 (mkConst ``Closing.Input.separateTables)
-      membersE table.staticsE table.cellsE RunCheck.trueRefl)
+  match tableProof with
+  | .inl _ =>
+    -- The kernel checks the member names against the index, once per member.
+    let separate := mkApp3 (mkConst ``separateLinearMap_of_members) membersE notExternE
+      (mkApp2 (mkConst ``declaresTable_eq_false) membersE falseE)
+    arguments := arguments ++ #[table.functionsE, separate]
+  | .inr tablesE =>
+    let (mapE, unmappedE) ← match table.natAbsNode? with
+      | none =>
+          let closed := #[table.staticsE, table.cellsE]
+          pure (mkAppN (mkConst ``Closing.Input.CalleeEntryReady.routeFunctions)
+              (module ++ slices ++ #[givesE, onE, omittedE, tablesE, notExternE] ++ closed),
+            mkAppN (mkConst ``Closing.Input.contractModuleTableFunctionsNatInt_unmapped)
+              (selected ++ closed))
+      | some node => do
+          let mapE := mkAppN (mkConst ``Closing.Input.CalleeEntryReady.routeFunctions_natAbs)
+            (module ++ slices ++ #[givesE, omittedE, tablesE.beta #[RunCheck.trueRefl], notExternE,
+              runtime.fact ``RouteRuntime.refCount] ++ node.claimArgs)
+          if tables || use.any then
+            let functionsE := mkAppN (mkConst ``Closing.Input.natAbsIntFunctions)
+              (selected.push (mkConst ``Contract.NatAbs.lp64Identifiers))
+            pure (← mkAppM ``RouteFunctions.withoutTables #[mapE, table.staticsE, table.cellsE],
+              mkApp3 (mkConst ``Closing.withoutTables_unmapped) functionsE table.staticsE
+                table.cellsE)
+          else pure (mapE, mapE)
+    -- The calls of the `ofBitVec` conversions.
+    let (mapE, unmappedE) ← match table.conversions? with
+      | none => pure (mapE, unmappedE)
+      | some (selectedE, slicesE) => do
+          let .app _ functionsE ← inferType mapE | throwError "expected a map of the route"
+          let closed := #[table.staticsE, table.cellsE]
+          pure (mkAppN (mkConst ``RouteFunctions.withConversions)
+              (#[needE, onE, programE, baseE, idsE, membersE, functionsE, mapE, selectedE,
+                slicesE, isScalarE, runtime.fact ``RouteRuntime.refCount,
+                ← runtime.contracts (mkConst ``Contract.registry), notExternE] ++ closed),
+            mkAppN (mkConst ``Closing.withConversions_unmapped) (#[functionsE, selectedE] ++ closed))
+    arguments := arguments ++ #[table.functionsE, mapE]
+    if tables || use.any then
+      arguments := arguments ++ #[table.staticsE, table.cellsE, unmappedE]
+      arguments := arguments.push (mkApp4 (mkConst ``Closing.Input.separateTables)
+        membersE table.staticsE table.cellsE RunCheck.trueRefl)
   if use.any then arguments := arguments.push globalsE
   -- The members that the module partially applies and that `lean_apply_n` may call.
   let mut built : List Name := []
@@ -1741,10 +1805,12 @@ private def prepareModule (shared : Option SharedFacts)
         the ground statics placed and the once cells filled with these values \
         (`EndToEnd.HeaderRouteTablesModuleCallRefines`)."))
   else
-    let type := mkAppN (mkConst ``HeaderRouteModuleCallRefines)
-      (#[needE, programE] ++ claimArguments ++ switches)
+    let claim := if linear then ``HeaderLinearModuleCallRefines else ``HeaderRouteModuleCallRefines
+    let type := mkAppN (mkConst claim) (#[needE, programE] ++ claimArguments ++ switches)
+    let header := if linear then ", with writable carriers agreeing up to the mark on counted arrays. " ++
+      "A mark requires a single-threaded array of count one" else ""
     pure (#[], (refines, type, ← overRuntimes (mkAppN (mkConst claimTheorem) (arguments ++ memberArguments)),
-      s!"{summary} (`EndToEnd.HeaderRouteModuleCallRefines`)."))
+      s!"{summary}{header} (`EndToEnd.{claim.getString!}`)."))
   return ({ ns, selection, first, inputs, membersE, staticsE := table.staticsE, cellsE := table.cellsE,
             claim := claimArguments, baseE, idsE, externsE, askedE, smallTagsE, memE := mem,
             isCodeE := value, use, closures }, fact))⟩
@@ -2609,6 +2675,17 @@ def certify (hooks : Module.Hooks) (optional : String → TermElabM Unit → Ter
   let optional ← Answers.deferred optional
   addTotal hooks optional context ns total
   optional "any memory" do addAnyMemory hooks context ns inputE
+  if usesLinear bodies then
+    if certified.callerHeaps.get (← getOptions) then
+      optional "source graphs" do
+        let claim ← Answers.constE (ns ++ `refines)
+        let runs ← Answers.atRuntime claim
+        let found := mkApp (mkConst ``Closing.Input.emptyInitialWorld) inputE
+        let graph ← mkAppM ``LinearModuleCallRefinesOver.graphRuns #[runs, falseE, found]
+        discard <| hooks.addTheorem (ns ++ `refines_graph) (← inferType graph) graph
+          "The caller graph supplies every counted array header. The source step of a mark \
+            requires a single-threaded count of one at the call."
+    return
   -- The initial memory holds the static objects of the closed terms, of every kind.
   if !reads.statics.isEmpty && reads.cells.isEmpty then
     optional "initial statics" do

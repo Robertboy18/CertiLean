@@ -938,9 +938,43 @@ private def attemptLimit (share : Nat) (options : Options) : Nat :=
   | 0 => maxHeartbeats.defValue
   | limit => max 1 (limit * min share 100 / 100)
 
+/-- These equations have direct rewrite proofs before symbolic evaluation unfolds
+the decision. Compare a range at the positions of the expected list, expose
+the cardinality of a full word range, check signed word conversions at both
+platform widths and compare string hashes by congruence. -/
+private def rewriteEquationFirst (p : Expr) : Bool := Id.run do
+  let word (e : Expr) :=
+    if let some (a, _, _, _) := e.app4? ``Std.Rii.size then
+      a.isConstOf ``ISize || a.isConstOf ``USize
+    else e.getAppFn.constName?.any fun n =>
+      #[``ISize.toInt8, ``ISize.toInt16, ``ISize.toInt32, ``ISize.toInt64,
+        ``Int8.toISize, ``Int16.toISize, ``Int32.toISize, ``Int64.toISize].contains n
+  let p := p.consumeMData
+  -- A word can have distinct values on the two supported platforms.
+  if let some (a, b) := p.app2? ``Or then
+    let wordEq (e : Expr) := e.consumeMData.eq?.any fun (_, l, r) =>
+      word l.consumeMData || word r.consumeMData
+    return wordEq a && wordEq b
+  let some (_, lhs, rhs) := p.eq? | return false
+  let lhs := lhs.consumeMData
+  let rhs := rhs.consumeMData
+  if let some (a, _, _) := lhs.app3? ``Hashable.hash then
+    let some (b, _, _) := rhs.app3? ``Hashable.hash | return false
+    return (a.isConstOf ``String && b.isConstOf ``String.Slice) ||
+           (b.isConstOf ``String && a.isConstOf ``String.Slice)
+  if word lhs || word rhs then return true
+  let range := lhs.getAppFn.constName?.any fun n =>
+    #[``Std.Rcc.toList, ``Std.Rco.toList, ``Std.Rci.toList, ``Std.Roc.toList, ``Std.Roo.toList,
+      ``Std.Roi.toList, ``Std.Ric.toList, ``Std.Rio.toList, ``Std.Rii.toList].contains n
+  unless range do return false
+  let some (a, xs) := rhs.listLit? | return false
+  -- A fixed-width empty range already stops at its first comparison.
+  return !xs.isEmpty || a.isConstOf ``ISize || a.isConstOf ``USize
+
 /-- A proof of `p` by the first of these attempts that gives one:
-1. rewriting (`rewriting`), first only for a goal with the size or the members of a list or an
-   array, `all`, `any` or `a == a` (`observationRules`), since a rule can then avoid evaluating it;
+1. rewriting (`rewriting`), first when an observation rule can avoid building a container
+   (`observationRules`), a large array equation can be compared on lists
+   (`preferArrayEquality`), or an equation has a specialized rewrite (`rewriteEquationFirst`);
 2. the direct check (`kernelDecision`);
 3. symbolic evaluation (`symbolicDecision`), with all of `maxHeartbeats` unless the direct check
    stopped at its limit: where a constant blocks the kernel, no limit lets the kernel prove `p`;
@@ -1012,7 +1046,7 @@ private def prove (cfg : Config) (p inst : Expr) : TermElabM Expr := do
     if let some proof ← x limit then return some proof
     if limit < most && (← limited) then again.modify (·.push (x most))
     return none
-  let rewritingFirst := !(observationRules p).isEmpty
+  let rewritingFirst := rewriteEquationFirst p || preferArrayEquality p || !(observationRules p).isEmpty
   if rewritingFirst then
     if let some proof ← first rewriting share then return proof
   if let some proof ← direct share then return proof
@@ -1063,8 +1097,14 @@ can prove it. The tactic takes the first proof that it finds:
 1. In Lean, with no claim about C code. The kernel evaluates the decision of `p`, as
    `decide +kernel` does; symbolic evaluation (`cbv`) computes it by proved equations; or rewriting
    proves `p`. A goal about the size or the members of a list or an array, with `all` or `any`,
-   or with a comparison `a == a` starts with rewriting. Each has a share of `maxHeartbeats`, and a
-   second try with all of it if it stopped at its limit.
+   or with a comparison `a == a` starts with rewriting. For large array literals and generated
+   arrays the tactic first tries to compare their elements as lists. Other equations that
+   start with rewriting include those comparing a range's
+   `toList` with a nonempty list literal or a machine-word range's `toList` with `[]`, comparing
+   the hashes of a string and a slice, or involving the size of a full machine-word range
+   or a conversion between `ISize` and a fixed-width signed integer. A disjunction of
+   two such word equations also starts with rewriting. Each attempt has a share of
+   `maxHeartbeats` and a second try with all of it if it stopped at its limit.
 2. From the C code that Lean's compiler emits for the decision of `p`: the C function has a total
    correctness certificate in which the kernel evaluates `decide p`
    (`Source.Claim.TotalCorrect.of_totalCorrect_true`). If that fails and `p` has a fixed-width

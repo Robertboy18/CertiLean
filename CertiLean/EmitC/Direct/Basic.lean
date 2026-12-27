@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 module
 
 public import CertiLean.Base.LoweringCases
+public import CertiLean.EmitC.Header.Constants
 public import CertiLean.EmitC.Mangle
 public import CertiLean.EmitC.NameBytes
 public import CertiLean.EmitC.Surface
@@ -874,10 +875,14 @@ def ctorSetStatements (context : Context) (target : SExpr)
 def FunctionInfo.resultType (info : FunctionInfo) : Except Error SType :=
   ofImpureType info.signature.type
 
-/-- The Surface-C parameter types of the declaration `info`, dropping the parameters of void type, recognized by the
-UTF-8 bytes of its name (`Utf8.Expr.bytesIsVoid`). -/
+/-- A boxed function above the runtime's fixed arity limit takes a single
+`lean_object **`. Its closure still records the full logical arity. Ordinary
+functions take the non-void parameters individually. The callable check matches
+this function expression against the actual definition or prototype. -/
 def FunctionInfo.argumentTypes (info : FunctionInfo) :
-    Except Error (List SType) :=
+    Except Error (List SType) := do
+  if info.boxedName && info.signature.params.size > LeanHeader.constants.closureMaxArgs then
+    return [.pointer .leanObjectPointer]
   info.signature.params.toList.filterMapM fun parameter => do
     if Utf8.Expr.bytesIsVoid parameter.type then
       return none

@@ -178,11 +178,13 @@ immediate argument list operate on the full state representation. -/
     if f = ``Array.propagateMark ∧ markSlot (view s) a = true ∧ markSlot (view s) b = true then
       some (s, .heap b)
     else none
+  | [.heap dst, .scalar (.uint8 b)] =>
+    if f = ``ByteArray.push then pushByte s dst b else none
   | [.heap src, .tagged i, .heap dst, .tagged j, .tagged n, .scalar (.uint8 flag)] =>
     if f = ``ByteArray.copySlice then copySlice s src i dst j n flag else none
   | _ => none
 
-/-- Each successful owned read, store, mark propagation or slice copy is an
+/-- Each successful owned read, store, mark propagation or byte write is an
 ordinary counted array or array-mark call of the checked runtime table. -/
 theorem arrayAt_sound {gives : ForeignAnswers} {p : Primitives}
     {f : Name} {vs : List Value} {s t : σ} {v : Value}
@@ -222,8 +224,11 @@ theorem arrayAt_sound {gives : ForeignAnswers} {p : Primitives}
     rename_i checked
     obtain ⟨rfl, left, right⟩ := checked
     cases h
-    exact .inr ⟨.fixed .arrayMarks, ArrayMarkOp.propagate, rfl,
+    exact .inr ⟨.fixed .arrayMarks, ArrayHeaderOp.propagate, rfl,
       α, β, a, b, rfl, markSlot_sound left, markSlot_sound right, rfl, rfl⟩
+  · split at h <;> try contradiction
+    subst f
+    exact pushByte_sound h
   · split at h <;> try contradiction
     subst f
     exact copySlice_sound h

@@ -133,8 +133,8 @@ def definitionChecks (table : Body.ExternTable) (evaluation : Evaluation)
       | .numbers => numberChecks evaluation input program nodup
       | .freshBytes => check ``FreshBytes.Externals ``Source.Model.FreshBytesOp
       | .stringTests => check ``StringTests.Externals ``Source.Model.StringTestOp
-      | .owners => check ``OwnerCall.Externals ``Source.Model.OwnerOp
-      | .arrayMarks => check ``ArrayMarkCall.Externals ``Source.Model.ArrayMarkOp
+      | .owners => check ``OwnedCall.Externals ``Source.Model.OwnedOp
+      | .arrayMarks => check ``ArrayLinearCall.Externals ``Source.Model.ArrayHeaderOp
       | .allocations => check ``AllocationCall.Externals ``Source.Model.FreshCall
       | .promises => check ``PromiseCall.Externals ``Source.Model.PromiseOp
       | .waits => check ``WaitCall.Externals ``Source.Model.WaitOp

@@ -323,7 +323,7 @@ the claim of the covered read routes `ReadCallRefines`, whose outcome `CoveredCa
 C function from the arguments of the parameters that are not void, and the claims of the modules
 that release owned objects of any kind `ReleasedModuleCallRefines` and
 `HeaderReleasedModuleCallRefines`, and the claims of the counted route
-`HeaderRouteModuleCallRefines`, `HeaderRouteTablesModuleCallRefines`,
+`HeaderLinearModuleCallRefines`, `HeaderRouteModuleCallRefines`, `HeaderRouteTablesModuleCallRefines`,
 `HeaderRouteBuiltModuleCallRefines` and `HeaderRouteClosuresModuleCallRefines`. For claims
 after initialization, `afterCellsEntry?` checks the continuation and `mapsNonvoid` the argument map.
 Claims that relate the argument values of the C function to the arguments of all of the
@@ -331,7 +331,7 @@ parameters are vacuous at a void parameter. The emitter omits that parameter
 (`emitDefinitionParameters`), so no argument values can meet the premise.
 -/
 def nonvoidClaims : List Name :=
-  [``HeaderRouteModuleCallRefines, ``HeaderRouteTablesModuleCallRefines,
+  [``HeaderLinearModuleCallRefines, ``HeaderRouteModuleCallRefines, ``HeaderRouteTablesModuleCallRefines,
     ``HeaderRouteBuiltModuleCallRefines, ``HeaderRouteClosuresModuleCallRefines,
     ``ReleasedModuleCallRefines, ``HeaderReleasedModuleCallRefines,
     ``ModuleCallRefinesAt, ``ModuleCallRefines, ``CallRefines, ``EntryCountedRefines,

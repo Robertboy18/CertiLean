@@ -40,6 +40,26 @@ structure LinkReport extends Recorded where
   /-- The module's environment with the linked functions. The report reads in it what the C file of
   the certificate calls (`recordedCallees`). -/
   module? : Option Environment := none
+  /-- The bridge compared a section that leaves address-only callbacks as declarations. -/
+  sectioned : Bool := false
+
+/-- Only list imported bodies that occur in the certificate. A callback whose
+address occurs in it can have been linked in preparation for a different call.
+Its prototype is not a certificate of its body. Keep the cut flag of the full
+file that went through the bridge, even if the reader no longer needs a cut. -/
+def LinkReport.inSection (report : LinkReport) (part : CertiLean.EndToEnd.Recording) :
+    LinkReport := Id.run do
+  let bodies := part.localDeclarations.foldl (init := ({} : NameSet)) fun seen d =>
+    seen.insert d.name
+  let prototypes := part.otherModuleDeclarations.foldl (init := ({} : NameSet)) fun seen d =>
+    seen.insert d.name
+  let omitted := report.linked.filterMap fun f =>
+    if prototypes.contains f && !bodies.contains f then
+      some (f, "the section uses only the address of this callback") else none
+  return { report with
+    sectioned := true
+    linked := report.linked.filter bodies.contains
+    unlinked := report.unlinked.filter (prototypes.contains ·.1) ++ omitted }
 
 /-- Both the original decision and a late reader charge publication work
 against the same per-module allowance. Larger attempts to prove missing

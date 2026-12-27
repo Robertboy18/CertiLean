@@ -289,6 +289,19 @@ private def rewritingEq (p q proof : Expr) (rest : MVarId) : MetaM Expr := do
   let_expr Eq.mpr _ _ eq last := proof | mkExpectedTypeHint (← mkEqRefl p) (← mkEq p q)
   if last == .mvar rest then return eq else mkExpectedTypeHint (← mkEqRefl p) (← mkEq p q)
 
+/-- Reducing an array equation directly can traverse both arrays again at
+each index. Project large terms and generated arrays to lists first. On short
+literals, setting up the rewrites costs more than the direct comparison.
+Lean splits long literals into let bindings, so `arrayLit?` may not recognize
+them. The length cutoff only orders the attempts. -/
+def preferArrayEquality (p : Expr) : Bool := Id.run do
+  let some (ty, _, _) := p.consumeMData.eq? | return false
+  unless ty.isAppOf ``Array do return false
+  return (p.find? fun e =>
+    e.isConstOf ``Array.range || e.isConstOf ``Array.range' || e.isConstOf ``Array.replicate ||
+    e.isConstOf ``Array.ofFn ||
+    (e.isAppOfArity ``List.toArray 2 && e.arrayLit?.all (fun (_, xs) => xs.length ≥ 24))).isSome
+
 /-- A proof of `p` by rewriting. Rules for the observations of a container (`observationRules`) can
 avoid building it, and the alternatives after them compare long ranges position by position and
 prove a result about machine words at both word sizes of the platform. If these do not prove the
@@ -303,6 +316,35 @@ def rewriting (p : Expr) (afterReplay := false) : TermElabM (Except Failure Expr
   let run (goal : MVarId) (tac : TSyntax `tactic) : TermElabM (List MVarId) :=
     Tactic.run goal <| Tactic.withoutRecover <| Tactic.evalTactic tac
   let close : TermElabM (Except Failure Expr) := do checkedLemma p (← instantiateMVars goal)
+  let mut projection : Option MessageData := none
+  if preferArrayEquality p then
+    -- Push toList through each producer before reducing its arguments. The
+    -- projected proof goes through the same kernel and axiom checks as any
+    -- other rewrite. On failure, restore the goal and auxiliary lemmas.
+    let before ← saveState
+    let projected ← try
+        let [] ← run goal.mvarId! (← `(tactic| (
+          simp only [↓ ← Array.toList_inj, ↓ Array.toList_reverse, List.reverse_reverse,
+            ↓ Array.toList_map, ↓ Array.toList_filter, ↓ Array.toList_filterMap,
+            ↓ Array.toList_flatMap, ↓ Array.toList_flatten, ↓ Array.toList_extract,
+            ↓ List.extract_eq_take_drop, ↓ Array.toList_takeWhile, ↓ Array.toList_zip,
+            ↓ Array.toList_zipWith, ↓ Array.toList_append, ↓ Array.toList_push, ↓ Array.toList_pop,
+            ↓ Array.toList_eraseIdx, ↓ Array.toList_insertIdx, ↓ Array.toList_range,
+            ↓ Array.toList_range', ↓ Array.toList_replicate, ↓ Array.toList_ofFn,
+            ↓ List.toList_toArray] <;> decide +kernel)))
+          | throwError "incomplete proof after projecting the arrays to lists"
+        close
+      catch err =>
+        if err.isInterrupt then throw err
+        pure (.error (.error err.toMessageData))
+    let .error why := projected | return projected
+    before.restore
+    projection := some why.toMessageData
+  -- Retain both explanations if neither form of the equation closes.
+  let noRule (why : MessageData) : Failure :=
+    match projection with
+    | none => .noRule why
+    | some detail => .noRule m!"projecting arrays to lists: {detail}\n{why}"
   let rules ← (observationRules p).mapM fun n =>
     `(Lean.Parser.Tactic.simpLemma| ↓ $(mkCIdent n):ident)
   -- Keep the goal that the rules leave across all alternatives. Backtracking to the original one
@@ -330,7 +372,15 @@ def rewriting (p : Expr) (afterReplay := false) : TermElabM (Except Failure Expr
       decide +kernel
     | rw [String.hash_eq, String.Slice.hash_eq]
       apply congrArg String.hash
-      rfl
+      -- A module can use the public equations for slices even when the
+      -- implementation of String.Slice.copy does not reduce.
+      first
+      | rfl
+      | rw [String.copy_toSlice]
+      | apply String.toList_injective
+        simp only [String.Slice.toList_copy_drop, String.Slice.toList_copy_take,
+          String.Slice.toList_copy_dropEnd, String.Slice.toList_copy_takeEnd,
+          String.copy_toSlice] <;> decide +kernel
     | simp only [← USize.toBitVec_inj, USize.toBitVec_neg, USize.toBitVec_ofNat,
         ← ISize.toBitVec_inj, ← Int8.toBitVec_inj, ← Int16.toBitVec_inj,
         ← Int32.toBitVec_inj, ← Int64.toBitVec_inj, ISize.toBitVec_neg, ISize.toBitVec_ofNat,
@@ -362,7 +412,7 @@ def rewriting (p : Expr) (afterReplay := false) : TermElabM (Except Failure Expr
       pure err.toMessageData
   saved.restore
   let changed := rest != goal.mvarId!
-  unless changed || afterReplay do return .error (.noRule why)
+  unless changed || afterReplay do return .error (noRule why)
   let q ← instantiateMVars (← rest.getType)
   let some inst ← synthInstance? (mkApp (mkConst ``Decidable) q)
     | return .error (.error m!"the rules leave `{q}`, without a `Decidable` instance{indentD why}")
@@ -384,6 +434,6 @@ def rewriting (p : Expr) (afterReplay := false) : TermElabM (Except Failure Expr
   let .error why' := symbolic | finish symbolic
   if why' matches .refuted _ then return ← finish symbolic
   return .error <| if changed then .left q why why'
-    else .noRule m!"direct check: {why}\nsymbolic evaluation: {why'}"
+    else noRule m!"direct check: {why}\nsymbolic evaluation: {why'}"
 
 end CertiLean.Tactic.Decide

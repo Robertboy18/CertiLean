@@ -130,8 +130,8 @@ theorem RuntimeTable.step_unique {a b : RuntimeTable} {p : a.Op} {q : b.Op}
   | stringWrites => exact StringWriteOp.Step.unique (op := p) left right
   | freshBytes => exact FreshBytesOp.Step.unique (op := p) left right
   | stringTests => exact StringTestOp.Step.unique (op := p) left right
-  | arrayMarks => exact ArrayMarkOp.Step.unique (op := p) left right
-  | owners => exact OwnerOp.Step.unique (op := p) left right
+  | arrayMarks => exact ArrayHeaderOp.Step.unique (op := p) left right
+  | owners => exact OwnedOp.Step.unique (op := p) left right
   | allocations =>
     exact Allocate.unique (make := FreshCall.object p)
       (allowed := (· < FreshCall.limit p)) left right

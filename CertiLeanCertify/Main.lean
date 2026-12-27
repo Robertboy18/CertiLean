@@ -6,11 +6,7 @@ Authors: Robert Joseph George
 
 module
 
-public import CertiLeanCertify.Claim.Commands
-public import CertiLeanCertify.Claim.Generalize
-public import CertiLeanCertify.LinkedPass
-public import CertiLeanCertify.Preparation
-public import CertiLeanCertify.TrustedBase
+public import CertiLeanCertify.Generate
 
 /-!
 # `lake exe certify`
@@ -84,7 +80,11 @@ allocates about two to 6.5 small objects a step, and is followed by a check of t
 reaches the limit ends the second decision. By default a large recording gets more in the last
 passes: 800 thousand for each node of its bodies and 4,000 thousand for each declaration, at most
 4,000,000 thousand (`allowance`, `Context.forSize`). The linked passes keep the initializers of
-closed terms up to `Once.maxLinkedDeclarations` declarations. When a limit of heartbeats still stops
+closed terms up to `Once.maxLinkedDeclarations` declarations. For a reader whose earlier linked
+attempt left out initializers, the counted pass can fit that many C function definitions and
+that many other declarations. It tries this only with size allowances enabled, after checking
+that it can fill the cells. If it cannot prove their initialization, the ordinary decision
+still runs. When a limit of heartbeats still stops
 the linked counted pass (`PassRejection.timedOut`), certify tries this pass again on its own. The
 same recording gets twice the default limit, which all steps of the attempt share with their kernel
 checks, unless it had as much before. Then, when the recording has initializers of closed terms, the
@@ -459,324 +459,6 @@ open CertiLean.Tactic.Certify
 namespace CertiLeanCertify
 
 /--
-The verdict for the function `name` of the module elaborated in `moduleEnv`: for an `@[extern]`
-function, that of the header route (`headerVerdict?`); otherwise
-from the record phase in the environment of certify's compilation of the module
-(`Provenance.controlled`), the bridge phase, `constructorCounts`, `optionParameter` and
-`noTotalReason?` in `moduleEnv`, and
-the other phases in the certifying environment `certifying`, which `run` imports before the
-module elaborates (`certifyingEnvironment`; `none` is an error: certify never imports it after the
-module's code has run). Not certified, in phase R, when certify's compilation
-gives no recording of `name` and `moduleEnv` gives one (`ControlledCompilation.failure`), when an
-impure LCNF declaration of the recording is that of an imported constant or, under the name of a
-constant of the module, is not the compilation of its definition (`Provenance.rejection?`), and
-when one is not the module's
-(`moduleDifference?`). Not certified when `name` depends on a constant
-of the module other than `name` that the certifying environment lacks and that is named like a
-certificate (`certificateOwner?`): a copy would take the name of a certificate that certify
-generates, or when the certifying environment has a constant whose name without a private prefix is
-that of a constant it would copy (`privateHomonym?`). The names of the constants of the module it
-copies are added to `copied`, and `name` is added to `adapted` when the bridge phase compares its
-recording with the adapted text (`Recording.isCut`). Only the header route certifies before the
-bridge phase (`BridgeComparison.header`). When the kernel does not accept the copy, its error is the reason the result gives for
-no `name.certified.total` of a certified `name` (unless `noTotalReason?` gives one), or is added to
-the reason of the rejection. A rejection in `G (residual)` with the residual open when the module
-holds a proof of `name.certified.residual` (`moduleResidualProof?`) is followed by a second
-certification from the same environment that closes the residual with that proof
-(`closeWithModuleProof`, `copyProofDependencies`), whose result is the verdict. Both run at the
-stage `stage` of the last passes (`certifyRecordedWithMembers`); at `.passes` the certification is
-the passes alone, with that proof when the module has one. At `.whole` the passes of the first
-certification would run before the second, so certify decides at `.old` and, after the whole old
-verdict rejected `name`, at `.passes` (`decideLast`). The recording keeps the initializers of closed
-terms up to `limit` declarations. The decision ends in phase R when `worthwhile` does not hold of
-it, which costs no proof. The result carries the certifying environment with the declarations added.
--/
-def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : Provenance)
-    (certifying : Option Environment) (copied : IO.Ref NameSet) (adapted : IO.Ref NameSet)
-    (name : Name) (linking : Option (IO.Ref LinkReport × Environment × Option Name) := none)
-    (stage : Verdict.Last.Stage) (limit : Nat := Once.maxDeclarations)
-    (worthwhile : Name → Recording → Bool := fun _ _ => true) :
-    IO (Verdict × Option Environment) := do
-  if let some verdict ← headerVerdict? context moduleEnv certifying name then return verdict
-  let start ← Mark.now
-  let code ← match matchingCodeName moduleEnv provenance.controlled.env name with
-    | .ok code => pure code
-    | .error reason => return (.rejected { phase := "R (record)", reason }, certifying)
-  -- With `linking`, the compiled functions of other modules that `code` calls are linked into
-  -- the controlled compilation and into the module's environment (`Decide.linkCallees`); their
-  -- declarations are not the module's, so the provenance checks below leave them out.
-  let linkedEnvs : Environment × Environment × Array Name × Bool ← match linking with
-    | none => pure (provenance.controlled.env, moduleEnv, #[], false)
-    | some (linkedRef, source, helper?) =>
-        -- Retry both environments with exactly the same requested bodies. Linking
-        -- unrelated imports makes the kernel recheck a larger translation unit.
-        let link : CoreM CertiLean.Tactic.Decide.Links := do
-          if let some helper := helper? then
-            match ← CertiLean.Tactic.Decide.linkCallee helper (some source) true with
-            | .ok linked => return { linked := #[linked] }
-            | .error why => return { unlinked := #[(helper, why)] }
-          -- A linked callee outside the initializers of closed terms is a declaration of the
-          -- recording, so more links than the largest recording has declarations are of no use.
-          CertiLean.Tactic.Decide.linkRecorded code Once.maxLinkedDeclarations source true limit
-        linkedRef.set { kept := limit }
-        let (links, controlledEnv) ← context.run provenance.controlled.env link
-        let unlinked := links.unlinked
-        linkedRef.set { linked := links.linked.map (·.callee), unlinked, kept := limit }
-        -- Without a link the recording is the same as before, unless it has to leave the
-        -- initializers of closed terms out, or a larger `limit` keeps some that the first one left
-        -- out. The second is of use only when the counted route can fill their cells.
-        let more : Term.TermElabM Bool := do
-          if limit ≤ Once.maxDeclarations then return false
-          let .ok recording ← (recordDeclaration code limit).run | return false
-          if recording.isCut then
-            -- The linker rolled back every initializer helper. Retain the cut
-            -- so the larger retry can try the chain before giving up on it.
-            linkedRef.modify ({ · with cut := true })
-            return false
-          return Once.maxDeclarations < recording.declarationNames.size &&
-            CountedRoute.fills code recording
-        -- Inspect the unlinked recording only if the linker supplied no
-        -- replacement. A monadic bind in the condition would run it every time.
-        let useful ← if links.linked.isEmpty && !links.cut then
-            Prod.fst <$> context.run provenance.controlled.env more
-          else pure true
-        unless useful do
-          unless (← linkedRef.get).cut do linkedRef.set { unlinked }
-          let reason := if unlinked.isEmpty then
-              s!"{code} calls no function of another module that certify links"
-            else s!"certify links no function of another module that {code} calls: \
-              {"; ".intercalate (unlinked.toList.map fun (g, why) => s!"{g}: {why}")}"
-          return (.rejected { phase := "R (record)", reason }, certifying)
-        let (here, moduleEnv) ← context.run moduleEnv link
-        unless here.linked.map (·.callee) == links.linked.map (·.callee) && here.cut == links.cut do
-          let reason := s!"certify links other functions of other modules for {code} in the \
-            module's environment than in its controlled compilation"
-          return (.rejected { phase := "R (record)", reason }, certifying)
-        linkedRef.modify ({ · with module? := some moduleEnv })
-        pure (controlledEnv, moduleEnv, links.linked.foldl (init := #[]) (· ++ ·.declarations),
-          links.cut)
-  let (controlledEnv, moduleEnv, linkedNames, withoutChains) := linkedEnvs
-  let record := (recordDeclaration code limit withoutChains).run
-  let recording ← match (← context.run controlledEnv record).1 with
-    | .ok recording => pure recording
-    | .error controlled =>
-        match (← context.run moduleEnv record).1 with
-        | .error rejection => return (.rejected rejection, certifying)
-        | .ok _ =>
-            let reason := provenance.controlled.failure code controlled.reason
-            return (.rejected { phase := "R (record)", reason }, certifying)
-  -- The caller asks for a recording without the initializers of closed terms after one with them.
-  if limit == 0 && !recording.isCut then
-    return (.rejected { phase := "R (record)", reason := s!"{code} runs no initializer of a closed \
-      term, so there is none to leave out" }, certifying)
-  unless worthwhile code recording do
-    return (.rejected { phase := "R (record)", reason := s!"no route closes the claim of {code} at \
-      this recording" }, certifying)
-  let context := context.forSize (recordedNodes recording) recording.localDeclarations.size
-  if let some (linkedRef, _) := linking then
-    linkedRef.modify ({ · with
-      limit := context.maxHeartbeats
-      declarations := recording.declarationNames.size
-      cut := recording.isCut })
-  let own := recording.localDeclarations.filter (!linkedNames.contains ·.name)
-  if let some reason := provenance.rejection? code own then
-    return (.rejected { phase := "R (record)", reason }, certifying)
-  if let some reason := moduleDifference? moduleEnv code own then
-    return (.rejected { phase := "R (record)", reason }, certifying)
-  let some env := certifying | throw <| IO.userError notPreloaded
-  let (added, env) ← context.run env (addRecorded recording (name ++ `certified ++ `record)).run
-  let (recordName, evaluated) ← match added with
-    | .ok added => pure added
-    | .error rejection => return (.rejected rejection, some env)
-  let (recordCost, _) ← context.run env (StepCost.since start "record" [recordName])
-  let start ← Mark.now
-  if let .error rejection :=
-      (← context.run moduleEnv (bridgeRecorded recordName evaluated).run).1 then
-    return (.rejected rejection, some env)
-  let (bridgeCost, _) ← context.run env (StepCost.since start "bridge" [])
-  if evaluated.isCut then adapted.modify (·.insert name)
-  let (counts, _) ← context.run moduleEnv (constructorCounts code)
-  let (option, _) ← context.run moduleEnv (optionParameter code)
-  let (noTotal?, _) ← context.run moduleEnv (noTotalReason? name)
-  -- The statement of `name.certified.total` names `name`: its definition and the constants it
-  -- uses that the certifying environment lacks are added, each checked by the kernel.
-  let (env, copyFailure?, recordOnly) ← match missingDependencies moduleEnv env [name] with
-    | .ok infos =>
-      if let some info := infos.find? fun info =>
-          info.name != name && (certificateOwner? info.name).isSome then
-        return (.rejected {
-          phase := "V (validation)"
-          reason := s!"{name} depends on {info.name}, a constant of the module named like a \
-            certificate of {(certificateOwner? info.name).getD .anonymous}, which certify does \
-            not copy into the environment where it proves the certificates"
-          costs := #[recordCost, bridgeCost] }, some env)
-      if let some (info, other) := infos.findSome? fun info =>
-          (privateHomonym? env info.name).map (info, ·) then
-        let copy := if info.name == name then s!"{name}"
-          else s!"{info.name}, a constant of the module that {name} uses,"
-        return (.rejected {
-          phase := "V (validation)"
-          reason := s!"certify cannot copy {copy} into the environment where it proves the \
-            certificates, which has {other}, of the same name without a private prefix"
-          costs := #[recordCost, bridgeCost] }, some env)
-      if infos.isEmpty then pure (env, none, false) else
-      try
-        let env := (← context.run env (addDependencies moduleEnv controlledEnv infos)).2
-        copied.modify fun names => infos.foldl (fun names info => names.insert info.name) names
-        pure (env, none, false)
-      catch error =>
-        if code != name && (runtimeException? error).isSome then throw error
-        let collision ← if code == name then pure false else
-          byteIndexCopyCollision moduleEnv controlledEnv env name.getPrefix infos context.options error
-        pure (env, some s!"the kernel does not accept the copy of {name}, and of the \
-          constants of the module it uses that the environment where certify proves the \
-          certificates lacks, into that environment: {error}", collision)
-    | .error (.disagreement homonym why) =>
-      return (.rejected {
-        phase := "R (record)"
-        reason := s!"{name} depends on {homonym}, a constant of the module that is not the \
-          constant {homonym} of the environment where certify proves the certificates ({why})"
-        costs := #[recordCost, bridgeCost] }, some env)
-    | .error uncopied =>
-      let recordOnly := match uncopied with
-        | .mutual domain => mutualByteIndexRecording moduleEnv controlledEnv env name code domain
-        | _ => false
-      pure (env, some s!"certify does not copy {name}, which the statement of \
-        {name ++ `certified ++ `total} names, into the environment where it proves the \
-        certificates: {uncopied.text s!"{name}" (some name)}", recordOnly)
-  let env ← if code == name then pure env else do
-    if let some reason := copyFailure? then
-      if recordOnly then
-        let (result, generated) ← context.run env (byteIndexRecordRoute name code).run
-        match result with
-        | .ok certified => return (.certified { certified with
-            totalReason? := some reason
-            costs := #[recordCost, bridgeCost] ++ certified.costs }, some generated)
-        | .error rejection => return (.rejected { rejection with
-            reason := s!"{rejection.reason}; {reason}"
-            costs := #[recordCost, bridgeCost] ++ rejection.costs }, some env)
-      return (.rejected { phase := "V (validation)", reason, costs := #[recordCost, bridgeCost] }, some env)
-    try
-      let (added, env) ← context.run env (attachCtorIdx moduleEnv name code)
-      if added then copied.modify (·.insert code)
-      pure env
-    catch error =>
-      return (.rejected { phase := "V (validation)", reason := s!"{error}", costs := #[recordCost, bridgeCost] }, some env)
-  -- Recover the compiler's closed values from the controlled compilation only.
-  -- These guide term reconstruction. The kernel still checks the initializer
-  -- and the equation relating the reconstructed term to the source function.
-  let env ← own.foldlM (init := env) fun target d => do
-    unless isClosedTermName controlledEnv d.name do return target
-    if (← context.run target (Compiler.LCNF.getMonoDecl? d.name)).1.isSome then return target
-    let some mono := (← context.run controlledEnv (Compiler.LCNF.getMonoDecl? d.name)).1
-      | return target
-    return Compiler.LCNF.saveMonoDeclCore target mono
-  let close? := (moduleResidualProof? moduleEnv name).map fun proof =>
-    closeWithModuleProof (name ++ `certified ++ `residual) proof
-      (copyProofDependencies moduleEnv controlledEnv copied name proof)
-  let run (close? : Option (MVarId → Term.TermElabM Bool)) :=
-    context.run env <| Assumed.withPrefix (name ++ `certified)
-      (certifyRecorded code evaluated counts option close? noTotal? stage
-        (retryConditional name)).run fun base result => do
-      let .ok checked := result | return result
-      return .ok (← generalizeClaims base (name ++ `certified) checked)
-  let (certified, env) ← match stage, close? with
-    | .passes .., _ => run close?
-    | _, none => run none
-    | _, some close => do
-      -- A residual left open, which the module closes: again, with the module's proof.
-      let first ← run none
-      let .error why@{ phase := "G (residual)", residual? := some _, .. } := first.1 | pure first
-      noteDropped (.mkSimple "decision without the module's proof of the residual") why.summary
-      run (some close)
-  -- Why certify did not copy `name` (the kernel's error or `Uncopied.text`), which leaves the
-  -- certifying environment without `name`.
-  let copyReason? := copyFailure?
-  match certified with
-    | .ok certified =>
-        let certified := match copyReason?, certified.total?, noTotal? with
-          | some reason, none, none => { certified with totalReason? := some reason }
-          | _, _, _ => certified
-        let costs := #[recordCost, bridgeCost] ++ (← context.explainCosts certified.costs)
-        return (.certified { certified with costs }, some env)
-    | .error rejection => do
-        let rejection ← context.explain rejection
-        let reason := match copyReason? with
-          | some copy => s!"{rejection.reason}; {copy}"
-          | none => rejection.reason
-        return (.rejected { rejection with
-            reason := reason, costs := #[recordCost, bridgeCost] ++ rejection.costs }, some env)
-
-/--
-The verdict for the function `name` of the module: `generateVerdict`, not certified when it proves
-`name.certified.total` and the `name` of the certifying environment, which that theorem names, or
-a constant it uses, is not the constant of the module (`constantDisagreement`), and, when
-the module has the constants `existing` named like constants the certification of `name`
-adds (`certificatesOf`), `checkCertificate` on them against the generated
-certificate, after checking that each constant it compares them with is one that certify added
-to the certifying environment, neither imported nor a constant of the module that it copied
-(`copied`). A constant of the module is never accepted by its name alone.
-
-A constant of `existing` that certify copied, as a function decided before `name`, rejects
-`name` before `generateVerdict`: the certificates of `name` would be added beside a constant of
-the same name up to a private prefix, which Lean does not do (`privateHomonym?`). Every constant
-certify copies named like a certificate is such a function (`generateVerdict` copies no other), so
-after `generateVerdict` a constant of `existing` can only be compared with an imported one, and
-only when the import closure of `Tactic.Certify.Certify` has a constant named like a certificate
-that the module does not import (Lean rejects a private declaration whose name is that of a public
-constant the module imports or declares); that closure has none today.
--/
-def decideFunction (context : Context) (moduleEnv : Environment) (provenance : Provenance)
-    (certifying : Option Environment) (copied : IO.Ref NameSet) (adapted : IO.Ref NameSet)
-    (existing : Array Name) (name : Name)
-    (linking : Option (IO.Ref LinkReport × Environment × Option Name) := none)
-    (stage : Verdict.Last.Stage) (limit : Nat := Once.maxDeclarations)
-    (worthwhile : Name → Recording → Bool := fun _ _ => true) :
-    IO (Verdict × Option Environment) := do
-  let copiedNames ← copied.get
-  if let some certificate := existing.find? copiedNames.contains then
-    return (.rejected {
-      phase := "V (validation)"
-      reason := s!"{privateToUserName certificate} is named like a certificate of {name}, and \
-        certify has copied it, a function of the module, into the environment where it proves \
-        the certificates" }, certifying)
-  let (verdict, env?) ← generateVerdict context moduleEnv provenance certifying copied adapted
-    name linking stage limit worthwhile
-  let verdict ← match verdict, env? with
-    | .certified certified, some generated =>
-        if certified.total?.isNone then pure verdict else
-        match (← context.run moduleEnv
-            (constantDisagreement generated (name ++ `certified) [name] {})).1 with
-        | some reason => pure (.rejected {
-            phase := "V (validation)"
-            reason := s!"{name}.certified.total is about the {name} of the environment where \
-              certify proves the certificates, which is not the {name} of the module: {reason}"
-            costs := certified.costs })
-        | none => pure verdict
-    | _, _ => pure verdict
-  if existing.isEmpty then return (verdict, env?)
-  let ns := name ++ `certified
-  if let (.certified certified, some generated) := (verdict, env?) then
-    let imported? := existing.find? fun certificate =>
-      let suffix := certificateSuffix ns certificate
-      let target := if suffix == `sections || suffix == `sections_eq ||
-          suffix == `sections_render then ns ++ `sections_eq
-        else privateToUserName certificate
-      generated.contains target && (generated.constants.map₂.find? target).isNone
-    if let some certificate := imported? then
-      return (.rejected {
-        phase := "V (validation)"
-        reason := s!"{privateToUserName certificate} is named like a certificate of {name}, and \
-          the constant it is compared with in the environment where certify proves the \
-          certificates is imported"
-        costs := certified.costs }, env?)
-  let (checked, _) ← context.run moduleEnv
-    (checkCertificate name existing (env?.getD moduleEnv) verdict).run
-  return (match checked with
-    | .ok certified => .certified certified
-    | .error rejection => .rejected rejection, env?)
-
-/--
 The constants of the module of `env`, of every kind, named like constants that the
 certification of a function `f` adds (`certificateOwner?`), by `f`, in name order.
 -/
@@ -1014,6 +696,16 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
       (original.find? c.refines).any fun info => (leadingBinders info.type).any fun (_, type) =>
         type.isAppOf ``CertiLean.EndToEnd.Closing.BuiltClosuresRun
     if !built && (!warm || marks.isEmpty && (passes || !untried)) then return .error {}
+    -- The general theorem may require placement at arbitrary memories even when the graph
+    -- theorem selected for this function has discharged it. Run the same selection as the
+    -- report. A theorem already in the environment cannot suppress an initializer proof.
+    let graph := name ++ `certified.refines_graph
+    if warm && !before.contains graph && original.contains graph then
+      let added := addedTheorems before original (← copied.get)
+      if added.contains graph then
+        let (claim, _) ← context.run original (reportedClaim name c.refines added)
+        if claim.reported == graph && claim.premises? == some #[] &&
+            (initializersRun original graph).isEmpty then return .error {}
     let some (size, retry) ← link.retry? context moduleEnv name timings | return .error {}
     let localCopies ← copied.get
     let localAdapted ← adapted.get
@@ -1081,22 +773,78 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
   for (context, linking, most, seen) in attempts do
     let marks ← seen.get
     let passes := ((marks.filter (·.holds)).map (·.1.text)).eraseDups
+    let wide := linking.isSome && (linked.cut || linked.declarations > Once.maxDeclarations)
+    -- A callback-only dependency may have exhausted the linker before
+    -- it reached a direct call. In that case the ordinary pass had no
+    -- complete graph on which to run its selection test.
+    let newSection := wide && existing.isEmpty && !passes.contains Verdict.Last.counted.text &&
+      marks.any (·.1 == .counted)
     if passes.isEmpty then
       tried := tried ++ (Verdict.Last.untaken marks).map ({ · with linked := linking.isSome })
-      continue
+      unless newSection do continue
     if timings then
-      IO.eprintln s!"certify: {name} decided again at the last passes {passes}\
+      let planned := if newSection then Verdict.Last.counted.text :: passes else passes
+      IO.eprintln s!"certify: {name} decided again at the last passes {planned}\
         {if linking.isSome then " with the linked functions of other modules" else ""}"
-    copied.set copiedBefore
-    adapted.modify (·.erase name)
     let started ← allHeartbeats
-    let passed ← try
+    -- The sum bounds discovery. Before any proof, `keepsReader` checks each table
+    -- independently. The linker's limit on imported functions stays unchanged.
+    let separate := linking.isSome && linked.cut && context.most?.isSome &&
+      passes.contains Verdict.Last.counted.text
+    let attempt (split : Bool) (section? : Option (IO.Ref Bool) := none) :
+        IO (Verdict × Option Environment) := do
+      copied.set copiedBefore
+      adapted.set (adaptedAfter.erase name)
+      try
         work.decide (if linking.isSome then "linked last passes" else "last passes") <|
           decideFunction context moduleEnv provenance certifying copied adapted existing name linking
-            (.passes seen) most
+            (.passes seen) (if split then most + most else most) (section? := section?)
       catch error =>
         let some reason ← decisionLimit? error | throw error
         pure (.rejected { phase := runtimePhase, reason, timedOut := isTimeout error }, none)
+    -- Earlier proof routes have rejected the root. When a linked recording
+    -- overflowed, a search restricted to direct calls can fit its initializers.
+    -- If the smaller attempt fails at any stage, including linking, retry
+    -- with the ordinary graph and the original allowance.
+    let localSection := linking.isNone && passes == [Verdict.Last.counted.text]
+    let trySection := existing.isEmpty && (localSection || separate || newSection ||
+      (wide && passes.contains Verdict.Last.counted.text))
+    let sectionTried ← IO.mkRef false
+    let mut passed ← attempt separate (if trySection then some sectionTried else none)
+    if trySection && separate && (passed.1 matches .rejected _) then
+      let report ← linkedRef.get
+      -- A larger search can find a table that the reader cannot use. Keep
+      -- the direct imports but retry with the ordinary initializer budget.
+      if report.declarations > most || report.declarations == 0 then
+        if let .rejected why := passed.1 then
+          noteDropped (.mkSimple "closure section with initializers") why.summary
+        if timings then IO.eprintln s!"certify: {name} retrying a section with the ordinary table"
+        linkedRef.set {}
+        passed ← attempt false (some sectionTried)
+    if trySection && (linking.isSome || (← sectionTried.get)) then
+      if timings then IO.eprintln s!"certify: {name} tried a closure section"
+      if let .rejected why := passed.1 then
+        if timings then IO.eprintln s!"certify: {name} closure section: {why.reason}"
+        noteDropped (.mkSimple "closure section") why.summary
+        linkedRef.set {}
+        if passes.isEmpty then
+          copied.set copiedAfter
+          adapted.set adaptedAfter
+          continue
+        passed ← attempt separate
+    if separate then
+      let report ← linkedRef.get
+      if report.cut || (0 < report.declarations && report.declarations ≤ most) then
+        -- The ordinary attempt has the same recording, including for a later retry.
+        linkedRef.modify ({ · with kept := most })
+      else
+        let filled := name ++ `certified.refines_initial_cells
+        unless (passed.1 matches .certified _) && !certifying.any (·.contains filled) &&
+            passed.2.any (fun env => env.contains filled && (initializersRun env filled).isEmpty) do
+          if passed.1 matches .certified _ then
+            work.drop "the larger recording did not prove the initializer runs"
+          linkedRef.set {}
+          passed ← attempt false
     if timings && linking.isSome then
       IO.eprintln s!"certify: {name} spent {((← allHeartbeats) - started) / 1000} thousand \
         heartbeats in these passes, with a limit of {(← linkedRef.get).limit / 1000} for each"
@@ -1499,7 +1247,8 @@ def run (arguments : Arguments) : IO UInt32 := do
     let link : LinkedPass :=
       ⟨step, linkSource, publications, improvements, arguments.publicationBudget⟩
     -- All these decisions start from `certifying`, so the kernel checks what they have in common once.
-    let (verdict, env, { linked, unlinked, module?, .. }) ← reusingChecks <| decideLast context moduleEnv
+    let (verdict, env, { linked, unlinked, module?, kept, cut, sectioned, .. }) ←
+      reusingChecks <| decideLast context moduleEnv
         provenance certifying copied adapted existing name arguments.timings work (some link)
         fun seen linkedSeen => do
       let (verdict, env) ← try
@@ -1621,7 +1370,12 @@ def run (arguments : Arguments) : IO UInt32 := do
                   pure <| (← improvements.get).canResume arguments.publicationBudget size
                     step.maxHeartbeats comparing.maxHeartbeats
                 else pure false
-              pure (verdict, env, { unlinked, deferred, kept := tried.kept, cut := tried.cut })
+              -- Keep the size for deciding whether to try a section. An
+              -- existing local proof still has no linked declarations.
+              let declarations := if verdict matches .rejected _ then tried.declarations else 0
+              pure (verdict, env, {
+                unlinked, deferred, declarations,
+                kept := tried.kept, cut := tried.cut })
     let cellsHeartbeats := ((← ownAccountHeartbeats.get) - cellsBefore) / 1000
     work.enter "claims"
     -- The theorems that the certification of `name` added, whatever the step that added them.
@@ -1681,19 +1435,22 @@ def run (arguments : Arguments) : IO UInt32 := do
     let ofModule := (externs, others, header)
     -- Linked certificates can describe a different C file for each root. Reuse
     -- their evaluated recording for the digest and the external call list.
-    let ((externs, others, header), cDigest?) ← match verdict, certifying with
+    let ((externs, others, header), cDigest?, closureSection) ← match verdict, certifying with
       | .certified certified, some accepted => do
         let localFile := linked.isEmpty && !(← adapted.get).contains name
         let key := ns ++ `record
-        if localFile && (!arguments.json || !accepted.contains key) then pure (ofModule, none)
+        if localFile && (!arguments.json || !accepted.contains key) then pure (ofModule, none, false)
         else
           let (recording, _) ← context.run accepted (evalRecording key)
           let digest := if arguments.json then recording.output.toOption.map cDigest else none
-          if localFile then pure (ofModule, digest)
+          if localFile then pure (ofModule, digest, false)
           else
             let (calls, _) ← context.run (module?.getD moduleEnv) (recordedCallees name recording)
-            pure ((if keepsLocal certified then joinCallees ofModule calls else calls), digest)
-      | _, _ => pure (ofModule, none)
+            -- A nonstandard local recording either omits an initializer (`isCut`)
+            -- or retains the prototypes of local callbacks (`ClosureSection.select?`).
+            pure ((if keepsLocal certified then joinCallees ofModule calls else calls), digest,
+              linked.isEmpty && !recording.isCut)
+      | _, _ => pure (ofModule, none, false)
     let symbols := externs.filterMap (·.2)
     let headerTexts (calls : Array String) :=
       (calls.filter (!symbols.contains ·)).map fun symbol => s!"{printable symbol} (lean.h)"
@@ -1824,7 +1581,15 @@ def run (arguments : Arguments) : IO UInt32 := do
         work.enter "claims"
         pure (some rows)
     else pure none
+    -- Linking initializers can yield another theorem about states reached by the program.
+    -- Keep both statements above. If this one asks for extra callbacks, the report still
+    -- leads with the theorem over every world that the smaller file already supported.
+    let reportedWorlds := worlds?.map fun (worlds, _) =>
+      if kept > Once.maxLinkedDeclarations then
+        { worlds with everyWorld := worlds.everyWorld.map (·.preferred worlds.needs) }
+      else worlds
     let dropped := DroppedStep.ofList ns verdict certifying (← takeDropped)
+    let wasAdapted := (← adapted.get).contains name
     let entry : Entry :=
       { name, cDigest?, implementation? := if code == name then none else some code, dropped,
         verdict, externs := external.map externText ++ contractTexts ++ natExterns ++ ofNatTexts ++
@@ -1833,10 +1598,12 @@ def run (arguments : Arguments) : IO UInt32 := do
         natCompareBodies := natDefined.map externText,
         ofNatBodies := ofNatDefined.map externText, onceBodies := onceTexts,
         coldPathExterns := coldTexts, unlisted?,
-        bridge? := BridgeComparison.ofVerdict? verdict ((← adapted.get).contains name)
-          (linked := !linked.isEmpty),
+        bridge? := if sectioned then some (.linkedSection cut)
+          else if closureSection then some .closureSection
+          else BridgeComparison.ofVerdict? verdict wasAdapted
+            (linked := !linked.isEmpty),
         others, linked, unlinked, csimp, cellsHeartbeats, domains
-        closuresRun, worlds? := worlds?.map Prod.fst, localWorld? := localWorld?.map Prod.fst,
+        closuresRun, worlds? := reportedWorlds, localWorld? := localWorld?.map Prod.fst,
         failedClaims := failedClaims ++ failedLocal
         reached?, trees?, coldClaim?, initialClaim?
         -- Those of every claim that the verdict lists and of every other theorem that the
@@ -2463,18 +2230,22 @@ def run (arguments : Arguments) : IO UInt32 := do
       IO.println s!"certified compiler IR → C refinement under the premises of their claims, which the lines under \
         each function list and no line above classifies: \
         {listText (unlistedPremises.toList.map (nameText ·.name))}"
+    let closureEntries := entries.filter fun entry =>
+      entry.bridge? == some .closureSection || (entry.bridge? matches some (.linkedSection _))
+    unless closureEntries.isEmpty do
+      IO.println s!"certified closure sections with checked bodies and callback prototypes: \
+        {listText (closureEntries.toList.map (nameText ·.name))}"
     let adaptedEntries := entries.filter (·.bridge? == some .adapted)
     unless adaptedEntries.isEmpty do
       IO.println s!"certified with the C text of an adapted file, which the bridge phase compares \
         with Lean's emitter on the sections alone, not with emitCForDecls (the recording leaves \
-        closed-term chains out; every other certified function outside the header route, \
-        fragment header, and outside the linked ones below is compared with emitCForDecls \
-        exactly): {listText (adaptedEntries.toList.map (nameText ·.name))}"
-    let linkedEntries := entries.filter fun entry => entry.bridge? matches some (.linked _)
+        closed-term chains out): {listText (adaptedEntries.toList.map (nameText ·.name))}"
+    let linkedEntries := entries.filter fun entry =>
+      (entry.bridge? matches some (.linked _)) || (entry.bridge? matches some (.linkedSection _))
     unless linkedEntries.isEmpty do
       IO.println s!"certified with the C text of a constructed file, the module's C file with the \
         bodies of the linked functions of other modules that certify recompiled from the \
-        mono-phase declarations that their modules store (bridge: linked under each function): \
+        mono-phase declarations that their modules store (see the bridge of each function): \
         the certificates say nothing about the module's C file linked with the object code of \
         those modules: {listText (linkedEntries.toList.map (nameText ·.name))}"
     let defaultArms := entries.filter fun entry => entry.domains.contains defaultArmDomain ||

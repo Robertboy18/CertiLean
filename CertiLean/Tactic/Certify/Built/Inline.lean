@@ -207,6 +207,36 @@ theorem validAccess_of_range {block : Block} {chunk : Clight.MemoryChunk} {offse
     m.validAccess chunk block offset .writable = true :=
   Bool.and_eq_true_iff.mpr ⟨range, aligned⟩
 
+/-- The packed header of a constructed array agrees with the source. The
+carrier is writable as long as the count is a number, including before a
+non-final decrement. No bound on the number of owners is used here. -/
+theorem array_header_of_held (held : HeapHeld .all codes True reserved w s m)
+    (found : s.heap a = some o) (plain : o.Plain) {n capacity xs}
+    (array : o.payload = .array n capacity xs) :
+    ∃ word, m.load .int32 (w.embedding a) 4 = some (.int word) ∧
+      ObjectBody.otherByte word = UInt32.ofNat o.header.other ∧
+      ((∃ n, o.header.references.count? = some n) →
+        m.rangePermission .current (w.embedding a) 4 8 .writable = true) := by
+  have block := held.objects a o found
+  obtain ⟨⟨references, tag, other⟩, _⟩ := o
+  cases array
+  obtain ⟨-, rfl⟩ := plain
+  obtain ⟨_, ⟨⟨⟨_, word⟩, -, room, -, fits⟩, -⟩, -⟩ := (block.reads rfl).1 _ _ _ rfl
+  refine ⟨_, word, extractBitfield_otherByte_setHeaderTagOther _ _ _ (by decide), fun counted => ?_⟩
+  obtain ⟨-, ⟨size, stored, free⟩, room', load, stored'⟩ :=
+    ((block.released rfl).2 counted).1
+  obtain rfl : room' = UInt64.ofNat capacity := by simpa [room] using load.symm
+  obtain rfl : size = 24 + 8 * UInt64.ofNat capacity := by simpa [stored] using stored'
+  have wide : (24 + 8 * UInt64.ofNat capacity).toNat = 24 + 8 * capacity := by
+    have below : 24 + 8 * capacity < 2 ^ 64 := fits
+    simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt64.toNat_ofNat', UInt64.reduceToNat]
+    omega
+  rw [wide] at free
+  exact m.rangePermission_of_subrange _ _ _ _ _ _ _
+    (Memory.State.rangePermission_of_freeable free .writable)
+    (by simp only [Int.ofNat_eq_natCast]; omega) (by decide)
+    (by simp only [Int.ofNat_eq_natCast]; omega) (by decide)
+
 /-- **The header word of an array, a scalar array or a string of a constructed heap**: its byte
 `m_other` is the one of the source object, and with one owner the word can be written. -/
 theorem header_of_held (held : HeapHeld .all codes True reserved w s m)
@@ -221,22 +251,9 @@ theorem header_of_held (held : HeapHeld .all codes True reserved w s m)
   obtain ⟨⟨references, tag, other⟩, payload⟩ := o
   cases payload with
   | array size capacity elements =>
-    obtain ⟨-, rfl⟩ := plain
-    obtain ⟨_, ⟨⟨⟨_, word⟩, -, room, -, fits⟩, -⟩, -⟩ := (block.reads rfl).1 _ _ _ rfl
-    refine ⟨_, word, extractBitfield_otherByte_setHeaderTagOther _ _ _ (by decide), fun one => ?_⟩
-    obtain ⟨-, ⟨size, stored, free⟩, room', load, stored'⟩ :=
-      ((block.released rfl).2 ⟨1, congrArg CertiLean.Runtime.RefCount.count? one⟩).1
-    obtain rfl : room' = UInt64.ofNat capacity := by simpa [room] using load.symm
-    obtain rfl : size = 24 + 8 * UInt64.ofNat capacity := by simpa [stored] using stored'
-    have wide : (24 + 8 * UInt64.ofNat capacity).toNat = 24 + 8 * capacity := by
-      have below : 24 + 8 * capacity < 2 ^ 64 := fits
-      simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt64.toNat_ofNat', UInt64.reduceToNat]
-      omega
-    rw [wide] at free
-    exact m.rangePermission_of_subrange _ _ _ _ _ _ _
-      (Memory.State.rangePermission_of_freeable free .writable)
-      (by simp only [Int.ofNat_eq_natCast]; omega) (by decide)
-      (by simp only [Int.ofNat_eq_natCast]; omega) (by decide)
+    obtain ⟨word, load, byte, access⟩ := array_header_of_held held found plain rfl
+    exact ⟨word, load, byte, fun one =>
+      access ⟨1, congrArg CertiLean.Runtime.RefCount.count? one⟩⟩
   | string size capacity length bytes =>
     obtain ⟨counted, rfl⟩ := plain
     have area := block.stringAreas rfl rfl counted _ _ _ _ rfl

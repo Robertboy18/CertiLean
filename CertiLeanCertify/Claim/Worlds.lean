@@ -74,6 +74,19 @@ def EveryWorldClaim.callbacks (every : EveryWorldClaim) : String :=
     s!"the world has to have functions that this certificate does not certify: \
       {", ".intercalate (every.needs.map toString)}"
 
+/-- Choose the state theorem when it needs no further callbacks. Otherwise the caller can
+still use the base theorem with the condition on the closures of the closed terms.
+Both theorems remain in `WorldsClaim.roles`. -/
+def EveryWorldClaim.preferred (every : EveryWorldClaim) (needs : List Name) : EveryWorldClaim :=
+  match every.closedTerms with
+  | .program claim more =>
+    let extra := more.filter (!needs.contains ·)
+    if extra.isEmpty then every else
+      let reason := s!"The theorem {claim} for states reached by the program also requires \
+        the world to have {", ".intercalate (extra.map toString)}."
+      { every with needs, closedTerms := .domain reason }
+  | _ => every
+
 /-- What the claim over every closed world has about closed terms: `none`, `program`, `domain`. -/
 def EveryWorldClaim.closedTermsKind (every : EveryWorldClaim) : String :=
   match every.closedTerms with
@@ -112,8 +125,7 @@ def EveryWorldClaim.closedTermsText (every : EveryWorldClaim) : String :=
       are persistent and have no count. Every closure that they reach is one of a function that \
       this certificate certifies" ++ every.orInWorld
   | .domain reason => s!"domain: the closed terms of this function reach only closures of \
-      functions of the world and of functions that its module partially applies. There is no claim \
-      with the closed terms as the program computes them: {reason}"
+      functions of the world and of functions that its module partially applies. {reason}"
 
 /-- The functions whose closures the callers can have beside those of a world, in words: those that the
 module partially applies, and with `program` those of the closures that its closed terms can hold
@@ -398,6 +410,10 @@ def worldsClaim? (context : Context) (env : Environment) (code ns : Name) (added
     let some runtime := worldRuntime? checked route
       | return .error s!"no words for the contracts of {dest ++ `route_function}"
     let (stored?, _) ← context.run checked (worldStored? ns route)
+    let closedTerms := match closedTerms with
+      | .domain reason => RouteEverywhere.ClosedTermsClaim.domain
+          s!"There is no claim with the closed terms as the program computes them: {reason}"
+      | other => other
     return .ok ({
       claim
       everyWorld := if everyWorld then

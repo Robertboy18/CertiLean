@@ -448,14 +448,17 @@ structure Entry where
   `emitCForDecls`; `adapted` when the bridge phase compared its recording with Lean's emitter on
   its sections alone, with the declarations of the closed terms whose chains it leaves out adapted
   (`Recording.isCut`, `declareCut (emitSection ...)`), so that its C text is that of an adapted
-  file, not of the module's C file; `header` for a function of the header route, which certifies
+  file. A `closureSection` keeps checked function bodies and prototypes for address-only targets.
+  The `header` comparison refers to a function of the header route, which certifies
   the lean.h body of its header row before the record and bridge phases (`headerVerdict?`);
   `linked cut` for a function whose C file has the bodies of functions of other modules that
   certify linked into it (`linked`), so that its C text is that of a constructed file. The plain
   report prints the line `  bridge: adapted (...)` under an adapted function and
   `  bridge: linked (...)` under a linked one, and the JSON report has the field
-  `"bridge": "adapted"`, `"bridge": "header"`, `"bridge": "linked"` or
-  `"bridge": "linked-adapted"`; a certified function without the field was compared with
+  `"bridge": "adapted"`, `"bridge": "closure-section"`, `"bridge": "header"`, `"bridge": "linked"` or
+  `"bridge": "linked-adapted"`. After linking, a section has `"bridge": "linked-closure-section"`
+  or `"bridge": "linked-closure-section-adapted"` if its enclosing recording omits initializer
+  chains. A certified function without the field was compared with
   `emitCForDecls` exactly. -/
   bridge? : Option BridgeComparison := none
   /-- Whether certify classifies the statement of the claim of a certified function

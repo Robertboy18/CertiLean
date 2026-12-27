@@ -104,15 +104,29 @@ module leaves out, and a world has these functions from other certificates
 module with `roots` alone or a closed term of it has no origin. -/
 def completed (f : Name) (recording : Recording) (evaluation : Evaluation) (roots : List Name)
     (accept : List Name → Bool := fun _ => true) : Except String (List Name) := do
-  -- The functions of the closures in the closed terms that the module with `roots` does not have.
-  let missingAt (roots : List Name) : Except String (List Name) := do
-    let members ← CountedRoute.candidate f recording evaluation roots (applies := true)
+  let membersAt (roots : List Name) :=
+    CountedRoute.candidate f recording evaluation roots (applies := true)
       (outside := outsideOf f recording evaluation roots)
+  -- With a fixed recording and evaluation, `originOf` only uses the members through
+  -- their ordered reads. Reuse the initial closure list when adding functions leaves
+  -- these reads unchanged. A different order gets its own initialization plan.
+  let key (members : List Nat) :=
+    let reads := CountedRoute.readsOf recording evaluation members
+    (reads.statics, reads.cells.map fun r => (r.name, r.cName, r.initName, r.typeName))
+  let missingFrom (members : List Nat) (held : List Name) :=
     let declarations := CountedRoute.declarationsOf evaluation members
-    return (← originOf recording evaluation members).held.filter fun name =>
-      !declarations.any (·.name == name)
+    held.filter fun name => !declarations.any (·.name == name)
+  let first ← membersAt roots
+  let held := (← originOf recording evaluation first).held
+  let missing := missingFrom first held
+  if missing.isEmpty then return roots
+  let initial := key first
+  let missingAt (roots : List Name) : Except String (List Name) := do
+    let members ← membersAt roots
+    if key members == initial then return missingFrom members held
+    return missingFrom members (← originOf recording evaluation members).held
   let mut roots := roots
-  let mut missing ← missingAt roots
+  let mut missing := missing
   let mut left : List Name := []
   -- All that are missing go in together, and one at a time after the first time that they cannot.
   let mut single := false
@@ -120,13 +134,12 @@ def completed (f : Name) (recording : Recording) (evaluation : Evaluation) (root
     let names := missing.filter (!left.contains ·)
     let names := if single then names.take 1 else names
     if names.isEmpty then break
-    match missingAt (roots ++ names) with
-    | .ok others =>
-      if accept (roots ++ names) then
-        roots := roots ++ names
+    let next := roots ++ names
+    if accept next then
+      if let .ok others := missingAt next then
+        roots := next
         missing := others
         continue
-    | .error _ => pure ()
     if names.length == 1 then left := names ++ left
     single := true
   return roots

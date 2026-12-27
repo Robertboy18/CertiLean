@@ -44,14 +44,24 @@ structure CalledElsewhere where
   /-- The number of local declarations that a recording of these functions defines. -/
   declarations : Nat
 
+/-- A linker may ask only for calls in a selected section. The selection is
+computed afresh after each link, when a new body can reveal a direct call
+to a function whose address was the only use so far. Return the set once
+per traversal. A predicate on names can repeat the walk at every lookup. -/
+abbrev BodySelection :=
+  Environment → Array (Compiler.LCNF.Decl .impure) → Option NameSet
+
 /-- The functions without a local body that the impure LCNF declarations of `names` call, directly
 or through the local declarations that they call, in the order in which
 `Lean.Compiler.LCNF.collectUsedDecls` finds them. With `chains := false`, the initializers of the
 closed terms that they read are not entered, except those of simple ground values: these are the
 calls of a recording that leaves the chains of its closed terms out
 (`EmitC.Resolve.collectUsedDeclsCut`). The search then runs without the bodies of those closed
-terms, of which it finds the signatures only. -/
-def calledElsewhere (names : Array Name) (chains : Bool := true) : CoreM CalledElsewhere := do
+terms, of which it finds the signatures only. With `select?`, inspect only
+the names that a section needs as bodies. The original declarations and
+signatures remain in the environment for comparison with the emitter. -/
+private def calledIn (names : Array Name) (chains : Bool)
+    (select? : Option BodySelection) : CoreM CalledElsewhere := do
   let env ← getEnv
   let mut (locals, signatures) ← Compiler.LCNF.collectUsedDecls names
   unless chains do
@@ -63,9 +73,16 @@ def calledElsewhere (names : Array Name) (chains : Bool := true) : CoreM CalledE
       (locals, signatures) ← Compiler.LCNF.collectUsedDecls names
     finally setEnv env
     signatures := signatures.filter fun signature => !left.any (·.name == signature.name)
+  if let some keep := select?.bind (fun select => select env locals) then
+    locals := locals.filter fun d => keep.contains d.name
+    signatures := signatures.filter fun sig => keep.contains sig.name
   let (externs, functions) := (signatures.map (·.name)).partition (isExtern env)
   return { functions, externs := externs ++ (locals.map (·.name)).filter (isExtern env)
            declarations := locals.size }
+
+/-- Collect external calls from the full declaration graph. -/
+def calledElsewhere (names : Array Name) (chains : Bool := true) : CoreM CalledElsewhere :=
+  calledIn names chains none
 
 /-- The compiled functions of other modules that the impure LCNF declarations of `names` call,
 directly or through the local declarations that they call: the signatures that
@@ -933,9 +950,9 @@ has a header row (`hasHeader`): its implementation is linked, by the same rules,
 become calls of the implementation (`redirectExtern`). One whose implementation is refused or not
 linked is reported with the reason; one without an implementation is not reported. Without
 `recorded?`, neither is one that the search did not reach. -/
-def linkCalleesWith (hasHeader : Name → CoreM Bool) (root : Name) (limit : Nat := 64)
-    (source? : Option Environment := none)
-    (closedTerms : Bool := false) (recorded? : Option Nat := none) : CoreM Links := do
+def linkSelectedWith (select? : Option BodySelection) (hasHeader : Name → CoreM Bool)
+    (root : Name) (limit : Nat) (source? : Option Environment) (closedTerms : Bool)
+    (recorded? : Option Nat) : CoreM Links := do
   let mut linked : Array Linked := #[]
   let mut changes : Redirections := {}
   let mut unlinked : Array (Name × String) := #[]
@@ -960,7 +977,8 @@ def linkCalleesWith (hasHeader : Name → CoreM Bool) (root : Name) (limit : Nat
   -- A retry must start at the requested root in this very environment.
   if let some missing ← missingReference? #[root] then
     return { unlinked := #[(root, s!"no impure declaration or signature for {missing}")] }
-  let mut called ← calledElsewhere #[root] recorded?.isNone
+  let inspect (chains : Bool) := calledIn #[root] chains select?
+  let mut called ← inspect recorded?.isNone
   -- What is linked and refused before the calls that only initializers of closed terms make.
   let mut outside? : Option (Environment × Array Linked × Nat) := none
   let mut tried := 0
@@ -991,7 +1009,7 @@ def linkCalleesWith (hasHeader : Name → CoreM Bool) (root : Name) (limit : Nat
         (called.functions.find? fun g => !unlinked.any (·.1 == g)).map (·, none)
       | if recorded?.isNone || outside?.isSome then break
         outside? := some (← getEnv, linked, unlinked.size)
-        called ← calledElsewhere #[root]
+        called ← inspect true
         continue
     if tried ≥ limit then
       stop? := some exhausted
@@ -1042,7 +1060,7 @@ def linkCalleesWith (hasHeader : Name → CoreM Bool) (root : Name) (limit : Nat
       match if isLocal then linked.findIdx? (·.callee == g) else none with
       | some index => linked := linked.modify index extend
       | none => linked := linked.push (extend link)
-      called ← calledElsewhere #[root] (recorded?.isNone || outside?.isSome)
+      called ← inspect (recorded?.isNone || outside?.isSome)
     | .error reason =>
       if let some (f, _) := resolved? then
         kept := kept.push f
@@ -1059,8 +1077,8 @@ def linkCalleesWith (hasHeader : Name → CoreM Bool) (root : Name) (limit : Nat
     setEnv env
     linked := before
     refused := refusedBefore
-  let outside ← calledElsewhere #[root] (chains := false)
-  let left ← calledElsewhere #[root]
+  let outside ← inspect false
+  let left ← inspect true
   -- The reason for a function that only an undone link calls goes with that link.
   unlinked := unlinked.extract 0 refused ++ (unlinked.extract refused).filter fun (g, _) =>
     left.functions.contains g || left.externs.contains g
@@ -1121,5 +1139,12 @@ def unlinkCallees (linked : Array Linked) : CoreM Unit := do
     env := closedTermCacheExt.modifyState env fun cache =>
       linked.foldr (init := cache) fun link cache => restoreCache cache link.caches.1 link.caches.2
     return env
+
+/-- Link all reachable bodies with the supplied header lookup. The full graph
+includes callees used only through function values. -/
+def linkCalleesWith (hasHeader : Name → CoreM Bool) (root : Name) (limit : Nat := 64)
+    (source? : Option Environment := none)
+    (closedTerms : Bool := false) (recorded? : Option Nat := none) : CoreM Links :=
+  linkSelectedWith none hasHeader root limit source? closedTerms recorded?
 
 end CertiLean.Tactic.Decide

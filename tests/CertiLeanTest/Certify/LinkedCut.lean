@@ -23,6 +23,8 @@ calls of functions that no body defines.
 * Both recordings pass the bridge and get a certificate, also when nothing is linked at all.
 * The routes take the once reads of a body in every recording of at most
   `Once.maxLinkedDeclarations` declarations, also when it keeps the initializers.
+* A larger counted reader may keep its initializer when its C functions and remaining
+  declarations each fit the linked limit. Crossing either bound rejects the whole table.
 -/
 
 namespace CertiLean.Tactic.LinkedCutTests
@@ -122,8 +124,8 @@ def readsAt (size : Nat) (cut : Bool) : Elab.Term.TermElabM Nat := do
   return [← readsAt most false, ← readsAt most true, ← readsAt (most + 1) false,
     ← readsAt (most + 1) true]
 
--- Only cut recordings can use the smaller table of actual readers. Repeating the
--- same member keeps just one cell. At the limit the whole table is rejected.
+-- The extra names do not have local declarations. Only the cut recording can use
+-- just the readers. Repeated members have one cell. At the limit no cell fits.
 /-- info: [[0, 0, 0], [1, 1, 0]] -/
 #guard_msgs in
 #eval show Elab.Term.TermElabM _ from do
@@ -138,5 +140,51 @@ def readsAt (size : Nat) (cut : Bool) : Elab.Term.TermElabM Nat := do
       recording.declarationNames ++ Array.replicate (most + 1) `unused }
     return [1, most - 1, most].map fun count =>
       (ContractModule.countedReads large evaluation (List.replicate count index)).length
+
+-- The body limit applies independently, even when the other declarations would fit.
+/-- info: true -/
+#guard_msgs in
+#eval show Elab.Term.TermElabM Bool from withoutModifyingEnv do
+  let (_, recording) ← linkAndRecord ``closedOnly 96
+  let .ok evaluation := EndToEnd.evaluate EndToEnd.Config.lp64InlineClosure recording
+    | throwError "no evaluation"
+  let bodies := evaluation.definitions.length
+  return recording.declarationNames.size - bodies < bodies &&
+    ContractModule.initializerTablesFit recording evaluation bodies &&
+    !ContractModule.initializerTablesFit recording evaluation (bodies - 1)
+
+/-- Distinct literals to populate the static table without extra function bodies. -/
+local macro "wideStrings" a:num n:num : term => do
+  let names := (Array.range n.getNat).map fun i => Syntax.mkStrLit s!"literal{a.getNat + i}"
+  `(#[$[$names],*])
+
+/-- A reader at the static limit with a closed term whose initializer must be linked. -/
+@[noinline] def wide (n : Nat) : Array String × Array String × Bool × Nat :=
+  (wideStrings 0 255, wideStrings 255 255,
+    DecideTests.Linked.flipFlip (DecideTests.Linked.isEven 5), n)
+
+/-- Same reader with one more static value. -/
+@[noinline] def wider (n : Nat) : Array String × Array String × Bool × Nat :=
+  (wideStrings 0 255, wideStrings 255 256,
+    DecideTests.Linked.flipFlip (DecideTests.Linked.isEven 5), n)
+
+/-- Sizes of both tables and the number of reads from a fully linked recording. -/
+def fullReads (root : Name) : Elab.Term.TermElabM (Nat × Nat × Nat) := withoutModifyingEnv do
+  let (_, recording) ← linkAndRecord root (2 * Once.maxLinkedDeclarations)
+  if recording.isCut then throwError "missing initializer"
+  let .ok evaluation := EndToEnd.evaluate EndToEnd.Config.lp64InlineClosure recording
+    | throwError "no evaluation"
+  let some index := evaluation.definitions.findIdx? (·.declaration.name == root)
+    | throwError "no definition"
+  let bodies := evaluation.definitions.length
+  let reads := ContractModule.countedReads recording evaluation [index]
+  let full := List.replicate Once.maxLinkedDeclarations index
+  unless (ContractModule.countedReads recording evaluation full).isEmpty do
+    throwError "the group has no room for its read"
+  return (bodies, recording.declarationNames.size - bodies, reads.length)
+
+/-- info: [(7, 512, 1), (7, 513, 0)] -/
+#guard_msgs in
+#eval [``wide, ``wider].mapM fullReads
 
 end CertiLean.Tactic.LinkedCutTests

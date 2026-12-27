@@ -14,7 +14,9 @@ public import CertiLean.Contract.Scalar.Unbox
 public import CertiLean.Simulation.Concrete.Call.AllTables
 public import CertiLean.Simulation.Concrete.Heap.TableKeeping
 public import CertiLean.Tactic.Certify.AllocationCall
+public import CertiLean.Tactic.Certify.Array.Linear
 public import CertiLean.Tactic.Certify.Array.MarkCalls
+public import CertiLean.Tactic.Certify.Array.SetBang
 public import CertiLean.Tactic.Certify.Byte.ArrayClosing
 public import CertiLean.Tactic.Certify.Calls.Name
 public import CertiLean.Tactic.Certify.Calls.Owner
@@ -459,43 +461,55 @@ def RouteTable.allocations : RouteTable (.fixed .allocations) where
     exact ((AllocationCall.refines (op := op) framed step).externalCallRunAt contracts
       (List.mem_map_of_mem (Source.Model.FreshCall.mem_all op)) typed).fundefCallRunAt _ _
 
-/-- Propagation on the array table's ordinary layout. The carrier of each
-array is clear, so the direct return preserves the tie and all ownership. -/
+/-- The ordinary array route permits propagation on its clear layout.
+Marking needs writable headers and is handled by the separate module rule. -/
 def RouteTable.arrayMarks : RouteTable (.fixed .arrayMarks) where
-  has need _ := need.arrays
+  has need op := match (op : Source.Model.ArrayHeaderOp) with
+    | .propagate => need.arrays
+    | .linear => false
   entries _ := [Contract.ArrayMark.entry]
-  Defined := ArrayMarkCall.Externals
+  Defined := ArrayLinearCall.Externals
   refines := by
     intro _ need _ _ _ _ _ _ _ _ _ nodup defined others _ _ _ _ contracts _ _ primitives _ _ _
       closed
-    refine TableCallsRefineAt.of_runs (q := primitives) ArrayMarkCall.callee
-      (fun _ => Contract.ArrayMark.entry.spec.arguments) (fun _ => ⟨_, _, rfl⟩) ?_
+    refine TableCallsRefineAt.of_runs (T := Source.Model.ArrayHeaderOp.table) (q := primitives)
+      ArrayLinearCall.callee ArrayLinearCall.parameters
+      (fun op => by cases op <;> exact ⟨_, _, rfl⟩) ?_
       (fun _ _ _ _ _ => id)
-      (EndToEnd.tableDefines .arrayMarks ArrayMarkCall.callee nodup defined) closed ?_
-    · rintro _ _ _ _ _ ⟨_, _, _, _, -, -, -, rfl, -⟩ _
-      rfl
-    intro op identifier fundef named member _ _ _ _ _ step typed
-    have on : need.arrays = true := Bool.of_not_eq_false fun off =>
-      others op off identifier fundef named member
-    exact ((ArrayMarkCall.refines (op := op) on step).externalCallRunAt contracts
-      (.head _) typed).fundefCallRunAt _ _
-
-/-- Ownership tests read the count invariant that every counted route carries. -/
-def RouteTable.owners : RouteTable (.fixed .owners) where
-  has _ _ := true
-  entries _ := [OwnerCall.entry]
-  Defined := OwnerCall.Externals
-  refines := by
-    intro _ _ _ _ _ _ _ _ _ _ _ nodup defined _ _ _ _ _ contracts _ _ primitives _ _ _ closed
-    refine TableCallsRefineAt.of_runs (q := primitives) OwnerCall.callee
-      (fun _ => OwnerCall.entry.spec.arguments) (fun _ => ⟨_, _, rfl⟩) ?_
-      (fun _ _ _ _ _ => id)
-      (EndToEnd.tableDefines .owners OwnerCall.callee nodup defined) closed ?_
+      (EndToEnd.tableDefines .arrayMarks ArrayLinearCall.callee nodup defined) closed ?_
     · intro op _ _ _ _ step _
-      rw [(Source.Model.OwnerOp.Step.result (op := op) step).1]
-    intro op _ _ _ _ _ _ _ _ _ step typed
-    exact ((OwnerCall.refines (op := op) step).externalCallRunAt contracts
-      (.head _) typed).fundefCallRunAt _ _
+      rw [(Source.Model.ArrayHeaderOp.Step.result (op := op) step).1]
+    intro op identifier fundef named member _ _ _ _ _ step typed
+    cases op with
+    | propagate =>
+      have on : need.arrays = true := Bool.of_not_eq_false fun off =>
+        others Source.Model.ArrayHeaderOp.propagate off identifier fundef named member
+      exact ((ArrayMarkCall.refines (op := .propagate) on step).externalCallRunAt contracts
+        (.head _) typed).fundefCallRunAt _ _
+    | linear => exact (others Source.Model.ArrayHeaderOp.linear rfl identifier fundef named member).elim
+
+/-- Ownership tests use the existing count invariant. The checked array store
+has an extra contract, so the ordinary runtime does not enable it. -/
+def RouteTable.owners : RouteTable (.fixed .owners) where
+  has _ op := match (op : Source.Model.OwnedOp) with
+    | .exclusive => true
+    | .setBang => false
+  entries _ := [OwnerCall.entry]
+  Defined := OwnedCall.Externals
+  refines := by
+    intro _ _ _ _ _ _ _ _ _ _ _ nodup defined others _ _ _ _ contracts _ _ primitives _ _ _ closed
+    refine TableCallsRefineAt.of_runs (T := Source.Model.OwnedOp.table) (q := primitives)
+      OwnedCall.callee OwnedCall.parameters
+      (fun op => by cases op <;> exact ⟨_, _, rfl⟩)
+      (fun op _ _ _ _ step => Source.Model.OwnedOp.Step.reads (op := op) step)
+      (fun _ _ _ _ _ => id)
+      (EndToEnd.tableDefines .owners OwnedCall.callee nodup defined) closed ?_
+    intro op identifier fundef named member _ _ _ _ _ step typed
+    cases op with
+    | exclusive =>
+      exact ((OwnerCall.refines (op := .exclusive) step).externalCallRunAt contracts
+        (.head _) typed).fundefCallRunAt _ _
+    | setBang => exact (others Source.Model.OwnedOp.setBang rfl identifier fundef named member).elim
 
 /-- Resolving a promise and reading its task. Both read the blocks of the promise and of its task, which
 the switch `tasks` has, and the task that `resolve` gives a value can be written there. The value and the

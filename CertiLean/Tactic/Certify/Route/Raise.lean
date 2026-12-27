@@ -92,9 +92,15 @@ theorem RouteConfig.Extends.hasCall {more need : RouteConfig} (le : more.Extends
     case scalars => rfl
     case ip => exact arrays has
     case stringTests => exact arrays has
-    case arrayMarks => exact arrays has
+    case arrayMarks =>
+      change Source.Model.ArrayHeaderOp at op
+      cases op
+      · exact arrays has
+      · exact has
     case allocations => rfl
-    case owners => rfl
+    case owners =>
+      change Source.Model.OwnedOp at op
+      cases op <;> exact has
     case promises => exact survives has
     case waits => exact survives has
     case writes =>

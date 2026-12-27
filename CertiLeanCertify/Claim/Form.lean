@@ -1587,6 +1587,10 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
           else premises,
         runtime.scope ++ ", from and into held heaps (HeapHeld), for terminating typed source runs " ++
           "with related and cast target arguments", .any⟩
+  | `CertiLean.EndToEnd.HeaderLinearModuleCallRefines =>
+      return ⟨(counts ++ routePremises (← arguments[0]?)).push
+        "ArrayLinearCall.Header on every counted array (source or marked byte and writable carrier)",
+        (← route?).plainScope, .any⟩
   | `CertiLean.EndToEnd.HeaderRouteModuleCallRefines =>
       return ⟨counts ++ routePremises (← arguments[0]?), (← route?).plainScope, .any⟩
   | `CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines

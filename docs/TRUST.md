@@ -79,8 +79,9 @@ the scopes with contracts ask for.
 
 `certified_decide` first looks for a proof in Lean: the kernel's own decision, as in `decide +kernel`,
 then symbolic evaluation, then rewriting by proved equations. A goal about the size or the members of
-a list or an array, with `all` or `any`, or with a comparison `a == a` starts with rewriting. The
-kernel checks such a proof and the tactic checks its axioms, so this adds no trusted item. It says
+a list or an array, with `all` or `any`, or with a comparison `a == a` starts with rewriting. So do
+[equations about ranges, string hashes and signed conversions](COVERAGE.md#decision-procedures).
+The kernel checks such a proof and the tactic checks its axioms, so this adds no trusted item. It says
 nothing about C code. The rest of this section is about the proofs from C code. The tactic tries them
 when it finds no proof in Lean, and `certified_decide (share := 0)` tries only them.
 
@@ -708,7 +709,7 @@ It is true of every program in which nothing calls `Array.markLinear`, `String.m
 scalar array types or their propagating variants (`Array.propagateMark`, `String.propagateMark` and so on). There every
 object that a Lean value reaches was made by an allocation function of `lean.h` or the runtime, which writes these
 fields, or is read-only with count 0: a `static const` object that the compiler emits, or an object of a compacted
-region (an `.olean` file). Marked objects can't be covered: `markLinear` sets a bit in the header, and when the
+region (an `.olean` file). This read invariant excludes marked objects. `markLinear` sets a bit in the header. When the
 environment variable `LEAN_ABORT_ON_NONLINEAR` is set, a later call that finds the marked array or string shared panics
 instead of copying it, while the source program returns a value. The header field `m_cs_sz` may hold anything: it is 0
 in a fresh or a static string and 1 in one of a compacted region, and the contracts of the functions that read a string
@@ -868,6 +869,17 @@ Each item is assumed, not proved, by the results above.
 - **Lean's compiler and its emitter, as they run.** The impure LCNF that Lean's compiler stores is taken as it is.
   The theorems are about `Direct`'s text, and the build compares it with the real `emitCForDecls` (`bridgeCheck`,
   `CertiLean/Tactic/Certify/Bridge.lean`), so the comparison runs as compiled code, outside the kernel.
+  For `bridge: closure-section`, the bridge first checks the larger recording, with the usual
+  adjustment for omitted once cells where needed. [The section check](../CertiLeanCertify/ClosureSection.lean)
+  follows every direct reference and initializer. It compares the retained C definitions byte for
+  byte with that recording. A function used only to build a closure may keep just its prototype,
+  which may lose `LEAN_EXPORT`. The kernel checks the proof for that section. An invocation of the
+  callback needs its own justification.
+  For `linked-closure-section` the linker follows direct calls and reads, retaining signatures
+  at address-only uses. A later direct use always brings the body back into the search.
+  The same checks apply to the constructed C file. `linked-closure-section-adapted` means
+  that the enclosing file omits closed-term initializer chains. The theorem states any
+  conditions on the values of those cells and on the behavior of callbacks.
 - **The adapted parts of `lean.h`.** `lean_is_scalar` tests the low bit of a pointer, which has no value in CompCert's
   C, so it is an external function with the relation `IsScalarRuntimeLayer.Call`. CompCert 3.18 rejects the static
   objects with flexible array members that Lean prints for ground declarations, so they are lowered from an adapted
@@ -1727,10 +1739,13 @@ contracts.
   function has the same one (`Contract.Entry.convention`); the C++ definition takes no argument, so the two
   declarations are compatible (C11 6.7.6.3, paragraph 15).
 
-  `lean_ptr_addr`, which reads the address of an object, is not in the table. In CompCert's semantics an address cast
-  to `size_t` stays a pointer, and a comparison at this type has a result only for two numbers. So the C code of `ptrEq`
-  has no result at heap objects, and a claim about it needs `lean_ptr_addr` as an external function
-  ([ForeignCalls](../tests/CertiLeanTest/Certify/ForeignCalls.lean), `address_uncompared`).
+  [The address cast](../CertiLean/Contract/Rows/Inline/Address.lean) has its own header proof.
+  For every represented object the Clight body of `lean_ptr_addr` (`lean.h:3366`) preserves the value
+  and the memory. A tagged value stays a word. A heap address stays a block and offset, even after
+  the cast to `size_t`. The source step observes that address as a token. It never assigns a numeric
+  address to a block. In this model `lean_usize_dec_eq` only compares numbers, so `ptrEq` still has
+  no result at heap objects ([ForeignCalls](../tests/CertiLeanTest/Certify/ForeignCalls.lean),
+  `address_uncompared`).
 
   The answers of the calls are a parameter `gives`
   ([`Source.Model.ForeignAnswers`](../CertiLean/Source/Claim/ForeignCall.lean)): `gives.has` relates a call, what it reads
@@ -1829,6 +1844,15 @@ contracts.
   [`Source.Implements`](../CertiLean/Simulation/Concrete/Layers/Forward.lean) and extern steps defined by
   their implementations, `Runtime.exec_exportCalls` carries terminating runs to the redirected program.
   The C file defines `s` with that body. We trust that the program links against this implementation.
+- **Marking an array.** [`lean_array_mark_linear`](../CertiLean/Contract/Array/Linear.lean)
+  (Lean 4.37.0 `lean.h` lines 812–818, 1070–1072 and 1153–1162) requires a valid array
+  whose reference count is one. The checked inline body sets bit 7 of `m_other`
+  and returns the same pointer. The proof preserves the tag, size and slots.
+  It does not justify later mutation of a shared marked array.
+- **Array writes with a bounds check.** [`lean_array_set`](../CertiLean/Contract/Array/SetBang.lean)
+  (Lean 4.37.0 `lean.h` lines 1183–1190) uses the counted `lean_array_fset` contract.
+  The index must be a tagged scalar below the original size, whether the write
+  reuses the array or copies it. The contract excludes the panic branch.
 - **Array mark propagation.** For [`lean_array_propagate_mark`](../CertiLean/Contract/Array/Mark.lean)
   (Lean 4.37.0 `lean.h` lines 1164–1167), the counted route assumes that the external
   returns the destination with memory unchanged. Both pointers must refer to valid

@@ -47,7 +47,11 @@ def _root_.CertiLean.Source.Model.RuntimeTable.resultScalar : (kind : RuntimeTab
   | .scalars => Source.Model.ScalarOp.resultScalar
   | .names => Source.Model.NameOp.resultScalar
   | .panics | .refs | .stringWrites | .freshBytes | .arrayMarks | .allocations | .promises | .waits => fun _ => none
-  | .stringTests | .owners => fun _ => some ``UInt8
+  | .stringTests => fun _ => some ``UInt8
+  | .owners => fun op =>
+      match (op : Source.Model.OwnedOp) with
+      | .exclusive => some ``UInt8
+      | .setBang => none
 
 /-- The tables supply the result kind of every source step. -/
 theorem _root_.CertiLean.Source.Model.RuntimeTable.generatedValueType (kind : RuntimeTable)
@@ -69,11 +73,18 @@ theorem _root_.CertiLean.Source.Model.RuntimeTable.generatedValueType (kind : Ru
       obtain ⟨_, -, -, -, rfl⟩ := step
       exact .heap _ _ typed
   | owners =>
-      obtain ⟨-, _, rfl⟩ := Source.Model.OwnerOp.Step.result (op := op) step
-      obtain rfl : type = .const ``UInt8 [] := typed
-      exact .scalar _
+      change Source.Model.OwnedOp at op
+      cases op with
+      | exclusive =>
+        obtain ⟨-, _, rfl⟩ := Source.Model.OwnerOp.Step.result (op := .exclusive) step
+        obtain rfl : type = .const ``UInt8 [] := typed
+        exact .scalar _
+      | setBang =>
+        obtain ⟨_, _, _, _, -, store⟩ := step
+        rcases Source.Model.ArrayOp.countedSet_iff.mp store with ⟨-, rfl⟩ | ⟨_, _, -, -, rfl⟩ <;>
+          exact .heap _ _ typed
   | arrayMarks =>
-      obtain ⟨_, _, _, _, -, -, -, -, rfl⟩ := step
+      obtain ⟨_, rfl⟩ := Source.Model.ArrayHeaderOp.Step.heap (op := op) step
       exact .heap _ _ typed
   | promises => exact .of_isObject (Source.Model.PromiseOp.Step.isObject (op := op) step) typed
   | waits => exact .of_isObject (Source.Model.WaitOp.Step.isObject (op := op) step) typed

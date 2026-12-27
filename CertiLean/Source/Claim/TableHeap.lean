@@ -396,10 +396,16 @@ theorem _root_.CertiLean.Source.Model.RuntimeTable.tableStep {kind : RuntimeTabl
       cases op <;> exact .allocate _ _ (by simp [FreshCall.object, ScalarKind.empty,
         HeapObject.initialString])
   | owners =>
-      obtain ⟨rfl, -⟩ := OwnerOp.Step.result (op := op) step
-      exact .refl _
+      change OwnedOp at op
+      cases op with
+      | exclusive =>
+        obtain ⟨rfl, -⟩ := OwnerOp.Step.result (op := .exclusive) step
+        exact .refl _
+      | setBang =>
+        obtain ⟨_, _, _, _, -, store⟩ := step
+        exact ArrayOp.CountedStep.tableStep store
   | arrayMarks =>
-      obtain ⟨_, _, _, _, -, -, -, rfl, -⟩ := step
+      obtain ⟨rfl, -⟩ := ArrayHeaderOp.Step.result (op := op) step
       exact .refl _
   | promises =>
       change PromiseOp at op

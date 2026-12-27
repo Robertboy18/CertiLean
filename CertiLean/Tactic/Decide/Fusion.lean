@@ -6,6 +6,16 @@ public import CertiLean.Tactic.Certify.Decision
 
 /-! # Checked simplification of container observations before compilation -/
 
+namespace CertiLean.Tactic.Decide
+
+/-- For `len ≤ stop`, check the last `len` indices below `stop` in increasing order.
+The kernel can stop at a witness even when a module hides `Nat.anyTR`. -/
+@[expose] public def anyIndex (stop : Nat) (p : Nat → Bool) : (len : Nat) → Bool
+  | 0 => false
+  | k + 1 => p (stop - (k + 1)) || anyIndex stop p k
+
+end CertiLean.Tactic.Decide
+
 public meta section
 
 namespace CertiLean.Tactic.Decide
@@ -16,6 +26,51 @@ when the two propositions are equal, even for different decision instances. -/
 theorem decision_eq {p q : Prop} [i : Decidable p] [j : Decidable q] (h : p = q) :
     decide q = decide p := by
   exact decide_eq_decide.mpr (iff_of_eq h.symm)
+
+/-- The visited suffix has exactly the indices between its endpoints. -/
+private theorem anyIndex_iff (stop len : Nat) (p : Nat → Bool) (h : len ≤ stop) :
+    anyIndex stop p len ↔ ∃ i, stop - len ≤ i ∧ i < stop ∧ p i := by
+  induction len with
+  | zero =>
+    simp [anyIndex]
+    exact fun _ lo hi => False.elim (Nat.not_le_of_lt hi lo)
+  | succ k ih =>
+    rw [anyIndex, Bool.or_eq_true, ih (by omega)]
+    constructor
+    · rintro (hp | ⟨i, lo, hi, hp⟩)
+      · exact ⟨_, Nat.le_refl _, by omega, hp⟩
+      · exact ⟨i, by omega, hi, hp⟩
+    · rintro ⟨i, lo, hi, hp⟩
+      by_cases eq : i = stop - (k + 1)
+      · exact Or.inl (eq ▸ hp)
+      · exact Or.inr ⟨i, by omega, hi, hp⟩
+
+/-- Check a list range without constructing it. -/
+theorem anyRange (n : Nat) (p : Nat → Bool) :
+    (List.range n).any p = anyIndex n p n := by
+  rw [Bool.eq_iff_iff, List.any_eq_true, anyIndex_iff _ _ _ (Nat.le_refl _)]
+  simp
+
+/-- Search for the first counterexample. -/
+theorem allRange (n : Nat) (p : Nat → Bool) :
+    (List.range n).all p = !anyIndex n (!p ·) n := by
+  rw [List.all_eq_not_any_not, anyRange]
+
+/-- Visit just the requested array indices, clipping the upper endpoint. -/
+theorem anyArrayRange (n : Nat) (p : Nat → Bool) (start stop : Nat) :
+    (Array.range n).any p start stop = anyIndex (min n stop) p (min n stop - start) := by
+  rw [Bool.eq_iff_iff, Array.any_iff_exists, anyIndex_iff _ _ _ (Nat.sub_le ..)]
+  simp only [Array.getElem_range, Array.size_range]
+  constructor
+  · rintro ⟨i, hi, hs, ht, hp⟩
+    exact ⟨i, by omega, by omega, hp⟩
+  · rintro ⟨i, lo, hi, hp⟩
+    exact ⟨i, by omega, by omega, by omega, hp⟩
+
+/-- The same clipped interval suffices for a universal condition. -/
+theorem allArrayRange (n : Nat) (p : Nat → Bool) (start stop : Nat) :
+    (Array.range n).all p start stop = !anyIndex (min n stop) (!p ·) (min n stop - start) := by
+  rw [Array.all_eq_not_any_not, anyArrayRange]
 
 /-- Choose only the families needed by this goal. A membership test can occur
 inside a predicate and a size can occur in a bound, so inspect the entire term.
@@ -34,6 +89,9 @@ def observationRules (p : Expr) : Array Name := Id.run do
     rules := rules ++ #[``List.all_replicate, ``Array.all_replicate, ``List.any_replicate, ``Array.any_replicate,
       ``List.all_reverse, ``Array.all_reverse, ``List.any_reverse, ``Array.any_reverse,
       ``List.all_append, ``Array.all_append, ``List.any_append, ``Array.any_append]
+    if (p.find? fun e => e.isConstOf ``List.range || e.isConstOf ``Array.range).isSome then
+      rules := rules ++ #[``List.all_map, ``Array.all_map, ``List.any_map, ``Array.any_map,
+        ``allRange, ``anyRange, ``allArrayRange, ``anyArrayRange]
   unless (p.find? fun e => e.isConstOf ``List.length || e.isConstOf ``Array.size).isSome do
     return rules
   return rules ++ #[``List.length_range, ``List.length_map, ``Array.size_range,

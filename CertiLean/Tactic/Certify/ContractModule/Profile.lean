@@ -500,7 +500,7 @@ def binderAt (type : Expr) (arguments : Array Expr) : MetaM Expr := do
   return binder
 
 /-- First use of each once cell in member order. The indices in the witness refer to this
-order. For a cut with a separate cell budget, stop at the first excess cell and refuse the
+order. With a separate cell budget, stop at the first excess cell and refuse the
 whole table, since a partial table could miss reads on one arm of a branch. -/
 private def bodyReads (evaluation : Evaluation) (members : List Nat)
     (budget : Option Nat := none) : List Once.Read := Id.run do
@@ -525,17 +525,26 @@ def moduleReads (recording : Recording) (evaluation : Evaluation) (members : Lis
     bodyReads evaluation members
   else []
 
-/-- Once cells for the counted route. In a cut recording, the initializer bodies are absent.
-The witness needs just the member bodies and their distinct cells. Count those against the linked
-limit when the file is larger, leaving statics to the separate static table. The recording and
-its kernel checks still include every declaration. -/
+/-- Bound the C function definitions and the remaining declarations separately. Simple
+ground values have no function to check (`Direct.emitFunctionDefinition`). Use the evaluation's
+count so checking each initializer does not need to reconstruct the emitter's tables. -/
+def initializerTablesFit (recording : @& Recording) (evaluation : @& Evaluation)
+    (limit : Nat := Once.maxLinkedDeclarations) : Bool :=
+  let size := recording.declarationNames.size
+  let bodies := evaluation.definitions.length
+  size == recording.localDeclarations.size && bodies ≤ size && bodies ≤ limit && size - bodies ≤ limit
+
+/-- Once cells for the counted route. For larger recordings, check each group of members and
+all its distinct reads against one budget. A full recording must also fit both tables. In a
+cut recording, only the readers need a witness. All kernel checks use the entire recording. -/
 def countedReads (recording : Recording) (evaluation : Evaluation) (members : List Nat) :
     List Once.Read :=
-  if recording.isCut && recording.declarationNames.size > Once.maxLinkedDeclarations then
-    if members.length < Once.maxLinkedDeclarations then
-      bodyReads evaluation members (some (Once.maxLinkedDeclarations - members.length))
-    else []
-  else moduleReads recording evaluation members
+  if recording.declarationNames.size ≤ Once.maxLinkedDeclarations then
+    moduleReads recording evaluation members
+  else if members.length < Once.maxLinkedDeclarations &&
+      (initializerTablesFit recording evaluation || recording.isCut) then
+    bodyReads evaluation members (some (Once.maxLinkedDeclarations - members.length))
+  else []
 
 /-- The text of the holes that the witness `witness` leaves in the body of the definition `name`
 of the evaluation `evaluation` (`BodyWitness.holes`): the head node of each (`codeText`) and,

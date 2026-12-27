@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 
 module
 
-public import CertiLean.Source.Claim.ArrayMarkCall
+public import CertiLean.Source.Claim.ArrayLinear
 public import CertiLean.Source.Claim.ByteArrayRead
 public import CertiLean.Source.Claim.ByteWrite
 public import CertiLean.Source.Claim.FloatRead
@@ -13,7 +13,7 @@ public import CertiLean.Source.Claim.FreshCall
 public import CertiLean.Source.Claim.IPCall
 public import CertiLean.Source.Claim.NameCall
 public import CertiLean.Source.Claim.NumberCall
-public import CertiLean.Source.Claim.OwnerCall
+public import CertiLean.Source.Claim.OwnedCall
 public import CertiLean.Source.Claim.PanicCall
 public import CertiLean.Source.Claim.PromiseCall
 public import CertiLean.Source.Claim.RefCall
@@ -87,9 +87,9 @@ def Op : RuntimeTable → Type
   | .stringWrites => StringWriteOp
   | .freshBytes => FreshBytesOp
   | .stringTests => StringTestOp
-  | .arrayMarks => ArrayMarkOp
+  | .arrayMarks => ArrayHeaderOp
   | .allocations => FreshCall
-  | .owners => OwnerOp
+  | .owners => OwnedOp
   | .promises => PromiseOp
   | .waits => WaitOp
 
@@ -107,9 +107,9 @@ def table : (kind : RuntimeTable) → CallTable kind.Op
   | .stringWrites => StringWriteOp.table
   | .freshBytes => FreshBytesOp.table
   | .stringTests => StringTestOp.table
-  | .arrayMarks => ArrayMarkOp.table
+  | .arrayMarks => ArrayHeaderOp.table
   | .allocations => FreshCall.table
-  | .owners => OwnerOp.table
+  | .owners => OwnedOp.table
   | .promises => PromiseOp.table
   | .waits => WaitOp.table
 
@@ -127,9 +127,9 @@ def all : (kind : RuntimeTable) → List kind.Op
   | .stringWrites => StringWriteOp.all
   | .freshBytes => FreshBytesOp.all
   | .stringTests => StringTestOp.all
-  | .arrayMarks => ArrayMarkOp.all
+  | .arrayMarks => ArrayHeaderOp.all
   | .allocations => FreshCall.all
-  | .owners => OwnerOp.all
+  | .owners => OwnedOp.all
   | .promises => PromiseOp.all
   | .waits => WaitOp.all
 
@@ -148,9 +148,9 @@ theorem mem_all (kind : RuntimeTable) (op : kind.Op) : op ∈ kind.all := by
   | stringWrites => exact StringWriteOp.mem_all op
   | freshBytes => exact FreshBytesOp.mem_all op
   | stringTests => exact StringTestOp.mem_all op
-  | arrayMarks => exact ArrayMarkOp.mem_all op
+  | arrayMarks => exact ArrayHeaderOp.mem_all op
   | allocations => exact FreshCall.mem_all op
-  | owners => exact OwnerOp.mem_all op
+  | owners => exact OwnedOp.mem_all op
   | promises => exact PromiseOp.mem_all op
   | waits => exact WaitOp.mem_all op
 
@@ -198,13 +198,13 @@ theorem name_outside (kind : RuntimeTable) (op : kind.Op) :
   | stringWrites => change StringWriteOp at op; cases op <;> decide +kernel
   | freshBytes => change FreshBytesOp at op; cases op <;> decide +kernel
   | stringTests => change StringTestOp at op; cases op <;> decide +kernel
-  | arrayMarks => change ArrayMarkOp at op; cases op; decide +kernel
+  | arrayMarks => change ArrayHeaderOp at op; cases op <;> decide +kernel
   | allocations =>
     change FreshCall at op
     cases op with
     | floatArray => decide +kernel
     | build q => cases q <;> decide +kernel
-  | owners => change OwnerOp at op; cases op; decide +kernel
+  | owners => change OwnedOp at op; cases op <;> decide +kernel
   | promises => change PromiseOp at op; cases op <;> decide +kernel
   | waits => change WaitOp at op; cases op <;> decide +kernel
 

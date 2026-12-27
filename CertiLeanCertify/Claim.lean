@@ -37,7 +37,7 @@ fragment or a route's name:
   in a `cases` (`Primitives.smallTags`), one more domain;
 * `BridgeComparison` and `BridgeComparison.ofVerdict?`: how the C text of a certified function was
   compared with Lean's emitter: with `emitCForDecls` exactly, on its sections alone with the
-  adapted declarations (`Recording.isCut`), or not at all, on the header route, which certifies
+  adapted declarations (`Recording.isCut`), item by item for a closure section, or on the header route, which certifies
   the lean.h body of a header row before the record and bridge phases;
 * `claimLines` and `claimFields`: the lines of the plain report under a certified function and the
   fields of its JSON report that state an unclassified claim, its premises, its domains and its
@@ -85,7 +85,16 @@ inductive BridgeComparison where
   bodies with the object code of their modules, so the certificate says nothing about the
   module's C file linked with that object code. -/
   | linked (cut : Bool)
+  /-- Each body occurs verbatim in the checked recording. Local callbacks whose addresses
+  alone occur in the section retain their prototypes, without `LEAN_EXPORT`. -/
+  | closureSection
+  /-- The same body and prototype checks after linking direct imports.
+  `cut` records any omission of initializers by the enclosing bridge. -/
+  | linkedSection (cut : Bool)
   deriving BEq, Repr
+
+private def linkedSectionName (cut : Bool) : String :=
+  if cut then "linked-closure-section-adapted" else "linked-closure-section"
 
 /-- The bridge comparison of the function with the verdict `verdict`, none when it is not
 certified: `header` when the header route certified it (the fragment `headerFragment`, which no
@@ -242,14 +251,19 @@ def claimLines (premises domains : Array String) (bridge? : Option BridgeCompari
     premises.map (s!"  premise: {·}") ++ domains.map (s!"  domain: {·}") ++
     (match bridge? with
       | some .adapted => #[adaptedLine]
+      | some .closureSection => #["  bridge: closure-section (checked the retained bodies and \
+          callback signatures against the emitter, leaving address-only callbacks as declarations)"]
+      | some (.linkedSection cut) => #[s!"  bridge: {linkedSectionName cut} \
+          (checked the retained bodies and callback signatures after recompiling direct imports{if cut then
+            ", with closed-term chains omitted from the enclosing file" else ""})"]
       | some (.linked cut) => #[linkedLine cut]
       | _ => #[])
 
 /-- The fields of the JSON report of a function from the same data as `claimLines`:
 `"claim": "unclassified"` when certify does not classify its claim, `premises` and `domains` when
-they are not empty, and `"bridge": "adapted"`, `"bridge": "header"`, `"bridge": "linked"` or
-`"bridge": "linked-adapted"` (`BridgeComparison.linked`, not cut or cut) at those comparisons: a
-certified function without the field was compared with `emitCForDecls` exactly
+they are not empty, and `bridge` for a header, an adapted file, a linked
+file or a closure section. For a linked section, `linkedSectionName` records
+any omission of initializers. A certified function without the field was compared with `emitCForDecls` exactly
 (`BridgeComparison.exact`). -/
 def claimFields (premises domains : Array String) (bridge? : Option BridgeComparison)
     (classified : Bool) : List (String × Json) :=
@@ -258,6 +272,9 @@ def claimFields (premises domains : Array String) (bridge? : Option BridgeCompar
     (if domains.isEmpty then [] else [("domains", toJson domains)]) ++
     (match bridge? with
       | some .adapted => [("bridge", toJson "adapted")]
+      | some .closureSection => [("bridge", toJson "closure-section")]
+      | some (.linkedSection cut) =>
+          [("bridge", toJson (linkedSectionName cut))]
       | some .header => [("bridge", toJson "header")]
       | some (.linked cut) => [("bridge", toJson (if cut then "linked-adapted" else "linked"))]
       | _ => [])

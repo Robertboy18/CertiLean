@@ -23,6 +23,7 @@ import CertiLeanTest.Certify.Forged
   allocate, and symbolic evaluation still has a budget of its own to prove the goal.
 * `(List.range 100000).length = 100000` is proved by rewriting, which comes first for a container.
   With `(share := 0)` the C code of the goal, simplified to the comparison of two numbers, proves it.
+* Rewriting first on range lists, signed machine-word conversions and string hashes.
 * `count 1000 = 1000` with 1 percent of `maxHeartbeats 2000`: each attempt in Lean stops at its
   limit. The direct check with all of `maxHeartbeats` then proves the goal, before any C code. At
   `maxHeartbeats 20` every attempt stops twice, and the C code gives no proof either; the error has
@@ -139,6 +140,53 @@ trace: [CertiLean.decide] proved by the root route: the certified C code of the 
 set_option trace.CertiLean.decide true in
 theorem range_fact : (List.range 100000).length = 100000 := by
   by_route root certified_decide (share := 0)
+
+-- Each equation has a checked rewrite before symbolic evaluation. A wrong
+-- endpoint and a wrong conversion still reach the refutation of that decision.
+theorem interval : ((-2 : ISize)...=2).toList = [-2, -1, 0, 1, 2] := by
+  by_route rewriting certified_decide
+
+example : ((7 : UInt16)...3).toList = [] := by by_route symbolic certified_decide +fast
+example : ((7 : USize)...3).toList = [] := by by_route rewriting certified_decide +fast
+
+example : (*...* : Std.Rii USize).size = 2 ^ System.Platform.numBits := by
+  by_route rewriting certified_decide
+
+example : 2 ^ System.Platform.numBits = (*...* : Std.Rii ISize).size := by
+  by_route rewriting certified_decide +fast
+
+theorem extendWord : (-12 : Int8).toISize = -12 := by by_route rewriting certified_decide
+
+example : (23 : Int8) = (279 : ISize).toInt8 := by by_route rewriting certified_decide +fast
+
+-- The first answer is right for 32-bit words and the second for 64-bit words.
+example : (2147483648 : ISize).toInt64 = -2147483648 ∨
+    (2147483648 : ISize).toInt64 = 2147483648 := by
+  by_route rewriting certified_decide +fast
+
+-- One correct width is insufficient.
+example : True := by
+  fail_if_success
+    have : (2147483648 : ISize).toInt64 = 0 ∨
+        (2147483648 : ISize).toInt64 = 2147483648 := by certified_decide +fast
+  trivial
+
+theorem sliceHash : hash "hello" = hash ("xhello".toSlice.drop 1) := by
+  by_route rewriting certified_decide
+
+example : hash "café".toSlice = hash "café" := by by_route rewriting certified_decide
+
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms interval extendWord sliceHash
+
+/-- error: certified_decide: the proposition is false: symbolic evaluation proves that its decision is `false` -/
+#guard_msgs in
+example : ((-2 : ISize)...=2).toList = [-2, -1, 0, 1] := by certified_decide +fast
+
+/-- error: certified_decide: the proposition is false: symbolic evaluation proves that its decision is `false` -/
+#guard_msgs in
+example : (-12 : Int8).toISize = -13 := by certified_decide +fast
 
 /-- `n`, by recursion on `n`, so that the kernel takes some steps for each number up to `n`. -/
 def count : Nat → Nat
@@ -375,5 +423,54 @@ run_elab do
   second
   unless (← Meta.inferType (mkConst `twice)).isConstOf ``Nat do throwError "a stale type"
   first
+
+-- The first witness or counterexample can occur near the start of a large
+-- range. Mapping does not change the order in which the indices are checked.
+theorem listWitness : (List.range 1000000).any (· == 13) = true := by
+  by_route rewriting certified_decide
+
+theorem listCounterexample : (List.range 1000000).all (· != 8) = false := by
+  by_route rewriting certified_decide +fast
+
+theorem arrayWitness : ((Array.range 1000000).map (fun i => 3 * i + 2)).any (· == 14) = true := by
+  by_route rewriting certified_decide
+
+theorem arrayCounterexample : (Array.range 1000000).all (· != 0) = false := by
+  by_route rewriting certified_decide +fast
+
+example : (List.range 0).all (· != 0) = true := by by_route rewriting certified_decide
+example : (Array.range 0).any (· == 0) = false := by by_route rewriting certified_decide
+example : ((List.range 10).map (· + 3)).any (· == 12) = true := by by_route rewriting certified_decide
+example : (Array.range 10).all (· != 10) = true := by by_route rewriting certified_decide
+
+-- A subarray can omit the only witness or counterexample.
+example : (Array.range 10).any (· == 2) (start := 5) = false := by
+  by_route rewriting certified_decide
+example : (Array.range 10).all (· != 8) (stop := 5) = true := by
+  by_route rewriting certified_decide
+
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms listWitness listCounterexample arrayWitness arrayCounterexample
+
+/--
+error: certified_decide: the proposition is false: rewriting turns it into `Decide.anyIndex 10 (fun x => x == 10) 10 =
+  true`, and Lean's kernel evaluates its decision to `false`
+-/
+#guard_msgs (whitespace := lax) in
+example : (List.range 10).any (· == 10) = true := by certified_decide +fast
+
+/--
+error: certified_decide: the proposition is false: rewriting turns it into `(!Decide.anyIndex (min 10 10) (fun x => !x != 9)
+      (min 10 10 - 0)) =
+  true`, and Lean's kernel evaluates its decision to `false`
+-/
+#guard_msgs (whitespace := lax) in
+example : (Array.range 10).all (· != 9) = true := by certified_decide +fast
+
+-- The projected equality fails. Restore the original decision and refute it.
+/-- error: certified_decide: the proposition is false: Lean's kernel evaluates its decision to `false` -/
+#guard_msgs in
+example : (Array.range 32).reverse = Array.range 32 := by certified_decide +fast
 
 end CertiLean.Tactic.DecideTests.KernelDecision

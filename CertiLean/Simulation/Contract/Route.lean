@@ -123,13 +123,13 @@ theorem CallResultType.externType?_runtimeOp (kind : Source.Model.RuntimeTable) 
   | scalars => change Source.Model.ScalarOp at op; cases op <;> decide +kernel
   | names => change Source.Model.NameOp at op; cases op <;> decide +kernel
   | panics => change Source.Model.PanicOp at op; cases op; decide +kernel
-  | arrayMarks => change Source.Model.ArrayMarkOp at op; cases op; decide +kernel
+  | arrayMarks => change Source.Model.ArrayHeaderOp at op; cases op <;> decide +kernel
   | allocations =>
     change Source.Model.FreshCall at op
     cases op with
     | floatArray => decide +kernel
     | build q => cases q <;> decide +kernel
-  | owners => change Source.Model.OwnerOp at op; cases op; decide +kernel
+  | owners => change Source.Model.OwnedOp at op; cases op <;> decide +kernel
   | promises => change Source.Model.PromiseOp at op; cases op <;> decide +kernel
   | waits => change Source.Model.WaitOp at op; cases op <;> decide +kernel
   | refs =>

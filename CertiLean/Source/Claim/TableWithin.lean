@@ -536,11 +536,20 @@ theorem RuntimeTable.stays {kind : RuntimeTable} {op : kind.Op}
       obtain ⟨_, -, -, rfl, rfl⟩ := step
       cases op <;> exact .leaf _ rfl nofun
   | owners =>
-      obtain ⟨rfl, _, rfl⟩ := OwnerOp.Step.result (op := op) step
-      exact stays_same _ _ fun _ => trivial
+      change OwnedOp at op
+      cases op with
+      | exclusive =>
+        obtain ⟨rfl, _, rfl⟩ := OwnerOp.Step.result (op := .exclusive) step
+        exact stays_same _ _ fun _ => trivial
+      | setBang =>
+        obtain ⟨_, _, _, _, rfl, store⟩ := step
+        intro S N within held
+        refine ArrayOp.CountedStep.stays store within fun value member => ?_
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+        rcases member with rfl | rfl | rfl | rfl | rfl <;> first | trivial | exact held _ (by simp)
   | arrayMarks =>
-      obtain ⟨_, _, _, _, rfl, -, -, rfl, rfl⟩ := step
-      exact fun _ _ within held => ⟨within, held _ (by simp)⟩
+      obtain ⟨rfl, mem⟩ := ArrayHeaderOp.Step.result (op := op) step
+      exact fun _ _ within held => ⟨within, held _ mem⟩
   | promises =>
       change PromiseOp at op
       intro S N within held

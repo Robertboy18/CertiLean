@@ -8,6 +8,7 @@ module
 
 public import CertiLean.Contract.JoinedCall
 public import CertiLean.Contract.Route.Body
+public import CertiLean.EmitC.Resolve.Boxed
 public import CertiLean.EndToEnd.Certify.ReleasedModule
 public import CertiLean.EndToEnd.Closing.Joined.Callee
 public import CertiLean.Simulation.Concrete.Body.Once.ReadLet
@@ -45,6 +46,10 @@ open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 open CertiLean.Simulation.Concrete.Heap
 
+section
+
+variable (entry : Nat → Decl .impure → Prop)
+  (ordinary : ∀ {limit d}, entry limit d → limit < d.params.size → Resolve.endsInBoxed d.name = false)
 variable {fieldReads : Bool}
 variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
@@ -55,12 +60,13 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {program : CheckedProgram} {runtime : Runtime.Interface}
   {projectionIds : ProjectionHeaderClight.Identifiers}
 
+include ordinary in
 /-- **The members of a module on the counted route refine from every typed arguments.** Let `P` be a
 module of distinct names (`unique`), each declaration of which has a callee whose body is
 `RouteBodyReady` (`callees`) with the ground statics `pointers` and the once cells `cells`, with
 self tail calls, and with join points at the declarations of `joins`, and whose bodies pass the
-setter check and the deletion check (`inPlace`). A declaration with join points is recorded and has
-at most `closureMaxArgs` parameters (`jumpsReady`). Let `good` be a tie with the step law of the
+setter check and the deletion check (`inPlace`). Every declaration with join points is recorded and uses individual
+parameters (`jumpsReady`, `ordinary`). Let `good` be a tie with the step law of the
 route (`keeps`) that gives `ReleasedTie` and the headers of the big numbers at `drops = true`, the
 tags of the other objects at `tags = true` and the scalar areas of the constructor objects at
 `scalars = true`. At `closures = true` let it also give the closures of the heap, and let the
@@ -85,7 +91,7 @@ of `P` over `calls` with the partial applications at the arities `globals` (`clo
 from the arguments of the parameters that are not void. There is no premise on the arguments but
 their types, and none on `globals`: a body may partially apply functions that `P` does not
 declare. -/
-theorem RouteBodyReady.moduleCallRunOnWith {gives : Source.Model.ForeignAnswers}
+theorem RouteBodyReady.moduleCallRunOnFor {gives : Source.Model.ForeignAnswers}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop} {codes : Name → Value}
     {drops tags scalars closures : Bool} (keeps : KeepsRouteStep scalars projectionIds codes good)
     (released :
@@ -138,7 +144,7 @@ theorem RouteBodyReady.moduleCallRunOnWith {gives : Source.Model.ForeignAnswers}
     (jumpsReady :
       ∀ d ∈ P, joins d = true →
         d ∈ resolved.internalized.declarations.toList ∧
-          d.params.size ≤ (resolved.context runtimeBoundary).closureMaxArgs)
+          entry (resolved.context runtimeBoundary).closureMaxArgs d)
     (inPlace : CertiLean.Runtime.declsInPlaceWith fieldReads P = true)
     (notExtern : ∀ d ∈ P, d.name ∉ Source.primNames)
     (undeclared :
@@ -454,10 +460,14 @@ theorem RouteBodyReady.moduleCallRunOnWith {gives : Source.Model.ForeignAnswers}
           targetLocals rootAllocation)
         (fun _ => allocated)
         (fun on =>
-          have ⟨recorded, small⟩ := jumpsReady g.declaration (inModule g gMember) on
+          have ⟨recorded, accepted⟩ := jumpsReady g.declaration (inModule g gMember) on
           g.jumpStructuralPresent certified.clight.source.envelope.functionSection
             (g.sectionMember recorded baseContext_eq)
-            (fun boxed => Nat.not_lt.mpr small boxed.1) continuation)
+            (fun boxed => by
+              have flag := Resolve.FunctionSection.boxedName
+                (g.sectionMember recorded baseContext_eq).requireFunction_eq
+              exact Bool.false_ne_true ((ordinary accepted boxed.1).symm.trans
+                (flag.symm.trans boxed.2))) continuation)
         (fun _ _ argumentArray resultId =>
           g.restartAtOn_of_callsPre premiseJumps
             (premises := [WithCounts 0 good])
@@ -526,6 +536,16 @@ theorem RouteBodyReady.moduleCallRunOnWith {gives : Source.Model.ForeignAnswers}
     (Source.exec_mono closedAt execution))
   obtain ⟨g, gMember, rfl⟩ := covered declaration member
   exact (ran.1 g gMember rfl trivial).1 _ member rfl typed function mapped
+
+end
+
+/-- The counted module rule specialized to members with at most `closureMaxArgs`
+parameters at join points. -/
+theorem RouteBodyReady.moduleCallRunOnWith :
+    type_of% (@RouteBodyReady.moduleCallRunOnFor (fun n d => d.params.size ≤ n)
+      (fun small wide => (Nat.not_lt.mpr small wide).elim)) :=
+  @RouteBodyReady.moduleCallRunOnFor (fun n d => d.params.size ≤ n)
+      (fun small wide => (Nat.not_lt.mpr small wide).elim)
 
 open scoped CertiLean.Runtime.InPlaceAt
 

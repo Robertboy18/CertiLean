@@ -85,6 +85,7 @@ public import CertiLean.Contract.Rows.StringSize
 public import CertiLean.Contract.Rows.UIntOfNat
 public import CertiLean.Contract.ShapedHeaders
 public import CertiLean.Contract.TablesModule
+public import CertiLean.EmitC.Direct.ClosureEntry
 public import CertiLean.EmitC.Upstream
 public import CertiLean.EndToEnd.Certify.ArrayCallLet
 public import CertiLean.EndToEnd.Certify.StringWritable

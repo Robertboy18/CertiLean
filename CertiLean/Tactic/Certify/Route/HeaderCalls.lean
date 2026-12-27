@@ -63,7 +63,8 @@ theorem headerCallsOn (input : Input) {members : List Input}
     (fun entry heap => (MpzGhost.withWord entry heap).headed) plain
   intro codes entry reserved allocation memory vs caller locals temps cont tmp rel held valid related cast
   have framed := MpzGhost.withWord_framed entry s.heap
-  refine RouteBodyReady.moduleCallRunOn (gives := .none)
+  refine RouteBodyReady.moduleCallRunOnFor (fun n d => directEntry n d = true)
+    (@directEntry_wide) (fieldReads := false) (gives := .none)
     (certified := input.programCertificate)
     (RouteTie.step (projectionIds := projectionIds) (need := need) (code := codes)
       (strings := RouteStrings input.program) framed.headed)
@@ -79,11 +80,7 @@ theorem headerCallsOn (input : Input) {members : List Input}
       obtain ⟨callee, same, base, lookup, ready⟩ := callees entry s.heap d mem
       exact ⟨callee, same, base, lookup, fun _ _ _ _ => nofun, ready⟩)
     nofun
-    (fun d found on => by
-      obtain ⟨other, memberFound, rfl⟩ := List.mem_map.mp found
-      have passed := List.all_eq_true.mp entries _ found
-      rw [on, Bool.not_true, Bool.false_or, decide_eq_true_eq] at passed
-      exact ⟨recorded other memberFound, passed⟩)
+    (joinEntries.ready entries recorded)
     inPlace (fun _ found => by
       obtain ⟨other, mem, rfl⟩ := List.mem_map.mp found
       exact notExtern other mem) (fun _ _ => ⟨nofun, nofun⟩)
