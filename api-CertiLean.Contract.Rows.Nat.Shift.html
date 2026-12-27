@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.Rows.Nat.Shift · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.Rows.Nat.Shift · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/Shift.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.Rows.Nat.Shift</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.Rows.Nat.Shift</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3><code>lean_nat_shiftr</code>: the small path</h3><p>The Clight1 <code>lean_nat_shiftr</code> (<code>NatArithClight.shiftRightFunction</code>, lean.h:1910-1919, behind the
+extern <code>Nat.shiftRight</code>):</p><p>* <code>computes_natShiftRight_small</code>: run by the concrete model on the tagged words of every
+  <code>a &lt; 2 ^ 63</code> and <code>b &lt; 2 ^ 63</code>, the function has an execution returning the tagged word of
+  <code>a &gt;&gt;&gt; b</code>: the C text unboxes both words into <code>s1</code> and <code>s2</code>, sets <code>r</code> to <code>s1 &gt;&gt; s2</code> when
+  <code>s2 &lt; sizeof(size_t)*8</code> (the <code>size_t</code> <code>64</code>) and to <code>0</code> otherwise, and boxes <code>r</code> with
+  <code>lean_box</code>. On <code>b &lt; 64</code> the word shift is the shift of the numbers; on <code>b ≥ 64</code> the number
+  <code>a &lt; 2 ^ 63</code> shifted right by <code>b</code> is <code>0</code>. It holds in every program whose <code>lean_is_scalar</code> is the
+  adapted external, whose <code>lean_unbox</code> is the inline header&#x27;s body or the contract header&#x27;s
+  external and whose <code>lean_box</code> is the Clight1 <code>lean_box</code> of LP64, at every runtime that includes
+  the adapted <code>lean_is_scalar</code>. The slow path is not called.
+* <code>natShiftRight_callReturn</code>: on every pair of values that the ghost reads as numbers <code>a</code> and <code>b</code>
+  with <code>b &lt; 2 ^ 32</code> or <code>a &gt;&gt;&gt; b = 0</code> (<code>Contract.NatArith.Guard</code>), under the contracts of
+  <code>Contract.Nat.Arith</code>, the call returns a value that the ghost reads as <code>a &gt;&gt;&gt; b</code>: two
+  tagged words take the small path (on every such pair), every other pair calls
+  <code>lean_nat_big_shiftr</code>, whose contract holds on the guarded pairs only.</p><p>These cover all programs with these call targets, not one example.</p><p>Here a call *has an execution returning* a value when it <code>Computes</code> that value: for every initial
+memory there exists a final memory preserving its existing blocks such that, for every continuation,
+some finite execution returns the stated value to <code>continuation.callContinuation</code> in that final
+memory. Nothing is said about the other executions.</p></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="api-CertiLean.Contract.Rows.Nat.ArithBig.html"><code>CertiLean.Contract.Rows.Nat.ArithBig</code></a></li><li><a href="api-CertiLean.Runtime.Header.Inline.Nat.ShiftDefinitions.html"><code>CertiLean.Runtime.Header.Inline.Nat.ShiftDefinitions</code></a></li><li><a href="api-CertiLean.Simulation.Rows.SizeShift.html"><code>CertiLean.Simulation.Rows.SizeShift</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.Contract.Rows.Nat.ArithRun.html"><code>CertiLean.Contract.Rows.Nat.ArithRun</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Header.NatShift.evalExpr_sizeBits">Tactic.Header.NatShift.evalExpr_sizeBits</a></li><li><a href="#d-CertiLean.Tactic.Header.NatShift.computes_natShiftRight_small">Tactic.Header.NatShift.computes_natShiftRight_small</a></li><li><a href="#d-CertiLean.Tactic.Header.NatShift.natShiftRight_callReturn">Tactic.Header.NatShift.natShiftRight_callReturn</a></li></ul></details></div>
+<article id="d-CertiLean.Tactic.Header.NatShift.evalExpr_sizeBits" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatShift.evalExpr_sizeBits"><code>CertiLean.Tactic.Header.NatShift.evalExpr_sizeBits</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/Shift.lean#L65-L80">Source ↗</a></h2><div class="lean-doc"><p><code>sizeof(size_t) * 8</code> (<code>UIntHeaderClight.sizeBits</code>) evaluates to the <code>unsigned long</code> <code>64</code> in
+the concrete model, at every reader, temporaries and memory.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatShift.evalExpr_sizeBits
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value)
+  (temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+  (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Eval.html#d-CertiLean.Runtime.Header.Inline.evalExpr%3F">CertiLean.Runtime.Header.Inline.evalExpr?</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) var temps memory
+      (<a href="api-CertiLean.Runtime.Header.Inline.SizeShift.html#d-CertiLean.EmitC.UIntHeaderClight.sizeBits">CertiLean.EmitC.UIntHeaderClight.sizeBits</a>
+        <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a>) =
+    Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> 64)</code></pre></article><article id="d-CertiLean.Tactic.Header.NatShift.computes_natShiftRight_small" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatShift.computes_natShiftRight_small"><code>CertiLean.Tactic.Header.NatShift.computes_natShiftRight_small</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/Shift.lean#L82-L294">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_nat_shiftr</code> on two small <code>Nat</code>s.** In every program whose <code>lean_is_scalar</code> at
+<code>ids.isScalar</code> is the adapted external (<code>ExternalTarget</code>), whose <code>lean_unbox</code> at <code>ids.unbox</code> is the
+inline header&#x27;s body or the contract header&#x27;s external (<code>Unbox.UnboxCall</code>) and whose <code>lean_box</code> at
+<code>ids.box</code> is the Clight1 <code>lean_box</code> of LP64 over <code>boxIds</code> (<code>CallTarget</code>), over the
+<code>lean_object *</code> of <code>headerIds</code> and of LP64 (<code>boxPointer</code>), at every runtime that includes the
+adapted <code>lean_is_scalar</code>, the Clight1 <code>lean_nat_shiftr</code> (<code>NatArithClight.shiftRightFunction</code>,
+lean.h:1910-1919) has an execution returning, on the tagged words of every <code>a &lt; 2 ^ 63</code> and
+<code>b &lt; 2 ^ 63</code>, the tagged word of <code>a &gt;&gt;&gt; b</code>, when its parameters <code>a1</code> and <code>a2</code> and its locals <code>s1</code>,
+<code>s2</code> and <code>r</code> differ. Its slow path <code>lean_nat_big_shiftr</code> is not called. The statement is
+<code>Computes</code>: for every initial memory there exists a final memory preserving its existing blocks
+such that, for every continuation, some finite execution returns the stated value to
+<code>continuation.callContinuation</code> in that final memory.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatShift.computes_natShiftRight_small
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.Nat.ShiftDefinitions.html#d-CertiLean.EmitC.NatArithClight.ShiftIdentifiers">CertiLean.EmitC.NatArithClight.ShiftIdentifiers</a>}
+  {headerIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  (boxIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.Identifiers">CertiLean.EmitC.InitializationHeaderClight.Identifiers</a>)
+  (distinct : [ids.first, ids.second, ids.firstValue, ids.secondValue, ids.shifted].Nodup)
+  (isScalarTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.ExternalTarget">CertiLean.Runtime.Header.Inline.ExternalTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.Nat.ShiftDefinitions.html#d-CertiLean.EmitC.NatArithClight.shiftRightFunction">CertiLean.EmitC.NatArithClight.shiftRightFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids)
+      ids.isScalar <a href="api-CertiLean.Runtime.Header.IsScalar.html#d-CertiLean.EmitC.AdaptedHeader.isScalar">CertiLean.EmitC.AdaptedHeader.isScalar</a>
+      [<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds]
+      <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint8Type">CertiLean.EmitC.ScalarClight.uint8Type</a>
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.defaultCallingConvention">CertiLean.CompCert.V318.Clight.defaultCallingConvention</a>)
+  (unboxCall :
+    <a href="api-CertiLean.Contract.Rows.UnboxCall.html#d-CertiLean.Tactic.Header.Unbox.UnboxCall">CertiLean.Tactic.Header.Unbox.UnboxCall</a> program runtime
+      (<a href="api-CertiLean.Runtime.Header.Inline.Nat.ShiftDefinitions.html#d-CertiLean.EmitC.NatArithClight.shiftRightFunction">CertiLean.EmitC.NatArithClight.shiftRightFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids)
+      ids.unbox
+      (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds))
+  (boxTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.Nat.ShiftDefinitions.html#d-CertiLean.EmitC.NatArithClight.shiftRightFunction">CertiLean.EmitC.NatArithClight.shiftRightFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids)
+      ids.box
+      (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.Clight1.InitializationHeader.boxFunction">CertiLean.EmitC.Clight1.InitializationHeader.boxFunction</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> boxIds))
+  (boxPointer :
+    <a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> =
+      <a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+  (isScalar :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  {a b : Nat} (firstSmall : a &lt; 2 ^ 63) (secondSmall : b &lt; 2 ^ 63) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program runtime
+    (<a href="api-CertiLean.Runtime.Header.Inline.Nat.ShiftDefinitions.html#d-CertiLean.EmitC.NatArithClight.shiftRightFunction">CertiLean.EmitC.NatArithClight.shiftRightFunction</a>
+      (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids)
+    [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+        (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> a),
+      <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+        (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> b)]
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+      (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> (a &gt;&gt;&gt; b)))</code></pre></article><article id="d-CertiLean.Tactic.Header.NatShift.natShiftRight_callReturn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatShift.natShiftRight_callReturn"><code>CertiLean.Tactic.Header.NatShift.natShiftRight_callReturn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/Shift.lean#L296-L341">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_nat_shiftr</code> on every guarded pair of numbers, under the contracts.** In every program
+that satisfies the premises of <code>computes_natShiftRight_small</code> and whose slow path at <code>ids.big</code> is
+the external of the contract of <code>big .shiftRight</code> in <code>NatArith.family</code>, at every runtime that
+includes the contracts of the family at a ghost with the frame law, on every <code>x</code> and <code>y</code> that the
+ghost reads as <code>a</code> and <code>b</code> in every memory that preserves the blocks of <code>memory</code>, where it also
+admits the contracts, with <code>b &lt; 2 ^ 32</code> or <code>a &gt;&gt;&gt; b = 0</code>, the call of the Clight1
+<code>lean_nat_shiftr</code> returns a value that the ghost reads in the final memory as <code>a &gt;&gt;&gt; b</code>. Two tagged
+words take the small path, whose result is below <code>2 ^ 63</code>, on every pair; every other pair is a
+<code>HeapPair</code> and calls the slow path, whose contract holds on the guarded pairs.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatShift.natShiftRight_callReturn
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.Nat.ShiftDefinitions.html#d-CertiLean.EmitC.NatArithClight.ShiftIdentifiers">CertiLean.EmitC.NatArithClight.ShiftIdentifiers</a>}
+  {headerIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  (boxIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.Identifiers">CertiLean.EmitC.InitializationHeaderClight.Identifiers</a>)
+  (distinct : [ids.first, ids.second, ids.firstValue, ids.secondValue, ids.shifted].Nodup)
+  (isScalarTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.ExternalTarget">CertiLean.Runtime.Header.Inline.ExternalTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.Nat.ShiftDefinitions.html#d-CertiLean.EmitC.NatArithClight.shiftRightFunction">CertiLean.EmitC.NatArithClight.shiftRightFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids)
+      ids.isScalar <a href="api-CertiLean.Runtime.Header.IsScalar.html#d-CertiLean.EmitC.AdaptedHeader.isScalar">CertiLean.EmitC.AdaptedHeader.isScalar</a>
+      [<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds]
+      <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint8Type">CertiLean.EmitC.ScalarClight.uint8Type</a>
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.defaultCallingConvention">CertiLean.CompCert.V318.Clight.defaultCallingConvention</a>)
+  (unboxCall :
+    <a href="api-CertiLean.Contract.Rows.UnboxCall.html#d-CertiLean.Tactic.Header.Unbox.UnboxCall">CertiLean.Tactic.Header.Unbox.UnboxCall</a> program runtime
+      (<a href="api-CertiLean.Runtime.Header.Inline.Nat.ShiftDefinitions.html#d-CertiLean.EmitC.NatArithClight.shiftRightFunction">CertiLean.EmitC.NatArithClight.shiftRightFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids)
+      ids.unbox
+      (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds))
+  (boxTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.Nat.ShiftDefinitions.html#d-CertiLean.EmitC.NatArithClight.shiftRightFunction">CertiLean.EmitC.NatArithClight.shiftRightFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids)
+      ids.box
+      (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.Clight1.InitializationHeader.boxFunction">CertiLean.EmitC.Clight1.InitializationHeader.boxFunction</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> boxIds))
+  (boxPointer :
+    <a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> =
+      <a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+  (bigTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.ExternalTarget">CertiLean.Runtime.Header.Inline.ExternalTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.Nat.ShiftDefinitions.html#d-CertiLean.EmitC.NatArithClight.shiftRightFunction">CertiLean.EmitC.NatArithClight.shiftRightFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids)
+      ids.big
+      (CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.family.entry
+          (<a href="api-CertiLean.Contract.Nat.Arith.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.Slow.big">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.Slow.big</a>
+            <a href="api-CertiLean.Contract.Nat.Arith.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.shiftRight">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.shiftRight</a>)).external
+      [<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds,
+        <a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds]
+      (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.defaultCallingConvention">CertiLean.CompCert.V318.Clight.defaultCallingConvention</a>)
+  (isScalar :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  (contracts :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.family.entries runtime
+      ghost)
+  (framed : ghost.Framed) {x y : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} {a b : Nat}
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (guard : b &lt; 2 ^ 32 ∨ a &gt;&gt;&gt; b = 0)
+  (reads :
+    ∀ (later : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      memory.PreservesExistingBlocks later →
+        CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.family.Admits ghost
+            later ∧
+          ghost.natOf later x = Option.some a ∧ ghost.natOf later y = Option.some b) :
+  <a href="api-CertiLean.Contract.Rows.Nat.ArithBig.html#d-CertiLean.Tactic.Header.NatArithBig.CallReturnsNat">CertiLean.Tactic.Header.NatArithBig.CallReturnsNat</a> program runtime ghost
+    (<a href="api-CertiLean.Runtime.Header.Inline.Nat.ShiftDefinitions.html#d-CertiLean.EmitC.NatArithClight.shiftRightFunction">CertiLean.EmitC.NatArithClight.shiftRightFunction</a>
+      (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids)
+    [x, y] memory (a &gt;&gt;&gt; b)</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

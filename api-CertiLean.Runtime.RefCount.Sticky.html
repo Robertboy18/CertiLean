@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Runtime.RefCount.Sticky · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Runtime.RefCount.Sticky · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Runtime">CertiLean.Runtime</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/Sticky.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Runtime.RefCount.Sticky</code></h1>
+<div class="api-import"><code>import CertiLean.Runtime.RefCount.Sticky</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The drop band of the <code>m_rc</code> word</h3><p>This module proves that the inline path of <code>lean_inc_ref_n</code> refines <code>RefCount.increment</code> for every
+count. The words at or below <code>LEAN_RC_STICKY_DROP</code> (<code>RcModel.isDropStopped</code>,
+<code>rc.toInt ≤ -0x60000000</code>), which Lean 4.37 never frees and <code>RefCount.Encodes .stuck</code> relates to
+the stuck count, are closed under the increments and decrements of the runtime, and an increment
+that a source count has no room for (<code>RefCount.IncrementFits</code>) lands in them.</p><p>* <code>RcModel.isDropStopped_incRefN</code> (<code>Runtime.RefCount.Headroom</code>): an increment by at most
+  <code>LEAN_RC_INC_MAX</code> keeps a word of the band in the band. A word at or below <code>LEAN_RC_STICKY</code> is
+  left alone; a thread-shared word above it decreases and cannot wrap.
+  <code>RcModel.decRef_of_isDropStopped</code> (upstream) shows that <code>lean_dec_ref</code> leaves every word of the
+  band as it is.
+* <code>RefCount.Encodes.isDropStopped_incRefN</code>: on a word that encodes a count without room for an
+  increment by <code>n ≤ LEAN_RC_INC_MAX</code>, the inline path of <code>lean_inc_ref_n</code> gives a word of the
+  band: a single-threaded count wraps past <code>INT_MAX</code> into the range of <code>RcModel.isStuckSt</code>, and a
+  thread-shared count reaches <code>-0x60000000</code> or below.
+* <code>RefCount.Encodes.incRefN_or_isDropStopped</code>: every such increment either keeps the encoding of
+  the incremented count (<code>RefCount.Encodes.incRefN_of_incrementFits</code>) or, when the count has no
+  room, gives a word of the band.
+* <code>RefCount.Encodes.incrementFits_zero</code>: an encoded count has room for no increment, so
+  <code>CountsReady 0</code> asks nothing beyond the encoding and the writable word
+  (<code>Simulation/Concrete/Heap/Tracked.lean</code>).
+* <code>RefCount.Encodes.incRefN</code>: on a word that encodes <code>references</code>, an increment by
+  <code>n ≤ LEAN_RC_INC_MAX</code> yields the encoding of <code>references.increment n.toNat</code>, with no room
+  premise. Without room the increment is <code>stuck</code> (<code>RefCount.increment_eq_stuck_of_not_incrementFits</code>)
+  and the word is in the band.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.Runtime.RefCount.Headroom.html"><code>CertiLean.Runtime.RefCount.Headroom</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Heap.Counts.html"><code>CertiLean.Simulation.Concrete.Heap.Counts</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Counted.Bytes.html"><code>CertiLean.Tactic.Certify.Counted.Bytes</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Runtime.RefCount.Encodes.incrementFits_zero">Runtime.RefCount.Encodes.incrementFits_zero</a></li><li><a href="#d-CertiLean.Runtime.RefCount.Encodes.isDropStopped_incRefN">Runtime.RefCount.Encodes.isDropStopped_incRefN</a></li><li><a href="#d-CertiLean.Runtime.RefCount.Encodes.incRefN_or_isDropStopped">Runtime.RefCount.Encodes.incRefN_or_isDropStopped</a></li><li><a href="#d-CertiLean.Runtime.RefCount.Encodes.incRefN">Runtime.RefCount.Encodes.incRefN</a></li></ul></details></div>
+<article id="d-CertiLean.Runtime.RefCount.Encodes.incrementFits_zero" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.RefCount.Encodes.incrementFits_zero"><code>CertiLean.Runtime.RefCount.Encodes.incrementFits_zero</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/Sticky.lean#L45-L62">Source ↗</a></h2><div class="lean-doc"><p>An encoded count has room for no increment: a single-threaded count is the value of a positive
+32-bit word, so it is below <code>2 ^ 31</code>, and a thread-shared count is below <code>0x60000000</code> by
+<code>RefCount.Encodes</code>.</p></div><pre class="type"><code>CertiLean.Runtime.RefCount.Encodes.incrementFits_zero
+  {references : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount">CertiLean.Runtime.RefCount</a>} {rc : Int32}
+  (encodes : references.Encodes rc) : references.IncrementFits 0</code></pre></article><article id="d-CertiLean.Runtime.RefCount.Encodes.isDropStopped_incRefN" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.RefCount.Encodes.isDropStopped_incRefN"><code>CertiLean.Runtime.RefCount.Encodes.isDropStopped_incRefN</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/Sticky.lean#L64-L100">Source ↗</a></h2><div class="lean-doc"><p>On a word <code>rc</code> that encodes <code>references</code>, an increment by <code>n ≤ LEAN_RC_INC_MAX</code> that the count has
+no room for (<code>¬ references.IncrementFits n.toNat</code>) gives a word of the drop band
+(<code>RcModel.isDropStopped</code>): a single-threaded count wraps past <code>INT_MAX</code> into the range of
+<code>RcModel.isStuckSt</code> (<code>RcModel.incRefN_of_isSt</code>), and a thread-shared count <code>m</code> with
+<code>m + n ≥ 0x60000000</code> moves to <code>-(m + n) ≤ -0x60000000</code>.</p></div><pre class="type"><code>CertiLean.Runtime.RefCount.Encodes.isDropStopped_incRefN
+  {references : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount">CertiLean.Runtime.RefCount</a>} {rc : Int32} {n : USize}
+  (encodes : references.Encodes rc)
+  (small : n ≤ <a href="api-CertiLean.Runtime.RefCount.Machine.html#d-CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX">CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX</a>)
+  (full : ¬references.IncrementFits n.toNat) :
+  <a href="api-CertiLean.Runtime.RefCount.Machine.html#d-CertiLean.Runtime.RcModel.isDropStopped">CertiLean.Runtime.RcModel.isDropStopped</a> (<a href="api-CertiLean.Runtime.RefCount.Machine.html#d-CertiLean.Runtime.RcModel.incRefN">CertiLean.Runtime.RcModel.incRefN</a> rc n) =
+    Bool.true</code></pre></article><article id="d-CertiLean.Runtime.RefCount.Encodes.incRefN_or_isDropStopped" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.RefCount.Encodes.incRefN_or_isDropStopped"><code>CertiLean.Runtime.RefCount.Encodes.incRefN_or_isDropStopped</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/Sticky.lean#L102-L116">Source ↗</a></h2><div class="lean-doc"><p>On a word <code>rc</code> that encodes <code>references</code>, the inline path of <code>lean_inc_ref_n</code> for an amount
+<code>n ≤ LEAN_RC_INC_MAX</code> either yields the encoding of <code>references.increment n.toNat</code>, when the count
+has room (<code>RefCount.Encodes.incRefN_of_incrementFits</code>), or a word of the drop band
+(<code>RcModel.isDropStopped</code>) when it has none (<code>RefCount.Encodes.isDropStopped_incRefN</code>).</p></div><pre class="type"><code>CertiLean.Runtime.RefCount.Encodes.incRefN_or_isDropStopped
+  {references : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount">CertiLean.Runtime.RefCount</a>} {rc : Int32} {n : USize}
+  (encodes : references.Encodes rc)
+  (small : n ≤ <a href="api-CertiLean.Runtime.RefCount.Machine.html#d-CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX">CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX</a>) :
+  references.IncrementFits n.toNat ∧
+      (references.increment n.toNat).Encodes (<a href="api-CertiLean.Runtime.RefCount.Machine.html#d-CertiLean.Runtime.RcModel.incRefN">CertiLean.Runtime.RcModel.incRefN</a> rc n) ∨
+    ¬references.IncrementFits n.toNat ∧
+      <a href="api-CertiLean.Runtime.RefCount.Machine.html#d-CertiLean.Runtime.RcModel.isDropStopped">CertiLean.Runtime.RcModel.isDropStopped</a> (<a href="api-CertiLean.Runtime.RefCount.Machine.html#d-CertiLean.Runtime.RcModel.incRefN">CertiLean.Runtime.RcModel.incRefN</a> rc n) =
+        Bool.true</code></pre></article><article id="d-CertiLean.Runtime.RefCount.Encodes.incRefN" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.RefCount.Encodes.incRefN"><code>CertiLean.Runtime.RefCount.Encodes.incRefN</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/Sticky.lean#L118-L130">Source ↗</a></h2><div class="lean-doc"><p>On a word <code>rc</code> that encodes <code>references</code>, the inline path of <code>lean_inc_ref_n</code> for an amount
+<code>n ≤ LEAN_RC_INC_MAX</code> yields the encoding of <code>references.increment n.toNat</code>, for every count: with
+room by <code>RefCount.Encodes.incRefN_of_incrementFits</code>, and without room the increment is <code>stuck</code>
+and the word is in the drop band (<code>RefCount.Encodes.isDropStopped_incRefN</code>).</p></div><pre class="type"><code>CertiLean.Runtime.RefCount.Encodes.incRefN {references : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount">CertiLean.Runtime.RefCount</a>}
+  {rc : Int32} {n : USize} (encodes : references.Encodes rc)
+  (small : n ≤ <a href="api-CertiLean.Runtime.RefCount.Machine.html#d-CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX">CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX</a>) :
+  (references.increment n.toNat).Encodes (<a href="api-CertiLean.Runtime.RefCount.Machine.html#d-CertiLean.Runtime.RcModel.incRefN">CertiLean.Runtime.RcModel.incRefN</a> rc n)</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

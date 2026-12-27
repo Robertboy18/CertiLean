@@ -1,0 +1,901 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Contract.Alloc · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Contract.Alloc · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Contract.Alloc</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Contract.Alloc</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Resources of sequential object initialization</h3><p>The resources shared by operations that allocate one object and then initialize its
+entries with setter calls: the alignment of LCNF arguments with their evaluated source
+values, the read of the generated object local, and the progress of the reads and
+stores between setter calls.</p></div><div class="lean-doc"><h3>Shared runtime resources for sequential object initialization</h3><p>Several atomic LCNF operations become the same generated-C execution pattern:
+allocate an object, bind the returned pointer, and initialize consecutive
+entries with setter calls. This module contains the header-neutral resources
+carried by those proofs:</p><p>* structural alignment between LCNF arguments and evaluated source values;
+* an exact read of the generated object local; and
+* the source/target reads and stores preserved between setter calls.</p><p>Constructor and closure modules add their own exact runtime-header calls and
+semantic transitions on top of this common layer.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="api-CertiLean.Simulation.Let.PapLowering.html"><code>CertiLean.Simulation.Let.PapLowering</code></a></li><li><a href="api-CertiLean.Simulation.Refinement.html"><code>CertiLean.Simulation.Refinement</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Reads.html"><code>CertiLean.Simulation.Concrete.Reads</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.nil">EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.nil</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.fvar">EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.fvar</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.erased">EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.erased</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.ofEvalArgs">EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.ofEvalArgs</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.erasedHead">EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.erasedHead</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.tail">EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.tail</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead">EmitC.SequentialObjectInitializationRuntime.ObjectRead</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.mk">EmitC.SequentialObjectInitializationRuntime.ObjectRead.mk</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.read">EmitC.SequentialObjectInitializationRuntime.ObjectRead.read</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.surfaceType_eq">EmitC.SequentialObjectInitializationRuntime.ObjectRead.surfaceType_eq</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.name_eq">EmitC.SequentialObjectInitializationRuntime.ObjectRead.name_eq</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.binding_eq">EmitC.SequentialObjectInitializationRuntime.ObjectRead.binding_eq</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.targetType_eq">EmitC.SequentialObjectInitializationRuntime.ObjectRead.targetType_eq</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.value_eq">EmitC.SequentialObjectInitializationRuntime.ObjectRead.value_eq</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.targetCasted">EmitC.SequentialObjectInitializationRuntime.ObjectRead.targetCasted</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress">EmitC.SequentialObjectInitializationRuntime.Progress</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.mk">EmitC.SequentialObjectInitializationRuntime.Progress.mk</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.object">EmitC.SequentialObjectInitializationRuntime.Progress.object</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.remainingReads">EmitC.SequentialObjectInitializationRuntime.Progress.remainingReads</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.valuesAligned">EmitC.SequentialObjectInitializationRuntime.Progress.valuesAligned</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.capturedReads">EmitC.SequentialObjectInitializationRuntime.Progress.capturedReads</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.storesAvailable">EmitC.SequentialObjectInitializationRuntime.Progress.storesAvailable</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below.erased">EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below.erased</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below.fvar">EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below.fvar</a></li><li><a href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below.nil">EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below.nil</a></li></ul></details></div>
+<article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L48-L66">Source ↗</a></h2><div class="lean-doc"><p>The source values paired with a list of LCNF arguments.</p></div><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned
+  (rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>) :
+  List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) → List rt.Value → Prop</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.nil" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.nil"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.nil</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L51-L52">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.nil
+  {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>} :
+  <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a> rt [] []</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.fvar" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.fvar"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.fvar</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L53-L60">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.fvar
+  {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>} (argumentId : Lean.FVarId) (sourceValue : rt.Value)
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {sourceValues : List rt.Value}
+  (tail :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a> rt
+      arguments sourceValues) :
+  <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a> rt
+    (Lean.Compiler.LCNF.Arg.fvar argumentId :: arguments) (sourceValue :: sourceValues)</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.erased" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.erased"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.erased</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L61-L66">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.erased
+  {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {sourceValues : List rt.Value}
+  (tail :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a> rt
+      arguments sourceValues) :
+  <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a> rt
+    (Lean.Compiler.LCNF.Arg.erased :: arguments) (rt.erased :: sourceValues)</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.ofEvalArgs" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.ofEvalArgs"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.ofEvalArgs</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L70-L86">Source ↗</a></h2><div class="lean-doc"><p>Real source argument evaluation supplies exact value alignment.</p></div><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.ofEvalArgs
+  {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>} {state : rt.State}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {sourceValues : List rt.Value}
+  (evaluation : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> rt state arguments sourceValues) :
+  <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a> rt arguments
+    sourceValues</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.erasedHead" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.erasedHead"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.erasedHead</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L88-L99">Source ↗</a></h2><div class="lean-doc"><p>Expose the exact value paired with an erased head argument.</p></div><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.erasedHead
+  {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {sourceValue : rt.Value} {sourceValues : List rt.Value}
+  (alignment :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a> rt
+      (Lean.Compiler.LCNF.Arg.erased :: arguments) (sourceValue :: sourceValues)) :
+  sourceValue = rt.erased</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.tail" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.tail"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.tail</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L101-L116">Source ↗</a></h2><div class="lean-doc"><p>Drop one structurally aligned argument/value pair.</p></div><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.tail
+  {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {argument : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {sourceValue : rt.Value} {sourceValues : List rt.Value}
+  (alignment :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a> rt
+      (argument :: arguments) (sourceValue :: sourceValues)) :
+  <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a> rt arguments
+    sourceValues</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L120-L158">Source ↗</a></h2><div class="lean-doc"><p>A target-only read proving that the current generated object local still
+contains the raw pointer returned by its allocator.</p><p>The binding certificate may have been reconstructed at a later lowering
+state. <code>binding_eq</code> pins it to the original generated let local.</p></div><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  (generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name)
+  (currentLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>)
+  (targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model)
+  (targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model)
+  (memory : model.Memory) (targetResult : model.Value) : Type</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.mk"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L127">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.mk
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {currentLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory} {targetResult : model.Value}
+  (read :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalRead">CertiLean.EmitC.SemanticBridge.GeneratedLocalRead</a> model currentLoweringState
+      targetLocals targetTemps memory)
+  (surfaceType_eq : read.surfaceType = surfaceType) (name_eq : read.name = name)
+  (binding_eq : read.binding = generatedLocal.binding)
+  (targetType_eq :
+    (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.decayArray">CertiLean.EmitC.ToClight.decayArray</a>
+          (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.localExpr">CertiLean.EmitC.ToClight.localExpr</a> read.binding)).typeOf =
+      <a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a> clightContext)
+  (value_eq : read.targetValue = targetResult)
+  (targetCasted :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a> model
+      (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a> clightContext)
+      targetResult) :
+  <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead">CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead</a> generatedLocal
+    currentLoweringState targetLocals targetTemps memory targetResult</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.read" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.read"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.read</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L141">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.read
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {currentLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory} {targetResult : model.Value}
+  (self :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead">CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead</a> generatedLocal
+      currentLoweringState targetLocals targetTemps memory targetResult) :
+  <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalRead">CertiLean.EmitC.SemanticBridge.GeneratedLocalRead</a> model currentLoweringState
+    targetLocals targetTemps memory</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.surfaceType_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.surfaceType_eq"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.surfaceType_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L144">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.surfaceType_eq
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {currentLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory} {targetResult : model.Value}
+  (self :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead">CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead</a> generatedLocal
+      currentLoweringState targetLocals targetTemps memory targetResult) :
+  self.read.surfaceType = surfaceType</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.name_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.name_eq"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.name_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L146">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.name_eq
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {currentLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory} {targetResult : model.Value}
+  (self :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead">CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead</a> generatedLocal
+      currentLoweringState targetLocals targetTemps memory targetResult) :
+  self.read.name = name</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.binding_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.binding_eq"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.binding_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L148">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.binding_eq
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {currentLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory} {targetResult : model.Value}
+  (self :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead">CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead</a> generatedLocal
+      currentLoweringState targetLocals targetTemps memory targetResult) :
+  self.read.binding = generatedLocal.binding</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.targetType_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.targetType_eq"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.targetType_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L150">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.targetType_eq
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {currentLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory} {targetResult : model.Value}
+  (self :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead">CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead</a> generatedLocal
+      currentLoweringState targetLocals targetTemps memory targetResult) :
+  (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.decayArray">CertiLean.EmitC.ToClight.decayArray</a>
+        (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.localExpr">CertiLean.EmitC.ToClight.localExpr</a> self.read.binding)).typeOf =
+    <a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a> clightContext</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.value_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.value_eq"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.value_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L154">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.value_eq
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {currentLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory} {targetResult : model.Value}
+  (self :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead">CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead</a> generatedLocal
+      currentLoweringState targetLocals targetTemps memory targetResult) :
+  self.read.targetValue = targetResult</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.targetCasted" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.targetCasted"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.targetCasted</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L156">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.targetCasted
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {currentLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory} {targetResult : model.Value}
+  (self :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead">CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead</a> generatedLocal
+      currentLoweringState targetLocals targetTemps memory targetResult) :
+  <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a> model
+    (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a> clightContext)
+    targetResult</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L160-L205">Source ↗</a></h2><div class="lean-doc"><p>Resources carried between generated setter calls.</p><p>The argument/value lists remain structurally aligned. Only captured-variable
+entries contain reads; erased entries are represented by <code>Unit</code> and are
+materialized by the exact boxing proof when reached.</p></div><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  (refinement :
+    <a href="api-CertiLean.Simulation.Refinement.html#d-CertiLean.EmitC.Simulation.RuntimeRefinement">CertiLean.EmitC.Simulation.RuntimeRefinement</a> primitives model clightContext)
+  (directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  (generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name)
+  (targetResult : model.Value) (scope : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.Scope">CertiLean.Scope</a>)
+  (sourceState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (sourceArguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+  (loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>)
+  (targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model)
+  (targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model)
+  (memory : model.Memory) : Type</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.mk"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L167">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.mk
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {refinement :
+    <a href="api-CertiLean.Simulation.Refinement.html#d-CertiLean.EmitC.Simulation.RuntimeRefinement">CertiLean.EmitC.Simulation.RuntimeRefinement</a> primitives model clightContext}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {targetResult : model.Value} {scope : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.Scope">CertiLean.Scope</a>}
+  {sourceState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {sourceArguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory}
+  (object :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead">CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead</a> generatedLocal
+      loweringState targetLocals targetTemps memory targetResult)
+  (remainingReads :
+    <a href="api-CertiLean.Simulation.Jump.Erased.html#d-CertiLean.EmitC.RuntimeRefinement.RemainingFVarReads">CertiLean.EmitC.RuntimeRefinement.RemainingFVarReads</a>
+      refinement.jumpRuntime.toJumpRuntimeRefinement directContext loweringState
+      targetLocals targetTemps memory arguments sourceArguments)
+  (valuesAligned :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a>
+      (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) arguments sourceArguments)
+  (capturedReads :
+    Nonempty
+      (<a href="api-CertiLean.Simulation.Lexical.Scope.html#d-CertiLean.EmitC.Simulation.ScopedJumpCapturedReadBoundary">CertiLean.EmitC.Simulation.ScopedJumpCapturedReadBoundary</a>
+        refinement.jumpRuntime.toJumpRuntimeRefinement directContext scope loweringState
+        targetLocals targetTemps memory sourceState))
+  (storesAvailable :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.ByValueLocalStoreAvailable">CertiLean.CompCert.V318.ClightSemantics.ByValueLocalStoreAvailable</a> model targetLocals
+      memory) :
+  <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress">CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress</a> refinement directContext
+    generatedLocal targetResult scope sourceState arguments sourceArguments loweringState
+    targetLocals targetTemps memory</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.object" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.object"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.object</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L189">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.object
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {refinement :
+    <a href="api-CertiLean.Simulation.Refinement.html#d-CertiLean.EmitC.Simulation.RuntimeRefinement">CertiLean.EmitC.Simulation.RuntimeRefinement</a> primitives model clightContext}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {targetResult : model.Value} {scope : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.Scope">CertiLean.Scope</a>}
+  {sourceState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {sourceArguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory}
+  (self :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress">CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress</a> refinement
+      directContext generatedLocal targetResult scope sourceState arguments
+      sourceArguments loweringState targetLocals targetTemps memory) :
+  <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead">CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead</a> generatedLocal
+    loweringState targetLocals targetTemps memory targetResult</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.remainingReads" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.remainingReads"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.remainingReads</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L192">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.remainingReads
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {refinement :
+    <a href="api-CertiLean.Simulation.Refinement.html#d-CertiLean.EmitC.Simulation.RuntimeRefinement">CertiLean.EmitC.Simulation.RuntimeRefinement</a> primitives model clightContext}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {targetResult : model.Value} {scope : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.Scope">CertiLean.Scope</a>}
+  {sourceState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {sourceArguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory}
+  (self :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress">CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress</a> refinement
+      directContext generatedLocal targetResult scope sourceState arguments
+      sourceArguments loweringState targetLocals targetTemps memory) :
+  <a href="api-CertiLean.Simulation.Jump.Erased.html#d-CertiLean.EmitC.RuntimeRefinement.RemainingFVarReads">CertiLean.EmitC.RuntimeRefinement.RemainingFVarReads</a>
+    refinement.jumpRuntime.toJumpRuntimeRefinement directContext loweringState
+    targetLocals targetTemps memory arguments sourceArguments</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.valuesAligned" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.valuesAligned"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.valuesAligned</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L196">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.valuesAligned
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {refinement :
+    <a href="api-CertiLean.Simulation.Refinement.html#d-CertiLean.EmitC.Simulation.RuntimeRefinement">CertiLean.EmitC.Simulation.RuntimeRefinement</a> primitives model clightContext}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {targetResult : model.Value} {scope : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.Scope">CertiLean.Scope</a>}
+  {sourceState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {sourceArguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory}
+  (self :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress">CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress</a> refinement
+      directContext generatedLocal targetResult scope sourceState arguments
+      sourceArguments loweringState targetLocals targetTemps memory) :
+  <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a>
+    (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) arguments sourceArguments</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.capturedReads" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.capturedReads"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.capturedReads</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L199">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.capturedReads
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {refinement :
+    <a href="api-CertiLean.Simulation.Refinement.html#d-CertiLean.EmitC.Simulation.RuntimeRefinement">CertiLean.EmitC.Simulation.RuntimeRefinement</a> primitives model clightContext}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {targetResult : model.Value} {scope : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.Scope">CertiLean.Scope</a>}
+  {sourceState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {sourceArguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory}
+  (self :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress">CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress</a> refinement
+      directContext generatedLocal targetResult scope sourceState arguments
+      sourceArguments loweringState targetLocals targetTemps memory) :
+  Nonempty
+    (<a href="api-CertiLean.Simulation.Lexical.Scope.html#d-CertiLean.EmitC.Simulation.ScopedJumpCapturedReadBoundary">CertiLean.EmitC.Simulation.ScopedJumpCapturedReadBoundary</a>
+      refinement.jumpRuntime.toJumpRuntimeRefinement directContext scope loweringState
+      targetLocals targetTemps memory sourceState)</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.storesAvailable" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.storesAvailable"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.storesAvailable</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean#L204">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.storesAvailable
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {refinement :
+    <a href="api-CertiLean.Simulation.Refinement.html#d-CertiLean.EmitC.Simulation.RuntimeRefinement">CertiLean.EmitC.Simulation.RuntimeRefinement</a> primitives model clightContext}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {targetResult : model.Value} {scope : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.Scope">CertiLean.Scope</a>}
+  {sourceState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {sourceArguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory}
+  (self :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress">CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress</a> refinement
+      directContext generatedLocal targetResult scope sourceState arguments
+      sourceArguments loweringState targetLocals targetTemps memory) :
+  <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.ByValueLocalStoreAvailable">CertiLean.CompCert.V318.ClightSemantics.ByValueLocalStoreAvailable</a> model targetLocals
+    memory</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below.erased" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below.erased"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below.erased</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below.erased
+  {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {motive :
+    (a : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+      (a_1 : List rt.Value) →
+        <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a> rt a
+            a_1 →
+          Prop}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {sourceValues : List rt.Value}
+  (tail :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a> rt
+      arguments sourceValues) :
+  <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below</a> tail →
+    ∀ (tail_ih : motive arguments sourceValues tail),
+      <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below</a> ⋯</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below.fvar" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below.fvar"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below.fvar</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below.fvar
+  {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {motive :
+    (a : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+      (a_1 : List rt.Value) →
+        <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a> rt a
+            a_1 →
+          Prop}
+  (argumentId : Lean.FVarId) (sourceValue : rt.Value)
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {sourceValues : List rt.Value}
+  (tail :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a> rt
+      arguments sourceValues) :
+  <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below</a> tail →
+    ∀ (tail_ih : motive arguments sourceValues tail),
+      <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below</a> ⋯</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below.nil" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below.nil"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below.nil</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below.nil
+  {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {motive :
+    (a : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+      (a_1 : List rt.Value) →
+        <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a> rt a
+            a_1 →
+          Prop} :
+  <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below</a> ⋯</code></pre></article><details class="api-generated"><summary>Generated declarations <code>12</code></summary><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below
+  {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {motive :
+    (a : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+      (a_1 : List rt.Value) →
+        <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a> rt a
+            a_1 →
+          Prop}
+  {a✝ : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {a✝¹ : List rt.Value}
+  (t :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a> rt a✝
+      a✝¹) :
+  Prop</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.brecOn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.brecOn"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.brecOn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.brecOn
+  {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {motive :
+    (a : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+      (a_1 : List rt.Value) →
+        <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a> rt a
+            a_1 →
+          Prop}
+  {a✝ : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {a✝¹ : List rt.Value}
+  (t :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a> rt a✝ a✝¹)
+  (F_1 :
+    ∀ (a : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+      (a_1 : List rt.Value)
+      (t :
+        <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a> rt a
+          a_1),
+      <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned.below</a>
+          t →
+        motive a a_1 t) :
+  motive a✝ a✝¹ t</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.ctorIdx"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.ctorIdx
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {currentLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory} {targetResult : model.Value} :
+  <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead">CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead</a> generatedLocal
+      currentLoweringState targetLocals targetTemps memory targetResult →
+    Nat</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.mk.inj"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.mk.inj
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {currentLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory} {targetResult : model.Value}
+  {read :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalRead">CertiLean.EmitC.SemanticBridge.GeneratedLocalRead</a> model currentLoweringState
+      targetLocals targetTemps memory}
+  {surfaceType_eq : read.surfaceType = surfaceType} {name_eq : read.name = name}
+  {binding_eq : read.binding = generatedLocal.binding}
+  {targetType_eq :
+    (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.decayArray">CertiLean.EmitC.ToClight.decayArray</a>
+          (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.localExpr">CertiLean.EmitC.ToClight.localExpr</a> read.binding)).typeOf =
+      <a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a> clightContext}
+  {value_eq : read.targetValue = targetResult}
+  {targetCasted :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a> model
+      (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a> clightContext)
+      targetResult}
+  {read✝ :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalRead">CertiLean.EmitC.SemanticBridge.GeneratedLocalRead</a> model currentLoweringState
+      targetLocals targetTemps memory}
+  {surfaceType_eq✝ : read✝.surfaceType = surfaceType} {name_eq✝ : read✝.name = name}
+  {binding_eq✝ : read✝.binding = generatedLocal.binding}
+  {targetType_eq✝ :
+    (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.decayArray">CertiLean.EmitC.ToClight.decayArray</a>
+          (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.localExpr">CertiLean.EmitC.ToClight.localExpr</a> read✝.binding)).typeOf =
+      <a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a> clightContext}
+  {value_eq✝ : read✝.targetValue = targetResult}
+  {targetCasted✝ :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a> model
+      (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a> clightContext)
+      targetResult} :
+  { read := read, surfaceType_eq := surfaceType_eq, name_eq := name_eq,
+        binding_eq := binding_eq, targetType_eq := targetType_eq, value_eq := value_eq,
+        targetCasted := targetCasted } =
+      { read := read✝, surfaceType_eq := surfaceType_eq✝, name_eq := name_eq✝,
+        binding_eq := binding_eq✝, targetType_eq := targetType_eq✝, value_eq := value_eq✝,
+        targetCasted := targetCasted✝ } →
+    read = read✝</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.mk.injEq"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.mk.injEq
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {currentLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory} {targetResult : model.Value}
+  (read :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalRead">CertiLean.EmitC.SemanticBridge.GeneratedLocalRead</a> model currentLoweringState
+      targetLocals targetTemps memory)
+  (surfaceType_eq : read.surfaceType = surfaceType) (name_eq : read.name = name)
+  (binding_eq : read.binding = generatedLocal.binding)
+  (targetType_eq :
+    (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.decayArray">CertiLean.EmitC.ToClight.decayArray</a>
+          (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.localExpr">CertiLean.EmitC.ToClight.localExpr</a> read.binding)).typeOf =
+      <a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a> clightContext)
+  (value_eq : read.targetValue = targetResult)
+  (targetCasted :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a> model
+      (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a> clightContext)
+      targetResult)
+  (read✝ :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalRead">CertiLean.EmitC.SemanticBridge.GeneratedLocalRead</a> model currentLoweringState
+      targetLocals targetTemps memory)
+  (surfaceType_eq✝ : read✝.surfaceType = surfaceType) (name_eq✝ : read✝.name = name)
+  (binding_eq✝ : read✝.binding = generatedLocal.binding)
+  (targetType_eq✝ :
+    (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.decayArray">CertiLean.EmitC.ToClight.decayArray</a>
+          (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.localExpr">CertiLean.EmitC.ToClight.localExpr</a> read✝.binding)).typeOf =
+      <a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a> clightContext)
+  (value_eq✝ : read✝.targetValue = targetResult)
+  (targetCasted✝ :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a> model
+      (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a> clightContext)
+      targetResult) :
+  ({ read := read, surfaceType_eq := surfaceType_eq, name_eq := name_eq,
+        binding_eq := binding_eq, targetType_eq := targetType_eq, value_eq := value_eq,
+        targetCasted := targetCasted } =
+      { read := read✝, surfaceType_eq := surfaceType_eq✝, name_eq := name_eq✝,
+        binding_eq := binding_eq✝, targetType_eq := targetType_eq✝, value_eq := value_eq✝,
+        targetCasted := targetCasted✝ }) =
+    (read = read✝)</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.mk.sizeOf_spec"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.mk.sizeOf_spec
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {currentLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory} {targetResult : model.Value}
+  (read :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalRead">CertiLean.EmitC.SemanticBridge.GeneratedLocalRead</a> model currentLoweringState
+      targetLocals targetTemps memory)
+  (surfaceType_eq : read.surfaceType = surfaceType) (name_eq : read.name = name)
+  (binding_eq : read.binding = generatedLocal.binding)
+  (targetType_eq :
+    (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.decayArray">CertiLean.EmitC.ToClight.decayArray</a>
+          (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.localExpr">CertiLean.EmitC.ToClight.localExpr</a> read.binding)).typeOf =
+      <a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a> clightContext)
+  (value_eq : read.targetValue = targetResult)
+  (targetCasted :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a> model
+      (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a> clightContext)
+      targetResult) :
+  SizeOf.sizeOf
+      { read := read, surfaceType_eq := surfaceType_eq, name_eq := name_eq,
+        binding_eq := binding_eq, targetType_eq := targetType_eq, value_eq := value_eq,
+        targetCasted := targetCasted } =
+    1 + SizeOf.sizeOf read + SizeOf.sizeOf surfaceType_eq + SizeOf.sizeOf name_eq +
+          SizeOf.sizeOf binding_eq +
+        SizeOf.sizeOf targetType_eq +
+      SizeOf.sizeOf value_eq</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.noConfusionType"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead.noConfusionType.{u}
+  (P : Sort u) {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {currentLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory} {targetResult : model.Value}
+  (t :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead">CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead</a> generatedLocal
+      currentLoweringState targetLocals targetTemps memory targetResult)
+  {model&#x27; : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext&#x27; : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {bindingLoweringState&#x27; : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType&#x27; : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name&#x27; : String}
+  {generatedLocal&#x27; :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext&#x27;
+      bindingLoweringState&#x27; surfaceType&#x27; name&#x27;}
+  {currentLoweringState&#x27; : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals&#x27; : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model&#x27;}
+  {targetTemps&#x27; : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model&#x27;}
+  {memory&#x27; : model&#x27;.Memory} {targetResult&#x27; : model&#x27;.Value}
+  (t&#x27; :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead">CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead</a> generatedLocal&#x27;
+      currentLoweringState&#x27; targetLocals&#x27; targetTemps&#x27; memory&#x27; targetResult&#x27;) :
+  Sort u</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.ctorIdx"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.ctorIdx
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {refinement :
+    <a href="api-CertiLean.Simulation.Refinement.html#d-CertiLean.EmitC.Simulation.RuntimeRefinement">CertiLean.EmitC.Simulation.RuntimeRefinement</a> primitives model clightContext}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {targetResult : model.Value} {scope : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.Scope">CertiLean.Scope</a>}
+  {sourceState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {sourceArguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory} :
+  <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress">CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress</a> refinement directContext
+      generatedLocal targetResult scope sourceState arguments sourceArguments
+      loweringState targetLocals targetTemps memory →
+    Nat</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.mk.inj"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.mk.inj
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {refinement :
+    <a href="api-CertiLean.Simulation.Refinement.html#d-CertiLean.EmitC.Simulation.RuntimeRefinement">CertiLean.EmitC.Simulation.RuntimeRefinement</a> primitives model clightContext}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {targetResult : model.Value} {scope : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.Scope">CertiLean.Scope</a>}
+  {sourceState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {sourceArguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory}
+  {object :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead">CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead</a> generatedLocal
+      loweringState targetLocals targetTemps memory targetResult}
+  {remainingReads :
+    <a href="api-CertiLean.Simulation.Jump.Erased.html#d-CertiLean.EmitC.RuntimeRefinement.RemainingFVarReads">CertiLean.EmitC.RuntimeRefinement.RemainingFVarReads</a>
+      refinement.jumpRuntime.toJumpRuntimeRefinement directContext loweringState
+      targetLocals targetTemps memory arguments sourceArguments}
+  {valuesAligned :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a>
+      (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) arguments sourceArguments}
+  {capturedReads :
+    Nonempty
+      (<a href="api-CertiLean.Simulation.Lexical.Scope.html#d-CertiLean.EmitC.Simulation.ScopedJumpCapturedReadBoundary">CertiLean.EmitC.Simulation.ScopedJumpCapturedReadBoundary</a>
+        refinement.jumpRuntime.toJumpRuntimeRefinement directContext scope loweringState
+        targetLocals targetTemps memory sourceState)}
+  {storesAvailable :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.ByValueLocalStoreAvailable">CertiLean.CompCert.V318.ClightSemantics.ByValueLocalStoreAvailable</a> model targetLocals
+      memory}
+  {object✝ :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead">CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead</a> generatedLocal
+      loweringState targetLocals targetTemps memory targetResult}
+  {remainingReads✝ :
+    <a href="api-CertiLean.Simulation.Jump.Erased.html#d-CertiLean.EmitC.RuntimeRefinement.RemainingFVarReads">CertiLean.EmitC.RuntimeRefinement.RemainingFVarReads</a>
+      refinement.jumpRuntime.toJumpRuntimeRefinement directContext loweringState
+      targetLocals targetTemps memory arguments sourceArguments}
+  {valuesAligned✝ :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a>
+      (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) arguments sourceArguments}
+  {capturedReads✝ :
+    Nonempty
+      (<a href="api-CertiLean.Simulation.Lexical.Scope.html#d-CertiLean.EmitC.Simulation.ScopedJumpCapturedReadBoundary">CertiLean.EmitC.Simulation.ScopedJumpCapturedReadBoundary</a>
+        refinement.jumpRuntime.toJumpRuntimeRefinement directContext scope loweringState
+        targetLocals targetTemps memory sourceState)}
+  {storesAvailable✝ :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.ByValueLocalStoreAvailable">CertiLean.CompCert.V318.ClightSemantics.ByValueLocalStoreAvailable</a> model targetLocals
+      memory} :
+  { object := object, remainingReads := remainingReads, valuesAligned := valuesAligned,
+        capturedReads := capturedReads, storesAvailable := storesAvailable } =
+      { object := object✝, remainingReads := remainingReads✝,
+        valuesAligned := valuesAligned✝, capturedReads := capturedReads✝,
+        storesAvailable := storesAvailable✝ } →
+    object = object✝ ∧ remainingReads = remainingReads✝</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.mk.injEq"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.mk.injEq
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {refinement :
+    <a href="api-CertiLean.Simulation.Refinement.html#d-CertiLean.EmitC.Simulation.RuntimeRefinement">CertiLean.EmitC.Simulation.RuntimeRefinement</a> primitives model clightContext}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {targetResult : model.Value} {scope : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.Scope">CertiLean.Scope</a>}
+  {sourceState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {sourceArguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory}
+  (object :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead">CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead</a> generatedLocal
+      loweringState targetLocals targetTemps memory targetResult)
+  (remainingReads :
+    <a href="api-CertiLean.Simulation.Jump.Erased.html#d-CertiLean.EmitC.RuntimeRefinement.RemainingFVarReads">CertiLean.EmitC.RuntimeRefinement.RemainingFVarReads</a>
+      refinement.jumpRuntime.toJumpRuntimeRefinement directContext loweringState
+      targetLocals targetTemps memory arguments sourceArguments)
+  (valuesAligned :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a>
+      (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) arguments sourceArguments)
+  (capturedReads :
+    Nonempty
+      (<a href="api-CertiLean.Simulation.Lexical.Scope.html#d-CertiLean.EmitC.Simulation.ScopedJumpCapturedReadBoundary">CertiLean.EmitC.Simulation.ScopedJumpCapturedReadBoundary</a>
+        refinement.jumpRuntime.toJumpRuntimeRefinement directContext scope loweringState
+        targetLocals targetTemps memory sourceState))
+  (storesAvailable :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.ByValueLocalStoreAvailable">CertiLean.CompCert.V318.ClightSemantics.ByValueLocalStoreAvailable</a> model targetLocals
+      memory)
+  (object✝ :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead">CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead</a> generatedLocal
+      loweringState targetLocals targetTemps memory targetResult)
+  (remainingReads✝ :
+    <a href="api-CertiLean.Simulation.Jump.Erased.html#d-CertiLean.EmitC.RuntimeRefinement.RemainingFVarReads">CertiLean.EmitC.RuntimeRefinement.RemainingFVarReads</a>
+      refinement.jumpRuntime.toJumpRuntimeRefinement directContext loweringState
+      targetLocals targetTemps memory arguments sourceArguments)
+  (valuesAligned✝ :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a>
+      (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) arguments sourceArguments)
+  (capturedReads✝ :
+    Nonempty
+      (<a href="api-CertiLean.Simulation.Lexical.Scope.html#d-CertiLean.EmitC.Simulation.ScopedJumpCapturedReadBoundary">CertiLean.EmitC.Simulation.ScopedJumpCapturedReadBoundary</a>
+        refinement.jumpRuntime.toJumpRuntimeRefinement directContext scope loweringState
+        targetLocals targetTemps memory sourceState))
+  (storesAvailable✝ :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.ByValueLocalStoreAvailable">CertiLean.CompCert.V318.ClightSemantics.ByValueLocalStoreAvailable</a> model targetLocals
+      memory) :
+  ({ object := object, remainingReads := remainingReads, valuesAligned := valuesAligned,
+        capturedReads := capturedReads, storesAvailable := storesAvailable } =
+      { object := object✝, remainingReads := remainingReads✝,
+        valuesAligned := valuesAligned✝, capturedReads := capturedReads✝,
+        storesAvailable := storesAvailable✝ }) =
+    (object = object✝ ∧ remainingReads = remainingReads✝)</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.mk.sizeOf_spec"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.mk.sizeOf_spec
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {refinement :
+    <a href="api-CertiLean.Simulation.Refinement.html#d-CertiLean.EmitC.Simulation.RuntimeRefinement">CertiLean.EmitC.Simulation.RuntimeRefinement</a> primitives model clightContext}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {targetResult : model.Value} {scope : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.Scope">CertiLean.Scope</a>}
+  {sourceState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {sourceArguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory}
+  (object :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead">CertiLean.EmitC.SequentialObjectInitializationRuntime.ObjectRead</a> generatedLocal
+      loweringState targetLocals targetTemps memory targetResult)
+  (remainingReads :
+    <a href="api-CertiLean.Simulation.Jump.Erased.html#d-CertiLean.EmitC.RuntimeRefinement.RemainingFVarReads">CertiLean.EmitC.RuntimeRefinement.RemainingFVarReads</a>
+      refinement.jumpRuntime.toJumpRuntimeRefinement directContext loweringState
+      targetLocals targetTemps memory arguments sourceArguments)
+  (valuesAligned :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned">CertiLean.EmitC.SequentialObjectInitializationRuntime.ArgumentValuesAligned</a>
+      (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) arguments sourceArguments)
+  (capturedReads :
+    Nonempty
+      (<a href="api-CertiLean.Simulation.Lexical.Scope.html#d-CertiLean.EmitC.Simulation.ScopedJumpCapturedReadBoundary">CertiLean.EmitC.Simulation.ScopedJumpCapturedReadBoundary</a>
+        refinement.jumpRuntime.toJumpRuntimeRefinement directContext scope loweringState
+        targetLocals targetTemps memory sourceState))
+  (storesAvailable :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.ByValueLocalStoreAvailable">CertiLean.CompCert.V318.ClightSemantics.ByValueLocalStoreAvailable</a> model targetLocals
+      memory) :
+  SizeOf.sizeOf
+      { object := object, remainingReads := remainingReads,
+        valuesAligned := valuesAligned, capturedReads := capturedReads,
+        storesAvailable := storesAvailable } =
+    1 + SizeOf.sizeOf object + SizeOf.sizeOf remainingReads +
+          SizeOf.sizeOf valuesAligned +
+        SizeOf.sizeOf capturedReads +
+      SizeOf.sizeOf storesAvailable</code></pre></article><article id="d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.noConfusionType"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Contract/Alloc.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress.noConfusionType.{u}
+  (P : Sort u) {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {refinement :
+    <a href="api-CertiLean.Simulation.Refinement.html#d-CertiLean.EmitC.Simulation.RuntimeRefinement">CertiLean.EmitC.Simulation.RuntimeRefinement</a> primitives model clightContext}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {bindingLoweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name : String}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      bindingLoweringState surfaceType name}
+  {targetResult : model.Value} {scope : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.Scope">CertiLean.Scope</a>}
+  {sourceState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {sourceArguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory}
+  (t :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress">CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress</a> refinement
+      directContext generatedLocal targetResult scope sourceState arguments
+      sourceArguments loweringState targetLocals targetTemps memory)
+  {primitives&#x27; : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {model&#x27; : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext&#x27; : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {refinement&#x27; :
+    <a href="api-CertiLean.Simulation.Refinement.html#d-CertiLean.EmitC.Simulation.RuntimeRefinement">CertiLean.EmitC.Simulation.RuntimeRefinement</a> primitives&#x27; model&#x27; clightContext&#x27;}
+  {directContext&#x27; : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {bindingLoweringState&#x27; : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {surfaceType&#x27; : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>} {name&#x27; : String}
+  {generatedLocal&#x27; :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext&#x27;
+      bindingLoweringState&#x27; surfaceType&#x27; name&#x27;}
+  {targetResult&#x27; : model&#x27;.Value} {scope&#x27; : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.Scope">CertiLean.Scope</a>}
+  {sourceState&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {arguments&#x27; : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {sourceArguments&#x27; : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {loweringState&#x27; : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals&#x27; : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model&#x27;}
+  {targetTemps&#x27; : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model&#x27;}
+  {memory&#x27; : model&#x27;.Memory}
+  (t&#x27; :
+    <a href="api-CertiLean.Simulation.Contract.Alloc.html#d-CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress">CertiLean.EmitC.SequentialObjectInitializationRuntime.Progress</a> refinement&#x27;
+      directContext&#x27; generatedLocal&#x27; targetResult&#x27; scope&#x27; sourceState&#x27; arguments&#x27;
+      sourceArguments&#x27; loweringState&#x27; targetLocals&#x27; targetTemps&#x27; memory&#x27;) :
+  Sort u</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

@@ -1,0 +1,965 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Runtime.Header.Inline.CallSiteReach · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Runtime.Header.Inline.CallSiteReach · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Runtime">CertiLean.Runtime</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Runtime.Header.Inline.CallSiteReach</code></h1>
+<div class="api-import"><code>import CertiLean.Runtime.Header.Inline.CallSiteReach</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Bodies that run to a statement</h3><p><code>CallsReturn</code> (<code>Runtime.Header.Inline.CallSite</code>) runs a statement to its return of a value that
+is the same from every memory. A body whose last call returns a value that depends on the memory
+of the call, such as a fresh pointer, needs the run up to that call separately from the call.</p><p>* <code>CallsReach program runtime function stop var statement pending temps</code>: the statement, followed
+  by the statements <code>pending</code>, runs with the reader <code>var</code> and the temporaries <code>temps</code> to a
+  statement with its pending statements, reader and temporaries in <code>stop</code>: the constructors
+  <code>setTemp</code>, <code>call</code>, <code>external</code>, <code>next</code>, <code>sequence</code>, <code>assign</code> and <code>ifThenElse</code> of <code>CallsReturn</code>,
+  at the same premises, and <code>here</code>, a state of <code>stop</code>. Labels, switches, gotos and by-value
+  assignments of non-scalar types are not constructors.
+* <code>CallsReach.callsReturn</code>: a body that reaches <code>stop</code>, from each state of which the body
+  <code>CallsReturn</code> <code>w</code>, <code>CallsReturn</code> <code>w</code>.
+* <code>CallsReach.steps</code>: its soundness for the small-step semantics, in a frame entered by the
+  Clight1 entry into <code>locals</code>: from a frame memory for the reader (<code>FrameMemory</code>), for every
+  continuation, a finite run reaches one state of <code>stop</code> at one frame memory for its reader.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.Runtime.Header.Inline.CallSite.html"><code>CertiLean.Runtime.Header.Inline.CallSite</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="api-CertiLean.Contract.Rows.Int.Division.html"><code>CertiLean.Contract.Rows.Int.Division</code></a></li><li><a href="api-CertiLean.Contract.Rows.Nat.Mul.html"><code>CertiLean.Contract.Rows.Nat.Mul</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Runtime.Header.Inline.CallsReach">Runtime.Header.Inline.CallsReach</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.CallsReach.here">Runtime.Header.Inline.CallsReach.here</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.CallsReach.setTemp">Runtime.Header.Inline.CallsReach.setTemp</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.CallsReach.call">Runtime.Header.Inline.CallsReach.call</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.CallsReach.external">Runtime.Header.Inline.CallsReach.external</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.CallsReach.next">Runtime.Header.Inline.CallsReach.next</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.CallsReach.sequence">Runtime.Header.Inline.CallsReach.sequence</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.CallsReach.assign">Runtime.Header.Inline.CallsReach.assign</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.CallsReach.ifThenElse">Runtime.Header.Inline.CallsReach.ifThenElse</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.CallsReach.callsReturn">Runtime.Header.Inline.CallsReach.callsReturn</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.CallsReach.steps">Runtime.Header.Inline.CallsReach.steps</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.CallsReach.below.assign">Runtime.Header.Inline.CallsReach.below.assign</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.CallsReach.below.call">Runtime.Header.Inline.CallsReach.below.call</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.CallsReach.below.external">Runtime.Header.Inline.CallsReach.below.external</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.CallsReach.below.here">Runtime.Header.Inline.CallsReach.below.here</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.CallsReach.below.ifThenElse">Runtime.Header.Inline.CallsReach.below.ifThenElse</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.CallsReach.below.next">Runtime.Header.Inline.CallsReach.below.next</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.CallsReach.below.sequence">Runtime.Header.Inline.CallsReach.below.sequence</a></li><li><a href="#d-CertiLean.Runtime.Header.Inline.CallsReach.below.setTemp">Runtime.Header.Inline.CallsReach.below.setTemp</a></li></ul></details></div>
+<article id="d-CertiLean.Runtime.Header.Inline.CallsReach" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.CallsReach"><code>CertiLean.Runtime.Header.Inline.CallsReach</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean#L41-L107">Source ↗</a></h2><div class="lean-doc"><p>The statement <code>statement</code>, followed by the statements <code>pending</code>, runs with the reader <code>var</code> of
+the variables and the temporaries <code>temps</code> to a state of <code>stop</code> (a reader, a statement, its pending
+statements and temporaries) in a frame of <code>function</code> of <code>clightModel program runtime</code>: <code>here</code> is a
+state of <code>stop</code>, and <code>setTemp</code>, <code>call</code>, <code>external</code>, <code>next</code>, <code>sequence</code>, <code>assign</code> and <code>ifThenElse</code>
+are the constructors of <code>CallsReturn</code> at the same premises, each holding for every memory.</p></div><pre class="type"><code>CertiLean.Runtime.Header.Inline.CallsReach
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (stop :
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+          Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+          <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop) :
+  (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+      List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+          Prop</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.CallsReach.here" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.CallsReach.here"><code>CertiLean.Runtime.Header.Inline.CallsReach.here</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean#L54-L55">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.CallsReach.here
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {stop :
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+          Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+          <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop}
+  {var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {statement : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {pending : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  (h : stop var statement pending temps) :
+  <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var statement
+    pending temps</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.CallsReach.setTemp" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.CallsReach.setTemp"><code>CertiLean.Runtime.Header.Inline.CallsReach.setTemp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean#L56-L59">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.CallsReach.setTemp
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {stop :
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+          Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+          <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop}
+  {var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {x : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>} {value : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>}
+  {pending : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {u : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  (hvalue :
+    ∀ (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory),
+      <a href="api-CertiLean.Runtime.Header.Inline.Eval.html#d-CertiLean.Runtime.Header.Inline.evalExpr%3F">CertiLean.Runtime.Header.Inline.evalExpr?</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) var temps memory
+          value =
+        Option.some u)
+  (hrest :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> pending (temps.set x u)) :
+  <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.setTemp">CertiLean.CompCert.V318.Clight.Statement.setTemp</a> x value) pending temps</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.CallsReach.call" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.CallsReach.call"><code>CertiLean.Runtime.Header.Inline.CallsReach.call</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean#L60-L68">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.CallsReach.call
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {stop :
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+          Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+          <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop}
+  {var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {result identifier : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {callee : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {args : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>}
+  {pending : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {vs : List (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {v : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  (target : <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program function identifier callee)
+  (hargs :
+    ∀ (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory),
+      <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.evalArgs%3F">CertiLean.Runtime.Header.Inline.evalArgs?</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) var temps memory
+          args (List.map Prod.snd callee.parameters) =
+        Option.some vs)
+  (hcallee : <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program runtime callee vs v)
+  (hrest :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> pending (temps.set result v)) :
+  <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.call">CertiLean.CompCert.V318.Clight.Statement.call</a> (Option.some result)
+      (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr.variable">CertiLean.CompCert.V318.Clight.Expr.variable</a> identifier
+        (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.functionType">CertiLean.CompCert.V318.ClightSemantics.functionType</a> callee))
+      args)
+    pending temps</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.CallsReach.external" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.CallsReach.external"><code>CertiLean.Runtime.Header.Inline.CallsReach.external</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean#L69-L84">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.CallsReach.external
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {stop :
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+          Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+          <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop}
+  {var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {result : Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {identifier : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {externalFunction : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>}
+  {argumentTypes : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {resultType : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {convention : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>}
+  {args : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>}
+  {pending : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {vs : List (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {v : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  (target :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.ExternalTarget">CertiLean.Runtime.Header.Inline.ExternalTarget</a> program function identifier
+      externalFunction argumentTypes resultType convention)
+  (hargs :
+    ∀ (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory),
+      <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.evalArgs%3F">CertiLean.Runtime.Header.Inline.evalArgs?</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) var temps memory
+          args argumentTypes =
+        Option.some vs)
+  (hcall :
+    ∀ (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      ∃ trace callMemory,
+        memory.PreservesExistingBlocks callMemory ∧
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).externalCall
+            externalFunction vs memory trace v callMemory)
+  (hrest :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> pending
+      (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.setOptionalTemp">CertiLean.CompCert.V318.ClightSemantics.setOptionalTemp</a> result v temps)) :
+  <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.call">CertiLean.CompCert.V318.Clight.Statement.call</a> result
+      (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr.variable">CertiLean.CompCert.V318.Clight.Expr.variable</a> identifier
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> argumentTypes resultType
+          convention))
+      args)
+    pending temps</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.CallsReach.next" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.CallsReach.next"><code>CertiLean.Runtime.Header.Inline.CallsReach.next</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean#L85-L87">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.CallsReach.next
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {stop :
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+          Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+          <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop}
+  {var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {statement : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {pending : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  (hrest :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var statement
+      pending temps) :
+  <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> (statement :: pending) temps</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.CallsReach.sequence" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.CallsReach.sequence"><code>CertiLean.Runtime.Header.Inline.CallsReach.sequence</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean#L88-L90">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.CallsReach.sequence
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {stop :
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+          Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+          <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop}
+  {var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {first second : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {pending : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  (hrest :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var first
+      (second :: pending) temps) :
+  <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var
+    (first.sequence second) pending temps</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.CallsReach.assign" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.CallsReach.assign"><code>CertiLean.Runtime.Header.Inline.CallsReach.assign</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean#L91-L98">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.CallsReach.assign
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {stop :
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+          Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+          <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop}
+  {var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {x : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>} {t : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {value : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>}
+  {pending : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {u v : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  (hlocal : (x, t) ∈ function.parameters ++ function.variables)
+  (byValue : <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.scalarTypeBEq">CertiLean.Runtime.Header.Inline.scalarTypeBEq</a> t t = Bool.true)
+  (hvalue :
+    ∀ (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory),
+      <a href="api-CertiLean.Runtime.Header.Inline.Eval.html#d-CertiLean.Runtime.Header.Inline.evalExpr%3F">CertiLean.Runtime.Header.Inline.evalExpr?</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) var temps memory
+          value =
+        Option.some u)
+  (hcast :
+    ∀ (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory),
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast u value.typeOf t
+          memory =
+        Option.some v)
+  (hrest :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop
+      (<a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.setVariable">CertiLean.Runtime.Header.Inline.setVariable</a> var x t v)
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> pending temps) :
+  <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.assign">CertiLean.CompCert.V318.Clight.Statement.assign</a>
+      (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr.variable">CertiLean.CompCert.V318.Clight.Expr.variable</a> x t) value)
+    pending temps</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.CallsReach.ifThenElse" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.CallsReach.ifThenElse"><code>CertiLean.Runtime.Header.Inline.CallsReach.ifThenElse</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean#L99-L107">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.CallsReach.ifThenElse
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {stop :
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+          Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+          <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop}
+  {var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {condition : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>}
+  {thenBranch elseBranch : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {pending : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {u : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {decision : Bool}
+  (hcondition :
+    ∀ (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory),
+      <a href="api-CertiLean.Runtime.Header.Inline.Eval.html#d-CertiLean.Runtime.Header.Inline.evalExpr%3F">CertiLean.Runtime.Header.Inline.evalExpr?</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) var temps memory
+          condition =
+        Option.some u)
+  (hbool :
+    ∀ (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory),
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).boolValue u
+          condition.typeOf memory =
+        Option.some decision)
+  (hbranch :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var
+      (if decision = Bool.true then thenBranch else elseBranch) pending temps) :
+  <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.ifThenElse">CertiLean.CompCert.V318.Clight.Statement.ifThenElse</a> condition thenBranch elseBranch)
+    pending temps</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.CallsReach.callsReturn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.CallsReach.callsReturn"><code>CertiLean.Runtime.Header.Inline.CallsReach.callsReturn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean#L109-L132">Source ↗</a></h2><div class="lean-doc"><p>**A body that reaches statements that return.** When the statement reaches <code>stop</code> and the
+body <code>CallsReturn</code> <code>w</code> from every state of <code>stop</code>, the statement <code>CallsReturn</code> <code>w</code>.</p></div><pre class="type"><code>CertiLean.Runtime.Header.Inline.CallsReach.callsReturn
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {stop :
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+          Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+          <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop}
+  {var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {statement : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {pending : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {w : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  (h :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var statement
+      pending temps)
+  (returns :
+    ∀
+      (var :
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+            Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value)
+      (statement : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>)
+      (pending : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>)
+      (temps :
+        <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)),
+      stop var statement pending temps →
+        <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallsReturn">CertiLean.Runtime.Header.Inline.CallsReturn</a> program runtime function var statement
+          pending temps w) :
+  <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallsReturn">CertiLean.Runtime.Header.Inline.CallsReturn</a> program runtime function var statement
+    pending temps w</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.CallsReach.steps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.CallsReach.steps"><code>CertiLean.Runtime.Header.Inline.CallsReach.steps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean#L134-L226">Source ↗</a></h2><div class="lean-doc"><p>**Soundness of <code>CallsReach</code>.** In a frame of <code>function</code> entered by the Clight1 entry from
+<code>initialMemory</code> into <code>locals</code>, a statement that reaches <code>stop</code>, followed by the statements
+<code>pending</code>, executed in a frame memory for <code>var</code> (<code>FrameMemory</code>), runs to one state of <code>stop</code> at
+one frame memory <code>reached</code> for its reader, before the same continuation, for every
+continuation.</p></div><pre class="type"><code>CertiLean.Runtime.Header.Inline.CallsReach.steps
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {arguments : List (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {initialMemory bodyMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {locals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {entryTemps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  (entry :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Step.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry1</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.allocator">CertiLean.CompCert.V318.Concrete.allocator</a> program runtime) function arguments
+      initialMemory locals entryTemps bodyMemory)
+  {stop :
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+          Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+          <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop}
+  {var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {statement : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {pending : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  (h :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var statement
+      pending temps)
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} :
+  <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.FrameMemory">CertiLean.Runtime.Header.Inline.FrameMemory</a> program runtime locals initialMemory memory
+      var →
+    ∃ var&#x27; statement&#x27; pending&#x27; temps&#x27; reached,
+      stop var&#x27; statement&#x27; pending&#x27; temps&#x27; ∧
+        <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.FrameMemory">CertiLean.Runtime.Header.Inline.FrameMemory</a> program runtime locals initialMemory
+            reached var&#x27; ∧
+          ∀
+            (continuation :
+              <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)),
+            ∃ traces,
+              <a href="api-CertiLean.CompCert.V318.Semantics.Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program
+                  runtime)
+                (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> function
+                  statement
+                  (<a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.pendingContinuation">CertiLean.Runtime.Header.Inline.pendingContinuation</a> pending
+                    continuation)
+                  locals temps memory)
+                traces
+                (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> function
+                  statement&#x27;
+                  (<a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.pendingContinuation">CertiLean.Runtime.Header.Inline.pendingContinuation</a> pending&#x27;
+                    continuation)
+                  locals temps&#x27; reached)</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.CallsReach.below.assign" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.CallsReach.below.assign"><code>CertiLean.Runtime.Header.Inline.CallsReach.below.assign</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.CallsReach.below.assign
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {stop :
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+          Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+          <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop}
+  {motive :
+    (a :
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+            Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      (a_1 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        (a_2 : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+          (a_3 :
+              <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)) →
+            <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop a a_1
+                a_2 a_3 →
+              Prop}
+  {var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {x : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>} {t : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {value : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>}
+  {pending : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {u v : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  (hlocal : (x, t) ∈ function.parameters ++ function.variables)
+  (byValue : <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.scalarTypeBEq">CertiLean.Runtime.Header.Inline.scalarTypeBEq</a> t t = Bool.true)
+  (hvalue :
+    ∀ (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory),
+      <a href="api-CertiLean.Runtime.Header.Inline.Eval.html#d-CertiLean.Runtime.Header.Inline.evalExpr%3F">CertiLean.Runtime.Header.Inline.evalExpr?</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) var temps memory
+          value =
+        Option.some u)
+  (hcast :
+    ∀ (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory),
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast u value.typeOf t
+          memory =
+        Option.some v)
+  (hrest :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop
+      (<a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.setVariable">CertiLean.Runtime.Header.Inline.setVariable</a> var x t v)
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> pending temps) :
+  <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach.below">CertiLean.Runtime.Header.Inline.CallsReach.below</a> hrest →
+    ∀
+      (hrest_ih :
+        motive (<a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.setVariable">CertiLean.Runtime.Header.Inline.setVariable</a> var x t v)
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> pending temps hrest),
+      <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach.below">CertiLean.Runtime.Header.Inline.CallsReach.below</a> ⋯</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.CallsReach.below.call" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.CallsReach.below.call"><code>CertiLean.Runtime.Header.Inline.CallsReach.below.call</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.CallsReach.below.call
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {stop :
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+          Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+          <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop}
+  {motive :
+    (a :
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+            Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      (a_1 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        (a_2 : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+          (a_3 :
+              <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)) →
+            <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop a a_1
+                a_2 a_3 →
+              Prop}
+  {var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {result identifier : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {callee : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {args : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>}
+  {pending : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {vs : List (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {v : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  (target : <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program function identifier callee)
+  (hargs :
+    ∀ (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory),
+      <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.evalArgs%3F">CertiLean.Runtime.Header.Inline.evalArgs?</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) var temps memory
+          args (List.map Prod.snd callee.parameters) =
+        Option.some vs)
+  (hcallee : <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program runtime callee vs v)
+  (hrest :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> pending (temps.set result v)) :
+  <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach.below">CertiLean.Runtime.Header.Inline.CallsReach.below</a> hrest →
+    ∀
+      (hrest_ih :
+        motive var <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> pending
+          (temps.set result v) hrest),
+      <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach.below">CertiLean.Runtime.Header.Inline.CallsReach.below</a> ⋯</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.CallsReach.below.external" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.CallsReach.below.external"><code>CertiLean.Runtime.Header.Inline.CallsReach.below.external</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.CallsReach.below.external
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {stop :
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+          Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+          <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop}
+  {motive :
+    (a :
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+            Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      (a_1 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        (a_2 : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+          (a_3 :
+              <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)) →
+            <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop a a_1
+                a_2 a_3 →
+              Prop}
+  {var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {result : Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {identifier : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {externalFunction : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a>}
+  {argumentTypes : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {resultType : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {convention : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>}
+  {args : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>}
+  {pending : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {vs : List (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {v : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  (target :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.ExternalTarget">CertiLean.Runtime.Header.Inline.ExternalTarget</a> program function identifier
+      externalFunction argumentTypes resultType convention)
+  (hargs :
+    ∀ (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory),
+      <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.evalArgs%3F">CertiLean.Runtime.Header.Inline.evalArgs?</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) var temps memory
+          args argumentTypes =
+        Option.some vs)
+  (hcall :
+    ∀ (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      ∃ trace callMemory,
+        memory.PreservesExistingBlocks callMemory ∧
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).externalCall
+            externalFunction vs memory trace v callMemory)
+  (hrest :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> pending
+      (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.setOptionalTemp">CertiLean.CompCert.V318.ClightSemantics.setOptionalTemp</a> result v temps)) :
+  <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach.below">CertiLean.Runtime.Header.Inline.CallsReach.below</a> hrest →
+    ∀
+      (hrest_ih :
+        motive var <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> pending
+          (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.setOptionalTemp">CertiLean.CompCert.V318.ClightSemantics.setOptionalTemp</a> result v temps) hrest),
+      <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach.below">CertiLean.Runtime.Header.Inline.CallsReach.below</a> ⋯</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.CallsReach.below.here" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.CallsReach.below.here"><code>CertiLean.Runtime.Header.Inline.CallsReach.below.here</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.CallsReach.below.here
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {stop :
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+          Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+          <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop}
+  {motive :
+    (a :
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+            Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      (a_1 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        (a_2 : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+          (a_3 :
+              <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)) →
+            <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop a a_1
+                a_2 a_3 →
+              Prop}
+  {var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {statement : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {pending : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  (h : stop var statement pending temps) :
+  <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach.below">CertiLean.Runtime.Header.Inline.CallsReach.below</a> ⋯</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.CallsReach.below.ifThenElse" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.CallsReach.below.ifThenElse"><code>CertiLean.Runtime.Header.Inline.CallsReach.below.ifThenElse</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.CallsReach.below.ifThenElse
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {stop :
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+          Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+          <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop}
+  {motive :
+    (a :
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+            Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      (a_1 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        (a_2 : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+          (a_3 :
+              <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)) →
+            <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop a a_1
+                a_2 a_3 →
+              Prop}
+  {var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {condition : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>}
+  {thenBranch elseBranch : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {pending : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {u : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {decision : Bool}
+  (hcondition :
+    ∀ (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory),
+      <a href="api-CertiLean.Runtime.Header.Inline.Eval.html#d-CertiLean.Runtime.Header.Inline.evalExpr%3F">CertiLean.Runtime.Header.Inline.evalExpr?</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) var temps memory
+          condition =
+        Option.some u)
+  (hbool :
+    ∀ (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory),
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).boolValue u
+          condition.typeOf memory =
+        Option.some decision)
+  (hbranch :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var
+      (if decision = Bool.true then thenBranch else elseBranch) pending temps) :
+  <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach.below">CertiLean.Runtime.Header.Inline.CallsReach.below</a> hbranch →
+    ∀
+      (hbranch_ih :
+        motive var (if decision = Bool.true then thenBranch else elseBranch) pending temps
+          hbranch),
+      <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach.below">CertiLean.Runtime.Header.Inline.CallsReach.below</a> ⋯</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.CallsReach.below.next" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.CallsReach.below.next"><code>CertiLean.Runtime.Header.Inline.CallsReach.below.next</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.CallsReach.below.next
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {stop :
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+          Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+          <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop}
+  {motive :
+    (a :
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+            Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      (a_1 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        (a_2 : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+          (a_3 :
+              <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)) →
+            <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop a a_1
+                a_2 a_3 →
+              Prop}
+  {var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {statement : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {pending : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  (hrest :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var statement
+      pending temps) :
+  <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach.below">CertiLean.Runtime.Header.Inline.CallsReach.below</a> hrest →
+    ∀ (hrest_ih : motive var statement pending temps hrest),
+      <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach.below">CertiLean.Runtime.Header.Inline.CallsReach.below</a> ⋯</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.CallsReach.below.sequence" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.CallsReach.below.sequence"><code>CertiLean.Runtime.Header.Inline.CallsReach.below.sequence</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.CallsReach.below.sequence
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {stop :
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+          Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+          <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop}
+  {motive :
+    (a :
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+            Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      (a_1 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        (a_2 : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+          (a_3 :
+              <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)) →
+            <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop a a_1
+                a_2 a_3 →
+              Prop}
+  {var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {first second : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {pending : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  (hrest :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var first
+      (second :: pending) temps) :
+  <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach.below">CertiLean.Runtime.Header.Inline.CallsReach.below</a> hrest →
+    ∀ (hrest_ih : motive var first (second :: pending) temps hrest),
+      <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach.below">CertiLean.Runtime.Header.Inline.CallsReach.below</a> ⋯</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.CallsReach.below.setTemp" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.CallsReach.below.setTemp"><code>CertiLean.Runtime.Header.Inline.CallsReach.below.setTemp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.CallsReach.below.setTemp
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {stop :
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+          Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+          <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop}
+  {motive :
+    (a :
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+            Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      (a_1 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        (a_2 : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+          (a_3 :
+              <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)) →
+            <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop a a_1
+                a_2 a_3 →
+              Prop}
+  {var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {x : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>} {value : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>}
+  {pending : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {u : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  (hvalue :
+    ∀ (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory),
+      <a href="api-CertiLean.Runtime.Header.Inline.Eval.html#d-CertiLean.Runtime.Header.Inline.evalExpr%3F">CertiLean.Runtime.Header.Inline.evalExpr?</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) var temps memory
+          value =
+        Option.some u)
+  (hrest :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop var
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> pending (temps.set x u)) :
+  <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach.below">CertiLean.Runtime.Header.Inline.CallsReach.below</a> hrest →
+    ∀
+      (hrest_ih :
+        motive var <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> pending (temps.set x u)
+          hrest),
+      <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach.below">CertiLean.Runtime.Header.Inline.CallsReach.below</a> ⋯</code></pre></article><details class="api-generated"><summary>Generated declarations <code>2</code></summary><article id="d-CertiLean.Runtime.Header.Inline.CallsReach.below" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.CallsReach.below"><code>CertiLean.Runtime.Header.Inline.CallsReach.below</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.CallsReach.below
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {stop :
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+          Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+          <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop}
+  {motive :
+    (a :
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+            Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      (a_1 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        (a_2 : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+          (a_3 :
+              <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)) →
+            <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop a a_1
+                a_2 a_3 →
+              Prop}
+  {a✝ :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {a✝¹ : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {a✝² : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {a✝³ :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  (t :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop a✝ a✝¹ a✝²
+      a✝³) :
+  Prop</code></pre></article><article id="d-CertiLean.Runtime.Header.Inline.CallsReach.brecOn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Header.Inline.CallsReach.brecOn"><code>CertiLean.Runtime.Header.Inline.CallsReach.brecOn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Inline/CallSiteReach.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Header.Inline.CallsReach.brecOn
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {stop :
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+          Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+        List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a> →
+          <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+            Prop}
+  {motive :
+    (a :
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+            Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) →
+      (a_1 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+        (a_2 : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>) →
+          (a_3 :
+              <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)) →
+            <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop a a_1
+                a_2 a_3 →
+              Prop}
+  {a✝ :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value}
+  {a✝¹ : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {a✝² : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {a✝³ :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  (t :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop a✝ a✝¹ a✝²
+      a✝³)
+  (F_1 :
+    ∀
+      (a :
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+            Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value)
+      (a_1 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>)
+      (a_2 : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>)
+      (a_3 :
+        <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+      (t :
+        <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach">CertiLean.Runtime.Header.Inline.CallsReach</a> program runtime function stop a a_1 a_2
+          a_3),
+      <a href="api-CertiLean.Runtime.Header.Inline.CallSiteReach.html#d-CertiLean.Runtime.Header.Inline.CallsReach.below">CertiLean.Runtime.Header.Inline.CallsReach.below</a> t → motive a a_1 a_2 a_3 t) :
+  motive a✝ a✝¹ a✝² a✝³ t</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.Route.Filled · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.Route.Filled · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.Route.Filled</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.Route.Filled</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Readback while a constructor&#x27;s scalar fields are being initialized</h3></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Data.ScalarAlloc.html"><code>CertiLean.Simulation.Concrete.Data.ScalarAlloc</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Ctor.PendingScalar.html"><code>CertiLean.Simulation.Concrete.Ctor.PendingScalar</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Data.ScalarSet.html"><code>CertiLean.Simulation.Concrete.Data.ScalarSet</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CompCert.V318.Concrete.Runtime.ScalarMask</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.mk">CompCert.V318.Concrete.Runtime.ScalarMask.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.words">CompCert.V318.Concrete.Runtime.ScalarMask.words</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.bytes">CompCert.V318.Concrete.Runtime.ScalarMask.bytes</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.initial">CompCert.V318.Concrete.Runtime.ScalarMask.initial</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.store">CompCert.V318.Concrete.Runtime.ScalarMask.store</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.setWord">CompCert.V318.Concrete.Runtime.ScalarMask.setWord</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.covers">CompCert.V318.Concrete.Runtime.ScalarMask.covers</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads">CompCert.V318.Concrete.Runtime.ScalarReads</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.mk">CompCert.V318.Concrete.Runtime.ScalarReads.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.word">CompCert.V318.Concrete.Runtime.ScalarReads.word</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.byte">CompCert.V318.Concrete.Runtime.ScalarReads.byte</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.close">CompCert.V318.Concrete.Runtime.ScalarReads.close</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.of_constructor">CompCert.V318.Concrete.Runtime.ScalarReads.of_constructor</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.store">CompCert.V318.Concrete.Runtime.ScalarReads.store</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.setWord">CompCert.V318.Concrete.Runtime.ScalarReads.setWord</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.agrees">CompCert.V318.Concrete.Runtime.ScalarReads.agrees</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut">CompCert.V318.Concrete.Runtime.ScalarsBut</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.close">CompCert.V318.Concrete.Runtime.ScalarsBut.close</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.of_constructor">CompCert.V318.Concrete.Runtime.ScalarsBut.of_constructor</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.store">CompCert.V318.Concrete.Runtime.ScalarsBut.store</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.scalarSet">CompCert.V318.Concrete.Runtime.ScalarsBut.scalarSet</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.usizeSet">CompCert.V318.Concrete.Runtime.ScalarsBut.usizeSet</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.transport">CompCert.V318.Concrete.Runtime.ScalarsBut.transport</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FillsSlots">CompCert.V318.Concrete.Runtime.FillsSlots</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.scalar">CompCert.V318.Concrete.Runtime.ScalarMask.scalar</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.usize">CompCert.V318.Concrete.Runtime.ScalarMask.usize</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L20-L23">Source ↗</a></h2><div class="lean-doc"><p>Initialized slots relative to their own area. A partial last word starts zeroed.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask : Type</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.mk"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L21">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.mk (words bytes : Nat → Bool) :
+  <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.words" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.words"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.words</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L22">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.words
+  (self : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>) : Nat → Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.bytes" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.bytes"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.bytes</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L23">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.bytes
+  (self : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>) : Nat → Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.initial" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.initial"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.initial</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L27-L28">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.initial (size : Nat) :
+  <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.store" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.store"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.store</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L30-L31">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.store
+  (m : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>) (start width : Nat) :
+  <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.setWord" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.setWord"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.setWord</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L33-L34">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.setWord
+  (m : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>) (slot : Nat) :
+  <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.covers" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.covers"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.covers</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L36-L37">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.covers
+  (m : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>) (words bytes : Nat) : Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L41-L48">Source ↗</a></h2><div class="lean-doc"><p>Readback restricted to the fields already initialized in one block.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads
+  (m : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>)
+  (fields : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (words : List UInt64) (bytes : List UInt8)
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.mk"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L42">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.mk
+  {m : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {fields : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {words : List UInt64} {bytes : List UInt8}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (word :
+    ∀ (i : Nat) (w : UInt64),
+      words[i]? = Option.some w →
+        m.words i = Bool.true →
+          memory.load <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block
+              (Int.ofNat (8 + 8 * (fields.length + i))) =
+            Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> w))
+  (byte :
+    ∀ (i : Nat) (b : UInt8),
+      bytes[i]? = Option.some b →
+        m.bytes i = Bool.true →
+          memory.load <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int8Unsigned">CertiLean.CompCert.V318.Clight.MemoryChunk.int8Unsigned</a> block
+              (Int.ofNat (8 + 8 * (fields.length + words.length) + i)) =
+            Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> b.toUInt32)) :
+  <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads</a> m fields words bytes memory block</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.word" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.word"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.word</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L44">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.word
+  {m : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {fields : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {words : List UInt64} {bytes : List UInt8}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (self :
+    <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads</a> m fields words bytes memory
+      block)
+  (i : Nat) (w : UInt64) :
+  words[i]? = Option.some w →
+    m.words i = Bool.true →
+      memory.load <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block
+          (Int.ofNat (8 + 8 * (fields.length + i))) =
+        Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> w)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.byte" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.byte"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.byte</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L46">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.byte
+  {m : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {fields : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {words : List UInt64} {bytes : List UInt8}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (self :
+    <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads</a> m fields words bytes memory
+      block)
+  (i : Nat) (b : UInt8) :
+  bytes[i]? = Option.some b →
+    m.bytes i = Bool.true →
+      memory.load <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int8Unsigned">CertiLean.CompCert.V318.Clight.MemoryChunk.int8Unsigned</a> block
+          (Int.ofNat (8 + 8 * (fields.length + words.length) + i)) =
+        Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> b.toUInt32)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.close" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.close"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.close</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L55-L60">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.close
+  {m : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {fields : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {words : List UInt64} {bytes : List UInt8}
+  {mem : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (r :
+    <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads</a> m fields words bytes mem block)
+  (all : m.covers words.length bytes.length = Bool.true) :
+  <a href="api-CertiLean.Simulation.Concrete.Data.ScalarArea.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ConstructorScalarRelation">CertiLean.CompCert.V318.Concrete.Runtime.ConstructorScalarRelation</a> fields words bytes
+    mem block</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.of_constructor" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.of_constructor"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.of_constructor</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L62-L94">Source ↗</a></h2><div class="lean-doc"><p>Allocation initializes precisely the trailing partial word required by the initial mask.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.of_constructor
+  {fields : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {mem out : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {tag n s : Nat}
+  (alloc :
+    <a href="api-CertiLean.Runtime.Concrete.Alloc.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ConstructorAllocationMemory">CertiLean.CompCert.V318.Concrete.Runtime.ConstructorAllocationMemory</a> mem out tag
+      fields.length n s) :
+  <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads</a>
+    (<a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.initial">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.initial</a> s) fields
+    (List.replicate n 0) (List.replicate s 0) out mem.nextBlock</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.store" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.store"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.store</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L96-L132">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.store
+  {m : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {fields : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {words : List UInt64} {bytes : List UInt8}
+  {mem out : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {ce : <a href="api-CertiLean.CompCert.V318.Concrete.Layout.html#d-CertiLean.CompCert.V318.Concrete.CompositeEnvironment">CertiLean.CompCert.V318.Concrete.CompositeEnvironment</a>} {start : Nat}
+  {data : List UInt8} {type : <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.ScalarFieldType">CertiLean.EmitC.Correspondence.ScalarFieldType</a>}
+  {value : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (r :
+    <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads</a> m fields words bytes mem block)
+  (fit : 8 * (fields.length + words.length) + start &lt; UInt32.size)
+  (encoded :
+    <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.encode">CertiLean.CompCert.V318.Concrete.Memory.encode</a>
+        (<a href="api-CertiLean.Simulation.Concrete.Data.ScalarStore.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.valueChunk">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.valueChunk</a> type)
+        value =
+      <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.injectBytes">CertiLean.CompCert.V318.Concrete.Memory.injectBytes</a> data)
+  (assignment :
+    <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.assign">CertiLean.CompCert.V318.Concrete.Memory.assign</a> ce
+      (<a href="api-CertiLean.Runtime.Header.Extern.html#d-CertiLean.EmitC.ScalarSetHeaderClight.clightValueType">CertiLean.EmitC.ScalarSetHeaderClight.clightValueType</a> type) mem block
+      (<a href="api-CertiLean.Simulation.Concrete.Layers.ScalarSet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.scalarOffset">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.scalarOffset</a>
+        (8 * (fields.length + words.length) + start))
+      <a href="api-CertiLean.CompCert.V318.Concrete.Layout.html#d-CertiLean.CompCert.V318.Concrete.Bitfield.full">CertiLean.CompCert.V318.Concrete.Bitfield.full</a> value out) :
+  <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads</a> (m.store start data.length) fields
+    words (<a href="api-CertiLean.Simulation.Concrete.Data.ScalarArea.html#d-CertiLean.CompCert.V318.Concrete.Runtime.writeBytes">CertiLean.CompCert.V318.Concrete.Runtime.writeBytes</a> bytes start data) out block</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.setWord" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.setWord"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.setWord</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L134-L155">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.setWord
+  {m : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {fields : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {words : List UInt64} {bytes : List UInt8}
+  {mem out : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {ce : <a href="api-CertiLean.CompCert.V318.Concrete.Layout.html#d-CertiLean.CompCert.V318.Concrete.CompositeEnvironment">CertiLean.CompCert.V318.Concrete.CompositeEnvironment</a>} {slot : Nat}
+  {value : UInt64}
+  (r :
+    <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads</a> m fields words bytes mem block)
+  (inside : slot &lt; words.length) (fit : fields.length + slot &lt; UInt32.size)
+  (assignment :
+    <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.assign">CertiLean.CompCert.V318.Concrete.Memory.assign</a> ce
+      (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.sizeType">CertiLean.EmitC.InitializationHeaderClight.sizeType</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>)
+      mem block
+      (<a href="api-CertiLean.Runtime.Concrete.Layout.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectFieldOffset">CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectFieldOffset</a>
+        (fields.length + slot))
+      <a href="api-CertiLean.CompCert.V318.Concrete.Layout.html#d-CertiLean.CompCert.V318.Concrete.Bitfield.full">CertiLean.CompCert.V318.Concrete.Bitfield.full</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> value) out) :
+  <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads</a> (m.setWord slot) fields
+    (words.set slot value) bytes out block</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.agrees" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.agrees"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.agrees</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L157-L160">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads.agrees
+  {m : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {fields : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {words : List UInt64} {bytes : List UInt8}
+  {mem out : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (r :
+    <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads</a> m fields words bytes mem block)
+  (h : mem.AgreesAt out block) :
+  <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads</a> m fields words bytes out block</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L166-L177">Source ↗</a></h2><div class="lean-doc"><p>All constructors are readable except the one named by the local. Its field counts
+are fixed by the allocation and its initialized slots are readable.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut (x : Lean.FVarId)
+  (info : Lean.Compiler.LCNF.CtorInfo)
+  (mask : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>)
+  (a : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (mem : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.close" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.close"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.close</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L184-L196">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.close {x : Lean.FVarId}
+  {info : Lean.Compiler.LCNF.CtorInfo}
+  {mask : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {a : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {mem : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (r : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut">CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut</a> x info mask a s mem)
+  (all : mask.covers info.usize info.ssize = Bool.true) :
+  <a href="api-CertiLean.Simulation.Concrete.Data.ScalarHeap.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedConstructorScalarHeapRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedConstructorScalarHeapRelation</a>
+    a.embedding s.heap mem</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.of_constructor" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.of_constructor"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.of_constructor</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L198-L219">Source ↗</a></h2><div class="lean-doc"><p>After the constructor and its object-field setters, the old blocks are framed and
+the fresh block still has its initial readback.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.of_constructor {x : Lean.FVarId}
+  {info : Lean.Compiler.LCNF.CtorInfo}
+  {a : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {mem out : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {fields : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {later : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  (ready :
+    <a href="api-CertiLean.Simulation.Concrete.Data.ScalarHeap.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedConstructorScalarHeapRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedConstructorScalarHeapRelation</a>
+      a.embedding s.heap mem)
+  (arity : fields.length = info.size)
+  (reads :
+    <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads</a>
+      (<a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.initial">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.initial</a> info.ssize) fields
+      (List.replicate info.usize 0) (List.replicate info.ssize 0) out
+      (later.embedding.toBlock s.next))
+  (ext : a.Extends later)
+  (frame :
+    ∀ (addr : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (obj : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+      s.heap addr = Option.some obj →
+        addr &lt; a.sourceNext ∧ mem.AgreesAt out (a.embedding.toBlock addr)) :
+  <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut">CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut</a> x info
+    (<a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.initial">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.initial</a> info.ssize) later
+    ((s.allocateConstructor info fields).fst.write x
+      (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> s.next))
+    out</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.store" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.store"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.store</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L221-L240">Source ↗</a></h2><div class="lean-doc"><p>Replacing the local&#x27;s payload leaves readback of the other blocks intact.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.store {x : Lean.FVarId}
+  {info : Lean.Compiler.LCNF.CtorInfo}
+  {mask : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {a : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {mem out : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {addr : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {replacement : <a href="api-CertiLean.Runtime.Concrete.Ctor.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceHeapObject">CertiLean.CompCert.V318.Concrete.Runtime.SourceHeapObject</a>}
+  {next : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {fs : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>} {ws : List UInt64}
+  {bs : List UInt8}
+  (r : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut">CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut</a> x info mask a s mem)
+  (read : s.read x = Option.some (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> addr))
+  (payload : replacement.payload = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> fs ws bs)
+  (nf : fs.length = info.size) (nw : ws.length = info.usize) (nb : bs.length = info.ssize)
+  (reads :
+    <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.ScalarReads</a> next fs ws bs out
+      (a.embedding.toBlock addr))
+  (frame :
+    ∀ (other : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>)
+      (o : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+      other ≠ addr →
+        s.heap other = Option.some o → mem.AgreesAt out (a.embedding.toBlock other)) :
+  <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut">CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut</a> x info next a
+    (s.replaceObject addr replacement) out</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.scalarSet" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.scalarSet"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.scalarSet</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L244-L279">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.scalarSet {x : Lean.FVarId}
+  {info : Lean.Compiler.LCNF.CtorInfo}
+  {mask : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {a : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {mem out : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {addr : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {ce : <a href="api-CertiLean.CompCert.V318.Concrete.Layout.html#d-CertiLean.CompCert.V318.Concrete.CompositeEnvironment">CertiLean.CompCert.V318.Concrete.CompositeEnvironment</a>}
+  {blocks :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {idx start : Nat} {scalar : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceScalar">CertiLean.CompCert.V318.Concrete.Runtime.SourceScalar</a>}
+  {ty : Lean.Expr} {field : <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.ScalarFieldType">CertiLean.EmitC.Correspondence.ScalarFieldType</a>}
+  {target : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (r : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut">CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut</a> x info mask a s mem)
+  (read : s.read x = Option.some (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> addr))
+  (below :
+    ∀ (other : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (o : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+      s.heap other = Option.some o → other &lt; a.sourceNext)
+  (step :
+    <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ScalarSet">CertiLean.Runtime.ScalarSet</a> <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ByteOrder.little">CertiLean.Runtime.ByteOrder.little</a>
+      (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> addr) idx start
+      (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar) ty s later)
+  (typed : field.supported.expr = ty)
+  (rel :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ValueRelation">CertiLean.CompCert.V318.Concrete.Runtime.ValueRelation</a> blocks
+      (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar) target)
+  (fit : 8 * idx + start &lt; UInt32.size)
+  (assignment :
+    <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.assign">CertiLean.CompCert.V318.Concrete.Memory.assign</a> ce
+      (<a href="api-CertiLean.Runtime.Header.Extern.html#d-CertiLean.EmitC.ScalarSetHeaderClight.clightValueType">CertiLean.EmitC.ScalarSetHeaderClight.clightValueType</a> field) mem
+      (a.embedding.toBlock addr)
+      (<a href="api-CertiLean.Simulation.Concrete.Layers.ScalarSet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.scalarOffset">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.scalarOffset</a>
+        (8 * idx + start))
+      <a href="api-CertiLean.CompCert.V318.Concrete.Layout.html#d-CertiLean.CompCert.V318.Concrete.Bitfield.full">CertiLean.CompCert.V318.Concrete.Bitfield.full</a> target out) :
+  <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut">CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut</a> x info
+    (mask.store start ((<a href="api-CertiLean.Impure.Ready.html#d-CertiLean.scalarByteWidth%3F">CertiLean.scalarByteWidth?</a> ty).getD 0)) a later out</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.usizeSet" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.usizeSet"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.usizeSet</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L281-L306">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.usizeSet {x : Lean.FVarId}
+  {info : Lean.Compiler.LCNF.CtorInfo}
+  {mask : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {a : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {mem out : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {addr : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {ce : <a href="api-CertiLean.CompCert.V318.Concrete.Layout.html#d-CertiLean.CompCert.V318.Concrete.CompositeEnvironment">CertiLean.CompCert.V318.Concrete.CompositeEnvironment</a>} {idx : Nat}
+  {value : UInt64}
+  (r : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut">CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut</a> x info mask a s mem)
+  (read : s.read x = Option.some (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> addr))
+  (below :
+    ∀ (other : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (o : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+      s.heap other = Option.some o → other &lt; a.sourceNext)
+  (step :
+    <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.USizeSet">CertiLean.Runtime.USizeSet</a> (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> addr) idx
+      (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar.usize">CertiLean.Runtime.Scalar.usize</a> value)) s later)
+  (fit : idx &lt; UInt32.size)
+  (assignment :
+    <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.assign">CertiLean.CompCert.V318.Concrete.Memory.assign</a> ce
+      (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.sizeType">CertiLean.EmitC.InitializationHeaderClight.sizeType</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>)
+      mem (a.embedding.toBlock addr)
+      (<a href="api-CertiLean.Runtime.Concrete.Layout.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectFieldOffset">CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectFieldOffset</a> idx)
+      <a href="api-CertiLean.CompCert.V318.Concrete.Layout.html#d-CertiLean.CompCert.V318.Concrete.Bitfield.full">CertiLean.CompCert.V318.Concrete.Bitfield.full</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> value) out) :
+  <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut">CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut</a> x info
+    (mask.setWord (idx - info.size)) a later out</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.transport" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.transport"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.transport</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L309-L321">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut.transport {x : Lean.FVarId}
+  {info : Lean.Compiler.LCNF.CtorInfo}
+  {mask : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {a : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {mem out : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {a&#x27; : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  (r : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut">CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut</a> x info mask a s mem)
+  (below :
+    ∀ (addr : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (obj : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+      s.heap addr = Option.some obj → addr &lt; a.sourceNext)
+  (valid :
+    ∀ (addr : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (obj : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+      s.heap addr = Option.some obj → mem.validBlock (a.embedding.toBlock addr))
+  (ext : a.Extends a&#x27;) (frame : mem.PreservesExistingBlocks out) :
+  <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut">CertiLean.CompCert.V318.Concrete.Runtime.ScalarsBut</a> x info mask a&#x27; s out</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.FillsSlots" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FillsSlots"><code>CertiLean.CompCert.V318.Concrete.Runtime.FillsSlots</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L325-L329">Source ↗</a></h2><div class="lean-doc"><p>The additional readback law for a setter on the local being filled.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.FillsSlots (x : Lean.FVarId)
+  (update :
+    Lean.Compiler.LCNF.CtorInfo →
+      <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a> →
+        <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>)
+  (a : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (mem : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (a&#x27; : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (s&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (out : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.scalar" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.scalar"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.scalar</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L331-L332">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.scalar (offset : Nat)
+  (ty : Lean.Expr) :
+  Lean.Compiler.LCNF.CtorInfo →
+    (mask : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>) →
+      <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.usize" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.usize"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.usize</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean#L334-L335">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.usize (index : Nat)
+  (info : Lean.Compiler.LCNF.CtorInfo)
+  (mask : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>) :
+  <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a></code></pre></article><details class="api-generated"><summary>Generated declarations <code>5</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.ctorIdx"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.ctorIdx :
+  <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a> → Nat</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.mk.inj"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.mk.inj
+  {words bytes words✝ bytes✝ : Nat → Bool} :
+  { words := words, bytes := bytes } = { words := words✝, bytes := bytes✝ } →
+    words = words✝ ∧ bytes = bytes✝</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.mk.injEq"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.mk.injEq
+  (words bytes words✝ bytes✝ : Nat → Bool) :
+  ({ words := words, bytes := bytes } = { words := words✝, bytes := bytes✝ }) =
+    (words = words✝ ∧ bytes = bytes✝)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.mk.sizeOf_spec"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.mk.sizeOf_spec
+  (words bytes : Nat → Bool) : SizeOf.sizeOf { words := words, bytes := bytes } = 1</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.noConfusionType"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Route/Filled.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.noConfusionType.{u} (P : Sort u)
+  (t t&#x27; : <a href="api-CertiLean.Contract.Route.Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>) : Sort u</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

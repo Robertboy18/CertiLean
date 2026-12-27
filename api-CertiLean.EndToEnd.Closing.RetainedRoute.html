@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.RetainedRoute · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.RetainedRoute · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/RetainedRoute.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.RetainedRoute</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.RetainedRoute</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Unary retained results at the generated runtime</h3><p>The inputs are one operand, possibly the field of a unary constructor with a given tag
+(<code>retainedRoot</code>), between <code>before</code> and <code>after</code> erased parameters passed as tagged zeros
+(<code>retainedImages</code>); <code>RetainedValue</code> admits the operands whose image fits. <code>retainedHelpers</code> and
+<code>retainedExternals</code> list the projection accessors and the two increment externals <code>lean_inc</code> and
+<code>lean_inc_ref</code>, and <code>retainedFunctional</code> shows that the externals called from the function and
+these helpers are functional. <code>retainedHeader</code> transfers <code>CountedReachedRuns</code> from the inline
+header program to the checked program, and <code>retainedUnary</code> proves <code>TotalCorrect</code> at
+<code>GeneratedRuntime Interface.empty</code> from <code>CountedReachedRuns</code> at runtimes whose calls of
+<code>retainedExternals</code> it has, the tree signature
+of the parameters (<code>treeParameters</code>), the lookup of the function&#x27;s definition in the program, the
+call graph checks, the arity and the equation computed by <code>retainedResult?</code>.</p></div><div class="api-edges"><details><summary>Imports <code>5</code></summary><ul><li><a href="api-CertiLean.Contract.Runtime.CalledExternalsKey.html"><code>CertiLean.Contract.Runtime.CalledExternalsKey</code></a></li><li><a href="api-CertiLean.EndToEnd.Claim.Retained.Bounds.html"><code>CertiLean.EndToEnd.Claim.Retained.Bounds</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.RetainedTotal.html"><code>CertiLean.EndToEnd.Closing.RetainedTotal</code></a></li><li><a href="api-CertiLean.Simulation.Dispatcher.html"><code>CertiLean.Simulation.Dispatcher</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="api-CertiLean.Tactic.Certify.Retained.html"><code>CertiLean.Tactic.Certify.Retained</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Route.Total.html"><code>CertiLean.Tactic.Certify.Route.Total</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.Closing.Input.retainedRoot">EndToEnd.Closing.Input.retainedRoot</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.RetainedValue">EndToEnd.Closing.Input.RetainedValue</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.retainedImages">EndToEnd.Closing.Input.retainedImages</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.retainedImages_valid">EndToEnd.Closing.Input.retainedImages_valid</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.retainedHelpers">EndToEnd.Closing.Input.retainedHelpers</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.retainedExternals">EndToEnd.Closing.Input.retainedExternals</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.retainedFunctional">EndToEnd.Closing.Input.retainedFunctional</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.retainedHeader">EndToEnd.Closing.Input.retainedHeader</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.retainedUnary">EndToEnd.Closing.Input.retainedUnary</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.Closing.Input.retainedRoot" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.retainedRoot"><code>CertiLean.EndToEnd.Closing.Input.retainedRoot</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/RetainedRoute.lean#L33-L38">Source ↗</a></h2><div class="lean-doc"><p>Input trees for a direct return or the field of a unary constructor.
+The source constructor&#x27;s index is the heap tag.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.retainedRoot {A : Type} (tag : Option Nat)
+  (e : <a href="api-CertiLean.Source.Claim.Image.html#d-CertiLean.Source.Claim.Encoding">CertiLean.Source.Claim.Encoding</a> A) (a : A) : <a href="api-CertiLean.Source.Claim.Image.html#d-CertiLean.Source.Claim.Image">CertiLean.Source.Claim.Image</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.RetainedValue" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.RetainedValue"><code>CertiLean.EndToEnd.Closing.Input.RetainedValue</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/RetainedRoute.lean#L40-L42">Source ↗</a></h2><div class="lean-doc"><p>Admit exactly the inputs with a buildable tree for the selected source representation.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.RetainedValue {A : Type} (tag : Option Nat)
+  (e : <a href="api-CertiLean.Source.Claim.Image.html#d-CertiLean.Source.Claim.Encoding">CertiLean.Source.Claim.Encoding</a> A) : Type</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.retainedImages" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.retainedImages"><code>CertiLean.EndToEnd.Closing.Input.retainedImages</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/RetainedRoute.lean#L44-L48">Source ↗</a></h2><div class="lean-doc"><p>Erased parameters before and after the operand use tagged zero.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.retainedImages {A : Type} (before after : Nat)
+  (tag : Option Nat) (e : <a href="api-CertiLean.Source.Claim.Image.html#d-CertiLean.Source.Claim.Encoding">CertiLean.Source.Claim.Encoding</a> A)
+  (a : <a href="api-CertiLean.EndToEnd.Closing.RetainedRoute.html#d-CertiLean.EndToEnd.Closing.Input.RetainedValue">CertiLean.EndToEnd.Closing.Input.RetainedValue</a> tag e) :
+  List <a href="api-CertiLean.Source.Claim.Image.html#d-CertiLean.Source.Claim.Image">CertiLean.Source.Claim.Image</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.retainedImages_valid" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.retainedImages_valid"><code>CertiLean.EndToEnd.Closing.Input.retainedImages_valid</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/RetainedRoute.lean#L50-L61">Source ↗</a></h2><div class="lean-doc"><p>The operand and all erased placeholders have a common readback depth.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.retainedImages_valid {A : Type} (before after : Nat)
+  (tag : Option Nat) (e : <a href="api-CertiLean.Source.Claim.Image.html#d-CertiLean.Source.Claim.Encoding">CertiLean.Source.Claim.Encoding</a> A)
+  (a : <a href="api-CertiLean.EndToEnd.Closing.RetainedRoute.html#d-CertiLean.EndToEnd.Closing.Input.RetainedValue">CertiLean.EndToEnd.Closing.Input.RetainedValue</a> tag e) :
+  ∃ n,
+    ∀ (i : <a href="api-CertiLean.Source.Claim.Image.html#d-CertiLean.Source.Claim.Image">CertiLean.Source.Claim.Image</a>),
+      i ∈ <a href="api-CertiLean.EndToEnd.Closing.RetainedRoute.html#d-CertiLean.EndToEnd.Closing.Input.retainedImages">CertiLean.EndToEnd.Closing.Input.retainedImages</a> before after tag e a →
+        <a href="api-CertiLean.EndToEnd.Claim.Retained.Layout.html#d-CertiLean.Source.Claim.Image.Buildable">CertiLean.Source.Claim.Image.Buildable</a> n i</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.retainedHelpers" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.retainedHelpers"><code>CertiLean.EndToEnd.Closing.Input.retainedHelpers</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/RetainedRoute.lean#L63-L66">Source ↗</a></h2><div class="lean-doc"><p>The projection calls exactly the accessor chain in the header.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.retainedHelpers (tag : Option Nat)
+  (ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>) :
+  List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.retainedExternals" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.retainedExternals"><code>CertiLean.EndToEnd.Closing.Input.retainedExternals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/RetainedRoute.lean#L68-L71">Source ↗</a></h2><div class="lean-doc"><p>The only externals allowed by this fragment are increments.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.retainedExternals :
+  List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.retainedFunctional" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.retainedFunctional"><code>CertiLean.EndToEnd.Closing.Input.retainedFunctional</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/RetainedRoute.lean#L73-L88">Source ↗</a></h2><div class="lean-doc"><p>Both variants of the increment are functional, also when using the projection header.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.retainedFunctional
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) {tag : Option Nat}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (checked :
+    <a href="api-CertiLean.Contract.Runtime.CalledExternalsKey.html#d-CertiLean.Source.Claim.calledExternalsCheckKey">CertiLean.Source.Claim.calledExternalsCheckKey</a> input.program
+        (input.identifier :: <a href="api-CertiLean.EndToEnd.Closing.RetainedRoute.html#d-CertiLean.EndToEnd.Closing.Input.retainedHelpers">CertiLean.EndToEnd.Closing.Input.retainedHelpers</a> tag ids)
+        <a href="api-CertiLean.EndToEnd.Closing.RetainedRoute.html#d-CertiLean.EndToEnd.Closing.Input.retainedExternals">CertiLean.EndToEnd.Closing.Input.retainedExternals</a> =
+      Bool.true) :
+  <a href="api-CertiLean.CompCert.V318.Semantics.DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional">CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional</a>
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> input.program
+      (<a href="api-CertiLean.Simulation.Concrete.Data.GeneratedRuntime.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime</a>
+        <a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty">CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty</a> input.program ids))
+    (<a href="api-CertiLean.Contract.Runtime.CalledExternals.html#d-CertiLean.Source.Claim.CalledExternals">CertiLean.Source.Claim.CalledExternals</a> input.program
+      (input.identifier :: <a href="api-CertiLean.EndToEnd.Closing.RetainedRoute.html#d-CertiLean.EndToEnd.Closing.Input.retainedHelpers">CertiLean.EndToEnd.Closing.Input.retainedHelpers</a> tag ids))</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.retainedHeader" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.retainedHeader"><code>CertiLean.EndToEnd.Closing.Input.retainedHeader</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/RetainedRoute.lean#L90-L101">Source ↗</a></h2><div class="lean-doc"><p>Transfer the reached claim along the compiler&#x27;s checked-program equality.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.retainedHeader (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (inline : input.inlineClosure = Bool.true) {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  (runs :
+    <a href="api-CertiLean.EndToEnd.Closing.Counted.Reached.html#d-CertiLean.EndToEnd.CountedReachedRuns">CertiLean.EndToEnd.CountedReachedRuns</a> (input.headerProgram inline)
+      (fun x x_1 =&gt; input.headerRuntime inline)
+      CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+      primitives
+      (<a href="api-CertiLean.Simulation.Concrete.Call.Present.html#d-CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries">CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries</a>
+        input.declaration.params.toList)
+      input.function input.declaration input.code) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.Reached.html#d-CertiLean.EndToEnd.CountedReachedRuns">CertiLean.EndToEnd.CountedReachedRuns</a> input.program
+    (fun x x_1 =&gt;
+      <a href="api-CertiLean.Simulation.Concrete.Data.GeneratedRuntime.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime</a>
+        <a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty">CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty</a> input.program
+        CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection)
+    CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+    primitives
+    (<a href="api-CertiLean.Simulation.Concrete.Call.Present.html#d-CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries">CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries</a>
+      input.declaration.params.toList)
+    input.function input.declaration input.code</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.retainedUnary" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.retainedUnary"><code>CertiLean.EndToEnd.Closing.Input.retainedUnary</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/RetainedRoute.lean#L103-L146">Source ↗</a></h2><div class="lean-doc"><p>Unary source correctness for a direct return or a retained field.
+The equation relates the original Lean function to the result computed by the
+actual LCNF. All graph, ABI and result premises are kernel reduction checks.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.retainedUnary (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {base :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (runs :
+    <a href="api-CertiLean.EndToEnd.Closing.Counted.Reached.html#d-CertiLean.EndToEnd.CountedReachedRuns">CertiLean.EndToEnd.CountedReachedRuns</a> input.program base ids primitives
+      (<a href="api-CertiLean.Simulation.Concrete.Call.Present.html#d-CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries">CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries</a>
+        input.declaration.params.toList)
+      input.function input.declaration input.code)
+  (included :
+    ∀ (allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+      (heap : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>),
+      <a href="api-CertiLean.EndToEnd.Runtime.IncludesOn.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface.IncludedOn">CertiLean.CompCert.V318.Concrete.Runtime.Interface.IncludedOn</a>
+        (fun x =&gt; x ∈ <a href="api-CertiLean.EndToEnd.Closing.RetainedRoute.html#d-CertiLean.EndToEnd.Closing.Input.retainedExternals">CertiLean.EndToEnd.Closing.Input.retainedExternals</a>)
+        (base allocation heap)
+        (<a href="api-CertiLean.Simulation.Concrete.Data.GeneratedRuntime.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime</a>
+          <a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty">CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty</a> input.program ids))
+  (signature :
+    <a href="api-CertiLean.EndToEnd.Closing.Counted.Trees.html#d-CertiLean.EndToEnd.treeParameters">CertiLean.EndToEnd.treeParameters</a> input.declaration.params.toList
+        (List.map Prod.snd input.function.parameters) =
+      Bool.true)
+  (entry :
+    <a href="api-CertiLean.Contract.Runtime.CalledExternalsKey.html#d-CertiLean.Source.Claim.lookupKey">CertiLean.Source.Claim.lookupKey</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Positive.toNat">CertiLean.CompCert.V318.Clight.Positive.toNat</a> input.identifier)
+        input.program.input.definitions =
+      Option.some
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> input.function)))
+  (tag : Option Nat)
+  (closed :
+    <a href="api-CertiLean.Contract.Runtime.CalledExternalsKey.html#d-CertiLean.Source.Claim.callsClosedCheckKey">CertiLean.Source.Claim.callsClosedCheckKey</a> input.program
+        (input.identifier :: <a href="api-CertiLean.EndToEnd.Closing.RetainedRoute.html#d-CertiLean.EndToEnd.Closing.Input.retainedHelpers">CertiLean.EndToEnd.Closing.Input.retainedHelpers</a> tag ids) =
+      Bool.true)
+  (checked :
+    <a href="api-CertiLean.Contract.Runtime.CalledExternalsKey.html#d-CertiLean.Source.Claim.calledExternalsCheckKey">CertiLean.Source.Claim.calledExternalsCheckKey</a> input.program
+        (input.identifier :: <a href="api-CertiLean.EndToEnd.Closing.RetainedRoute.html#d-CertiLean.EndToEnd.Closing.Input.retainedHelpers">CertiLean.EndToEnd.Closing.Input.retainedHelpers</a> tag ids)
+        <a href="api-CertiLean.EndToEnd.Closing.RetainedRoute.html#d-CertiLean.EndToEnd.Closing.Input.retainedExternals">CertiLean.EndToEnd.Closing.Input.retainedExternals</a> =
+      Bool.true)
+  (before after : Nat)
+  (size : before + (after + 1) = input.declaration.params.toList.length) {A B : Type}
+  (enc : <a href="api-CertiLean.Source.Claim.Image.html#d-CertiLean.Source.Claim.Encoding">CertiLean.Source.Claim.Encoding</a> A) (out : <a href="api-CertiLean.Source.Claim.Image.html#d-CertiLean.Source.Claim.Encoding">CertiLean.Source.Claim.Encoding</a> B)
+  (f : A → B)
+  (computed :
+    ∀ (a : <a href="api-CertiLean.EndToEnd.Closing.RetainedRoute.html#d-CertiLean.EndToEnd.Closing.Input.RetainedValue">CertiLean.EndToEnd.Closing.Input.RetainedValue</a> tag enc),
+      <a href="api-CertiLean.EndToEnd.Claim.Retained.Body.html#d-CertiLean.Source.Claim.retainedResult%3F">CertiLean.Source.Claim.retainedResult?</a> input.declaration.params.toList
+          (<a href="api-CertiLean.EndToEnd.Closing.RetainedRoute.html#d-CertiLean.EndToEnd.Closing.Input.retainedImages">CertiLean.EndToEnd.Closing.Input.retainedImages</a> before after tag enc a)
+          input.code =
+        Option.some (out.image (f a.val))) :
+  <a href="api-CertiLean.Source.Claim.html#d-CertiLean.Source.Claim.TotalCorrect">CertiLean.Source.Claim.TotalCorrect</a>
+    (<a href="api-CertiLean.Source.Claim.Memory.html#d-CertiLean.Source.Claim.clightMemorySystem">CertiLean.Source.Claim.clightMemorySystem</a> input.program
+      (<a href="api-CertiLean.Simulation.Concrete.Data.GeneratedRuntime.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime</a>
+        <a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty">CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty</a> input.program ids)
+      input.function)
+    ((runs.treeInputs
+          (<a href="api-CertiLean.Simulation.Concrete.Data.GeneratedRuntime.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime</a>
+            <a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty">CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty</a> input.program ids)
+          ⋯ signature (fun x =&gt; <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.undefined">CertiLean.CompCert.V318.Concrete.Value.undefined</a>)
+          (fun a =&gt;
+            List.map <a href="api-CertiLean.EndToEnd.Claim.Retained.Layout.html#d-CertiLean.Source.Claim.Image.tree">CertiLean.Source.Claim.Image.tree</a>
+              (<a href="api-CertiLean.EndToEnd.Closing.RetainedRoute.html#d-CertiLean.EndToEnd.Closing.Input.retainedImages">CertiLean.EndToEnd.Closing.Input.retainedImages</a> before after tag enc a))
+          ⋯ ⋯).atCalls
+      ⋯)
+    ((<a href="api-CertiLean.Source.Claim.Image.html#d-CertiLean.Source.Claim.MemRep.image">CertiLean.Source.Claim.MemRep.image</a> ids out).outputs input.program
+      (<a href="api-CertiLean.Simulation.Concrete.Data.GeneratedRuntime.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime</a>
+        <a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty">CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty</a> input.program ids))
+    fun a =&gt; f a.val</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

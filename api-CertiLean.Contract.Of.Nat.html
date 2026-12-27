@@ -1,0 +1,953 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.Of.Nat · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.Of.Nat · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.Of.Nat</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.Of.Nat</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3><code>lean_uintN_of_nat</code>, <code>lean_intN_of_nat</code> and <code>lean_intN_of_int</code> on the concrete model under the
+contract</h3><p>The Clight1 <code>lean_uint8_of_nat</code>, <code>lean_uint16_of_nat</code>, <code>lean_uint32_of_nat</code>, <code>lean_uint64_of_nat</code>
+and <code>lean_usize_of_nat</code> of <code>Runtime/Header/OfNat.lean</code> (lean.h:2252, :2290, :2327, :2365, :2443)
+in the concrete model <code>clightModel program runtime</code>, where <code>runtime</code> includes the adapted
+<code>lean_is_scalar</code> (<code>IsScalarRuntimeLayer.Includes</code>) and the contract of <code>lean_unbox</code>
+(<code>unboxEntry</code>, <code>ContractLayer.Includes</code>). Every theorem is stated at every kind
+(<code>Source.ScalarKind</code>), on the tagged <code>Nat</code> <code>n</code> with <code>n &lt; 2 ^ 63</code> (<code>smallNatBound lean64</code>, the
+domain of the source step <code>Source.Model.Prim.uintOfNat</code>); the big branch, which calls
+<code>lean_uintN_of_big_nat</code> on a <code>Nat</code> of <code>2 ^ 63</code> or more, is not modeled.</p><p>* <code>Slice program ids</code>: the program facts the unsigned bodies need: distinct definition names,
+  <code>ids.isScalar</code> the adapted external <code>lean_is_scalar</code>, <code>ids.unbox</code> the header&#x27;s
+  external or internal <code>lean_unbox</code>, neither of them the parameter. <code>IntSlice program ids</code> adds to
+  <code>Slice</code> the variable <code>res</code> of <code>lean_intN_of_nat</code> (<code>ids.intResult</code>), which is
+  neither of them nor the parameter. <code>slice_slicesProgram</code>: a concrete program with both slices,
+  which defines the ten functions.
+* <code>ofNat_casts</code>: the casts of the scalar branch and the return cast compute the word of the
+  kind, <code>n</code> modulo its width (<code>resultValue</code>, related to the source result by
+  <code>resultValue_related</code>).
+* <code>ofNat_callReturn</code>: the call of <code>lean_uintN_of_nat</code> on the tagged word of <code>n</code> returns
+  <code>resultValue kind n</code> to every caller frame.
+* <code>clightCallRunAt</code>: **the call refines the source step** <code>Source.Model.Prim.uintOfNat</code> of
+  <code>UInt8.ofNat</code>, …, <code>USize.ofNat</code> (<code>ClightCallRunAt good</code> under every invariant <code>good</code> that a
+  call keeping the state and every existing block keeps, such as <code>MpzTied</code> at a ghost with the
+  frame law (<code>MpzTied.of_preservesExistingBlocks</code>)), and, at
+  <code>signed = true</code>, of <code>Int8.ofNat</code>, …, <code>ISize.ofNat</code> over <code>lean_intN_of_nat</code>
+  (<code>callRunAt_of_callReturn</code>).
+* <code>callRunAt_of_tagged</code>: the run of a step on a tagged argument that keeps the state, under every
+  invariant of the world, the source state and the memory that the call keeps (<code>ClightCallRunAt</code>),
+  such as <code>MpzTied</code> at a ghost with the frame law.
+* <code>intOfNat_casts</code>, <code>intOfNat_callReturn</code>: the casts and the call return for the Clight1
+  <code>lean_int8_of_nat</code>, <code>lean_int16_of_nat</code>, <code>lean_int32_of_nat</code>, <code>lean_int64_of_nat</code> and
+  <code>lean_isize_of_nat</code> (lean.h:2512, :2653, :2793, :2933, :3075) and the source step of
+  <code>Int8.ofNat</code>, …, <code>ISize.ofNat</code> (<code>Source.Model.Prim.uintOfNat</code> at <code>signed := true</code>): the cast
+  of the unboxed word to <code>intN_t</code>, stored in the variable <code>res</code> and read back, then cast to
+  <code>uintN_t</code>, is the word of the kind, <code>n</code> modulo its width.
+* <code>callsRefineAt_prim</code>: on the call route, the typed calls of the modeled
+  externs refine under every such invariant over
+  <code>functions selected ids signed</code>, which maps the names whose
+  canonical name is the <code>ofNat</code> extern of signedness <code>signed</code> of a kind of <code>selected</code> to its
+  Clight1 function; at <code>signed = false</code> it takes the unsigned premises only (<code>Slice</code>, the
+  unsigned names undeclared).
+* <code>ofInt_callReturn</code>, <code>ofIntCallRunAt</code>, <code>callsRefineAt_ofInt</code> (section <code>lean_intN_of_int</code>): the
+  same for the Clight1 <code>lean_int8_of_int</code>,
+  <code>lean_int16_of_int</code>, <code>lean_int32_of_int</code>, <code>lean_int64_of_int</code> and <code>lean_isize_of_int</code>
+  (lean.h:2500, :2641, :2781, :2921, :3063) and the source step <code>Source.Model.Prim.intOfInt</code> of
+  <code>Int8.ofInt</code>, …, <code>ISize.ofInt</code> on a small <code>Int</code> <code>i</code> (<code>IntSmall i</code>, a tagged payload): the scalar
+  branch calls the Clight1 <code>lean_scalar_to_int64</code> (lean.h:1961,
+  <code>NatComparison.scalarToInt64_callReturn</code>), which returns <code>i</code> as an <code>int64_t</code>, and the casts
+  through <code>res</code> give the word of <code>i</code> modulo <code>2 ^ 64</code> narrowed to the kind (<code>ofInt_casts</code>).
+  <code>OfIntSlice program ids scalarToInt64</code>: the facts these bodies need, those of <code>Slice</code>,
+  <code>scalarToInt64</code> the Clight1 <code>lean_scalar_to_int64</code> and <code>ids.intResult</code> distinct from the
+  identifiers the body reads; <code>ofIntSlice_ofIntSlicesProgram</code>: a concrete program with that slice,
+  which defines the five functions and <code>lean_scalar_to_int64</code>. The big branch, which calls
+  <code>lean_intN_of_big_int</code> on an MPZ object, is not modeled.</p><p>These are compiler IR → C refinement results (operational refinement): some run of the call returns the related
+result. For the external <code>lean_unbox</code> the proof uses the registry contract. For the inline header
+it runs the Clight body and carries the caller&#x27;s locals across that call.</p></div><div class="lean-doc"><h3><code>lean_intN_of_int</code></h3></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="api-CertiLean.Contract.Nat.Compare.html"><code>CertiLean.Contract.Nat.Compare</code></a></li><li><a href="api-CertiLean.Runtime.Header.OfNat.html"><code>CertiLean.Runtime.Header.OfNat</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>8</code></summary><ul><li><a href="api-CertiLean.Contract.Big.Word.html"><code>CertiLean.Contract.Big.Word</code></a></li><li><a href="api-CertiLean.Contract.IntOfNat.html"><code>CertiLean.Contract.IntOfNat</code></a></li><li><a href="api-CertiLean.Contract.Number.html"><code>CertiLean.Contract.Number</code></a></li><li><a href="api-CertiLean.Contract.ObjectTagNat.html"><code>CertiLean.Contract.ObjectTagNat</code></a></li><li><a href="api-CertiLean.Contract.Of.BitVec.html"><code>CertiLean.Contract.Of.BitVec</code></a></li><li><a href="api-CertiLean.Contract.Rows.Inline.ObjectReads.html"><code>CertiLean.Contract.Rows.Inline.ObjectReads</code></a></li><li><a href="api-CertiLean.Contract.Rows.Int.Arith.html"><code>CertiLean.Contract.Rows.Int.Arith</code></a></li><li><a href="api-CertiLean.Contract.Rows.UIntOfNat.html"><code>CertiLean.Contract.Rows.UIntOfNat</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue_related">CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue_related</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.taggedWord_shiftRight">CompCert.V318.Concrete.Runtime.Contract.OfNat.taggedWord_shiftRight</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.cast_i16_unsigned_signed">CompCert.V318.Concrete.Runtime.Contract.OfNat.cast_i16_unsigned_signed</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.cast_i8_unsigned_signed">CompCert.V318.Concrete.Runtime.Contract.OfNat.cast_i8_unsigned_signed</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNat_casts">CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNat_casts</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intOfNat_casts">CompCert.V318.Concrete.Runtime.Contract.OfNat.intOfNat_casts</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice">CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.mk">CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.namesNodup">CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.namesNodup</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.isScalarMember">CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.isScalarMember</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.unboxMember">CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.unboxMember</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.isScalar_not_mem">CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.isScalar_not_mem</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.unbox_not_mem">CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.unbox_not_mem</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice">CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.mk">CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.toSlice">CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.toSlice</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.isScalar_ne_intResult">CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.isScalar_ne_intResult</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.unbox_ne_intResult">CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.unbox_ne_intResult</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.argument_ne_intResult">CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.argument_ne_intResult</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.functionIdentifier">CompCert.V318.Concrete.Runtime.Contract.OfNat.functionIdentifier</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intFunctionIdentifier">CompCert.V318.Concrete.Runtime.Contract.OfNat.intFunctionIdentifier</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.kinds">CompCert.V318.Concrete.Runtime.Contract.OfNat.kinds</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.slicesProgram">CompCert.V318.Concrete.Runtime.Contract.OfNat.slicesProgram</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.slice_slicesProgram">CompCert.V318.Concrete.Runtime.Contract.OfNat.slice_slicesProgram</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNat_callReturn">CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNat_callReturn</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intOfNat_callReturn">CompCert.V318.Concrete.Runtime.Contract.OfNat.intOfNat_callReturn</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.callRunAt_of_tagged">CompCert.V318.Concrete.Runtime.Contract.OfNat.callRunAt_of_tagged</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.callRunAt_of_callReturn">CompCert.V318.Concrete.Runtime.Contract.OfNat.callRunAt_of_callReturn</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightCallRunAt">CompCert.V318.Concrete.Runtime.Contract.OfNat.clightCallRunAt</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofSource%3F">CompCert.V318.Concrete.Runtime.Contract.OfNat.ofSource?</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNatName_of_ofSource%3F">CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNatName_of_ofSource?</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intOfSource%3F">CompCert.V318.Concrete.Runtime.Contract.OfNat.intOfSource?</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNatName_true_of_intOfSource%3F">CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNatName_true_of_intOfSource?</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.functions">CompCert.V318.Concrete.Runtime.Contract.OfNat.functions</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.callsRefineAt_prim">CompCert.V318.Concrete.Runtime.Contract.OfNat.callsRefineAt_prim</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.scalarToInt64_taggedWord">CompCert.V318.Concrete.Runtime.Contract.OfNat.scalarToInt64_taggedWord</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntInner_storeType">CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntInner_storeType</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofInt_casts">CompCert.V318.Concrete.Runtime.Contract.OfNat.ofInt_casts</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice">CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.mk">CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.toSlice">CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.toSlice</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.scalarToInt64Member">CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.scalarToInt64Member</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.scalarToInt64_not_mem">CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.scalarToInt64_not_mem</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.isScalar_ne_intResult">CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.isScalar_ne_intResult</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.scalarToInt64_ne_intResult">CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.scalarToInt64_ne_intResult</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.argument_ne_intResult">CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.argument_ne_intResult</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.scalarToInt64Identifier">CompCert.V318.Concrete.Runtime.Contract.OfNat.scalarToInt64Identifier</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSlicesProgram">CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSlicesProgram</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSlice_ofIntSlicesProgram">CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSlice_ofIntSlicesProgram</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofInt_callReturn">CompCert.V318.Concrete.Runtime.Contract.OfNat.ofInt_callReturn</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntCallRunAt">CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntCallRunAt</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSource%3F">CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSource?</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntName_of_ofIntSource%3F">CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntName_of_ofIntSource?</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntFunctions">CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntFunctions</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.callsRefineAt_ofInt">CompCert.V318.Concrete.Runtime.Contract.OfNat.callsRefineAt_ofInt</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L86-L92">Source ↗</a></h2><div class="lean-doc"><p>The function of <code>OfNatClight</code> of a kind.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind :
+  <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Kind">CertiLean.EmitC.OfNatClight.Kind</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L94-L101">Source ↗</a></h2><div class="lean-doc"><p>The concrete value of the word of kind <code>kind</code> of <code>n</code>: an <code>int</code> for the kinds of at most 32
+bits (zero-extended), a <code>long</code> for <code>uint64_t</code> and <code>size_t</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue :
+  <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → Nat → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue_related" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue_related"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue_related</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L103-L111">Source ↗</a></h2><div class="lean-doc"><p><code>resultValue kind n</code> represents the source result <code>kind.ofNatWord n</code> in every world.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue_related
+  (allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (n : Nat) :
+  allocation.ValueRelation
+    (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> (kind.scalar (kind.ofNatWord n)))
+    (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a> kind n)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.taggedWord_shiftRight" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.taggedWord_shiftRight"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.taggedWord_shiftRight</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L113-L120">Source ↗</a></h2><div class="lean-doc"><p><code>lean_unbox</code> on the tagged word of <code>n &lt; 2 ^ 63</code> (the contract&#x27;s <code>w &gt;&gt;&gt; 1</code>) is <code>n</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.taggedWord_shiftRight {n : Nat}
+  (small : n &lt; 2 ^ 63) :
+  <a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> n &gt;&gt;&gt; 1 = UInt64.ofNat n</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.cast_i16_unsigned_signed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.cast_i16_unsigned_signed"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.cast_i16_unsigned_signed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L122-L131">Source ↗</a></h2><div class="lean-doc"><p>The <code>(int16_t)</code> cast of <code>lean_int16_of_nat</code> (lean.h:2653) followed by the return cast to
+<code>uint16_t</code> keeps the low 16 bits.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.cast_i16_unsigned_signed
+  (a : UInt32) :
+  <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word32.cast">CertiLean.CompCert.V318.Concrete.Word32.cast</a> <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize.i16">CertiLean.CompCert.V318.Clight.IntSize.i16</a>
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.unsigned">CertiLean.CompCert.V318.Clight.Signedness.unsigned</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word32.cast">CertiLean.CompCert.V318.Concrete.Word32.cast</a>
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize.i16">CertiLean.CompCert.V318.Clight.IntSize.i16</a>
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.signed">CertiLean.CompCert.V318.Clight.Signedness.signed</a> a) =
+    a.toUInt16.toUInt32</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.cast_i8_unsigned_signed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.cast_i8_unsigned_signed"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.cast_i8_unsigned_signed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L133-L142">Source ↗</a></h2><div class="lean-doc"><p>The <code>(int8_t)</code> cast of <code>lean_int8_of_nat</code> (lean.h:2512) followed by the return cast to
+<code>uint8_t</code> keeps the low 8 bits.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.cast_i8_unsigned_signed
+  (a : UInt32) :
+  <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word32.cast">CertiLean.CompCert.V318.Concrete.Word32.cast</a> <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize.i8">CertiLean.CompCert.V318.Clight.IntSize.i8</a>
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.unsigned">CertiLean.CompCert.V318.Clight.Signedness.unsigned</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word32.cast">CertiLean.CompCert.V318.Concrete.Word32.cast</a>
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize.i8">CertiLean.CompCert.V318.Clight.IntSize.i8</a>
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.signed">CertiLean.CompCert.V318.Clight.Signedness.signed</a> a) =
+    a.toUInt8.toUInt32</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNat_casts" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNat_casts"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNat_casts</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L148-L178">Source ↗</a></h2><div class="lean-doc"><p>The casts of the scalar branch of <code>lean_uintN_of_nat</code> and its return cast on the unboxed word
+<code>UInt64.ofNat n</code> give <code>resultValue kind n</code>, at every kind.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNat_casts
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (n : Nat) :
+  ∃ converted,
+    <a href="api-CertiLean.Runtime.Header.OfNat.html#d-CertiLean.EmitC.OfNatClight.ScalarCasts">CertiLean.EmitC.OfNatClight.ScalarCasts</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+        (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a> kind) memory
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> (UInt64.ofNat n)) converted ∧
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast converted
+          (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+                kind).width.operationType
+          (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+                kind).width.type
+          memory =
+        Option.some
+          (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a> kind n)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intOfNat_casts" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intOfNat_casts"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intOfNat_casts</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L180-L209">Source ↗</a></h2><div class="lean-doc"><p>The cast of the scalar branch of <code>lean_intN_of_nat</code> on the unboxed word <code>UInt64.ofNat n</code> to
+<code>intN_t</code>, then the return cast to <code>uintN_t</code> of the value read back from <code>res</code>, at every memory,
+give <code>resultValue kind n</code>, at every kind.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intOfNat_casts
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (n : Nat) :
+  ∃ narrowed,
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> (UInt64.ofNat n))
+          <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a>
+          (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+              kind).signedType
+          memory =
+        Option.some narrowed ∧
+      ∀ (later : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast narrowed
+            (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+                kind).signedType
+            (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+                  kind).width.type
+            later =
+          Option.some
+            (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a> kind n)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L213-L225">Source ↗</a></h2><div class="lean-doc"><p>The program facts of <code>lean_uintN_of_nat</code> in the checked program <code>program</code> at the identifiers
+<code>ids</code>: the definition names are distinct, <code>ids.isScalar</code> is the adapted external
+<code>lean_is_scalar</code>, <code>ids.unbox</code> the header&#x27;s <code>lean_unbox</code> (<code>NatComparison.UnboxMember</code>), and neither name
+is the parameter. The big branch&#x27;s <code>ids.big</code> is not needed: the theorems run the scalar branch
+only. The signed functions take <code>IntSlice</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.mk"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L218">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.mk
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  (namesNodup : (List.map Prod.fst program.input.definitions).Nodup)
+  (isScalarMember :
+    (ids.isScalar,
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.Runtime.Header.IsScalar.html#d-CertiLean.EmitC.AdaptedHeader.isScalarFundef">CertiLean.EmitC.AdaptedHeader.isScalarFundef</a>
+            <a href="api-CertiLean.Contract.Nat.Compare.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer</a>)) ∈
+      program.input.definitions)
+  (unboxMember :
+    <a href="api-CertiLean.Contract.Nat.Compare.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.UnboxMember">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.UnboxMember</a> program
+      ids.unbox)
+  (isScalar_not_mem : ¬ids.isScalar ∈ [ids.argument])
+  (unbox_not_mem : ¬ids.unbox ∈ [ids.argument]) :
+  <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice</a> program ids</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.namesNodup" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.namesNodup"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.namesNodup</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L219">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.namesNodup
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  (self : <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice</a> program ids) :
+  (List.map Prod.fst program.input.definitions).Nodup</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.isScalarMember" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.isScalarMember"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.isScalarMember</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L220">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.isScalarMember
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  (self : <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice</a> program ids) :
+  (ids.isScalar,
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.Runtime.Header.IsScalar.html#d-CertiLean.EmitC.AdaptedHeader.isScalarFundef">CertiLean.EmitC.AdaptedHeader.isScalarFundef</a>
+          <a href="api-CertiLean.Contract.Nat.Compare.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer</a>)) ∈
+    program.input.definitions</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.unboxMember" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.unboxMember"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.unboxMember</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L223">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.unboxMember
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  (self : <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice</a> program ids) :
+  <a href="api-CertiLean.Contract.Nat.Compare.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.UnboxMember">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.UnboxMember</a> program
+    ids.unbox</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.isScalar_not_mem" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.isScalar_not_mem"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.isScalar_not_mem</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L224">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.isScalar_not_mem
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  (self : <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice</a> program ids) :
+  ¬ids.isScalar ∈ [ids.argument]</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.unbox_not_mem" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.unbox_not_mem"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.unbox_not_mem</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L225">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.unbox_not_mem
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  (self : <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice</a> program ids) :
+  ¬ids.unbox ∈ [ids.argument]</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L227-L236">Source ↗</a></h2><div class="lean-doc"><p>The program facts of <code>lean_intN_of_nat</code> in the checked program <code>program</code> at the identifiers
+<code>ids</code>: those of <code>lean_uintN_of_nat</code> (<code>Slice</code>), and the variable <code>res</code> of <code>lean_intN_of_nat</code>
+(<code>ids.intResult</code>) is neither <code>ids.isScalar</code>, <code>ids.unbox</code> nor the parameter. Only the signed
+functions take these three facts: <code>lean_uintN_of_nat</code> has no local variable. The big branch&#x27;s
+<code>ids.intBig</code> is not needed.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.mk"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L232">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.mk
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  (toSlice : <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice</a> program ids)
+  (isScalar_ne_intResult : ids.isScalar ≠ ids.intResult)
+  (unbox_ne_intResult : ids.unbox ≠ ids.intResult)
+  (argument_ne_intResult : ids.argument ≠ ids.intResult) :
+  <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice</a> program ids</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.toSlice" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.toSlice"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.toSlice</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L232-L236">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.toSlice
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  (self : <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice</a> program ids) :
+  <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice</a> program ids</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.isScalar_ne_intResult" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.isScalar_ne_intResult"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.isScalar_ne_intResult</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L234">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.isScalar_ne_intResult
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  (self : <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice</a> program ids) :
+  ids.isScalar ≠ ids.intResult</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.unbox_ne_intResult" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.unbox_ne_intResult"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.unbox_ne_intResult</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L235">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.unbox_ne_intResult
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  (self : <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice</a> program ids) :
+  ids.unbox ≠ ids.intResult</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.argument_ne_intResult" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.argument_ne_intResult"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.argument_ne_intResult</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L236">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice.argument_ne_intResult
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  (self : <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice</a> program ids) :
+  ids.argument ≠ ids.intResult</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.functionIdentifier" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.functionIdentifier"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.functionIdentifier</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L238-L244">Source ↗</a></h2><div class="lean-doc"><p>The identifier of the function of <code>kind</code> in <code>slicesProgram</code>: <code>9</code> to <code>13</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.functionIdentifier :
+  <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intFunctionIdentifier" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intFunctionIdentifier"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intFunctionIdentifier</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L246-L252">Source ↗</a></h2><div class="lean-doc"><p>The identifier of the signed function of <code>kind</code> in <code>slicesProgram</code>: <code>14</code> to <code>18</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intFunctionIdentifier :
+  <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.kinds" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.kinds"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.kinds</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L254-L255">Source ↗</a></h2><div class="lean-doc"><p>The kinds, in order.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.kinds :
+  List <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.slicesProgram" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.slicesProgram"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.slicesProgram</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L257-L281">Source ↗</a></h2><div class="lean-doc"><p>A checked program with the slice at <code>OfNatClight.sliceIdentifiers</code>: <code>lean_is_scalar</code> at <code>1</code>,
+<code>lean_unbox</code> at <code>2</code>, the five functions <code>lean_uintN_of_nat</code> at <code>functionIdentifier</code> and the five
+functions <code>lean_intN_of_nat</code> at <code>intFunctionIdentifier</code> (their large branches call
+<code>lean_uintN_of_big_nat</code> and <code>lean_intN_of_big_int</code>, which the program does not declare), and no
+composite type.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.slicesProgram :
+  <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.slice_slicesProgram" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.slice_slicesProgram"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.slice_slicesProgram</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L283-L293">Source ↗</a></h2><div class="lean-doc"><p><code>slicesProgram</code> has the slices of both signednesses at <code>OfNatClight.sliceIdentifiers</code>: the
+<code>IntSlice</code> of the signed functions, whose <code>toSlice</code> is the <code>Slice</code> of the unsigned ones.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.slice_slicesProgram :
+  <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice</a>
+    <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.slicesProgram">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.slicesProgram</a>
+    <a href="api-CertiLean.Runtime.Header.OfNat.html#d-CertiLean.EmitC.OfNatClight.sliceIdentifiers">CertiLean.EmitC.OfNatClight.sliceIdentifiers</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNat_callReturn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNat_callReturn"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNat_callReturn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L299-L346">Source ↗</a></h2><div class="lean-doc"><p>The call of the Clight1 <code>lean_uintN_of_nat</code> of <code>kind</code> in the concrete model under the slice, on
+the tagged word of <code>n &lt; 2 ^ 63</code>, at a runtime that includes the adapted <code>lean_is_scalar</code> and the
+contracts at <code>ghost</code>: from <code>memory</code>, the call from every caller frame runs back to the caller,
+which executes <code>skip</code> with <code>resultValue kind n</code> (<code>n</code> modulo the width of <code>kind</code>) in the
+temporary, in a memory that preserves every block of <code>memory</code>. The traces do not depend on the
+caller frame.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNat_callReturn
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  (slice : <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice</a> program ids)
+  (isScalar :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  (contracts :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes</a> runtime ghost)
+  (kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) {n : Nat} (small : n &lt; 2 ^ 63)
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  ∃ finalMemory,
+    memory.PreservesExistingBlocks finalMemory ∧
+      ∃ traces,
+        ∀ (caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+          (target : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+          (callerLocals :
+            <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+          (callerTemps :
+            <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+          (continuation :
+            <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)),
+          <a href="api-CertiLean.CompCert.V318.Semantics.Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program runtime)
+            (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+              (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+                (<a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.clight1OfNatFunction">CertiLean.EmitC.OfNatClight.clight1OfNatFunction</a>
+                  (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+                    kind)
+                  <a href="api-CertiLean.Contract.Nat.Compare.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer</a>
+                  ids))
+              [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+                  (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> n)]
+              (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.call">CertiLean.CompCert.V318.ClightSemantics.Continuation.call</a>
+                (Option.some target) caller callerLocals callerTemps continuation)
+              memory)
+            traces
+            (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> caller
+              <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> continuation callerLocals
+              (callerTemps.set target
+                (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a> kind
+                  n))
+              finalMemory)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intOfNat_callReturn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intOfNat_callReturn"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intOfNat_callReturn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L348-L443">Source ↗</a></h2><div class="lean-doc"><p>The call of the Clight1 <code>lean_intN_of_nat</code> of <code>kind</code> in the concrete model under the slice, on
+the tagged word of <code>n &lt; 2 ^ 63</code>, at a runtime that includes the adapted <code>lean_is_scalar</code> and the
+contracts at <code>ghost</code>: from <code>memory</code>, the call from every caller frame runs back to the caller,
+which executes <code>skip</code> with <code>resultValue kind n</code> (<code>n</code> modulo the width of <code>kind</code>) in the
+temporary, in a memory that preserves every block of <code>memory</code>. The scalar branch stores the
+<code>intN_t</code> cast of <code>lean_unbox(a)</code> in the variable <code>res</code>, a block that <code>memory</code> does not have, and
+the return reads it back. The traces do not depend on the caller frame.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intOfNat_callReturn
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  (slice : <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice</a> program ids)
+  (isScalar :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  (contracts :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes</a> runtime ghost)
+  (kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) {n : Nat} (small : n &lt; 2 ^ 63)
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  ∃ finalMemory,
+    memory.PreservesExistingBlocks finalMemory ∧
+      ∃ traces,
+        ∀ (caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+          (target : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+          (callerLocals :
+            <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+          (callerTemps :
+            <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+          (continuation :
+            <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)),
+          <a href="api-CertiLean.CompCert.V318.Semantics.Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program runtime)
+            (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+              (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+                (<a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.clight1IntOfNatFunction">CertiLean.EmitC.OfNatClight.clight1IntOfNatFunction</a>
+                  (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+                    kind)
+                  <a href="api-CertiLean.Contract.Nat.Compare.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer</a>
+                  ids))
+              [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+                  (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> n)]
+              (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.call">CertiLean.CompCert.V318.ClightSemantics.Continuation.call</a>
+                (Option.some target) caller callerLocals callerTemps continuation)
+              memory)
+            traces
+            (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> caller
+              <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> continuation callerLocals
+              (callerTemps.set target
+                (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a> kind
+                  n))
+              finalMemory)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.callRunAt_of_tagged" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.callRunAt_of_tagged"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.callRunAt_of_tagged</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L445-L500">Source ↗</a></h2><div class="lean-doc"><p>A source step on the tagged <code>n</code> that keeps the state <code>state</code> and returns <code>result</code> has a
+<code>ClightCallRunAt good</code> of the Clight function <code>function</code>, for every invariant <code>good</code> of the world,
+the source state and the memory that the call keeps (<code>keeps</code>: <code>good</code> at a world that
+<code>AllocationStateRelation</code> relates to a memory gives <code>good</code> at every world that extends it and at
+every memory that preserves the blocks of that memory), if <code>value</code> represents <code>result</code> in every
+world (<code>related</code>) and, from every memory, the call of <code>function</code> on the tagged word of <code>n</code> runs
+back to the caller with <code>value</code> in its temporary, in a memory that preserves every block, with
+traces that do not depend on the caller frame (<code>callReturn</code>). Such an invariant is the
+memory-reading invariant <code>MpzTied ghost entry</code> of a ghost with the frame law (<code>MpzGhost.Framed</code>):
+the call changes no existing block, and a source address maps to a valid block
+(<code>AllocationStateRelation.heapBlockValid</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.callRunAt_of_tagged
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {good :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {resultTyped : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {n : Nat}
+  {value : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (related :
+    ∀ (allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>),
+      allocation.ValueRelation result value)
+  (callReturn :
+    ∀ (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      ∃ finalMemory,
+        memory.PreservesExistingBlocks finalMemory ∧
+          ∃ traces,
+            ∀ (caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+              (target : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+              (callerLocals :
+                <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+                  (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+              (callerTemps :
+                <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+                  (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+              (continuation :
+                <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+                  (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)),
+              <a href="api-CertiLean.CompCert.V318.Semantics.Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program
+                  runtime)
+                (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+                  (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> function)
+                  [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+                      (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> n)]
+                  (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.call">CertiLean.CompCert.V318.ClightSemantics.Continuation.call</a>
+                    (Option.some target) caller callerLocals callerTemps continuation)
+                  memory)
+                traces
+                (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> caller
+                  <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> continuation callerLocals
+                  (callerTemps.set target value) finalMemory))
+  (keeps :
+    ∀ ⦃reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation laterAllocation :
+        <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃memory laterMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+          reserved allocation state memory →
+        good allocation state memory →
+          allocation.Extends laterAllocation →
+            memory.PreservesExistingBlocks laterMemory →
+              good laterAllocation state laterMemory)
+  (typed : resultTyped result) :
+  <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt</a> good program runtime
+    projectionIds function resultTyped [<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> n] state state
+    result</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.callRunAt_of_callReturn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.callRunAt_of_callReturn"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.callRunAt_of_callReturn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L502-L542">Source ↗</a></h2><div class="lean-doc"><p>A source step of an <code>ofNat</code> extern <code>name</code> of the kind <code>kind</code> of either signedness
+(<code>ScalarKind.ofNatName</code>) from <code>state</code> to <code>finalState</code> with the result <code>result</code> has a
+<code>ClightCallRunAt good</code> of the Clight function <code>function</code>, for every invariant <code>good</code> that the call
+keeps (<code>keeps</code>, as in <code>callRunAt_of_tagged</code>), if, from every memory, the call of <code>function</code> on the
+tagged word of every <code>n &lt; 2 ^ 63</code> runs back to the caller with <code>resultValue kind n</code> in its
+temporary, in a memory that preserves every block, with traces that do not depend on the caller
+frame (<code>callReturn</code>; <code>ofNat_callReturn</code>, <code>intOfNat_callReturn</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.callRunAt_of_callReturn
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {good :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {resultTyped : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>}
+  {signed : Bool} {name : Lean.Name} {arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state finalState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (callReturn :
+    ∀ {n : Nat},
+      n &lt; 2 ^ 63 →
+        ∀ (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+          ∃ finalMemory,
+            memory.PreservesExistingBlocks finalMemory ∧
+              ∃ traces,
+                ∀ (caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+                  (target : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+                  (callerLocals :
+                    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+                      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+                  (callerTemps :
+                    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+                      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+                  (continuation :
+                    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+                      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)),
+                  <a href="api-CertiLean.CompCert.V318.Semantics.Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+                    (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+                    (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program
+                      runtime)
+                    (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+                      (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> function)
+                      [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+                          (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> n)]
+                      (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.call">CertiLean.CompCert.V318.ClightSemantics.Continuation.call</a>
+                        (Option.some target) caller callerLocals callerTemps continuation)
+                      memory)
+                    traces
+                    (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> caller
+                      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> continuation
+                      callerLocals
+                      (callerTemps.set target
+                        (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a>
+                          kind n))
+                      finalMemory))
+  (keeps :
+    ∀ ⦃reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation laterAllocation :
+        <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃memory laterMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+          reserved allocation state memory →
+        good allocation state memory →
+          allocation.Extends laterAllocation →
+            memory.PreservesExistingBlocks laterMemory →
+              good laterAllocation state laterMemory)
+  (named : kind.ofNatName signed = name)
+  (step : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.Prim">CertiLean.Source.Model.Prim</a> name arguments state finalState result)
+  (typed : resultTyped result) :
+  <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt</a> good program runtime
+    projectionIds function resultTyped arguments state finalState result</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightCallRunAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightCallRunAt"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightCallRunAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L550-L592">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_uintN_of_nat</code> and <code>lean_intN_of_nat</code> refine the source <code>ofNat</code> externs under every
+invariant the call keeps.** Under the slice, at a runtime that includes the adapted
+<code>lean_is_scalar</code> and the contracts at a ghost <code>ghost</code> (every ghost: the call reads no MPZ object),
+a source step of the <code>ofNat</code> extern <code>name</code> of the kind <code>kind</code> and the signedness <code>signed</code>
+(<code>ScalarKind.ofNatName</code>: <code>UInt8.ofNat</code>, …, <code>USize.ofNat</code> at <code>signed = false</code>, <code>Int8.ofNat</code>, …,
+<code>ISize.ofNat</code> at <code>signed = true</code>) from <code>state</code> to <code>finalState</code> with the result <code>result</code> has a
+<code>ClightCallRunAt good</code> of the Clight1 function of <code>kind</code> and <code>signed</code> (<code>lean_uintN_of_nat</code> or
+<code>lean_intN_of_nat</code>), for every invariant <code>good</code> of the world, the source state and the memory that
+a call keeping the state and every existing block keeps (<code>keeps</code>), such as <code>MpzTied ghost entry</code> at
+a ghost with the frame law (<code>MpzTied.of_preservesExistingBlocks</code>). The source step takes a tagged
+<code>n &lt; 2 ^ 63</code> (<code>Source.Model.Prim.uintOfNat</code>),
+so the big branch is never run. The slice premise depends on the signedness: at <code>signed = false</code> it
+is <code>Slice program ids</code> (<code>cond false</code>), the facts of <code>lean_uintN_of_nat</code>, at <code>signed = true</code> it is
+<code>IntSlice program ids</code>, which also keeps the variable <code>res</code> of <code>lean_intN_of_nat</code> apart from the
+other identifiers.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightCallRunAt
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>} {signed : Bool}
+  {good :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (slice :
+    bif signed then
+      <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice</a> program ids
+    else <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice</a> program ids)
+  (isScalar :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  (contracts :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes</a> runtime ghost)
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {resultTyped : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>}
+  {name : Lean.Name} {arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state finalState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (keeps :
+    ∀ ⦃reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation laterAllocation :
+        <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃memory laterMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+          reserved allocation state memory →
+        good allocation state memory →
+          allocation.Extends laterAllocation →
+            memory.PreservesExistingBlocks laterMemory →
+              good laterAllocation state laterMemory)
+  (named : kind.ofNatName signed = name)
+  (step : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.Prim">CertiLean.Source.Model.Prim</a> name arguments state finalState result)
+  (typed : resultTyped result) :
+  <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt</a> good program runtime
+    projectionIds
+    (bif signed then
+      <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.clight1IntOfNatFunction">CertiLean.EmitC.OfNatClight.clight1IntOfNatFunction</a>
+        (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a> kind)
+        <a href="api-CertiLean.Contract.Nat.Compare.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer</a> ids
+    else
+      <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.clight1OfNatFunction">CertiLean.EmitC.OfNatClight.clight1OfNatFunction</a>
+        (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a> kind)
+        <a href="api-CertiLean.Contract.Nat.Compare.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer</a> ids)
+    resultTyped arguments state finalState result</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofSource?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofSource%3F"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofSource?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L594-L597">Source ↗</a></h2><div class="lean-doc"><p>The kind whose <code>ofNat</code> extern is the canonical name of <code>name</code> (<code>Source.canonical</code>: the extern
+with the C function of <code>name</code>), if any.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofSource? (name : Lean.Name) :
+  Option <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNatName_of_ofSource?" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNatName_of_ofSource%3F"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNatName_of_ofSource?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L599-L603">Source ↗</a></h2><div class="lean-doc"><p><code>ofSource?</code> finds the kind of the canonical name.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNatName_of_ofSource?
+  {name : Lean.Name} {kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>}
+  (found :
+    <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofSource%3F">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofSource?</a> name =
+      Option.some kind) :
+  kind.ofNatName = <a href="api-CertiLean.Source.Extern.html#d-CertiLean.Source.canonical">CertiLean.Source.canonical</a> name</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intOfSource?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intOfSource%3F"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intOfSource?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L605-L608">Source ↗</a></h2><div class="lean-doc"><p>The kind whose signed <code>ofNat</code> extern (<code>Int8.ofNat</code>, …, <code>ISize.ofNat</code>) is the canonical name of
+<code>name</code>, if any.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intOfSource? (name : Lean.Name) :
+  Option <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNatName_true_of_intOfSource?" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNatName_true_of_intOfSource%3F"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNatName_true_of_intOfSource?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L610-L614">Source ↗</a></h2><div class="lean-doc"><p><code>intOfSource?</code> finds the kind of the canonical name.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofNatName_true_of_intOfSource?
+  {name : Lean.Name} {kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>}
+  (found :
+    <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intOfSource%3F">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.intOfSource?</a> name =
+      Option.some kind) :
+  kind.ofNatName Bool.true = <a href="api-CertiLean.Source.Extern.html#d-CertiLean.Source.canonical">CertiLean.Source.canonical</a> name</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.functions" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.functions"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.functions</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L616-L626">Source ↗</a></h2><div class="lean-doc"><p>The Clight functions of the kinds <code>selected</code> at the signedness <code>signed</code>: at <code>signed = false</code>
+every name whose canonical name is the <code>ofNat</code> extern of a kind <code>kind</code> with <code>selected kind</code> maps
+to the Clight1 <code>lean_uintN_of_nat</code> of <code>kind</code> over the identifiers <code>ids kind</code>, at <code>signed = true</code>
+every name whose canonical name is the signed <code>ofNat</code> extern of such a kind to its Clight1
+<code>lean_intN_of_nat</code> over the same identifiers, and no other name maps to a function.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.functions
+  (selected : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → Bool)
+  (ids : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>)
+  (signed : Bool := Bool.false) :
+  Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.callsRefineAt_prim" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.callsRefineAt_prim"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.callsRefineAt_prim</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L628-L679">Source ↗</a></h2><div class="lean-doc"><p>**The <code>ofNat</code> externs refine on the call route under every invariant their calls keep.** For a
+signedness <code>signed</code>, identifiers <code>ids kind</code> of every kind of <code>selected</code> under its slice of
+<code>program</code>, at a runtime that includes the adapted <code>lean_is_scalar</code> and the contracts at a ghost
+<code>ghost</code> (every ghost), every module <code>P</code> that declares no name whose canonical name is an <code>ofNat</code>
+extern of signedness <code>signed</code> (<code>undeclared</code>), and every invariant <code>good</code> that a call keeping the
+state and every existing block keeps (<code>keeps</code>), the typed calls of the modeled externs
+(<code>Source.Model.prim</code>) refine over <code>functions selected ids signed</code> under <code>good</code>
+(<code>CallsRefineAt good</code>): a call of <code>UInt8.ofNat</code>, …,
+<code>USize.ofNat</code> (<code>signed = false</code>) or of <code>Int8.ofNat</code>, …, <code>ISize.ofNat</code> (<code>signed = true</code>), or of
+another constant with its C function (<code>Source.Model.Prim.toCanonical</code>), keeps the state, and
+<code>clightCallRunAt</code> runs it on Clight. At <code>signed = false</code> the premises are those of the unsigned
+functions only: <code>slices</code> gives <code>Slice</code> (<code>cond false</code>) and <code>undeclared</code> ranges over the unsigned
+names; at <code>signed = true</code> <code>slices</code> gives <code>IntSlice</code> and <code>undeclared</code> ranges over the signed names.
+Instance: <code>good := MpzTied ghost entry</code> at a ghost with the frame law
+(<code>MpzTied.of_preservesExistingBlocks</code>), the call premise of
+<code>CalleeBodyReady.framedLocatedRecursive_mpzTied</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.callsRefineAt_prim
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>} {signed : Bool}
+  {selected : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → Bool}
+  {ids : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  {good :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (slices :
+    ∀ (kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>),
+      selected kind = Bool.true →
+        bif signed then
+          <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.IntSlice</a> program
+            (ids kind)
+        else
+          <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice</a> program
+            (ids kind))
+  (isScalar :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  (contracts :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes</a> runtime ghost)
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (keeps :
+    ∀ ⦃reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation laterAllocation :
+        <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+      ⦃memory laterMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+          reserved allocation state memory →
+        good allocation state memory →
+          allocation.Extends laterAllocation →
+            memory.PreservesExistingBlocks laterMemory →
+              good laterAllocation state laterMemory)
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  (undeclared :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        ∀ (kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>),
+          <a href="api-CertiLean.Source.Extern.html#d-CertiLean.Source.canonical">CertiLean.Source.canonical</a> d.name ≠ kind.ofNatName signed) :
+  <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a> good program runtime
+    projectionIds P
+    (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.functions">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.functions</a> selected ids
+      signed)
+    <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.prim">CertiLean.Source.Model.prim</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.scalarToInt64_taggedWord" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.scalarToInt64_taggedWord"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.scalarToInt64_taggedWord</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L685-L701">Source ↗</a></h2><div class="lean-doc"><p><code>lean_scalar_to_int64</code> (lean.h:1961) on the tagged payload of a small <code>i</code>
+(<code>Source.Model.IntSmall</code>): the sign extension to 64 bits of <code>(int)(unsigned)</code> of <code>lean_unbox</code> is
+the word of <code>i</code> modulo <code>2 ^ 64</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.scalarToInt64_taggedWord {i : Int}
+  (small : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.IntSmall">CertiLean.Source.Model.IntSmall</a> i) :
+  <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word32.toLong">CertiLean.CompCert.V318.Concrete.Word32.toLong</a>
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.signed">CertiLean.CompCert.V318.Clight.Signedness.signed</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word64.lowWord">CertiLean.CompCert.V318.Concrete.Word64.lowWord</a>
+        (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a>
+            (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.intPayload">CertiLean.Source.Model.intPayload</a> i) &gt;&gt;&gt;
+          1)) =
+    UInt64.ofNat (i % 2 ^ 64).toNat</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntInner_storeType" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntInner_storeType"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntInner_storeType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L703-L709">Source ↗</a></h2><div class="lean-doc"><p>The variable <code>res</code> of <code>lean_intN_of_int</code> is stored at its own type <code>intN_t</code>: the cast to
+<code>intN_t</code> (<code>OfNatClight.ofIntInner</code>) or, for <code>int64_t</code>, the result type <code>int64_t</code> of
+<code>lean_scalar_to_int64</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntInner_storeType
+  (kind : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Kind">CertiLean.EmitC.OfNatClight.Kind</a>)
+  (scalarToInt64 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) :
+  (bif (<a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.ofIntInner">CertiLean.EmitC.OfNatClight.ofIntInner</a> kind scalarToInt64).cast then
+      kind.signedType
+    else (<a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.ofIntInner">CertiLean.EmitC.OfNatClight.ofIntInner</a> kind scalarToInt64).result) =
+    kind.signedType</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofInt_casts" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofInt_casts"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofInt_casts</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L715-L739">Source ↗</a></h2><div class="lean-doc"><p>The cast of the scalar branch of <code>lean_intN_of_int</code> (<code>OfNatClight.InnerCast</code> at
+<code>OfNatClight.ofIntInner</code>) on the word <code>UInt64.ofNat m</code> that <code>lean_scalar_to_int64</code> returns, the
+store cast of <code>res</code> and the return cast to <code>uintN_t</code> of the value read back, at every memory,
+give <code>resultValue kind m</code>, at every kind. The cast from <code>int64_t</code> agrees with the cast from
+<code>uint64_t</code> of <code>lean_intN_of_nat</code> (<code>intOfNat_casts</code>); <code>lean_int64_of_int</code> has no cast.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofInt_casts
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (m : Nat)
+  (scalarToInt64 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) :
+  ∃ narrowed,
+    <a href="api-CertiLean.Runtime.Header.OfNat.html#d-CertiLean.EmitC.OfNatClight.InnerCast">CertiLean.EmitC.OfNatClight.InnerCast</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+        (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a> kind)
+        (<a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.ofIntInner">CertiLean.EmitC.OfNatClight.ofIntInner</a>
+          (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a> kind)
+          scalarToInt64)
+        memory (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> (UInt64.ofNat m)) narrowed ∧
+      (∀ (later : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast narrowed
+              (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+                  kind).signedType
+              (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+                  kind).signedType
+              later =
+            Option.some narrowed) ∧
+        ∀ (later : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast narrowed
+              (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+                  kind).signedType
+              (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+                    kind).width.type
+              later =
+            Option.some
+              (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a> kind m)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L743-L759">Source ↗</a></h2><div class="lean-doc"><p>The program facts of <code>lean_intN_of_int</code> in the checked program <code>program</code> at the identifiers
+<code>ids</code> and the identifier <code>scalarToInt64</code> of <code>lean_scalar_to_int64</code>: those of <code>lean_uintN_of_nat</code>
+(<code>Slice</code>; <code>ids.unbox</code> is the <code>lean_unbox</code> that <code>lean_scalar_to_int64</code> calls),
+<code>scalarToInt64</code> is the Clight1 <code>lean_scalar_to_int64</code> over <code>ids.unbox</code>, <code>ids.argument</code> and
+<code>ids.resultTemporary</code> (<code>clight1ScalarToIntFunction</code> at <code>int64_t</code>) and not the parameter, and the
+variable <code>res</code> (<code>ids.intResult</code>) is neither <code>ids.isScalar</code>, <code>scalarToInt64</code> nor the parameter.
+The big branch&#x27;s <code>ids.intBig</code> is not needed.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>)
+  (scalarToInt64 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.mk"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L750">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.mk
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  {scalarToInt64 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (toSlice : <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice</a> program ids)
+  (scalarToInt64Member :
+    (scalarToInt64,
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+            (<a href="api-CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions.html#d-CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction">CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction</a>
+              <a href="api-CertiLean.Contract.Nat.Compare.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer</a>
+              ids.unbox ids.argument ids.resultTemporary
+              (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a>
+                <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.signed">CertiLean.CompCert.V318.Clight.Signedness.signed</a>
+                <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.noAttr">CertiLean.CompCert.V318.Clight.noAttr</a>)))) ∈
+      program.input.definitions)
+  (scalarToInt64_not_mem : ¬scalarToInt64 ∈ [ids.argument])
+  (isScalar_ne_intResult : ids.isScalar ≠ ids.intResult)
+  (scalarToInt64_ne_intResult : scalarToInt64 ≠ ids.intResult)
+  (argument_ne_intResult : ids.argument ≠ ids.intResult) :
+  <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice</a> program ids
+    scalarToInt64</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.toSlice" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.toSlice"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.toSlice</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L750-L759">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.toSlice
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  {scalarToInt64 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (self :
+    <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice</a> program ids
+      scalarToInt64) :
+  <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice</a> program ids</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.scalarToInt64Member" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.scalarToInt64Member"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.scalarToInt64Member</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L752">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.scalarToInt64Member
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  {scalarToInt64 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (self :
+    <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice</a> program ids
+      scalarToInt64) :
+  (scalarToInt64,
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+          (<a href="api-CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions.html#d-CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction">CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction</a>
+            <a href="api-CertiLean.Contract.Nat.Compare.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer</a>
+            ids.unbox ids.argument ids.resultTemporary
+            (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a>
+              <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.signed">CertiLean.CompCert.V318.Clight.Signedness.signed</a>
+              <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.noAttr">CertiLean.CompCert.V318.Clight.noAttr</a>)))) ∈
+    program.input.definitions</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.scalarToInt64_not_mem" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.scalarToInt64_not_mem"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.scalarToInt64_not_mem</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L756">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.scalarToInt64_not_mem
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  {scalarToInt64 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (self :
+    <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice</a> program ids
+      scalarToInt64) :
+  ¬scalarToInt64 ∈ [ids.argument]</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.isScalar_ne_intResult" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.isScalar_ne_intResult"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.isScalar_ne_intResult</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L757">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.isScalar_ne_intResult
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  {scalarToInt64 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (self :
+    <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice</a> program ids
+      scalarToInt64) :
+  ids.isScalar ≠ ids.intResult</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.scalarToInt64_ne_intResult" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.scalarToInt64_ne_intResult"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.scalarToInt64_ne_intResult</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L758">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.scalarToInt64_ne_intResult
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  {scalarToInt64 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (self :
+    <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice</a> program ids
+      scalarToInt64) :
+  scalarToInt64 ≠ ids.intResult</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.argument_ne_intResult" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.argument_ne_intResult"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.argument_ne_intResult</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L759">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice.argument_ne_intResult
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  {scalarToInt64 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (self :
+    <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice</a> program ids
+      scalarToInt64) :
+  ids.argument ≠ ids.intResult</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.scalarToInt64Identifier" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.scalarToInt64Identifier"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.scalarToInt64Identifier</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L761-L762">Source ↗</a></h2><div class="lean-doc"><p>The identifier of <code>lean_scalar_to_int64</code> in <code>ofIntSlicesProgram</code>: <code>3</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.scalarToInt64Identifier :
+  <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSlicesProgram" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSlicesProgram"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSlicesProgram</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L764-L789">Source ↗</a></h2><div class="lean-doc"><p>A checked program with the slice of <code>lean_intN_of_int</code> at <code>OfNatClight.sliceIdentifiers</code> and
+<code>scalarToInt64Identifier</code>: <code>lean_is_scalar</code> at <code>1</code>, <code>lean_unbox</code> at <code>2</code>, <code>lean_scalar_to_int64</code>
+at <code>3</code> and the five functions <code>lean_intN_of_int</code> at <code>intFunctionIdentifier</code> (their large
+branches call <code>lean_intN_of_big_int</code>, which the program does not declare), and no composite
+type.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSlicesProgram :
+  <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSlice_ofIntSlicesProgram" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSlice_ofIntSlicesProgram"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSlice_ofIntSlicesProgram</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L791-L804">Source ↗</a></h2><div class="lean-doc"><p><code>ofIntSlicesProgram</code> has the slice of <code>lean_intN_of_int</code> at <code>OfNatClight.sliceIdentifiers</code>
+and <code>scalarToInt64Identifier</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSlice_ofIntSlicesProgram :
+  <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice</a>
+    <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSlicesProgram">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSlicesProgram</a>
+    <a href="api-CertiLean.Runtime.Header.OfNat.html#d-CertiLean.EmitC.OfNatClight.sliceIdentifiers">CertiLean.EmitC.OfNatClight.sliceIdentifiers</a>
+    <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.scalarToInt64Identifier">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.scalarToInt64Identifier</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofInt_callReturn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofInt_callReturn"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofInt_callReturn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L810-L917">Source ↗</a></h2><div class="lean-doc"><p>The call of the Clight1 <code>lean_intN_of_int</code> of <code>kind</code> (<code>clight1IntOfNatFunction</code> at the inner call
+<code>OfNatClight.ofIntInner</code> of <code>lean_scalar_to_int64</code>) in the concrete model under the slice, on
+the tagged payload of a small <code>i</code> (<code>Source.Model.IntSmall</code>, <code>Source.Model.intPayload</code>), at a
+runtime that includes the adapted <code>lean_is_scalar</code> and the contracts at <code>ghost</code>: from <code>memory</code>,
+the call from every caller frame runs back to the caller, which executes <code>skip</code> with
+<code>resultValue kind (i % 2 ^ 64).toNat</code> (<code>i</code> modulo the width of <code>kind</code>) in the temporary, in a
+memory that preserves every block of <code>memory</code>. The scalar branch calls <code>lean_scalar_to_int64</code>
+(<code>NatComparison.scalarToInt64_callReturn</code>), stores the <code>intN_t</code> cast of its result in the variable
+<code>res</code>, a block that <code>memory</code> does not have, and the return reads it back. The traces do not
+depend on the caller frame.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofInt_callReturn
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  {scalarToInt64 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (slice :
+    <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice</a> program ids
+      scalarToInt64)
+  (isScalar :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  (contracts :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes</a> runtime ghost)
+  (kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) {i : Int}
+  (small : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.IntSmall">CertiLean.Source.Model.IntSmall</a> i)
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  ∃ finalMemory,
+    memory.PreservesExistingBlocks finalMemory ∧
+      ∃ traces,
+        ∀ (caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+          (target : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+          (callerLocals :
+            <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+          (callerTemps :
+            <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+          (continuation :
+            <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)),
+          <a href="api-CertiLean.CompCert.V318.Semantics.Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program runtime)
+            (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+              (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+                (<a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.clight1IntOfNatFunction">CertiLean.EmitC.OfNatClight.clight1IntOfNatFunction</a>
+                  (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+                    kind)
+                  <a href="api-CertiLean.Contract.Nat.Compare.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer</a>
+                  ids
+                  (<a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.ofIntInner">CertiLean.EmitC.OfNatClight.ofIntInner</a>
+                    (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+                      kind)
+                    scalarToInt64)))
+              [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+                  (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a>
+                    (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.intPayload">CertiLean.Source.Model.intPayload</a> i))]
+              (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.call">CertiLean.CompCert.V318.ClightSemantics.Continuation.call</a>
+                (Option.some target) caller callerLocals callerTemps continuation)
+              memory)
+            traces
+            (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> caller
+              <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> continuation callerLocals
+              (callerTemps.set target
+                (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a> kind
+                  (i % 2 ^ 64).toNat))
+              finalMemory)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntCallRunAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntCallRunAt"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntCallRunAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L925-L965">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_intN_of_int</code> refines the source <code>ofInt</code> externs under every invariant their calls keep.**
+Under the slice of <code>lean_intN_of_int</code> (<code>OfIntSlice</code>), at a runtime that includes the adapted
+<code>lean_is_scalar</code> and the contracts at a ghost <code>ghost</code> (every ghost: the call reads no MPZ object),
+a source step of the <code>ofInt</code> extern <code>name</code> of the kind <code>kind</code> (<code>ScalarKind.ofIntName</code>:
+<code>Int8.ofInt</code>, …, <code>ISize.ofInt</code>) from <code>state</code> to <code>finalState</code> with the result <code>result</code> has a
+<code>ClightCallRunAt good</code> of the Clight1 <code>lean_intN_of_int</code> of <code>kind</code>, for every invariant <code>good</code> of
+the world, the source state and the memory that a call keeping the state and every existing block
+keeps (<code>keeps</code>), such as <code>MpzTied ghost entry</code> at a ghost with the frame law
+(<code>MpzTied.of_preservesExistingBlocks</code>). The source step takes the tagged payload of a small <code>Int</code>
+(<code>Source.Model.Prim.intOfInt</code>), so the big branch, which calls <code>lean_intN_of_big_int</code>, is never
+run.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntCallRunAt
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  {scalarToInt64 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {good :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (slice :
+    <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice</a> program ids
+      scalarToInt64)
+  (isScalar :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  (contracts :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes</a> runtime ghost)
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {resultTyped : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>}
+  {name : Lean.Name} {arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state finalState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (keeps :
+    ∀ ⦃reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation laterAllocation :
+        <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃memory laterMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+          reserved allocation state memory →
+        good allocation state memory →
+          allocation.Extends laterAllocation →
+            memory.PreservesExistingBlocks laterMemory →
+              good laterAllocation state laterMemory)
+  (named : kind.ofIntName = name)
+  (step : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.Prim">CertiLean.Source.Model.Prim</a> name arguments state finalState result)
+  (typed : resultTyped result) :
+  <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt</a> good program runtime
+    projectionIds
+    (<a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.clight1IntOfNatFunction">CertiLean.EmitC.OfNatClight.clight1IntOfNatFunction</a>
+      (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a> kind)
+      <a href="api-CertiLean.Contract.Nat.Compare.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer</a> ids
+      (<a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.ofIntInner">CertiLean.EmitC.OfNatClight.ofIntInner</a>
+        (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a> kind)
+        scalarToInt64))
+    resultTyped arguments state finalState result</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSource?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSource%3F"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSource?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L967-L970">Source ↗</a></h2><div class="lean-doc"><p>The kind whose <code>ofInt</code> extern (<code>Int8.ofInt</code>, …, <code>ISize.ofInt</code>) is the canonical name of
+<code>name</code>, if any.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSource? (name : Lean.Name) :
+  Option <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntName_of_ofIntSource?" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntName_of_ofIntSource%3F"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntName_of_ofIntSource?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L972-L976">Source ↗</a></h2><div class="lean-doc"><p><code>ofIntSource?</code> finds the kind of the canonical name.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntName_of_ofIntSource?
+  {name : Lean.Name} {kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>}
+  (found :
+    <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSource%3F">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntSource?</a> name =
+      Option.some kind) :
+  kind.ofIntName = <a href="api-CertiLean.Source.Extern.html#d-CertiLean.Source.canonical">CertiLean.Source.canonical</a> name</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntFunctions" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntFunctions"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntFunctions</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L978-L987">Source ↗</a></h2><div class="lean-doc"><p>The Clight functions of the <code>ofInt</code> externs of the kinds <code>selected</code>: every name whose
+canonical name is the <code>ofInt</code> extern of a kind <code>kind</code> with <code>selected kind</code> maps to the Clight1
+<code>lean_intN_of_int</code> of <code>kind</code> over the identifiers <code>ids kind</code> and the identifier <code>scalarToInt64</code> of
+<code>lean_scalar_to_int64</code>, and no other name maps to a function.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntFunctions
+  (selected : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → Bool)
+  (ids : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>)
+  (scalarToInt64 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) :
+  Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.callsRefineAt_ofInt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.callsRefineAt_ofInt"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.callsRefineAt_ofInt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Of/Nat.lean#L989-L1033">Source ↗</a></h2><div class="lean-doc"><p>**The <code>ofInt</code> externs refine on the call route under every invariant their calls keep.** For
+identifiers <code>ids kind</code> of every kind of <code>selected</code> under the slice of <code>lean_intN_of_int</code> of
+<code>program</code> at the identifier <code>scalarToInt64</code> of <code>lean_scalar_to_int64</code> (<code>OfIntSlice</code>), at a runtime
+that includes the adapted <code>lean_is_scalar</code> and the contracts at a ghost <code>ghost</code> (every ghost),
+every module <code>P</code> that declares no name whose canonical name is an <code>ofInt</code> extern (<code>undeclared</code>),
+and every invariant <code>good</code> that a call keeping the state and every existing block keeps
+(<code>keeps</code>), the typed calls of the modeled externs (<code>Source.Model.prim</code>) refine over
+<code>ofIntFunctions selected ids scalarToInt64</code> under <code>good</code> (<code>CallsRefineAt good</code>): a call of
+<code>Int8.ofInt</code>, …, <code>ISize.ofInt</code>, or of another constant with its C function
+(<code>Source.Model.Prim.toCanonical</code>), keeps the state, and <code>ofIntCallRunAt</code> runs it on Clight.
+Instance: <code>good := MpzTied ghost entry</code> at a ghost with the frame law
+(<code>MpzTied.of_preservesExistingBlocks</code>), the call premise of
+<code>CalleeBodyReady.framedLocatedRecursive_mpzTied</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.callsRefineAt_ofInt
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {selected : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → Bool}
+  {ids : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  {scalarToInt64 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {good :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (slices :
+    ∀ (kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>),
+      selected kind = Bool.true →
+        <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.OfIntSlice</a> program
+          (ids kind) scalarToInt64)
+  (isScalar :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  (contracts :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes</a> runtime ghost)
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (keeps :
+    ∀ ⦃reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation laterAllocation :
+        <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+      ⦃memory laterMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+          reserved allocation state memory →
+        good allocation state memory →
+          allocation.Extends laterAllocation →
+            memory.PreservesExistingBlocks laterMemory →
+              good laterAllocation state laterMemory)
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  (undeclared :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        ∀ (kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>),
+          <a href="api-CertiLean.Source.Extern.html#d-CertiLean.Source.canonical">CertiLean.Source.canonical</a> d.name ≠ kind.ofIntName) :
+  <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a> good program runtime
+    projectionIds P
+    (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntFunctions">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.ofIntFunctions</a> selected ids
+      scalarToInt64)
+    <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.prim">CertiLean.Source.Model.prim</a></code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

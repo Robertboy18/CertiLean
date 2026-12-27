@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Contract.HeaderWarmShapedInitial · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Contract.HeaderWarmShapedInitial · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Contract/HeaderWarmShapedInitial.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Contract.HeaderWarmShapedInitial</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Contract.HeaderWarmShapedInitial</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The warm claim of a shaped body at the inline-closure header, at the initial memory</h3><p><code>HeaderContractWarmShapedCallRefines</code> (EndToEnd/Contract/HeaderWarmShaped.lean) states the run of
+a body that reads a table of statics and a table of once cells from every caller world where the
+counts are ready (<code>CountsReady</code>), the predicate <code>good</code> holds, the statics are placed at the
+emitter context and the cells are warm. This file gives such a world at the initial memory of the
+program after the stores of the values of a table of once cells, so that the claim of a body that
+reads once cells and no ground static needs no premise about the caller world.</p><p>The world has an empty source heap and the entry world at the frontier of the memory. A once read
+under <code>Primitives.withWarmCells</code> returns the stored value when it is persistent in the source
+state (<code>WarmCellRead</code>), which every tagged value is: a body that reads cells holding tagged values
+runs in that world. A read of a heap value needs the object in the source heap, which this world
+does not have: tables of ground statics have their world in
+EndToEnd/Contract/HeaderWarmShapedGround.lean.</p><p>* <code>emptySourceAt</code>: the source state with no local and no heap object at a frontier.
+* <code>allocationStateRelation_emptySourceAt</code>: that state is related at every projection identifiers
+  to every world at the frontier of the memory that avoids the reserved blocks.
+* <code>HeaderWarmShapedRunsFrom</code>: the conclusion of <code>HeaderContractWarmShapedCallRefines</code> from one
+  caller world, memory and source state, with no premise about that world.
+* <code>OnceStatics.warm_of_coldStores</code>: storing the value of each cold once cell of a table into its
+  slot and the state 1 into its cell makes the table warm and leaves every other block unchanged.
+* <code>OnceStatics.warm_of_coldObjectStores</code>: allocating a fresh non-constructor object (a string, a
+  big number) for each cold once cell of a table and storing its pointer into the slot makes the
+  table warm in a world related to a source state holding the objects.
+* <code>HeaderWarmShapedCellInitialRuns</code>, <code>HeaderContractWarmShapedCallRefines.cellInitialRuns</code>: the
+  run from the entry world at the initial memory with the values of a table of once cells stored,
+  for a table that passes <code>OnceStatics.cellsDefinedCheck</code>, and the claim with no ground statics.</p><h3>Scope</h3><p>Every input, every predicate <code>good</code> that holds at an empty source heap at its own entry world,
+every table of once cells, every parameter shape and every body: the theorems are not about one
+example. They state a call from one world, not the startup of the whole program, and give no
+source run.</p></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Closing.Once.Initial.html"><code>CertiLean.EndToEnd.Closing.Once.Initial</code></a></li><li><a href="api-CertiLean.EndToEnd.Contract.HeaderWarmShaped.html"><code>CertiLean.EndToEnd.Contract.HeaderWarmShaped</code></a></li><li><a href="api-CertiLean.EndToEnd.Contract.TablesInitial.html"><code>CertiLean.EndToEnd.Contract.TablesInitial</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Closing.Warm.CellInitial.html"><code>CertiLean.EndToEnd.Closing.Warm.CellInitial</code></a></li><li><a href="api-CertiLean.EndToEnd.Contract.HeaderWarmShapedGround.html"><code>CertiLean.EndToEnd.Contract.HeaderWarmShapedGround</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.CellBlock">CompCert.V318.Concrete.Runtime.OnceStatics.CellBlock</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.warm_of_coldStores">CompCert.V318.Concrete.Runtime.OnceStatics.warm_of_coldStores</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.readBack_of_isObject">CompCert.V318.Concrete.Runtime.OnceStatics.readBack_of_isObject</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.ColdOrWarm.ofSlotChunk">CompCert.V318.Concrete.Runtime.OnceStatics.ColdOrWarm.ofSlotChunk</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.exists_placedValues">CompCert.V318.Concrete.Runtime.OnceStatics.exists_placedValues</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.warm_of_coldObjectStores">CompCert.V318.Concrete.Runtime.OnceStatics.warm_of_coldObjectStores</a></li><li><a href="#d-CertiLean.EndToEnd.emptySourceAt">EndToEnd.emptySourceAt</a></li><li><a href="#d-CertiLean.EndToEnd.emptySourceAt_heap_ne">EndToEnd.emptySourceAt_heap_ne</a></li><li><a href="#d-CertiLean.EndToEnd.allocationStateRelation_emptySourceAt">EndToEnd.allocationStateRelation_emptySourceAt</a></li><li><a href="#d-CertiLean.EndToEnd.countsReady_emptySourceAt">EndToEnd.countsReady_emptySourceAt</a></li><li><a href="#d-CertiLean.EndToEnd.HeaderWarmShapedRunsFrom">EndToEnd.HeaderWarmShapedRunsFrom</a></li><li><a href="#d-CertiLean.EndToEnd.mpzTied_emptySourceAt">EndToEnd.mpzTied_emptySourceAt</a></li><li><a href="#d-CertiLean.EndToEnd.HeaderWarmShapedCellInitialRuns">EndToEnd.HeaderWarmShapedCellInitialRuns</a></li><li><a href="#d-CertiLean.EndToEnd.HeaderContractWarmShapedCallRefines.cellInitialRuns">EndToEnd.HeaderContractWarmShapedCallRefines.cellInitialRuns</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.CellBlock" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.CellBlock"><code>CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.CellBlock</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Contract/HeaderWarmShapedInitial.lean#L60-L64">Source ↗</a></h2><div class="lean-doc"><p>The blocks of the slot and cell globals of the table <code>cells</code> in <code>Global.ofProgram input</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.CellBlock
+  (input : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>)
+  (cells :
+    List
+      (Lean.Name ×
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.warm_of_coldStores" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.warm_of_coldStores"><code>CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.warm_of_coldStores</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Contract/HeaderWarmShapedInitial.lean#L66-L170">Source ↗</a></h2><div class="lean-doc"><p>**Storing the values of cold once cells makes them warm.** For a table whose cells are all cold in
+<code>memory</code> (<code>ColdOrWarm</code> with every source cell empty: the slot and the state word of each cell are
+writable), whose slot and cell identifiers are pairwise distinct (<code>distinct</code>), and whose stored
+values have words in <code>allocation</code> that read back at the slot chunk of the value (<code>targets</code>), the
+stores of the word of each value into its slot and of the state 1 into its cell give a memory
+where the table is warm, with the frontier of <code>memory</code>, that agrees with <code>memory</code> at every block
+that is no slot or cell block of the table (<code>CellBlock</code>). The stores take place in the order of
+the table, from its last entry to its first.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.warm_of_coldStores
+  {input : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {value : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {cells :
+    List
+      (Lean.Name ×
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} :
+  <a href="api-CertiLean.Simulation.Concrete.Body.Once.Cold.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.ColdOrWarm">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.ColdOrWarm</a> input
+      { cells := cells, value := value } (fun x =&gt; Option.none) reserved allocation
+      memory →
+    (List.flatMap (fun entry =&gt; [entry.snd.fst, entry.snd.snd]) cells).Nodup →
+      (∀
+          (entry :
+            Lean.Name ×
+              <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> ×
+                <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+          entry ∈ cells →
+            ∃ target,
+              <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedValueRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedValueRelation</a>
+                  allocation.embedding (value entry.fst) target ∧
+                <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.decode">CertiLean.CompCert.V318.Concrete.Memory.decode</a>
+                    (<a href="api-CertiLean.Simulation.Concrete.Body.Once.Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk</a>
+                      (value entry.fst))
+                    (<a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.encode">CertiLean.CompCert.V318.Concrete.Memory.encode</a>
+                      (<a href="api-CertiLean.Simulation.Concrete.Body.Once.Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk</a>
+                        (value entry.fst))
+                      target) =
+                  target) →
+        ∃ warmMemory,
+          <a href="api-CertiLean.Simulation.Concrete.Body.Once.Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.Warm">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.Warm</a> input
+              { cells := cells, value := value } reserved allocation warmMemory ∧
+            warmMemory.nextBlock = memory.nextBlock ∧
+              ∀ (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                ¬<a href="api-CertiLean.EndToEnd.Contract.HeaderWarmShapedInitial.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.CellBlock">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.CellBlock</a> input
+                      cells block →
+                  memory.AgreesAt warmMemory block</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.readBack_of_isObject" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.readBack_of_isObject"><code>CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.readBack_of_isObject</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Contract/HeaderWarmShapedInitial.lean#L172-L180">Source ↗</a></h2><div class="lean-doc"><p>The words of object values read back at their slot chunk, the 64-bit word
+(<code>slotChunk_of_isObject</code>, <code>decode_encode_int64_of_object</code>): the premise <code>targets</code> of
+<code>warm_of_coldStores</code> at a table whose stored values are objects related to some word.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.readBack_of_isObject
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {value : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {target : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (related :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedValueRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedValueRelation</a> allocation.embedding
+      value target)
+  (isObject : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.IsObject">CertiLean.Runtime.Value.IsObject</a> value) :
+  <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.decode">CertiLean.CompCert.V318.Concrete.Memory.decode</a>
+      (<a href="api-CertiLean.Simulation.Concrete.Body.Once.Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk</a> value)
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.encode">CertiLean.CompCert.V318.Concrete.Memory.encode</a>
+        (<a href="api-CertiLean.Simulation.Concrete.Body.Once.Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk</a> value) target) =
+    target</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.ColdOrWarm.ofSlotChunk" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.ColdOrWarm.ofSlotChunk"><code>CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.ColdOrWarm.ofSlotChunk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Contract/HeaderWarmShapedInitial.lean#L182-L200">Source ↗</a></h2><div class="lean-doc"><p>A table that is cold at the values <code>value</code> is cold at every values <code>other</code> with the same slot
+chunks at its cells: a cold cell reads no stored value, only the writable slot of its chunk.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.ColdOrWarm.ofSlotChunk
+  {input : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {cells :
+    List
+      (Lean.Name ×
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value other : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  (cold :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Once.Cold.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.ColdOrWarm">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.ColdOrWarm</a> input
+      { cells := cells, value := value } (fun x =&gt; Option.none) reserved allocation
+      memory)
+  (same :
+    ∀
+      (entry :
+        Lean.Name ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      entry ∈ cells →
+        <a href="api-CertiLean.Simulation.Concrete.Body.Once.Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk</a> (other entry.fst) =
+          <a href="api-CertiLean.Simulation.Concrete.Body.Once.Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk</a>
+            (value entry.fst)) :
+  <a href="api-CertiLean.Simulation.Concrete.Body.Once.Cold.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.ColdOrWarm">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.ColdOrWarm</a> input
+    { cells := cells, value := other } (fun x =&gt; Option.none) reserved allocation memory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.exists_placedValues" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.exists_placedValues"><code>CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.exists_placedValues</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Contract/HeaderWarmShapedInitial.lean#L202-L223">Source ↗</a></h2><div class="lean-doc"><p>For every list <code>placed</code> of objects with their source addresses and blocks whose objects are
+those of the names of the table <code>cells</code> (<code>objectOf</code>), some values give each cell the source address
+of an entry of <code>placed</code> holding the object of its name.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.exists_placedValues {α : Type}
+  (objectOf : Lean.Name → <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>) (cells : List (Lean.Name × α))
+  (placed :
+    List
+      (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> ×
+        <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a> ×
+          <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>)) :
+  List.map Prod.fst placed = List.map (fun entry =&gt; objectOf entry.fst) cells →
+    ∃ stored,
+      ∀ (entry : Lean.Name × α),
+        entry ∈ cells →
+          ∃ object,
+            object ∈ placed ∧
+              object.fst = objectOf entry.fst ∧
+                stored entry.fst = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> object.snd.fst</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.warm_of_coldObjectStores" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.warm_of_coldObjectStores"><code>CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.warm_of_coldObjectStores</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Contract/HeaderWarmShapedInitial.lean#L225-L297">Source ↗</a></h2><div class="lean-doc"><p>**Storing fresh non-constructor objects into cold once cells makes them warm.** For a table cold
+in <code>memory</code> at values with the 64-bit slot chunk of an object (<code>int64</code>), whose slot and cell
+identifiers are pairwise distinct (<code>distinct</code>), in a world related to the source state <code>source</code> at
+reserved blocks that are valid (<code>reservedValid</code>), and an object <code>objectOf</code> of each name of the
+table that is valid and no constructor: allocating the objects of the cells, one fresh block each
+(<code>AllocationStateRelation.allocateNonConstructorObjects</code>), gives a world related at the same
+reserved blocks that extends the allocation, a memory that preserves the existing blocks, and a
+source state that keeps every object of <code>source</code>, with values <code>stored</code> giving each cell the source
+address of its own object; storing the pointer of each cell&#x27;s object into its slot and the state 1
+into its cell (<code>warm_of_coldStores</code>) then makes the table warm at the stored values, with the
+frontier of the memory with the objects and agreeing with it at every block that is no slot or cell
+block of the table. Every input, every world and every such table: the once cells of initializers
+that return a string or a big number.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.warm_of_coldObjectStores
+  {input : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {source : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {cells :
+    List
+      (Lean.Name ×
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  (cold :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Once.Cold.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.ColdOrWarm">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.ColdOrWarm</a> input
+      { cells := cells, value := value } (fun x =&gt; Option.none) reserved allocation
+      memory)
+  (int64 :
+    ∀
+      (entry :
+        Lean.Name ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      entry ∈ cells →
+        <a href="api-CertiLean.Simulation.Concrete.Body.Once.Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk</a> (value entry.fst) =
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a>)
+  (distinct : (List.flatMap (fun entry =&gt; [entry.snd.fst, entry.snd.snd]) cells).Nodup)
+  (relation :
+    <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation source memory)
+  (reservedValid :
+    ∀ (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      reserved block → memory.validBlock block)
+  (objectOf : Lean.Name → <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>)
+  (valid :
+    ∀
+      (entry :
+        Lean.Name ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      entry ∈ cells →
+        <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject.Valid">CertiLean.Runtime.HeapObject.Valid</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>
+          (objectOf entry.fst))
+  (nonConstructor :
+    ∀
+      (entry :
+        Lean.Name ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      entry ∈ cells →
+        ∀ (objectFields : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (usizeFields : List UInt64)
+          (scalarBytes : List UInt8),
+          (objectOf entry.fst).payload ≠
+            <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes) :
+  ∃ finalAllocation finalSource objectMemory stored,
+    <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+        finalAllocation finalSource objectMemory ∧
+      allocation.Extends finalAllocation ∧
+        memory.PreservesExistingBlocks objectMemory ∧
+          (∀ (address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>)
+              (object : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+              source.heap address = Option.some object →
+                finalSource.heap address = Option.some object) ∧
+            (∀
+                (entry :
+                  Lean.Name ×
+                    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> ×
+                      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+                entry ∈ cells →
+                  ∃ address,
+                    stored entry.fst = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address ∧
+                      finalSource.heap address = Option.some (objectOf entry.fst)) ∧
+              ∃ warmMemory,
+                <a href="api-CertiLean.Simulation.Concrete.Body.Once.Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.Warm">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.Warm</a> input
+                    { cells := cells, value := stored } reserved finalAllocation
+                    warmMemory ∧
+                  warmMemory.nextBlock = objectMemory.nextBlock ∧
+                    ∀ (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                      ¬<a href="api-CertiLean.EndToEnd.Contract.HeaderWarmShapedInitial.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.CellBlock">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.CellBlock</a>
+                            input cells block →
+                        objectMemory.AgreesAt warmMemory block</code></pre></article><article id="d-CertiLean.EndToEnd.emptySourceAt" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.emptySourceAt"><code>CertiLean.EndToEnd.emptySourceAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Contract/HeaderWarmShapedInitial.lean#L313-L317">Source ↗</a></h2><div class="lean-doc"><p>The source state with no local, no heap object and the frontier <code>next</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.emptySourceAt
+  (next : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>) :
+  <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a></code></pre></article><article id="d-CertiLean.EndToEnd.emptySourceAt_heap_ne" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.emptySourceAt_heap_ne"><code>CertiLean.EndToEnd.emptySourceAt_heap_ne</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Contract/HeaderWarmShapedInitial.lean#L319-L322">Source ↗</a></h2><div class="lean-doc"><p>The empty source state holds no heap object.</p></div><pre class="type"><code>CertiLean.EndToEnd.emptySourceAt_heap_ne
+  {next address : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {object : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>} :
+  (<a href="api-CertiLean.EndToEnd.Contract.HeaderWarmShapedInitial.html#d-CertiLean.EndToEnd.emptySourceAt">CertiLean.EndToEnd.emptySourceAt</a> next).heap address ≠ Option.some object</code></pre></article><article id="d-CertiLean.EndToEnd.allocationStateRelation_emptySourceAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.allocationStateRelation_emptySourceAt"><code>CertiLean.EndToEnd.allocationStateRelation_emptySourceAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Contract/HeaderWarmShapedInitial.lean#L324-L340">Source ↗</a></h2><div class="lean-doc"><p>The empty source state at the source frontier of a world <code>allocation</code> is related to
+<code>allocation</code> and <code>memory</code> at every projection identifiers <code>ids</code> and every reserved set that the
+world avoids, when the target frontier of the world is that of <code>memory</code>: with no heap object the
+well-formedness and the constructor relation hold.</p></div><pre class="type"><code>CertiLean.EndToEnd.allocationStateRelation_emptySourceAt
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (frontier : allocation.targetNext = memory.nextBlock)
+  (avoids : allocation.embedding.Avoids reserved) :
+  <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved allocation
+    (<a href="api-CertiLean.EndToEnd.Contract.HeaderWarmShapedInitial.html#d-CertiLean.EndToEnd.emptySourceAt">CertiLean.EndToEnd.emptySourceAt</a> allocation.sourceNext) memory</code></pre></article><article id="d-CertiLean.EndToEnd.countsReady_emptySourceAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.countsReady_emptySourceAt"><code>CertiLean.EndToEnd.countsReady_emptySourceAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Contract/HeaderWarmShapedInitial.lean#L342-L346">Source ↗</a></h2><div class="lean-doc"><p>The empty source state is <code>CountsReady</code> at every headroom, world and memory.</p></div><pre class="type"><code>CertiLean.EndToEnd.countsReady_emptySourceAt (headroom : Nat)
+  (allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (next : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>)
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom allocation
+    (<a href="api-CertiLean.EndToEnd.Contract.HeaderWarmShapedInitial.html#d-CertiLean.EndToEnd.emptySourceAt">CertiLean.EndToEnd.emptySourceAt</a> next) memory</code></pre></article><article id="d-CertiLean.EndToEnd.HeaderWarmShapedRunsFrom" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.HeaderWarmShapedRunsFrom"><code>CertiLean.EndToEnd.HeaderWarmShapedRunsFrom</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Contract/HeaderWarmShapedInitial.lean#L348-L413">Source ↗</a></h2><div class="lean-doc"><p><code>HeaderContractWarmShapedCallRefines</code> from one caller world: with the entry world <code>allocation</code> and
+the entry heap of <code>state</code>, in the model of the closed calls of <code>declaration</code> over the source
+primitives that read the stored values of the tables <code>pointers</code> and <code>cells</code> with the values
+<code>value</code>, every terminating run of the body <code>code</code> entered with arguments of the parameter types
+and the parameter shapes of <code>shapes</code>, bound in the frame <code>Source.Model.enter state</code>, to <code>result</code>
+in <code>bodyState</code>, gives for every argument values that <code>allocation</code> relates to the arguments and
+that are cast to the parameter types of <code>function</code> the run of the call of <code>function</code> in
+<code>clightModel program (headerContractRuntime program allocation state.heap)</code> from <code>memory</code>, with
+the reserved blocks <code>reserved</code>: the final world extends <code>allocation</code>, the reserved blocks are
+preserved, the final world is related to <code>Source.Model.leave state bodyState</code> and the final memory
+at the generated-main projection identifiers, the counts are ready at headroom <code>0</code> and <code>good</code> holds
+there, and the returned value is related to <code>result</code>, which has the generated type of the result
+type of <code>declaration</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.HeaderWarmShapedRunsFrom
+  (good :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> →
+        <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+          <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop)
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (shapes : <a href="api-CertiLean.Simulation.Concrete.Heap.Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeContext">CertiLean.Simulation.Concrete.Heap.ShapeContext</a>)
+  (pointers : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (value : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop)
+  (allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.mpzTied_emptySourceAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.mpzTied_emptySourceAt"><code>CertiLean.EndToEnd.mpzTied_emptySourceAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Contract/HeaderWarmShapedInitial.lean#L415-L421">Source ↗</a></h2><div class="lean-doc"><p>The tie of the entry ghost holds at the empty source state at its own entry world: an instance
+of the premise <code>start</code> of <code>HeaderContractWarmShapedCallRefines.cellInitialRuns</code> at the predicate
+of the constructor claims (<code>MpzGhost.withWord_mpzTied</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.mpzTied_emptySourceAt
+  (allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (<a href="api-CertiLean.Simulation.Contract.BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> allocation
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Heap.empty">CertiLean.Runtime.Heap.empty</a>)
+    allocation allocation (<a href="api-CertiLean.EndToEnd.Contract.HeaderWarmShapedInitial.html#d-CertiLean.EndToEnd.emptySourceAt">CertiLean.EndToEnd.emptySourceAt</a> allocation.sourceNext) memory</code></pre></article><article id="d-CertiLean.EndToEnd.HeaderWarmShapedCellInitialRuns" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.HeaderWarmShapedCellInitialRuns"><code>CertiLean.EndToEnd.HeaderWarmShapedCellInitialRuns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Contract/HeaderWarmShapedInitial.lean#L423-L448">Source ↗</a></h2><div class="lean-doc"><p>The run of a shaped body that reads once cells and no ground static, at the memory where the
+initial memory of the program holds the stored values of the cells: <code>program</code> has an initial
+memory <code>memory</code>, and some memory <code>warmMemory</code> with the frontier of <code>memory</code>, which agrees with it
+at every block that is no slot or cell block of the table (<code>OnceStatics.CellBlock</code>), and from
+which the body runs in the world <code>BlockAllocation.entry</code> at that frontier, at every table of
+digits, with the blocks of all
+global symbols as the reserved set and the empty source state (<code>HeaderWarmShapedRunsFrom</code>): no
+premise about the caller world is left.</p></div><pre class="type"><code>CertiLean.EndToEnd.HeaderWarmShapedCellInitialRuns
+  (good :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> →
+        <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+          <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop)
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (shapes : <a href="api-CertiLean.Simulation.Concrete.Heap.Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeContext">CertiLean.Simulation.Concrete.Heap.ShapeContext</a>)
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (value : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.HeaderContractWarmShapedCallRefines.cellInitialRuns" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.HeaderContractWarmShapedCallRefines.cellInitialRuns"><code>CertiLean.EndToEnd.HeaderContractWarmShapedCallRefines.cellInitialRuns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Contract/HeaderWarmShapedInitial.lean#L450-L508">Source ↗</a></h2><div class="lean-doc"><p>**The warm claim of a shaped body with once cells and no ground statics, at the initial
+memory with the stored values in the cells.** For a table of once cells <code>cells</code> that passes
+<code>OnceStatics.cellsDefinedCheck</code> on the lowered definitions of <code>input</code> at chunks <code>chunk</code> at least as
+wide as the slot chunks of the values (<code>fits</code>), whose slot and cell identifiers are pairwise
+distinct (<code>distinct</code>) and whose values have words in the entry world that read back at their slot
+chunk (<code>targets</code>, for instance <code>OnceStatics.readBack_of_isObject</code>), a predicate <code>good</code> that holds
+at the empty source state at its own entry world (<code>start</code>) and the claim
+<code>HeaderContractWarmShapedCallRefines</code> with no ground statics give
+<code>HeaderWarmShapedCellInitialRuns</code>: the cells are cold at the initial memory
+(<code>Closing.Input.onceInitialWorld</code>), the stores of their values make them warm
+(<code>OnceStatics.warm_of_coldStores</code>), the blocks of the global symbols stay valid at the unchanged
+frontier, and the entry world avoids every block.</p></div><pre class="type"><code>CertiLean.EndToEnd.HeaderContractWarmShapedCallRefines.cellInitialRuns
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {good :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> →
+        <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+          <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (start :
+    ∀ (allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+      (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      good allocation <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Heap.empty">CertiLean.Runtime.Heap.empty</a> allocation
+        (<a href="api-CertiLean.EndToEnd.Contract.HeaderWarmShapedInitial.html#d-CertiLean.EndToEnd.emptySourceAt">CertiLean.EndToEnd.emptySourceAt</a> allocation.sourceNext) memory)
+  {shapes : <a href="api-CertiLean.Simulation.Concrete.Heap.Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeContext">CertiLean.Simulation.Concrete.Heap.ShapeContext</a>}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {chunk : Lean.Name → <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk">CertiLean.CompCert.V318.Clight.MemoryChunk</a>}
+  {digits : <a href="api-CertiLean.Runtime.Concrete.Digits.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DigitTable">CertiLean.CompCert.V318.Concrete.Runtime.DigitTable</a>}
+  (fits :
+    ∀
+      (entry :
+        Lean.Name ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      entry ∈ List.map (fun entry =&gt; (entry.fst, entry.snd.snd)) cells →
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.chunkSize">CertiLean.CompCert.V318.Concrete.Memory.chunkSize</a>
+            (<a href="api-CertiLean.Simulation.Concrete.Body.Once.Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk</a>
+              (value entry.fst)) ≤
+          <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.chunkSize">CertiLean.CompCert.V318.Concrete.Memory.chunkSize</a> (chunk entry.fst))
+  (checked :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Once.Cold.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.cellsDefinedCheck">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.cellsDefinedCheck</a>
+        input.evaluation.lowered.definitions
+        (List.map (fun entry =&gt; (entry.fst, entry.snd.snd)) cells) chunk =
+      Bool.true)
+  (distinct :
+    (List.flatMap (fun entry =&gt; [entry.snd.fst, entry.snd.snd])
+        (List.map (fun entry =&gt; (entry.fst, entry.snd.snd)) cells)).Nodup)
+  (targets :
+    ∀
+      (entry :
+        Lean.Name ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      entry ∈ List.map (fun entry =&gt; (entry.fst, entry.snd.snd)) cells →
+        ∀ (next : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+          ∃ target,
+            <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedValueRelation">CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedValueRelation</a>
+                (<a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation.entry">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation.entry</a> next
+                    digits).embedding
+                (value entry.fst) target ∧
+              <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.decode">CertiLean.CompCert.V318.Concrete.Memory.decode</a>
+                  (<a href="api-CertiLean.Simulation.Concrete.Body.Once.Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk</a>
+                    (value entry.fst))
+                  (<a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.encode">CertiLean.CompCert.V318.Concrete.Memory.encode</a>
+                    (<a href="api-CertiLean.Simulation.Concrete.Body.Once.Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk</a>
+                      (value entry.fst))
+                    target) =
+                target)
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (refines :
+    <a href="api-CertiLean.EndToEnd.Contract.HeaderWarmShaped.html#d-CertiLean.EndToEnd.HeaderContractWarmShapedCallRefines">CertiLean.EndToEnd.HeaderContractWarmShapedCallRefines</a> good input.program shapes
+      input.directContext [] cells value function declaration code) :
+  <a href="api-CertiLean.EndToEnd.Contract.HeaderWarmShapedInitial.html#d-CertiLean.EndToEnd.HeaderWarmShapedCellInitialRuns">CertiLean.EndToEnd.HeaderWarmShapedCellInitialRuns</a> good input.program shapes cells value
+    function declaration code</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

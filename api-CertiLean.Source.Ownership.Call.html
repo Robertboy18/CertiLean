@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Source.Ownership.Call · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Source.Ownership.Call · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Source">CertiLean.Source</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Call.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Source.Ownership.Call</code></h1>
+<div class="api-import"><code>import CertiLean.Source.Ownership.Call</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>One accepted call step under the callee&#x27;s ownership contract</h3><p>The checker accepts <code>let x := f args</code> of a function <code>f</code> without derived borrows with the borrow
+flags of <code>f</code> (<code>signature</code>): it consumes the arguments at the owned positions (<code>callOwnedArgs</code>)
+and gives <code>x</code> the record <code>freshVar</code> of its type (one token at a reference type, a scalar
+otherwise). What the callee must do for that to be sound is
+<code>OwningCallFrom primitives primitives&#x27; function values owned borrowed logical</code> from the caller
+state <code>logical</code> (in <code>Ownership/Final.lean</code>, where <code>FinalTree.owningCall</code> takes it: the callee
+changes counts, frees objects and allocates new ones, <code>State.Grows</code>). This module
+proves that one accepted call step under it keeps <code>Tracks</code>, for every program, every function and
+every argument list.</p><p>* <code>State.Retains.heapBelowNext</code>: a change of counts that frees objects keeps <code>HeapBelowNext</code>.
+* <code>Values.grows</code>: <code>Values</code> passes to a logical state with the same locals and a counted state
+  that grows.
+* <code>exists_evalArgs_callOwnedArgs</code>: the arguments at the owned positions have values;
+  <code>evalArgs_callOwnedArgs_eq</code>, <code>evalArgs_callBorrowedArgs_eq</code>: their values, and those of the
+  arguments at the borrowed positions, are the values whose flag is <code>false</code> and <code>true</code>;
+  <code>alive_of_call_borrowed</code>: the checker&#x27;s call leaves the arguments at the borrowed positions
+  (<code>callOwnedArgs</code> of the negated flags) alive, so their values are backed (<code>Backed.evalArgs</code>).
+* <code>Holds.exchange</code>: <code>Holds</code> for a new variable with at most one token in related states with the
+  locals of the old logical state, from the covering of the result and the other tokens.
+* <code>OwningCall.allocate</code>: a callee that allocates an object whose children are its owned arguments
+  meets the contract.
+* <code>Tracks.consumeCall</code>: the counted call after the checker consumed the owned arguments has an
+  outcome, and <code>Tracks</code> holds after it for the consumed state with the new variable.
+* <code>Tracks.check_owningCall</code>: from <code>Tracks</code> before <code>let x := f args; next</code>, accepted by the checker,
+  when <code>f</code> meets <code>OwningCallFrom</code> at the caller state and the values of its owned and its borrowed
+  arguments, the counted call has an outcome and <code>Tracks</code> holds after it for the state with which
+  the checker continues.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.Source.Ownership.Jump.html"><code>CertiLean.Source.Ownership.Jump</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>3</code></summary><ul><li><a href="api-CertiLean.Source.Ownership.Apply.html"><code>CertiLean.Source.Ownership.Apply</code></a></li><li><a href="api-CertiLean.Source.Ownership.ResetEntry.html"><code>CertiLean.Source.Ownership.ResetEntry</code></a></li><li><a href="api-CertiLean.Source.Ownership.TreeFacts.html"><code>CertiLean.Source.Ownership.TreeFacts</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Runtime.State.Retains.heapBelowNext">Runtime.State.Retains.heapBelowNext</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.Values.grows">Source.Ownership.Invariant.Values.grows</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.exists_evalArgs_callOwnedArgs">Source.Ownership.Invariant.exists_evalArgs_callOwnedArgs</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.callOwnedArgs_map_not">Source.Ownership.Invariant.callOwnedArgs_map_not</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.evalArgs_callOwnedArgs_eq">Source.Ownership.Invariant.evalArgs_callOwnedArgs_eq</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.evalArgs_callBorrowedArgs_eq">Source.Ownership.Invariant.evalArgs_callBorrowedArgs_eq</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.alive_of_call_borrowed">Source.Ownership.Invariant.alive_of_call_borrowed</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.Holds.exchange">Source.Ownership.Invariant.Holds.exchange</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.OwningCall.allocate">Source.Ownership.Invariant.OwningCall.allocate</a></li><li><a href="#d-CertiLean.EvalArgs.ofLocals">EvalArgs.ofLocals</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.AlivePresent.evalArgs_heap">Source.Ownership.Invariant.AlivePresent.evalArgs_heap</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.AlivePresent.evalArgs">Source.Ownership.Invariant.AlivePresent.evalArgs</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.Backed.evalArgs">Source.Ownership.Invariant.Backed.evalArgs</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.Tracks.consumeCall">Source.Ownership.Invariant.Tracks.consumeCall</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.Tracks.check_owningCall">Source.Ownership.Invariant.Tracks.check_owningCall</a></li></ul></details></div>
+<article id="d-CertiLean.Runtime.State.Retains.heapBelowNext" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.Retains.heapBelowNext"><code>CertiLean.Runtime.State.Retains.heapBelowNext</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Call.lean#L48-L53">Source ↗</a></h2><div class="lean-doc"><p>A change of counts that frees objects keeps every object below <code>next</code>.</p></div><pre class="type"><code>CertiLean.Runtime.State.Retains.heapBelowNext {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (h : state.Retains state&#x27;) (hbelow : state.HeapBelowNext) : state&#x27;.HeapBelowNext</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.Values.grows" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.Values.grows"><code>CertiLean.Source.Ownership.Invariant.Values.grows</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Call.lean#L62-L73">Source ↗</a></h2><div class="lean-doc"><p><code>Values</code> passes to a logical state with the same locals and a counted state that grows.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.Values.grows
+  {byteOrder : <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ByteOrder">CertiLean.Runtime.ByteOrder</a>} {state : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>}
+  {logical logical&#x27; counted counted&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (h : <a href="api-CertiLean.Source.Ownership.Values.html#d-CertiLean.Source.Ownership.Invariant.Values">CertiLean.Source.Ownership.Invariant.Values</a> byteOrder state logical counted)
+  (hbelow : counted.HeapBelowNext) (hlocals : logical&#x27;.locals = logical.locals)
+  (hgrows : counted.Grows counted&#x27;) :
+  <a href="api-CertiLean.Source.Ownership.Values.html#d-CertiLean.Source.Ownership.Invariant.Values">CertiLean.Source.Ownership.Invariant.Values</a> byteOrder state logical&#x27; counted&#x27;</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.exists_evalArgs_callOwnedArgs" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.exists_evalArgs_callOwnedArgs"><code>CertiLean.Source.Ownership.Invariant.exists_evalArgs_callOwnedArgs</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Call.lean#L75-L85">Source ↗</a></h2><div class="lean-doc"><p>The arguments at the owned positions of every list of borrow flags have values.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.exists_evalArgs_callOwnedArgs
+  {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>} {state : rt.State} {flags : List Bool}
+  {args : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {values : List rt.Value} :
+  <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> rt state args values →
+    ∃ owned,
+      <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> rt state
+        (<a href="api-CertiLean.Source.Ownership.Holds.html#d-CertiLean.Source.Ownership.Invariant.callOwnedArgs">CertiLean.Source.Ownership.Invariant.callOwnedArgs</a> flags args) owned</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.callOwnedArgs_map_not" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.callOwnedArgs_map_not"><code>CertiLean.Source.Ownership.Invariant.callOwnedArgs_map_not</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Call.lean#L87-L97">Source ↗</a></h2><div class="lean-doc"><p>The arguments at the owned positions of the negated borrow flags are the arguments at the
+borrowed positions.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.callOwnedArgs_map_not (flags : List Bool)
+  (args : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) :
+  <a href="api-CertiLean.Source.Ownership.Holds.html#d-CertiLean.Source.Ownership.Invariant.callOwnedArgs">CertiLean.Source.Ownership.Invariant.callOwnedArgs</a> (List.map (fun x =&gt; !x) flags) args =
+    List.filterMap
+      (fun pair =&gt; if pair.fst = Bool.true then Option.some pair.snd else Option.none)
+      (flags.zip args)</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.evalArgs_callOwnedArgs_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.evalArgs_callOwnedArgs_eq"><code>CertiLean.Source.Ownership.Invariant.evalArgs_callOwnedArgs_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Call.lean#L99-L115">Source ↗</a></h2><div class="lean-doc"><p>The values of the arguments at the owned positions of the borrow flags <code>flags</code> are the values
+whose flag is <code>false</code>, for every argument list and every list of flags.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.evalArgs_callOwnedArgs_eq
+  {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>} {state : rt.State} {flags : List Bool}
+  {args : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {values owned : List rt.Value} :
+  <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> rt state args values →
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> rt state
+        (<a href="api-CertiLean.Source.Ownership.Holds.html#d-CertiLean.Source.Ownership.Invariant.callOwnedArgs">CertiLean.Source.Ownership.Invariant.callOwnedArgs</a> flags args) owned →
+      owned =
+        List.filterMap
+          (fun entry =&gt;
+            if entry.fst = Bool.true then Option.none else Option.some entry.snd)
+          (flags.zip values)</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.evalArgs_callBorrowedArgs_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.evalArgs_callBorrowedArgs_eq"><code>CertiLean.Source.Ownership.Invariant.evalArgs_callBorrowedArgs_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Call.lean#L117-L132">Source ↗</a></h2><div class="lean-doc"><p>The values of the arguments at the borrowed positions of the borrow flags <code>flags</code> (the owned
+positions of the negated flags) are the values whose flag is <code>true</code>, for every argument list and
+every list of flags.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.evalArgs_callBorrowedArgs_eq
+  {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>} {state : rt.State} {flags : List Bool}
+  {args : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {values <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> : List rt.Value} (hvalues : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> rt state args values)
+  (hborrowed :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> rt state
+      (<a href="api-CertiLean.Source.Ownership.Holds.html#d-CertiLean.Source.Ownership.Invariant.callOwnedArgs">CertiLean.Source.Ownership.Invariant.callOwnedArgs</a> (List.map (fun x =&gt; !x) flags)
+        args)
+      <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a>) :
+  <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> =
+    List.filterMap
+      (fun entry =&gt; if entry.fst = Bool.true then Option.some entry.snd else Option.none)
+      (flags.zip values)</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.alive_of_call_borrowed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.alive_of_call_borrowed"><code>CertiLean.Source.Ownership.Invariant.alive_of_call_borrowed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Call.lean#L134-L153">Source ↗</a></h2><div class="lean-doc"><p>The checker&#x27;s call leaves the variable arguments at the borrowed positions of <code>flags</code>
+(<code>callOwnedArgs</code> of the negated flags) alive.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.alive_of_call_borrowed
+  {state state&#x27; : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>} {flags : List Bool}
+  {args : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  (h : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.call">CertiLean.Source.Ownership.call</a> state flags args = Except.ok state&#x27;)
+  (y : Lean.FVarId) :
+  Lean.Compiler.LCNF.Arg.fvar y ∈
+      <a href="api-CertiLean.Source.Ownership.Holds.html#d-CertiLean.Source.Ownership.Invariant.callOwnedArgs">CertiLean.Source.Ownership.Invariant.callOwnedArgs</a> (List.map (fun x =&gt; !x) flags)
+        args →
+    state&#x27;.alive y = Bool.true</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.Holds.exchange" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.Holds.exchange"><code>CertiLean.Source.Ownership.Invariant.Holds.exchange</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Call.lean#L155-L186">Source ↗</a></h2><div class="lean-doc"><p>The write of a value to a new variable <code>x</code>, whose name no variable of <code>state</code> has and whose
+kind holds at most one token, in a logical state <code>logical&#x27;</code> with the locals of <code>logical</code> and in a
+related counted state <code>counted&#x27;</code> whose objects lie below <code>next</code>, gives <code>Holds</code> with the frame
+<code>frame&#x27;</code>, when the value, the tokens of <code>state</code> and <code>frame&#x27;</code> stay within the counts of <code>counted&#x27;</code>
+and point to present objects.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.Holds.exchange
+  {state : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>} {frame&#x27; : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {cells : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {logical logical&#x27; counted&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (hnodup : (List.map (fun x =&gt; x.fst) state).Nodup)
+  (hrel : <a href="api-CertiLean.Source.Ownership.Invariant.html#d-CertiLean.Source.Ownership.Invariant.Rel">CertiLean.Source.Ownership.Invariant.Rel</a> logical&#x27; counted&#x27;)
+  (hbelow : counted&#x27;.HeapBelowNext) (hlocals : logical&#x27;.locals = logical.locals)
+  {x : Lean.FVarId} {var : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>}
+  (hfresh :
+    ∀ (entry : Lean.FVarId × <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>),
+      entry ∈ state → entry.fst.name ≠ x.name)
+  (htokens : var.kind.tokens ≤ 1) {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (hcovers :
+    counted&#x27;.CoversExcept cells
+      (value :: (<a href="api-CertiLean.Source.Ownership.Holds.html#d-CertiLean.Source.Ownership.Invariant.tokensOf">CertiLean.Source.Ownership.Invariant.tokensOf</a> logical state ++ frame&#x27;))
+      [])
+  (hlive :
+    ∀ (address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address ∈
+          value ::
+            (<a href="api-CertiLean.Source.Ownership.Holds.html#d-CertiLean.Source.Ownership.Invariant.tokensOf">CertiLean.Source.Ownership.Invariant.tokensOf</a> logical state ++ frame&#x27;) →
+        (counted&#x27;.heap address).isSome = Bool.true) :
+  <a href="api-CertiLean.Source.Ownership.Holds.html#d-CertiLean.Source.Ownership.Invariant.Holds">CertiLean.Source.Ownership.Invariant.Holds</a> ((x, var) :: state) frame&#x27; cells
+    (logical&#x27;.write x value) (counted&#x27;.write x value)</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.OwningCall.allocate" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.OwningCall.allocate"><code>CertiLean.Source.Ownership.Invariant.OwningCall.allocate</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Call.lean#L188-L232">Source ↗</a></h2><div class="lean-doc"><p>A call that allocates an object <code>object</code> with count one, the same in the logical and the
+counted state, whose synchronous children are the owned arguments <code>owned</code> (none of them a
+scalar), and returns it, meets <code>OwningCall</code>: the references of <code>owned</code> move into the new object.
+This holds for every function, every argument list and every such object.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.OwningCall.allocate
+  {primitives primitives&#x27; : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} {function : Lean.Name}
+  {values owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {object : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  (hreferences : object.header.references.count? = Option.some 1)
+  (hchildren : object.payload.synchronousChildren? = Option.some owned)
+  (hscalar :
+    ∀ (value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      value ∈ owned →
+        ∀ (scalar : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>),
+          value ≠ <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar)
+  (hlogical :
+    ∀ (logical logical&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      primitives.call function values logical logical&#x27; result →
+        logical&#x27; = (logical.allocate object).fst ∧
+          result = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> logical.next)
+  (hcounted :
+    ∀ (counted : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>),
+      primitives&#x27;.call function values counted (counted.allocate object).fst
+        (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> counted.next)) :
+  <a href="api-CertiLean.Source.Ownership.Final.html#d-CertiLean.Source.Ownership.Invariant.OwningCall">CertiLean.Source.Ownership.Invariant.OwningCall</a> primitives primitives&#x27; function values
+    owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a></code></pre></article><article id="d-CertiLean.EvalArgs.ofLocals" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EvalArgs.ofLocals"><code>CertiLean.EvalArgs.ofLocals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Call.lean#L234-L245">Source ↗</a></h2><div class="lean-doc"><p>Arguments evaluate to the same values in a state with the same locals, for every two
+primitive sets.</p></div><pre class="type"><code>CertiLean.EvalArgs.ofLocals {primitives primitives&#x27; : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} (hlocals : state&#x27;.locals = state.locals)
+  {args : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {values : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} :
+  <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) state args values →
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives&#x27;) state&#x27; args values</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.AlivePresent.evalArgs_heap" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.AlivePresent.evalArgs_heap"><code>CertiLean.Source.Ownership.Invariant.AlivePresent.evalArgs_heap</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Call.lean#L247-L266">Source ↗</a></h2><div class="lean-doc"><p>With <code>AlivePresent</code>, the values of arguments (<code>EvalArgs</code>) that the checker considers alive and
+that are objects are present.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.AlivePresent.evalArgs_heap
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} {state : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>}
+  {counted : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (h : <a href="api-CertiLean.Source.Ownership.Backed.html#d-CertiLean.Source.Ownership.Invariant.AlivePresent">CertiLean.Source.Ownership.Invariant.AlivePresent</a> state counted)
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {values : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} :
+  (∀ (y : Lean.FVarId),
+      Lean.Compiler.LCNF.Arg.fvar y ∈ arguments → state.alive y = Bool.true) →
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) counted arguments values →
+      ∀ (value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+        value ∈ values →
+          ∀ (address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+            value = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address →
+              (counted.heap address).isSome = Bool.true</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.AlivePresent.evalArgs" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.AlivePresent.evalArgs"><code>CertiLean.Source.Ownership.Invariant.AlivePresent.evalArgs</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Call.lean#L268-L294">Source ↗</a></h2><div class="lean-doc"><p>With <code>AlivePresent</code>, arguments that the checker considers alive and whose variables hold
+objects (<code>Value.IsObject</code>: tagged values or heap objects) evaluate (<code>EvalArgs</code>) to tagged values
+or present objects.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.AlivePresent.evalArgs
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} {state : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>}
+  {counted : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (h : <a href="api-CertiLean.Source.Ownership.Backed.html#d-CertiLean.Source.Ownership.Invariant.AlivePresent">CertiLean.Source.Ownership.Invariant.AlivePresent</a> state counted)
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {values : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} :
+  (∀ (y : Lean.FVarId),
+      Lean.Compiler.LCNF.Arg.fvar y ∈ arguments → state.alive y = Bool.true) →
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) counted arguments values →
+      (∀ (x : Lean.FVarId),
+          Lean.Compiler.LCNF.Arg.fvar x ∈ arguments →
+            ∃ value, counted.read x = Option.some value ∧ value.IsObject) →
+        ∀ (value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+          value ∈ values → <a href="api-CertiLean.Source.Ownership.Invariant.html#d-CertiLean.Source.Ownership.Invariant.PresentValue">CertiLean.Source.Ownership.Invariant.PresentValue</a> counted value</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.Backed.evalArgs" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.Backed.evalArgs"><code>CertiLean.Source.Ownership.Invariant.Backed.evalArgs</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Call.lean#L296-L315">Source ↗</a></h2><div class="lean-doc"><p>With <code>Backed</code> and <code>Values</code>, the values of arguments (<code>EvalArgs</code>) that the checker considers
+alive are backed by the tokens of <code>state</code> and the frame (<code>Backs</code>).</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.Backed.evalArgs
+  {byteOrder : <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ByteOrder">CertiLean.Runtime.ByteOrder</a>} {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {state : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>} {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {logical counted : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (h : <a href="api-CertiLean.Source.Ownership.Backed.html#d-CertiLean.Source.Ownership.Invariant.Backed">CertiLean.Source.Ownership.Invariant.Backed</a> state frame logical counted)
+  (hvalues : <a href="api-CertiLean.Source.Ownership.Values.html#d-CertiLean.Source.Ownership.Invariant.Values">CertiLean.Source.Ownership.Invariant.Values</a> byteOrder state logical counted)
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {values : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} :
+  (∀ (y : Lean.FVarId),
+      Lean.Compiler.LCNF.Arg.fvar y ∈ arguments → state.alive y = Bool.true) →
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) logical arguments values →
+      ∀ (value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+        value ∈ values →
+          <a href="api-CertiLean.Source.Ownership.Backed.html#d-CertiLean.Source.Ownership.Invariant.Backs">CertiLean.Source.Ownership.Invariant.Backs</a> counted
+            (<a href="api-CertiLean.Source.Ownership.Holds.html#d-CertiLean.Source.Ownership.Invariant.tokensOf">CertiLean.Source.Ownership.Invariant.tokensOf</a> logical state ++ frame) value</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.Tracks.consumeCall" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.Tracks.consumeCall"><code>CertiLean.Source.Ownership.Invariant.Tracks.consumeCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Call.lean#L317-L374">Source ↗</a></h2><div class="lean-doc"><p>The counted half of a call of <code>function</code> on <code>values</code> from <code>logical</code> under <code>OwningCallFrom</code>:
+from <code>Tracks</code> before
+the call, when the checker consumes the arguments <code>args</code> at the owned positions of <code>flags</code> from
+<code>state</code> to <code>middle</code> and <code>owned</code> are their values, a logical call of <code>function</code> to <code>logical&#x27;</code>
+keeps the locals, and there is a counted outcome <code>counted&#x27;</code> of the call, in which the result is
+present and which grows <code>counted</code> (<code>State.Grows</code>), such that <code>Tracks</code> holds for <code>middle</code> with a
+new variable <code>x</code> (no variable of <code>state</code> has its name) of type <code>type</code> after <code>logical&#x27;</code> and
+<code>counted&#x27;</code> write the result to <code>x</code>, when <code>type</code> is a reference type or the result is not a heap
+reference; the counted objects keep their children present.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.Tracks.consumeCall
+  {byteOrder : <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ByteOrder">CertiLean.Runtime.ByteOrder</a>}
+  {primitives primitives&#x27; : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {state middle : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>} {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {logical counted : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (h :
+    <a href="api-CertiLean.Source.Ownership.Values.html#d-CertiLean.Source.Ownership.Invariant.Tracks">CertiLean.Source.Ownership.Invariant.Tracks</a> byteOrder state frame [] logical counted)
+  {flags : List Bool}
+  {args : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  (hconsume :
+    <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.consumeArgs">CertiLean.Source.Ownership.consumeArgs</a> state
+        (<a href="api-CertiLean.Source.Ownership.Holds.html#d-CertiLean.Source.Ownership.Invariant.callOwnedArgs">CertiLean.Source.Ownership.Invariant.callOwnedArgs</a> flags args) =
+      Except.ok middle)
+  {x : Lean.FVarId} {type : Lean.Expr}
+  (hfresh :
+    ∀ (entry : Lean.FVarId × <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>),
+      entry ∈ state → entry.fst.name ≠ x.name)
+  {function : Lean.Name} {values owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (howned :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) logical
+      (<a href="api-CertiLean.Source.Ownership.Holds.html#d-CertiLean.Source.Ownership.Invariant.callOwnedArgs">CertiLean.Source.Ownership.Invariant.callOwnedArgs</a> flags args) owned)
+  (hcontract :
+    <a href="api-CertiLean.Source.Ownership.Final.html#d-CertiLean.Source.Ownership.Invariant.OwningCallFrom">CertiLean.Source.Ownership.Invariant.OwningCallFrom</a> primitives primitives&#x27; function
+      values owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> logical)
+  {logical&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (hcall : primitives.call function values logical logical&#x27; result)
+  (htype :
+    (<a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.refType">CertiLean.Source.Ownership.refType</a> type).isSome = Bool.true ∨
+      ∀ (address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+        result ≠ <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address)
+  (hchildren : <a href="api-CertiLean.Source.Ownership.Invariant.html#d-CertiLean.Source.Ownership.Invariant.ChildrenPresent">CertiLean.Source.Ownership.Invariant.ChildrenPresent</a> counted)
+  (hvalues :
+    ∀ (value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      value ∈ values →
+        ∀ (address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+          value = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address →
+            (counted.heap address).isSome = Bool.true)
+  (hborrowed :
+    ∀ (value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      value ∈ <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> →
+        <a href="api-CertiLean.Source.Ownership.Backed.html#d-CertiLean.Source.Ownership.Invariant.Backs">CertiLean.Source.Ownership.Invariant.Backs</a> counted
+          (<a href="api-CertiLean.Source.Ownership.Holds.html#d-CertiLean.Source.Ownership.Invariant.tokensOf">CertiLean.Source.Ownership.Invariant.tokensOf</a> logical middle ++ frame) value) :
+  logical&#x27;.locals = logical.locals ∧
+    ∃ counted&#x27;,
+      primitives&#x27;.call function values counted counted&#x27; result ∧
+        <a href="api-CertiLean.Source.Ownership.Values.html#d-CertiLean.Source.Ownership.Invariant.Tracks">CertiLean.Source.Ownership.Invariant.Tracks</a> byteOrder
+            ((x, <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.freshVar">CertiLean.Source.Ownership.freshVar</a> type) :: middle) frame []
+            (logical&#x27;.write x result) (counted&#x27;.write x result) ∧
+          (∀ (address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+              result = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address →
+                (counted&#x27;.heap address).isSome = Bool.true) ∧
+            counted.Grows counted&#x27; ∧
+              <a href="api-CertiLean.Source.Ownership.Invariant.html#d-CertiLean.Source.Ownership.Invariant.ChildrenPresent">CertiLean.Source.Ownership.Invariant.ChildrenPresent</a> counted&#x27;</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.Tracks.check_owningCall" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.Tracks.check_owningCall"><code>CertiLean.Source.Ownership.Invariant.Tracks.check_owningCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Call.lean#L376-L431">Source ↗</a></h2><div class="lean-doc"><p><code>let x := f args; next</code> at a reference type, a call with arguments of a function <code>f</code> without
+derived borrows, accepted by the checker with <code>fuel + 1</code> from a state with <code>Tracks</code>, where no
+variable of the state has the name of <code>x</code>: for the values <code>values</code> of the arguments in <code>logical</code> and
+a logical call of <code>f</code> on them, when <code>f</code> meets <code>OwningCallFrom</code> from <code>logical</code> at the values of its
+arguments at the owned and at the borrowed positions of its borrow flags (<code>signature</code>) and the
+objects of the variables that the checker considers alive are present (<code>AlivePresent</code>), there are a
+state <code>state&#x27;</code> from which the checker accepts <code>next</code> with <code>fuel</code> and a counted outcome <code>counted&#x27;</code> of
+the call such that <code>Tracks</code> and <code>Backed</code> hold for <code>state&#x27;</code> after the logical outcome <code>logical&#x27;</code> and
+<code>counted&#x27;</code> write the result to <code>x</code> (when <code>Backed</code> holds before), and the counted objects keep their
+children present.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.Tracks.check_owningCall
+  {byteOrder : <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ByteOrder">CertiLean.Runtime.ByteOrder</a>}
+  {primitives primitives&#x27; : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} {fuel : Nat}
+  {ctx : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Ctx">CertiLean.Source.Ownership.Ctx</a>} {state : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>}
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {logical counted : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (h :
+    <a href="api-CertiLean.Source.Ownership.Values.html#d-CertiLean.Source.Ownership.Invariant.Tracks">CertiLean.Source.Ownership.Invariant.Tracks</a> byteOrder state frame [] logical counted)
+  {decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {function : Lean.Name}
+  {args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {out : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Out">CertiLean.Source.Ownership.Out</a>}
+  (hcheck :
+    <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.checkCodeWithFuel">CertiLean.Source.Ownership.checkCodeWithFuel</a> (fuel + 1) ctx state
+        (Lean.Compiler.LCNF.Code.let decl next) =
+      Except.ok out)
+  (hdecl :
+    decl.value =
+      Lean.Compiler.LCNF.LetValue.fap function args
+        CertiLean.Source.Ownership.Invariant.Tracks.check_owningCall._proof_1)
+  (hargs : args.isEmpty = Bool.false)
+  (hderived : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.derivedParents">CertiLean.Source.Ownership.derivedParents</a> function = Option.none)
+  (htype : (<a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.refType">CertiLean.Source.Ownership.refType</a> decl.type).isSome = Bool.true)
+  (hfresh :
+    ∀ (entry : Lean.FVarId × <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>),
+      entry ∈ state → entry.fst.name ≠ decl.fvarId.name)
+  {values : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (heval :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) logical args.toList values)
+  (hcontract :
+    ∀ (flags : List Bool)
+      (owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> : List (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value),
+      <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.signature">CertiLean.Source.Ownership.signature</a> ctx function = Option.some flags →
+        <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) logical
+            (<a href="api-CertiLean.Source.Ownership.Holds.html#d-CertiLean.Source.Ownership.Invariant.callOwnedArgs">CertiLean.Source.Ownership.Invariant.callOwnedArgs</a> flags args.toList) owned →
+          <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) logical
+              (<a href="api-CertiLean.Source.Ownership.Holds.html#d-CertiLean.Source.Ownership.Invariant.callOwnedArgs">CertiLean.Source.Ownership.Invariant.callOwnedArgs</a>
+                (List.map (fun x =&gt; !x) flags) args.toList)
+              <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> →
+            <a href="api-CertiLean.Source.Ownership.Final.html#d-CertiLean.Source.Ownership.Invariant.OwningCallFrom">CertiLean.Source.Ownership.Invariant.OwningCallFrom</a> primitives primitives&#x27;
+              function values owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> logical)
+  {logical&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (hcall : primitives.call function values logical logical&#x27; result)
+  (halive : <a href="api-CertiLean.Source.Ownership.Backed.html#d-CertiLean.Source.Ownership.Invariant.AlivePresent">CertiLean.Source.Ownership.Invariant.AlivePresent</a> state counted)
+  (hbacked : <a href="api-CertiLean.Source.Ownership.Backed.html#d-CertiLean.Source.Ownership.Invariant.Backed">CertiLean.Source.Ownership.Invariant.Backed</a> state frame logical counted)
+  (hchildren : <a href="api-CertiLean.Source.Ownership.Invariant.html#d-CertiLean.Source.Ownership.Invariant.ChildrenPresent">CertiLean.Source.Ownership.Invariant.ChildrenPresent</a> counted) :
+  ∃ state&#x27; counted&#x27;,
+    <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.checkCodeWithFuel">CertiLean.Source.Ownership.checkCodeWithFuel</a> fuel ctx state&#x27; next = Except.ok out ∧
+      primitives&#x27;.call function values counted counted&#x27; result ∧
+        <a href="api-CertiLean.Source.Ownership.Values.html#d-CertiLean.Source.Ownership.Invariant.Tracks">CertiLean.Source.Ownership.Invariant.Tracks</a> byteOrder state&#x27; frame []
+            (logical&#x27;.write decl.fvarId result) (counted&#x27;.write decl.fvarId result) ∧
+          <a href="api-CertiLean.Source.Ownership.Backed.html#d-CertiLean.Source.Ownership.Invariant.Backed">CertiLean.Source.Ownership.Invariant.Backed</a> state&#x27; frame
+              (logical&#x27;.write decl.fvarId result) (counted&#x27;.write decl.fvarId result) ∧
+            <a href="api-CertiLean.Source.Ownership.Invariant.html#d-CertiLean.Source.Ownership.Invariant.ChildrenPresent">CertiLean.Source.Ownership.Invariant.ChildrenPresent</a> counted&#x27;</code></pre></article><details class="api-generated"><summary>Generated declarations <code>1</code></summary><article id="d-CertiLean.Source.Ownership.Invariant.callOwnedArgs.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.callOwnedArgs.match_1.congr_eq_1"><code>CertiLean.Source.Ownership.Invariant.callOwnedArgs.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Call.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Ownership.Invariant.callOwnedArgs.match_1.congr_eq_1.{u_1}
+  (motive : Bool × Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Bool × Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (borrow : Bool) →
+      (arg : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+        motive (borrow, arg))
+  (borrow : Bool) (arg : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = (borrow, arg)) :
+  (match x✝ with
+    | (borrow, arg) =&gt; h_1 borrow arg) ≍
+    h_1 borrow arg</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

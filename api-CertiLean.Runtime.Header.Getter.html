@@ -1,0 +1,847 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Runtime.Header.Getter · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Runtime.Header.Getter · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Runtime">CertiLean.Runtime</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Runtime.Header.Getter</code></h1>
+<div class="api-import"><code>import CertiLean.Runtime.Header.Getter</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Clight1 execution of the scalar constructor getters</h3><p>The six typed getters <code>lean_ctor_get_uint8</code>, <code>lean_ctor_get_uint16</code>,
+<code>lean_ctor_get_uint32</code>, <code>lean_ctor_get_uint64</code>, <code>lean_ctor_get_float</code> and
+<code>lean_ctor_get_float32</code> are the one Clight function
+<code>ProjectionHeaderClight.scalarGetFunction ids type</code> at their result types. Their
+Clight1 form, its body, its read and its execution are stated once, for every
+result type <code>type</code>:</p><p>* <code>Clight1Header.scalarGetFunction</code>, the Clight1 form of the getter at <code>type</code>;
+* <code>scalarGetFunction_body</code>, its body
+  <code>$t = lean_ctor_obj_cptr(o); return *((T *) ((unsigned char *) $t + offset));</code>;
+* <code>ScalarReadExecution</code> and <code>ScalarReadExecution.evaluation</code>, the read of the field
+  through the byte pointer <code>(unsigned char *) $t + offset</code> at type <code>type</code>;
+* <code>ScalarGetExecution</code>, <code>ScalarGetExecution.of</code> and <code>ScalarGetExecution.callee</code>,
+  the call of the getter, independent of its caller.</p><p><code>lean_ctor_get_usize</code> reads the word <code>i</code> of the object array at <code>size_t</code>:</p><p>* <code>Clight1Header.usizeGetFunction</code> and <code>usizeGetFunction_body</code>;
+* <code>USizeReadExecution</code> and <code>USizeReadExecution.evaluation</code>;
+* <code>USizeGetExecution</code>, <code>USizeGetExecution.of</code> and <code>USizeGetExecution.callee</code>.</p><p>The parameters <code>o</code>, <code>offset</code> and <code>i</code> are memory-bound Clight1 variables; only the
+result slot <code>$t</code> of <code>lean_ctor_obj_cptr</code> is a temporary. A getter shares its parameters,
+its call of <code>lean_ctor_obj_cptr</code> and its field location with the setter of the same field,
+so the getters are stated over <code>ConstructorSetterClight.Identifiers</code> and return the value
+at the setters&#x27; l-values <code>Clight1Execution.Setter.scalarLocation</code> and
+<code>Clight1Execution.Setter.usizeLocation</code>.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.Runtime.Header.Setter.html"><code>CertiLean.Runtime.Header.Setter</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Data.ScalarGet.html"><code>CertiLean.Simulation.Concrete.Data.ScalarGet</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Header.scalarGetFunction">EmitC.GeneratedMain.Clight1Header.scalarGetFunction</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Header.usizeGetFunction">EmitC.GeneratedMain.Clight1Header.usizeGetFunction</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.scalarGetFunction_body">EmitC.GeneratedMain.Clight1Execution.Getter.scalarGetFunction_body</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.usizeGetFunction_body">EmitC.GeneratedMain.Clight1Execution.Getter.usizeGetFunction_body</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution">EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.mk">EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.mk</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.bytePointerValue">EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.bytePointerValue</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.fieldPointerValue">EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.fieldPointerValue</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.resultBlock">EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.resultBlock</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.resultOffset">EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.resultOffset</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.offsetParameter">EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.offsetParameter</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.bytePointerCast">EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.bytePointerCast</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.byteAddition">EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.byteAddition</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.typedPointerCast">EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.typedPointerCast</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.load">EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.load</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.evaluation">EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.evaluation</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution">EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution.of">EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution.of</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution.callee">EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution.callee</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution">EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.mk">EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.mk</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.wordPointerValue">EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.wordPointerValue</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.resultBlock">EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.resultBlock</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.resultOffset">EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.resultOffset</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.indexParameter">EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.indexParameter</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.pointerAddition">EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.pointerAddition</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.typedPointerCast">EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.typedPointerCast</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.load">EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.load</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.evaluation">EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.evaluation</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution">EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution.of">EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution.of</a></li><li><a href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution.callee">EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution.callee</a></li></ul></details></div>
+<article id="d-CertiLean.EmitC.GeneratedMain.Clight1Header.scalarGetFunction" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Header.scalarGetFunction"><code>CertiLean.EmitC.GeneratedMain.Clight1Header.scalarGetFunction</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L50-L55">Source ↗</a></h2><div class="lean-doc"><p>Clight1 form of <code>lean_ctor_get_&lt;T&gt;</code> at the result type <code>type</code>.</p></div><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Header.scalarGetFunction
+  (ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>)
+  (type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a></code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Header.usizeGetFunction" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Header.usizeGetFunction"><code>CertiLean.EmitC.GeneratedMain.Clight1Header.usizeGetFunction</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L57-L61">Source ↗</a></h2><div class="lean-doc"><p>Clight1 form of <code>lean_ctor_get_usize</code>.</p></div><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Header.usizeGetFunction
+  (ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>) :
+  <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a></code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.scalarGetFunction_body" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.scalarGetFunction_body"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.scalarGetFunction_body</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L74-L108">Source ↗</a></h2><div class="lean-doc"><p>The body of the Clight1 <code>lean_ctor_get_&lt;T&gt;</code> at every result type: when <code>o</code>,
+<code>offset</code> and <code>$t</code> are distinct, both parameters are read from their blocks and
+<code>$t</code> stays a temporary.</p></div><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.scalarGetFunction_body
+  (ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>)
+  (type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (objectParameter_ne_offsetParameter :
+    ids.projection.objectParameter ≠ ids.projection.offsetParameter)
+  (objectParameter_ne_temporary :
+    ids.projection.objectParameter ≠ ids.projection.callTemporary)
+  (offsetParameter_ne_temporary :
+    ids.projection.offsetParameter ≠ ids.projection.callTemporary) :
+  (<a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Header.scalarGetFunction">CertiLean.EmitC.GeneratedMain.Clight1Header.scalarGetFunction</a> ids type).body =
+    (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Projection.objectPointerDataCall">CertiLean.EmitC.GeneratedMain.Clight1Execution.Projection.objectPointerDataCall</a>
+          ids.projection).sequence
+      (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.return">CertiLean.CompCert.V318.Clight.Statement.return</a>
+        (Option.some
+          (<a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Setter.scalarLocation">CertiLean.EmitC.GeneratedMain.Clight1Execution.Setter.scalarLocation</a> ids
+            type)))</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.usizeGetFunction_body" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.usizeGetFunction_body"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.usizeGetFunction_body</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L110-L141">Source ↗</a></h2><div class="lean-doc"><p>The body of the Clight1 <code>lean_ctor_get_usize</code>: when <code>o</code>, <code>i</code> and <code>$t</code> are
+distinct, both parameters are read from their blocks and <code>$t</code> stays a temporary.</p></div><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.usizeGetFunction_body
+  (ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>)
+  (objectParameter_ne_indexParameter :
+    ids.projection.objectParameter ≠ ids.projection.indexParameter)
+  (objectParameter_ne_temporary :
+    ids.projection.objectParameter ≠ ids.projection.callTemporary)
+  (indexParameter_ne_temporary :
+    ids.projection.indexParameter ≠ ids.projection.callTemporary) :
+  (<a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Header.usizeGetFunction">CertiLean.EmitC.GeneratedMain.Clight1Header.usizeGetFunction</a> ids).body =
+    (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Projection.objectPointerDataCall">CertiLean.EmitC.GeneratedMain.Clight1Execution.Projection.objectPointerDataCall</a>
+          ids.projection).sequence
+      (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.return">CertiLean.CompCert.V318.Clight.Statement.return</a>
+        (Option.some
+          (<a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Setter.usizeLocation">CertiLean.EmitC.GeneratedMain.Clight1Execution.Setter.usizeLocation</a> ids)))</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L143-L178">Source ↗</a></h2><div class="lean-doc"><p>The read <code>*((T *) ((unsigned char *) $t + offset))</code> at the result type <code>type</code>:
+<code>offset</code> is read from its block, the data pointer is cast to a byte pointer,
+<code>offset</code> is added to it, the sum is cast to a pointer to <code>type</code>, and the field is
+loaded at <code>type</code>.</p></div><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution
+  (model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>)
+  (ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>)
+  (type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model)
+  (memory : model.Memory) (dataPointerValue offsetValue loadedValue : model.Value) : Type</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.mk"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L149">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.mk
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue offsetValue loadedValue : model.Value}
+  (bytePointerValue fieldPointerValue : model.Value) (resultBlock : model.Block)
+  (resultOffset : model.Offset)
+  (offsetParameter :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.Clight1.InternalExecution.LocalRead">CertiLean.EmitC.Clight1.InternalExecution.LocalRead</a> model locals memory
+      ids.projection.offsetParameter <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> offsetValue)
+  (bytePointerCast :
+    model.cast dataPointerValue
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection)
+        <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.bytePointerType">CertiLean.EmitC.ProjectionHeaderClight.bytePointerType</a> memory =
+      Option.some bytePointerValue)
+  (byteAddition :
+    model.binary <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.BinaryOperation.add">CertiLean.CompCert.V318.Clight.BinaryOperation.add</a> bytePointerValue
+        <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.bytePointerType">CertiLean.EmitC.ProjectionHeaderClight.bytePointerType</a> offsetValue
+        <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> memory =
+      Option.some fieldPointerValue)
+  (typedPointerCast :
+    model.cast fieldPointerValue <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.bytePointerType">CertiLean.EmitC.ProjectionHeaderClight.bytePointerType</a>
+        (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.pointerType">CertiLean.EmitC.ToClight.pointerType</a> type) memory =
+      Option.some (model.pointerValue resultBlock resultOffset))
+  (load :
+    model.dereference type memory resultBlock resultOffset model.fullBitfield
+      loadedValue) :
+  <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution</a> model ids type
+    locals memory dataPointerValue offsetValue loadedValue</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.bytePointerValue" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.bytePointerValue"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.bytePointerValue</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L156">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.bytePointerValue
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue offsetValue loadedValue : model.Value}
+  (self :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution</a> model ids
+      type locals memory dataPointerValue offsetValue loadedValue) :
+  model.Value</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.fieldPointerValue" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.fieldPointerValue"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.fieldPointerValue</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L157">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.fieldPointerValue
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue offsetValue loadedValue : model.Value}
+  (self :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution</a> model ids
+      type locals memory dataPointerValue offsetValue loadedValue) :
+  model.Value</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.resultBlock" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.resultBlock"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.resultBlock</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L158">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.resultBlock
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue offsetValue loadedValue : model.Value}
+  (self :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution</a> model ids
+      type locals memory dataPointerValue offsetValue loadedValue) :
+  model.Block</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.resultOffset" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.resultOffset"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.resultOffset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L159">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.resultOffset
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue offsetValue loadedValue : model.Value}
+  (self :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution</a> model ids
+      type locals memory dataPointerValue offsetValue loadedValue) :
+  model.Offset</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.offsetParameter" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.offsetParameter"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.offsetParameter</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L160">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.offsetParameter
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue offsetValue loadedValue : model.Value}
+  (self :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution</a> model ids
+      type locals memory dataPointerValue offsetValue loadedValue) :
+  <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.Clight1.InternalExecution.LocalRead">CertiLean.EmitC.Clight1.InternalExecution.LocalRead</a> model locals memory
+    ids.projection.offsetParameter <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> offsetValue</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.bytePointerCast" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.bytePointerCast"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.bytePointerCast</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L163">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.bytePointerCast
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue offsetValue loadedValue : model.Value}
+  (self :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution</a> model ids
+      type locals memory dataPointerValue offsetValue loadedValue) :
+  model.cast dataPointerValue
+      (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection)
+      <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.bytePointerType">CertiLean.EmitC.ProjectionHeaderClight.bytePointerType</a> memory =
+    Option.some self.bytePointerValue</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.byteAddition" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.byteAddition"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.byteAddition</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L168">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.byteAddition
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue offsetValue loadedValue : model.Value}
+  (self :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution</a> model ids
+      type locals memory dataPointerValue offsetValue loadedValue) :
+  model.binary <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.BinaryOperation.add">CertiLean.CompCert.V318.Clight.BinaryOperation.add</a> self.bytePointerValue
+      <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.bytePointerType">CertiLean.EmitC.ProjectionHeaderClight.bytePointerType</a> offsetValue
+      <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> memory =
+    Option.some self.fieldPointerValue</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.typedPointerCast" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.typedPointerCast"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.typedPointerCast</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L172">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.typedPointerCast
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue offsetValue loadedValue : model.Value}
+  (self :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution</a> model ids
+      type locals memory dataPointerValue offsetValue loadedValue) :
+  model.cast self.fieldPointerValue <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.bytePointerType">CertiLean.EmitC.ProjectionHeaderClight.bytePointerType</a>
+      (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.pointerType">CertiLean.EmitC.ToClight.pointerType</a> type) memory =
+    Option.some (model.pointerValue self.resultBlock self.resultOffset)</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.load" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.load"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.load</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L176">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.load
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue offsetValue loadedValue : model.Value}
+  (self :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution</a> model ids
+      type locals memory dataPointerValue offsetValue loadedValue) :
+  model.dereference type memory self.resultBlock self.resultOffset model.fullBitfield
+    loadedValue</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.evaluation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.evaluation"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.evaluation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L180-L210">Source ↗</a></h2><div class="lean-doc"><p>With the data pointer <code>dataPointerValue</code> in <code>$t</code>, the facts of a <code>ScalarReadExecution</code>
+evaluate the field read <code>scalarLocation ids type</code> to <code>loadedValue</code>.</p></div><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.evaluation
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {temps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue offsetValue loadedValue : model.Value}
+  (execution :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution</a> model ids
+      type locals memory dataPointerValue offsetValue loadedValue) :
+  <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalExpr">CertiLean.CompCert.V318.ClightSemantics.EvalExpr</a> model locals
+    (temps.set ids.projection.callTemporary dataPointerValue) memory
+    (<a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Setter.scalarLocation">CertiLean.EmitC.GeneratedMain.Clight1Execution.Setter.scalarLocation</a> ids type)
+    loadedValue</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L212-L231">Source ↗</a></h2><div class="lean-doc"><p>Source-stage execution of <code>lean_ctor_get_&lt;T&gt;</code> at the result type <code>type</code>.</p></div><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution
+  (model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>)
+  (functionEntry : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model)
+  (ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>)
+  (type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (objectValue offsetValue dataPointerValue _loadedValue resultValue : model.Value)
+  (initialMemory bodyMemory callMemory finalMemory : model.Memory) : Type</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution.of" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution.of"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution.of</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L233-L311">Source ↗</a></h2><div class="lean-doc"><p>A <code>ScalarGetExecution</code> from its parts: the entry of the Clight1 getter at <code>type</code>, the read and
+cast of <code>o</code>, the classification, resolution and call of <code>lean_ctor_obj_cptr</code> into <code>$t</code>, the field
+read (<code>ScalarReadExecution</code>), the return cast at <code>type</code> and the release of the locals.</p></div><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution.of
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {functionEntry : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {objectValue offsetValue dataPointerValue loadedValue resultValue : model.Value}
+  {initialMemory bodyMemory callMemory finalMemory : model.Memory}
+  (locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model)
+  (temps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model)
+  (entry :
+    functionEntry (<a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Header.scalarGetFunction">CertiLean.EmitC.GeneratedMain.Clight1Header.scalarGetFunction</a> ids type)
+      [objectValue, offsetValue] initialMemory locals temps bodyMemory)
+  (objectParameter :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.Clight1.InternalExecution.LocalRead">CertiLean.EmitC.Clight1.InternalExecution.LocalRead</a> model locals bodyMemory
+      ids.projection.objectParameter ids.projection.objectPointerType objectValue)
+  (argumentCast :
+    model.cast objectValue ids.projection.objectPointerType
+        ids.projection.objectPointerType bodyMemory =
+      Option.some objectValue)
+  (classify :
+    model.classifyFunction
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerDataFunctionExpression">CertiLean.EmitC.ProjectionHeaderClight.objectPointerDataFunctionExpression</a>
+            ids.projection).typeOf =
+      Option.some
+        ([ids.projection.objectPointerType],
+          <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection,
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.defaultCallingConvention">CertiLean.CompCert.V318.Clight.defaultCallingConvention</a>))
+  (resolution :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.InternalFunctionExecution.Resolution">CertiLean.EmitC.InternalFunctionExecution.Resolution</a> model locals bodyMemory
+      ids.projection.objectPointerData
+      (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.unaryFunctionType">CertiLean.EmitC.ProjectionHeaderClight.unaryFunctionType</a>
+        ids.projection.objectPointerType
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection))
+      (<a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Setter.objectPointerDataFunction">CertiLean.EmitC.GeneratedMain.Clight1Execution.Setter.objectPointerDataFunction</a>
+        ids))
+  (objectPointerData :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution">CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution</a> model functionEntry
+      (<a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Setter.objectPointerDataFunction">CertiLean.EmitC.GeneratedMain.Clight1Execution.Setter.objectPointerDataFunction</a>
+        ids)
+      objectValue dataPointerValue ids.projection.callTemporary locals temps bodyMemory
+      callMemory)
+  (read :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution</a> model ids
+      type locals callMemory dataPointerValue offsetValue loadedValue)
+  (returnCast : model.cast loadedValue type type callMemory = Option.some resultValue)
+  (freeLocals : model.freeLocals (model.blocksOfLocals locals) callMemory finalMemory) :
+  <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution</a> model
+    functionEntry ids type objectValue offsetValue dataPointerValue loadedValue
+    resultValue initialMemory bodyMemory callMemory finalMemory</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution.callee" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution.callee"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution.callee</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L313-L344">Source ↗</a></h2><div class="lean-doc"><p>Package one call of <code>lean_ctor_get_&lt;T&gt;</code> at every result type independently of its caller.</p></div><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution.callee
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {functionEntry : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {objectValue offsetValue dataPointerValue loadedValue resultValue : model.Value}
+  {initialMemory bodyMemory callMemory finalMemory : model.Memory}
+  (execution :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarGetExecution</a> model
+      functionEntry ids type objectValue offsetValue dataPointerValue loadedValue
+      resultValue initialMemory bodyMemory callMemory finalMemory)
+  (objectParameter_ne_offsetParameter :
+    ids.projection.objectParameter ≠ ids.projection.offsetParameter)
+  (objectParameter_ne_temporary :
+    ids.projection.objectParameter ≠ ids.projection.callTemporary)
+  (offsetParameter_ne_temporary :
+    ids.projection.offsetParameter ≠ ids.projection.callTemporary)
+  (result : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (callerLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model)
+  (callerTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model) :
+  <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.Clight1.InternalExecution.BinaryInternalCalleeExecution">CertiLean.EmitC.Clight1.InternalExecution.BinaryInternalCalleeExecution</a> model
+    functionEntry (<a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Header.scalarGetFunction">CertiLean.EmitC.GeneratedMain.Clight1Header.scalarGetFunction</a> ids type)
+    objectValue offsetValue resultValue result callerLocals callerTemps initialMemory
+    finalMemory</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L346-L376">Source ↗</a></h2><div class="lean-doc"><p>The read <code>*((size_t *) ($t + i))</code>: <code>i</code> is read from its block, added to the data
+pointer, the sum is cast to a pointer to <code>size_t</code>, and the word is loaded at
+<code>size_t</code>.</p></div><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution
+  (model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>)
+  (ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>)
+  (locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model)
+  (memory : model.Memory) (dataPointerValue indexValue loadedValue : model.Value) : Type</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.mk"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L351">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.mk
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue indexValue loadedValue : model.Value}
+  (wordPointerValue : model.Value) (resultBlock : model.Block)
+  (resultOffset : model.Offset)
+  (indexParameter :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.Clight1.InternalExecution.LocalRead">CertiLean.EmitC.Clight1.InternalExecution.LocalRead</a> model locals memory
+      ids.projection.indexParameter <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> indexValue)
+  (pointerAddition :
+    model.binary <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.BinaryOperation.add">CertiLean.CompCert.V318.Clight.BinaryOperation.add</a> dataPointerValue
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection)
+        indexValue <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> memory =
+      Option.some wordPointerValue)
+  (typedPointerCast :
+    model.cast wordPointerValue
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection)
+        (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.pointerType">CertiLean.EmitC.ToClight.pointerType</a> <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a>)
+        memory =
+      Option.some (model.pointerValue resultBlock resultOffset))
+  (load :
+    model.dereference <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a> memory resultBlock
+      resultOffset model.fullBitfield loadedValue) :
+  <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution</a> model ids
+    locals memory dataPointerValue indexValue loadedValue</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.wordPointerValue" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.wordPointerValue"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.wordPointerValue</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L357">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.wordPointerValue
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue indexValue loadedValue : model.Value}
+  (self :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution</a> model ids
+      locals memory dataPointerValue indexValue loadedValue) :
+  model.Value</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.resultBlock" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.resultBlock"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.resultBlock</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L358">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.resultBlock
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue indexValue loadedValue : model.Value}
+  (self :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution</a> model ids
+      locals memory dataPointerValue indexValue loadedValue) :
+  model.Block</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.resultOffset" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.resultOffset"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.resultOffset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L359">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.resultOffset
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue indexValue loadedValue : model.Value}
+  (self :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution</a> model ids
+      locals memory dataPointerValue indexValue loadedValue) :
+  model.Offset</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.indexParameter" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.indexParameter"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.indexParameter</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L360">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.indexParameter
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue indexValue loadedValue : model.Value}
+  (self :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution</a> model ids
+      locals memory dataPointerValue indexValue loadedValue) :
+  <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.Clight1.InternalExecution.LocalRead">CertiLean.EmitC.Clight1.InternalExecution.LocalRead</a> model locals memory
+    ids.projection.indexParameter <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> indexValue</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.pointerAddition" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.pointerAddition"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.pointerAddition</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L363">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.pointerAddition
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue indexValue loadedValue : model.Value}
+  (self :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution</a> model ids
+      locals memory dataPointerValue indexValue loadedValue) :
+  model.binary <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.BinaryOperation.add">CertiLean.CompCert.V318.Clight.BinaryOperation.add</a> dataPointerValue
+      (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection)
+      indexValue <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> memory =
+    Option.some self.wordPointerValue</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.typedPointerCast" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.typedPointerCast"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.typedPointerCast</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L368">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.typedPointerCast
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue indexValue loadedValue : model.Value}
+  (self :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution</a> model ids
+      locals memory dataPointerValue indexValue loadedValue) :
+  model.cast self.wordPointerValue
+      (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection)
+      (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.pointerType">CertiLean.EmitC.ToClight.pointerType</a> <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a>)
+      memory =
+    Option.some (model.pointerValue self.resultBlock self.resultOffset)</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.load" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.load"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.load</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L374">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.load
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue indexValue loadedValue : model.Value}
+  (self :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution</a> model ids
+      locals memory dataPointerValue indexValue loadedValue) :
+  model.dereference <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a> memory self.resultBlock
+    self.resultOffset model.fullBitfield loadedValue</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.evaluation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.evaluation"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.evaluation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L378-L407">Source ↗</a></h2><div class="lean-doc"><p>With the data pointer <code>dataPointerValue</code> in <code>$t</code>, the facts of a <code>USizeReadExecution</code>
+evaluate the word read <code>usizeLocation ids</code> to <code>loadedValue</code>.</p></div><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.evaluation
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {temps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue indexValue loadedValue : model.Value}
+  (execution :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution</a> model ids
+      locals memory dataPointerValue indexValue loadedValue) :
+  <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalExpr">CertiLean.CompCert.V318.ClightSemantics.EvalExpr</a> model locals
+    (temps.set ids.projection.callTemporary dataPointerValue) memory
+    (<a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Setter.usizeLocation">CertiLean.EmitC.GeneratedMain.Clight1Execution.Setter.usizeLocation</a> ids) loadedValue</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L409-L427">Source ↗</a></h2><div class="lean-doc"><p>Source-stage execution of <code>lean_ctor_get_usize</code>.</p></div><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution
+  (model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>)
+  (functionEntry : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model)
+  (ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>)
+  (objectValue indexValue dataPointerValue _loadedValue resultValue : model.Value)
+  (initialMemory bodyMemory callMemory finalMemory : model.Memory) : Type</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution.of" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution.of"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution.of</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L429-L508">Source ↗</a></h2><div class="lean-doc"><p>A <code>USizeGetExecution</code> from its parts: the entry of the Clight1 <code>lean_ctor_get_usize</code>, the
+read and cast of <code>o</code>, the classification, resolution and call of <code>lean_ctor_obj_cptr</code> into <code>$t</code>,
+the word read (<code>USizeReadExecution</code>), the return cast at <code>size_t</code> and the release of the locals.</p></div><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution.of
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {functionEntry : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {objectValue indexValue dataPointerValue loadedValue resultValue : model.Value}
+  {initialMemory bodyMemory callMemory finalMemory : model.Memory}
+  (locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model)
+  (temps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model)
+  (entry :
+    functionEntry (<a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Header.usizeGetFunction">CertiLean.EmitC.GeneratedMain.Clight1Header.usizeGetFunction</a> ids)
+      [objectValue, indexValue] initialMemory locals temps bodyMemory)
+  (objectParameter :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.Clight1.InternalExecution.LocalRead">CertiLean.EmitC.Clight1.InternalExecution.LocalRead</a> model locals bodyMemory
+      ids.projection.objectParameter ids.projection.objectPointerType objectValue)
+  (argumentCast :
+    model.cast objectValue ids.projection.objectPointerType
+        ids.projection.objectPointerType bodyMemory =
+      Option.some objectValue)
+  (classify :
+    model.classifyFunction
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerDataFunctionExpression">CertiLean.EmitC.ProjectionHeaderClight.objectPointerDataFunctionExpression</a>
+            ids.projection).typeOf =
+      Option.some
+        ([ids.projection.objectPointerType],
+          <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection,
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.defaultCallingConvention">CertiLean.CompCert.V318.Clight.defaultCallingConvention</a>))
+  (resolution :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.InternalFunctionExecution.Resolution">CertiLean.EmitC.InternalFunctionExecution.Resolution</a> model locals bodyMemory
+      ids.projection.objectPointerData
+      (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.unaryFunctionType">CertiLean.EmitC.ProjectionHeaderClight.unaryFunctionType</a>
+        ids.projection.objectPointerType
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection))
+      (<a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Setter.objectPointerDataFunction">CertiLean.EmitC.GeneratedMain.Clight1Execution.Setter.objectPointerDataFunction</a>
+        ids))
+  (objectPointerData :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution">CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution</a> model functionEntry
+      (<a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Setter.objectPointerDataFunction">CertiLean.EmitC.GeneratedMain.Clight1Execution.Setter.objectPointerDataFunction</a>
+        ids)
+      objectValue dataPointerValue ids.projection.callTemporary locals temps bodyMemory
+      callMemory)
+  (read :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution</a> model ids
+      locals callMemory dataPointerValue indexValue loadedValue)
+  (returnCast :
+    model.cast loadedValue <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a>
+        <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a> callMemory =
+      Option.some resultValue)
+  (freeLocals : model.freeLocals (model.blocksOfLocals locals) callMemory finalMemory) :
+  <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution</a> model
+    functionEntry ids objectValue indexValue dataPointerValue loadedValue resultValue
+    initialMemory bodyMemory callMemory finalMemory</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution.callee" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution.callee"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution.callee</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean#L510-L540">Source ↗</a></h2><div class="lean-doc"><p>Package one call of <code>lean_ctor_get_usize</code> independently of its caller.</p></div><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution.callee
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {functionEntry : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {objectValue indexValue dataPointerValue loadedValue resultValue : model.Value}
+  {initialMemory bodyMemory callMemory finalMemory : model.Memory}
+  (execution :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeGetExecution</a> model
+      functionEntry ids objectValue indexValue dataPointerValue loadedValue resultValue
+      initialMemory bodyMemory callMemory finalMemory)
+  (objectParameter_ne_indexParameter :
+    ids.projection.objectParameter ≠ ids.projection.indexParameter)
+  (objectParameter_ne_temporary :
+    ids.projection.objectParameter ≠ ids.projection.callTemporary)
+  (indexParameter_ne_temporary :
+    ids.projection.indexParameter ≠ ids.projection.callTemporary)
+  (result : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (callerLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model)
+  (callerTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model) :
+  <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.Clight1.InternalExecution.BinaryInternalCalleeExecution">CertiLean.EmitC.Clight1.InternalExecution.BinaryInternalCalleeExecution</a> model
+    functionEntry (<a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Header.usizeGetFunction">CertiLean.EmitC.GeneratedMain.Clight1Header.usizeGetFunction</a> ids)
+    objectValue indexValue resultValue result callerLocals callerTemps initialMemory
+    finalMemory</code></pre></article><details class="api-generated"><summary>Generated declarations <code>10</code></summary><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.ctorIdx"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.ctorIdx
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue offsetValue loadedValue : model.Value} :
+  <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution</a> model ids type
+      locals memory dataPointerValue offsetValue loadedValue →
+    Nat</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.mk.inj"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.mk.inj
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory}
+  {dataPointerValue offsetValue loadedValue bytePointerValue fieldPointerValue :
+    model.Value}
+  {resultBlock : model.Block} {resultOffset : model.Offset}
+  {offsetParameter :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.Clight1.InternalExecution.LocalRead">CertiLean.EmitC.Clight1.InternalExecution.LocalRead</a> model locals memory
+      ids.projection.offsetParameter <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> offsetValue}
+  {bytePointerCast :
+    model.cast dataPointerValue
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection)
+        <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.bytePointerType">CertiLean.EmitC.ProjectionHeaderClight.bytePointerType</a> memory =
+      Option.some bytePointerValue}
+  {byteAddition :
+    model.binary <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.BinaryOperation.add">CertiLean.CompCert.V318.Clight.BinaryOperation.add</a> bytePointerValue
+        <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.bytePointerType">CertiLean.EmitC.ProjectionHeaderClight.bytePointerType</a> offsetValue
+        <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> memory =
+      Option.some fieldPointerValue}
+  {typedPointerCast :
+    model.cast fieldPointerValue <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.bytePointerType">CertiLean.EmitC.ProjectionHeaderClight.bytePointerType</a>
+        (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.pointerType">CertiLean.EmitC.ToClight.pointerType</a> type) memory =
+      Option.some (model.pointerValue resultBlock resultOffset)}
+  {load :
+    model.dereference type memory resultBlock resultOffset model.fullBitfield loadedValue}
+  {bytePointerValue✝ fieldPointerValue✝ : model.Value} {resultBlock✝ : model.Block}
+  {resultOffset✝ : model.Offset}
+  {offsetParameter✝ :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.Clight1.InternalExecution.LocalRead">CertiLean.EmitC.Clight1.InternalExecution.LocalRead</a> model locals memory
+      ids.projection.offsetParameter <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> offsetValue}
+  {bytePointerCast✝ :
+    model.cast dataPointerValue
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection)
+        <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.bytePointerType">CertiLean.EmitC.ProjectionHeaderClight.bytePointerType</a> memory =
+      Option.some bytePointerValue✝}
+  {byteAddition✝ :
+    model.binary <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.BinaryOperation.add">CertiLean.CompCert.V318.Clight.BinaryOperation.add</a> bytePointerValue✝
+        <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.bytePointerType">CertiLean.EmitC.ProjectionHeaderClight.bytePointerType</a> offsetValue
+        <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> memory =
+      Option.some fieldPointerValue✝}
+  {typedPointerCast✝ :
+    model.cast fieldPointerValue✝ <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.bytePointerType">CertiLean.EmitC.ProjectionHeaderClight.bytePointerType</a>
+        (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.pointerType">CertiLean.EmitC.ToClight.pointerType</a> type) memory =
+      Option.some (model.pointerValue resultBlock✝ resultOffset✝)}
+  {load✝ :
+    model.dereference type memory resultBlock✝ resultOffset✝ model.fullBitfield
+      loadedValue} :
+  { bytePointerValue := bytePointerValue, fieldPointerValue := fieldPointerValue,
+        resultBlock := resultBlock, resultOffset := resultOffset,
+        offsetParameter := offsetParameter, bytePointerCast := bytePointerCast,
+        byteAddition := byteAddition, typedPointerCast := typedPointerCast,
+        load := load } =
+      { bytePointerValue := bytePointerValue✝, fieldPointerValue := fieldPointerValue✝,
+        resultBlock := resultBlock✝, resultOffset := resultOffset✝,
+        offsetParameter := offsetParameter✝, bytePointerCast := bytePointerCast✝,
+        byteAddition := byteAddition✝, typedPointerCast := typedPointerCast✝,
+        load := load✝ } →
+    bytePointerValue = bytePointerValue✝ ∧
+      fieldPointerValue = fieldPointerValue✝ ∧
+        resultBlock = resultBlock✝ ∧
+          resultOffset = resultOffset✝ ∧ offsetParameter = offsetParameter✝</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.mk.injEq"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.mk.injEq
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue offsetValue loadedValue : model.Value}
+  (bytePointerValue fieldPointerValue : model.Value) (resultBlock : model.Block)
+  (resultOffset : model.Offset)
+  (offsetParameter :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.Clight1.InternalExecution.LocalRead">CertiLean.EmitC.Clight1.InternalExecution.LocalRead</a> model locals memory
+      ids.projection.offsetParameter <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> offsetValue)
+  (bytePointerCast :
+    model.cast dataPointerValue
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection)
+        <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.bytePointerType">CertiLean.EmitC.ProjectionHeaderClight.bytePointerType</a> memory =
+      Option.some bytePointerValue)
+  (byteAddition :
+    model.binary <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.BinaryOperation.add">CertiLean.CompCert.V318.Clight.BinaryOperation.add</a> bytePointerValue
+        <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.bytePointerType">CertiLean.EmitC.ProjectionHeaderClight.bytePointerType</a> offsetValue
+        <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> memory =
+      Option.some fieldPointerValue)
+  (typedPointerCast :
+    model.cast fieldPointerValue <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.bytePointerType">CertiLean.EmitC.ProjectionHeaderClight.bytePointerType</a>
+        (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.pointerType">CertiLean.EmitC.ToClight.pointerType</a> type) memory =
+      Option.some (model.pointerValue resultBlock resultOffset))
+  (load :
+    model.dereference type memory resultBlock resultOffset model.fullBitfield loadedValue)
+  (bytePointerValue✝ fieldPointerValue✝ : model.Value) (resultBlock✝ : model.Block)
+  (resultOffset✝ : model.Offset)
+  (offsetParameter✝ :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.Clight1.InternalExecution.LocalRead">CertiLean.EmitC.Clight1.InternalExecution.LocalRead</a> model locals memory
+      ids.projection.offsetParameter <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> offsetValue)
+  (bytePointerCast✝ :
+    model.cast dataPointerValue
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection)
+        <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.bytePointerType">CertiLean.EmitC.ProjectionHeaderClight.bytePointerType</a> memory =
+      Option.some bytePointerValue✝)
+  (byteAddition✝ :
+    model.binary <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.BinaryOperation.add">CertiLean.CompCert.V318.Clight.BinaryOperation.add</a> bytePointerValue✝
+        <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.bytePointerType">CertiLean.EmitC.ProjectionHeaderClight.bytePointerType</a> offsetValue
+        <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> memory =
+      Option.some fieldPointerValue✝)
+  (typedPointerCast✝ :
+    model.cast fieldPointerValue✝ <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.bytePointerType">CertiLean.EmitC.ProjectionHeaderClight.bytePointerType</a>
+        (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.pointerType">CertiLean.EmitC.ToClight.pointerType</a> type) memory =
+      Option.some (model.pointerValue resultBlock✝ resultOffset✝))
+  (load✝ :
+    model.dereference type memory resultBlock✝ resultOffset✝ model.fullBitfield
+      loadedValue) :
+  ({ bytePointerValue := bytePointerValue, fieldPointerValue := fieldPointerValue,
+        resultBlock := resultBlock, resultOffset := resultOffset,
+        offsetParameter := offsetParameter, bytePointerCast := bytePointerCast,
+        byteAddition := byteAddition, typedPointerCast := typedPointerCast,
+        load := load } =
+      { bytePointerValue := bytePointerValue✝, fieldPointerValue := fieldPointerValue✝,
+        resultBlock := resultBlock✝, resultOffset := resultOffset✝,
+        offsetParameter := offsetParameter✝, bytePointerCast := bytePointerCast✝,
+        byteAddition := byteAddition✝, typedPointerCast := typedPointerCast✝,
+        load := load✝ }) =
+    (bytePointerValue = bytePointerValue✝ ∧
+      fieldPointerValue = fieldPointerValue✝ ∧
+        resultBlock = resultBlock✝ ∧
+          resultOffset = resultOffset✝ ∧ offsetParameter = offsetParameter✝)</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.mk.sizeOf_spec"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.mk.sizeOf_spec
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue offsetValue loadedValue : model.Value}
+  (bytePointerValue fieldPointerValue : model.Value) (resultBlock : model.Block)
+  (resultOffset : model.Offset)
+  (offsetParameter :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.Clight1.InternalExecution.LocalRead">CertiLean.EmitC.Clight1.InternalExecution.LocalRead</a> model locals memory
+      ids.projection.offsetParameter <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> offsetValue)
+  (bytePointerCast :
+    model.cast dataPointerValue
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection)
+        <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.bytePointerType">CertiLean.EmitC.ProjectionHeaderClight.bytePointerType</a> memory =
+      Option.some bytePointerValue)
+  (byteAddition :
+    model.binary <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.BinaryOperation.add">CertiLean.CompCert.V318.Clight.BinaryOperation.add</a> bytePointerValue
+        <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.bytePointerType">CertiLean.EmitC.ProjectionHeaderClight.bytePointerType</a> offsetValue
+        <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> memory =
+      Option.some fieldPointerValue)
+  (typedPointerCast :
+    model.cast fieldPointerValue <a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.bytePointerType">CertiLean.EmitC.ProjectionHeaderClight.bytePointerType</a>
+        (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.pointerType">CertiLean.EmitC.ToClight.pointerType</a> type) memory =
+      Option.some (model.pointerValue resultBlock resultOffset))
+  (load :
+    model.dereference type memory resultBlock resultOffset model.fullBitfield
+      loadedValue) :
+  SizeOf.sizeOf
+      { bytePointerValue := bytePointerValue, fieldPointerValue := fieldPointerValue,
+        resultBlock := resultBlock, resultOffset := resultOffset,
+        offsetParameter := offsetParameter, bytePointerCast := bytePointerCast,
+        byteAddition := byteAddition, typedPointerCast := typedPointerCast,
+        load := load } =
+    1 + SizeOf.sizeOf bytePointerValue + SizeOf.sizeOf fieldPointerValue +
+                  SizeOf.sizeOf resultBlock +
+                SizeOf.sizeOf resultOffset +
+              SizeOf.sizeOf offsetParameter +
+            SizeOf.sizeOf bytePointerCast +
+          SizeOf.sizeOf byteAddition +
+        SizeOf.sizeOf typedPointerCast +
+      SizeOf.sizeOf load</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.noConfusionType"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution.noConfusionType.{u}
+  (P : Sort u) {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {type : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue offsetValue loadedValue : model.Value}
+  (t :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution</a> model ids
+      type locals memory dataPointerValue offsetValue loadedValue)
+  {model&#x27; : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids&#x27; : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {type&#x27; : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {locals&#x27; : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model&#x27;}
+  {memory&#x27; : model&#x27;.Memory} {dataPointerValue&#x27; offsetValue&#x27; loadedValue&#x27; : model&#x27;.Value}
+  (t&#x27; :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.ScalarReadExecution</a> model&#x27; ids&#x27;
+      type&#x27; locals&#x27; memory&#x27; dataPointerValue&#x27; offsetValue&#x27; loadedValue&#x27;) :
+  Sort u</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.ctorIdx"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.ctorIdx
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue indexValue loadedValue : model.Value} :
+  <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution</a> model ids
+      locals memory dataPointerValue indexValue loadedValue →
+    Nat</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.mk.inj"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.mk.inj
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory}
+  {dataPointerValue indexValue loadedValue wordPointerValue : model.Value}
+  {resultBlock : model.Block} {resultOffset : model.Offset}
+  {indexParameter :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.Clight1.InternalExecution.LocalRead">CertiLean.EmitC.Clight1.InternalExecution.LocalRead</a> model locals memory
+      ids.projection.indexParameter <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> indexValue}
+  {pointerAddition :
+    model.binary <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.BinaryOperation.add">CertiLean.CompCert.V318.Clight.BinaryOperation.add</a> dataPointerValue
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection)
+        indexValue <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> memory =
+      Option.some wordPointerValue}
+  {typedPointerCast :
+    model.cast wordPointerValue
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection)
+        (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.pointerType">CertiLean.EmitC.ToClight.pointerType</a> <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a>)
+        memory =
+      Option.some (model.pointerValue resultBlock resultOffset)}
+  {load :
+    model.dereference <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a> memory resultBlock
+      resultOffset model.fullBitfield loadedValue}
+  {wordPointerValue✝ : model.Value} {resultBlock✝ : model.Block}
+  {resultOffset✝ : model.Offset}
+  {indexParameter✝ :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.Clight1.InternalExecution.LocalRead">CertiLean.EmitC.Clight1.InternalExecution.LocalRead</a> model locals memory
+      ids.projection.indexParameter <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> indexValue}
+  {pointerAddition✝ :
+    model.binary <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.BinaryOperation.add">CertiLean.CompCert.V318.Clight.BinaryOperation.add</a> dataPointerValue
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection)
+        indexValue <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> memory =
+      Option.some wordPointerValue✝}
+  {typedPointerCast✝ :
+    model.cast wordPointerValue✝
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection)
+        (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.pointerType">CertiLean.EmitC.ToClight.pointerType</a> <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a>)
+        memory =
+      Option.some (model.pointerValue resultBlock✝ resultOffset✝)}
+  {load✝ :
+    model.dereference <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a> memory resultBlock✝
+      resultOffset✝ model.fullBitfield loadedValue} :
+  { wordPointerValue := wordPointerValue, resultBlock := resultBlock,
+        resultOffset := resultOffset, indexParameter := indexParameter,
+        pointerAddition := pointerAddition, typedPointerCast := typedPointerCast,
+        load := load } =
+      { wordPointerValue := wordPointerValue✝, resultBlock := resultBlock✝,
+        resultOffset := resultOffset✝, indexParameter := indexParameter✝,
+        pointerAddition := pointerAddition✝, typedPointerCast := typedPointerCast✝,
+        load := load✝ } →
+    wordPointerValue = wordPointerValue✝ ∧
+      resultBlock = resultBlock✝ ∧
+        resultOffset = resultOffset✝ ∧ indexParameter = indexParameter✝</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.mk.injEq"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.mk.injEq
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue indexValue loadedValue : model.Value}
+  (wordPointerValue : model.Value) (resultBlock : model.Block)
+  (resultOffset : model.Offset)
+  (indexParameter :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.Clight1.InternalExecution.LocalRead">CertiLean.EmitC.Clight1.InternalExecution.LocalRead</a> model locals memory
+      ids.projection.indexParameter <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> indexValue)
+  (pointerAddition :
+    model.binary <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.BinaryOperation.add">CertiLean.CompCert.V318.Clight.BinaryOperation.add</a> dataPointerValue
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection)
+        indexValue <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> memory =
+      Option.some wordPointerValue)
+  (typedPointerCast :
+    model.cast wordPointerValue
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection)
+        (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.pointerType">CertiLean.EmitC.ToClight.pointerType</a> <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a>)
+        memory =
+      Option.some (model.pointerValue resultBlock resultOffset))
+  (load :
+    model.dereference <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a> memory resultBlock
+      resultOffset model.fullBitfield loadedValue)
+  (wordPointerValue✝ : model.Value) (resultBlock✝ : model.Block)
+  (resultOffset✝ : model.Offset)
+  (indexParameter✝ :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.Clight1.InternalExecution.LocalRead">CertiLean.EmitC.Clight1.InternalExecution.LocalRead</a> model locals memory
+      ids.projection.indexParameter <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> indexValue)
+  (pointerAddition✝ :
+    model.binary <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.BinaryOperation.add">CertiLean.CompCert.V318.Clight.BinaryOperation.add</a> dataPointerValue
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection)
+        indexValue <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> memory =
+      Option.some wordPointerValue✝)
+  (typedPointerCast✝ :
+    model.cast wordPointerValue✝
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection)
+        (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.pointerType">CertiLean.EmitC.ToClight.pointerType</a> <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a>)
+        memory =
+      Option.some (model.pointerValue resultBlock✝ resultOffset✝))
+  (load✝ :
+    model.dereference <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a> memory resultBlock✝
+      resultOffset✝ model.fullBitfield loadedValue) :
+  ({ wordPointerValue := wordPointerValue, resultBlock := resultBlock,
+        resultOffset := resultOffset, indexParameter := indexParameter,
+        pointerAddition := pointerAddition, typedPointerCast := typedPointerCast,
+        load := load } =
+      { wordPointerValue := wordPointerValue✝, resultBlock := resultBlock✝,
+        resultOffset := resultOffset✝, indexParameter := indexParameter✝,
+        pointerAddition := pointerAddition✝, typedPointerCast := typedPointerCast✝,
+        load := load✝ }) =
+    (wordPointerValue = wordPointerValue✝ ∧
+      resultBlock = resultBlock✝ ∧
+        resultOffset = resultOffset✝ ∧ indexParameter = indexParameter✝)</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.mk.sizeOf_spec"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.mk.sizeOf_spec
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue indexValue loadedValue : model.Value}
+  (wordPointerValue : model.Value) (resultBlock : model.Block)
+  (resultOffset : model.Offset)
+  (indexParameter :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.Clight1.InternalExecution.LocalRead">CertiLean.EmitC.Clight1.InternalExecution.LocalRead</a> model locals memory
+      ids.projection.indexParameter <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> indexValue)
+  (pointerAddition :
+    model.binary <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.BinaryOperation.add">CertiLean.CompCert.V318.Clight.BinaryOperation.add</a> dataPointerValue
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection)
+        indexValue <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> memory =
+      Option.some wordPointerValue)
+  (typedPointerCast :
+    model.cast wordPointerValue
+        (<a href="api-CertiLean.Runtime.Header.Projection.html#d-CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType">CertiLean.EmitC.ProjectionHeaderClight.objectPointerPointerType</a> ids.projection)
+        (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.pointerType">CertiLean.EmitC.ToClight.pointerType</a> <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a>)
+        memory =
+      Option.some (model.pointerValue resultBlock resultOffset))
+  (load :
+    model.dereference <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a> memory resultBlock
+      resultOffset model.fullBitfield loadedValue) :
+  SizeOf.sizeOf
+      { wordPointerValue := wordPointerValue, resultBlock := resultBlock,
+        resultOffset := resultOffset, indexParameter := indexParameter,
+        pointerAddition := pointerAddition, typedPointerCast := typedPointerCast,
+        load := load } =
+    1 + SizeOf.sizeOf wordPointerValue + SizeOf.sizeOf resultBlock +
+              SizeOf.sizeOf resultOffset +
+            SizeOf.sizeOf indexParameter +
+          SizeOf.sizeOf pointerAddition +
+        SizeOf.sizeOf typedPointerCast +
+      SizeOf.sizeOf load</code></pre></article><article id="d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.noConfusionType"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/Header/Getter.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution.noConfusionType.{u}
+  (P : Sort u) {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {memory : model.Memory} {dataPointerValue indexValue loadedValue : model.Value}
+  (t :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution</a> model ids
+      locals memory dataPointerValue indexValue loadedValue)
+  {model&#x27; : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {ids&#x27; : <a href="api-CertiLean.Runtime.Header.Setter.html#d-CertiLean.EmitC.ConstructorSetterClight.Identifiers">CertiLean.EmitC.ConstructorSetterClight.Identifiers</a>}
+  {locals&#x27; : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model&#x27;}
+  {memory&#x27; : model&#x27;.Memory} {dataPointerValue&#x27; indexValue&#x27; loadedValue&#x27; : model&#x27;.Value}
+  (t&#x27; :
+    <a href="api-CertiLean.Runtime.Header.Getter.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution">CertiLean.EmitC.GeneratedMain.Clight1Execution.Getter.USizeReadExecution</a> model&#x27; ids&#x27;
+      locals&#x27; memory&#x27; dataPointerValue&#x27; indexValue&#x27; loadedValue&#x27;) :
+  Sort u</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

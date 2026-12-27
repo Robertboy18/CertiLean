@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Heap.HolderScalarReads · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Heap.HolderScalarReads · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/HolderScalarReads.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Heap.HolderScalarReads</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Heap.HolderScalarReads</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Field reads of a holder with scalar field reads</h3><p>The holder <code>h</code> of an inner reset block reads its object fields before its <code>isShared</code> switch
+(<code>HolderReads</code>, Heap/Reset/HeldNested.lean). When the constructor of <code>h</code> has a scalar area, Lean&#x27;s
+expansion of a nested field update <code>{ s with a := { s.a with b := v } }</code> also reads the scalar
+fields of <code>h</code> there (<code>let y := sproj[n, k] h</code>), to store them into the new object. A scalar read
+needs the scalar areas of the constructor objects of the source heap related to the target memory
+(<code>ScalarHeapReady</code>), so these reads are simulated under one further entry premise <code>extra</code> that
+gives it.</p><p>* <code>HolderScalarReads</code>: the field reads of the holder, in order: object reads <code>let y := h.i</code>, which
+  advance the field positions as in <code>HolderReads</code>, and scalar reads <code>let y := sproj[n, k] h</code> into a
+  local whose name neither the holder nor a masked local has, which keep them.
+  <code>HolderScalarReads.ofReads</code>: every <code>HolderReads</code> is one with no scalar read, and
+  <code>HolderReads.not_sproj</code>: its <code>let</code>s read no scalar field.
+* <code>ResetPositions.write_scalar_holder</code>: a scalar read of the holder, at its field count
+  (<code>HolderFields</code>), gives the field positions with no masked local.
+* <code>LocatedEntryRelation.countedHolderScalarReadsRecursiveWith</code>: such reads extend a counted
+  simulation of their continuation under the entry premises <code>CountsReady headroom</code>, the fact and
+  the field positions after them, and <code>extra</code>, to one of the reads followed by the continuation
+  under the same premises at the positions before them, when <code>extra</code> survives the assignment of a
+  local (<code>KeepsLetAssign</code>), as <code>ScalarHeapReady</code> itself does (<code>ScalarHeapReady.keepsLetAssign</code>),
+  and gives <code>ScalarHeapReady</code> if some read is a scalar read. Each object read is
+  <code>LocatedEntryRelation.countedProjectionLetRecursiveWith</code> with <code>ResetPositions.write_projection</code>,
+  each scalar read <code>LocatedEntryRelation.countedScalarProjectionLetRecursiveWith</code> with
+  <code>ResetPositions.write</code>.
+* <code>LocatedEntryRelation.countedHolderFieldsScalarReadsRecursiveWith</code>: the same from the field count
+  of the holder (<code>HolderFields</code>), when there is at least one read: the first read, an object read
+  or a scalar read, gives the field positions.</p><p>It holds for every program, holder, list of <code>let</code>s, pairs, locals, indices, fact and headroom.</p></div><div class="api-edges"><details><summary>Imports <code>5</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Heap.Counted.ScalarProj.html"><code>CertiLean.Simulation.Concrete.Heap.Counted.ScalarProj</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Reuse.html"><code>CertiLean.Simulation.Concrete.Heap.Covered.Reuse</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.Reset.HeldNested.html"><code>CertiLean.Simulation.Concrete.Heap.Reset.HeldNested</code></a></li><li><a href="api-CertiLean.Simulation.Contract.OwnedBigRun.html"><code>CertiLean.Simulation.Contract.OwnedBigRun</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>3</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Body.HolderScalarReadsCheck.html"><code>CertiLean.Simulation.Concrete.Body.HolderScalarReadsCheck</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.Covered.ScalarJoins.html"><code>CertiLean.Simulation.Concrete.Heap.Covered.ScalarJoins</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.Reset.NestedReady.html"><code>CertiLean.Simulation.Concrete.Heap.Reset.NestedReady</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads">CompCert.V318.Concrete.Runtime.HolderScalarReads</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.nil">CompCert.V318.Concrete.Runtime.HolderScalarReads.nil</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.read">CompCert.V318.Concrete.Runtime.HolderScalarReads.read</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.scalar">CompCert.V318.Concrete.Runtime.HolderScalarReads.scalar</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.ofReads">CompCert.V318.Concrete.Runtime.HolderScalarReads.ofReads</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderReads.not_sproj">CompCert.V318.Concrete.Runtime.HolderReads.not_sproj</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetPositions.write_scalar_holder">CompCert.V318.Concrete.Runtime.ResetPositions.write_scalar_holder</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.countedHolderScalarReadsRecursiveWith">CompCert.V318.Concrete.Runtime.LocatedEntryRelation.countedHolderScalarReadsRecursiveWith</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.countedHolderFieldsScalarReadsRecursiveWith">CompCert.V318.Concrete.Runtime.LocatedEntryRelation.countedHolderFieldsScalarReadsRecursiveWith</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below.nil">CompCert.V318.Concrete.Runtime.HolderScalarReads.below.nil</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below.read">CompCert.V318.Concrete.Runtime.HolderScalarReads.below.read</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below.scalar">CompCert.V318.Concrete.Runtime.HolderScalarReads.below.scalar</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/HolderScalarReads.lean#L64-L103">Source ↗</a></h2><div class="lean-doc"><p><code>HolderScalarReads x lets released masked indices released&#x27; masked&#x27; indices&#x27;</code>: the <code>let</code>s
+<code>lets</code> read, in order, fields of <code>x</code>. An object read <code>let y := x.i</code> at an object type reads the
+field at the position of the first pair not yet read into a local whose name neither <code>x</code> nor a
+masked local has, which joins the masked locals at their head with its position, as in
+<code>HolderReads</code>. A scalar read <code>let y := sproj[n, k] x</code> whose result type is the expression of the
+scalar field type <code>fieldType</code> (<code>typed</code>), with <code>k</code> a multiple of the field&#x27;s width (<code>aligned</code>) and
+<code>8 * n + k &lt; 2 ^ 32</code> (<code>fit</code>), reads into a local whose name neither <code>x</code> nor a masked local has and
+changes no pair, local or index. From the pairs <code>released</code>, the locals <code>masked</code> and the indices
+<code>indices</code>, the reads end at <code>released&#x27;</code>, <code>masked&#x27;</code> and <code>indices&#x27;</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads (x : Lean.FVarId) :
+  List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+    List (Lean.FVarId × Nat) →
+      List Lean.FVarId →
+        List Nat → List (Lean.FVarId × Nat) → List Lean.FVarId → List Nat → Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.nil" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.nil"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.nil</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/HolderScalarReads.lean#L76-L78">Source ↗</a></h2><div class="lean-doc"><p>No read.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.nil {x : Lean.FVarId}
+  {released : List (Lean.FVarId × Nat)} {masked : List Lean.FVarId} {indices : List Nat} :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads</a> x [] released masked indices
+    released masked indices</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.read" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.read"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.read</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/HolderScalarReads.lean#L79-L90">Source ↗</a></h2><div class="lean-doc"><p>An object read <code>let y := x.index</code> of the first pair <code>(pending, index)</code>, then more reads.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.read {x : Lean.FVarId}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {lets : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {pending : Lean.FVarId} {index : Nat} {released released&#x27; : List (Lean.FVarId × Nat)}
+  {masked masked&#x27; : List Lean.FVarId} {indices indices&#x27; : List Nat}
+  (valueShape :
+    declaration.value =
+      Lean.Compiler.LCNF.LetValue.oproj index x
+        CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads._proof_1)
+  (objectType : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> declaration.type = Bool.true)
+  (fresh :
+    x.name ≠ declaration.fvarId.name ∧
+      ∀ (other : Lean.FVarId), other ∈ masked → other.name ≠ declaration.fvarId.name)
+  (rest :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads</a> x lets released
+      (declaration.fvarId :: masked) (index :: indices) released&#x27; masked&#x27; indices&#x27;) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads</a> x (declaration :: lets)
+    ((pending, index) :: released) masked indices released&#x27; masked&#x27; indices&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.scalar" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.scalar"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.scalar</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/HolderScalarReads.lean#L91-L103">Source ↗</a></h2><div class="lean-doc"><p>A scalar read <code>let y := sproj[wordIndex, offset] x</code>, then more reads.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.scalar {x : Lean.FVarId}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {lets : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {released released&#x27; : List (Lean.FVarId × Nat)} {masked masked&#x27; : List Lean.FVarId}
+  {indices indices&#x27; : List Nat} {wordIndex offset : Nat}
+  {fieldType : <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.ScalarFieldType">CertiLean.EmitC.Correspondence.ScalarFieldType</a>}
+  (valueShape :
+    declaration.value =
+      Lean.Compiler.LCNF.LetValue.sproj wordIndex offset x
+        CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads._proof_1)
+  (typed : fieldType.supported.expr = declaration.type)
+  (aligned :
+    offset %
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.chunkSize">CertiLean.CompCert.V318.Concrete.Memory.chunkSize</a>
+          (<a href="api-CertiLean.Simulation.Concrete.Data.ScalarStore.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.valueChunk">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.valueChunk</a>
+            fieldType) =
+      0)
+  (fit : 8 * wordIndex + offset &lt; UInt32.size)
+  (fresh :
+    x.name ≠ declaration.fvarId.name ∧
+      ∀ (other : Lean.FVarId), other ∈ masked → other.name ≠ declaration.fvarId.name)
+  (rest :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads</a> x lets released masked
+      indices released&#x27; masked&#x27; indices&#x27;) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads</a> x (declaration :: lets)
+    released masked indices released&#x27; masked&#x27; indices&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.ofReads" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.ofReads"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.ofReads</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/HolderScalarReads.lean#L105-L114">Source ↗</a></h2><div class="lean-doc"><p>Every <code>HolderReads</code> is a <code>HolderScalarReads</code> with no scalar read and the same ends, for every
+holder, list of <code>let</code>s, pairs, locals and indices.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.ofReads {x : Lean.FVarId}
+  {lets : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {released released&#x27; : List (Lean.FVarId × Nat)} {masked masked&#x27; : List Lean.FVarId}
+  {indices indices&#x27; : List Nat}
+  (reads :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.HeldNested.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderReads">CertiLean.CompCert.V318.Concrete.Runtime.HolderReads</a> x lets released masked indices
+      released&#x27; masked&#x27; indices&#x27;) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads</a> x lets released masked
+    indices released&#x27; masked&#x27; indices&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.HolderReads.not_sproj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderReads.not_sproj"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderReads.not_sproj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/HolderScalarReads.lean#L116-L131">Source ↗</a></h2><div class="lean-doc"><p>Object reads read no scalar field: no <code>let</code> of a <code>HolderReads</code> of <code>x</code> is a scalar read of <code>x</code>,
+for every holder, list of <code>let</code>s, pairs, locals and indices.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderReads.not_sproj {x : Lean.FVarId}
+  {lets : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {released released&#x27; : List (Lean.FVarId × Nat)} {masked masked&#x27; : List Lean.FVarId}
+  {indices indices&#x27; : List Nat}
+  (reads :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.HeldNested.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderReads">CertiLean.CompCert.V318.Concrete.Runtime.HolderReads</a> x lets released masked indices
+      released&#x27; masked&#x27; indices&#x27;) :
+  ¬∃ declaration,
+      declaration ∈ lets ∧
+        ∃ wordIndex offset,
+          declaration.value =
+            Lean.Compiler.LCNF.LetValue.sproj wordIndex offset x
+              CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads._proof_1</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ResetPositions.write_scalar_holder" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetPositions.write_scalar_holder"><code>CertiLean.CompCert.V318.Concrete.Runtime.ResetPositions.write_scalar_holder</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/HolderScalarReads.lean#L143-L167">Source ↗</a></h2><div class="lean-doc"><p>**A scalar read of the holder.** When every object that <code>x</code> reads has <code>count</code> object fields and
+the positions of <code>pairs</code> are, up to order, those of <code>count</code> fields, a scalar read
+<code>sproj[n, k] x</code> that evaluates from <code>state</code> to <code>value</code>, written into a local <code>y</code> whose name is not
+that of <code>x</code>, gives the field positions <code>ResetPositions x pairs [] []</code> with no masked local after
+the write, for every local, pairs, count, word index, offset, result type, primitives, state and
+value: the read shows that <code>x</code> holds the address of a constructor.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ResetPositions.write_scalar_holder
+  {x y : Lean.FVarId} {pairs : List (Lean.FVarId × Nat)} {count wordIndex offset : Nat}
+  {resultType : Lean.Expr} {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (holds : <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.HeldNested.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderFields">CertiLean.CompCert.V318.Concrete.Runtime.HolderFields</a> x count state)
+  (positions : (List.map Prod.snd pairs).Perm (List.range count))
+  (fresh : x.name ≠ y.name)
+  (step :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) state resultType
+      (Lean.Compiler.LCNF.LetValue.sproj wordIndex offset x
+        CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads._proof_1)
+      state value) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetPositions">CertiLean.CompCert.V318.Concrete.Runtime.ResetPositions</a> x pairs [] []
+    (state.write y value)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.countedHolderScalarReadsRecursiveWith" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.countedHolderScalarReadsRecursiveWith"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.countedHolderScalarReadsRecursiveWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/HolderScalarReads.lean#L170-L288">Source ↗</a></h2><div class="lean-doc"><p>**Field reads of a holder with scalar field reads.** The <code>let</code>s <code>lets</code> of `HolderScalarReads x
+lets released masked indices released&#x27; masked&#x27; indices&#x27;` extend a simulation of their continuation
+<code>next</code> under the entry premises <code>CountsReady headroom</code>, <code>fact</code> with the field positions
+<code>ResetPositions x released&#x27; masked&#x27; indices&#x27;</code>, and <code>extra</code>, to one of <code>lets</code> followed by <code>next</code>
+under <code>CountsReady headroom</code>, <code>fact</code> with <code>ResetPositions x released masked indices</code>, and <code>extra</code>,
+at the same result relation, execution continuation, lexical root <code>root</code> and Clight tail
+<code>clightTail</code>, for every program, runtime, primitives, context, local, list of <code>let</code>s, pairs,
+locals, indices, fact, headroom and <code>extra</code>, when <code>extra</code> survives the assignment of a local
+(<code>keeps</code>), the write of each read local keeps <code>fact</code> (<code>keepWrite</code>), and, if some <code>let</code> of <code>lets</code> is
+a scalar read of <code>x</code>, <code>extra</code> gives <code>ScalarHeapReady</code> (<code>scalarReady</code>) and <code>getters</code> holds: reads
+with no scalar read, such as those of <code>HolderReads</code> (<code>HolderReads.not_sproj</code>), need neither.
+<code>certificate</code>, <code>composites_eq</code>, <code>getters</code>, <code>functionNames</code>, <code>compatibility</code> and <code>littleEndian</code> are
+the premises of <code>LocatedEntryRelation.countedScalarProjectionLetRecursiveWith</code>; at
+<code>extra := ScalarHeapReady</code>, <code>scalarReady</code> is the identity and <code>keeps</code> is
+<code>ScalarHeapReady.keepsLetAssign</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.countedHolderScalarReadsRecursiveWith
+  {x : Lean.FVarId}
+  {lets : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {released released&#x27; : List (Lean.FVarId × Nat)} {masked masked&#x27; : List Lean.FVarId}
+  {indices indices&#x27; : List Nat}
+  (reads :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads</a> x lets released masked
+      indices released&#x27; masked&#x27; indices&#x27;)
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="api-CertiLean.ToClight.FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {functionContinuation executionContinuation :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetLocals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {rootAllocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {rootMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {sourceJoins : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {sourceResult : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  {resultRelation :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) →
+      <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+        Prop}
+  {root : Option <a href="api-CertiLean.Simulation.Lexical.Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>}
+  {clightTail : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  (certificate :
+    <a href="api-CertiLean.Simulation.Concrete.Main.Program.html#d-CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate">CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate</a>
+      program)
+  (composites_eq :
+    program.composites =
+      <a href="api-CertiLean.Simulation.Concrete.Main.Header.html#d-CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.Layout.composites">CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.Layout.composites</a>)
+  (getters :
+    (∃ declaration,
+        declaration ∈ lets ∧
+          ∃ wordIndex offset,
+            declaration.value =
+              Lean.Compiler.LCNF.LetValue.sproj wordIndex offset x
+                CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads._proof_1) →
+      <a href="api-CertiLean.Simulation.Concrete.Data.ScalarProjCall.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GetterMembers">CertiLean.CompCert.V318.Concrete.Runtime.GetterMembers</a> program)
+  (functionNames :
+    <a href="api-CertiLean.Simulation.Names.html#d-CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate">CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate</a>
+      directContext lowered.function)
+  (compatibility :
+    <a href="api-CertiLean.ToClight.Literal.html#d-CertiLean.EmitC.RuntimeRefinement.NatLiteralTargetCompatibility">CertiLean.EmitC.RuntimeRefinement.NatLiteralTargetCompatibility</a> directContext
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>)
+  (littleEndian : primitives.byteOrder = <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ByteOrder.little">CertiLean.Runtime.ByteOrder.little</a>)
+  {extra :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (scalarReady :
+    (∃ declaration,
+        declaration ∈ lets ∧
+          ∃ wordIndex offset,
+            declaration.value =
+              Lean.Compiler.LCNF.LetValue.sproj wordIndex offset x
+                CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads._proof_1) →
+      ∀ {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+        {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+        {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+        extra allocation state memory →
+          <a href="api-CertiLean.Simulation.Concrete.Data.ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady">CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady</a> allocation state
+            memory)
+  (keeps : <a href="api-CertiLean.Simulation.Concrete.Data.ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsLetAssign">CertiLean.CompCert.V318.Concrete.Runtime.KeepsLetAssign</a> extra) {headroom : Nat}
+  {fact : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  (keepWrite :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈ lets →
+        ∀ {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>},
+          fact state → fact (state.write declaration.fvarId value))
+  (nextRecursive :
+    <a href="api-CertiLean.Simulation.Concrete.Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith">CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith</a>
+      (Option.some
+        { reserved := reserved, rootMemory := rootMemory,
+          returnType := Inhabited.default })
+      Option.none program runtime primitives
+      CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+      directContext lowered functionContinuation executionContinuation targetLocals
+      rootAllocation sourceJoins sourceResult resultRelation next clightTail root
+      [<a href="api-CertiLean.Simulation.Concrete.Heap.Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom,
+        fun x_1 sourceState x_2 =&gt;
+        fact sourceState ∧
+          <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetPositions">CertiLean.CompCert.V318.Concrete.Runtime.ResetPositions</a> x released&#x27; masked&#x27;
+            indices&#x27; sourceState,
+        extra]) :
+  <a href="api-CertiLean.Simulation.Concrete.Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith">CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith</a>
+    (Option.some
+      { reserved := reserved, rootMemory := rootMemory, returnType := Inhabited.default })
+    Option.none program runtime primitives
+    CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+    directContext lowered functionContinuation executionContinuation targetLocals
+    rootAllocation sourceJoins sourceResult resultRelation
+    (List.foldr (fun declaration code =&gt; Lean.Compiler.LCNF.Code.let declaration code)
+      next lets)
+    clightTail root
+    [<a href="api-CertiLean.Simulation.Concrete.Heap.Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom,
+      fun x_1 sourceState x_2 =&gt;
+      fact sourceState ∧
+        <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetPositions">CertiLean.CompCert.V318.Concrete.Runtime.ResetPositions</a> x released masked indices
+          sourceState,
+      extra]</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.countedHolderFieldsScalarReadsRecursiveWith" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.countedHolderFieldsScalarReadsRecursiveWith"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.countedHolderFieldsScalarReadsRecursiveWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/HolderScalarReads.lean#L291-L416">Source ↗</a></h2><div class="lean-doc"><p>**Field reads of a holder with scalar field reads, from its field count.** The <code>let</code>s <code>lets</code> of
+<code>HolderScalarReads x lets pairs [] [] released&#x27; masked&#x27; indices&#x27;</code> from no masked local, whose pairs
+<code>pairs</code> have, up to order, the positions of <code>count</code> fields, and which read at least one field
+(<code>nonempty</code>), extend a simulation of their continuation <code>next</code> under the entry premises
+<code>CountsReady headroom</code>, <code>fact</code> with <code>ResetPositions x released&#x27; masked&#x27; indices&#x27;</code>, and <code>extra</code>, to
+one of <code>lets</code> followed by <code>next</code> under <code>CountsReady headroom</code>, <code>fact</code> with <code>HolderFields x count</code>,
+and <code>extra</code>, at the same result relation, execution continuation, lexical root <code>root</code> and Clight
+tail <code>clightTail</code>, for every program, runtime, primitives, context, local, list of <code>let</code>s, pairs,
+locals, indices, count, fact, headroom and <code>extra</code>, under the premises of
+<code>LocatedEntryRelation.countedHolderScalarReadsRecursiveWith</code>. The first read gives the field
+positions (<code>ResetPositions.write_holder</code> for an object read, <code>ResetPositions.write_scalar_holder</code>
+for a scalar read), and the reads after it are
+<code>LocatedEntryRelation.countedHolderScalarReadsRecursiveWith</code>. Reads that read an object field are
+not empty.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.countedHolderFieldsScalarReadsRecursiveWith
+  {x : Lean.FVarId}
+  {lets : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {pairs released&#x27; : List (Lean.FVarId × Nat)} {masked&#x27; : List Lean.FVarId}
+  {indices&#x27; : List Nat} {count : Nat}
+  (reads :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads</a> x lets pairs [] []
+      released&#x27; masked&#x27; indices&#x27;)
+  (nonempty : lets ≠ []) (positions : (List.map Prod.snd pairs).Perm (List.range count))
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="api-CertiLean.ToClight.FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {functionContinuation executionContinuation :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetLocals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {rootAllocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {rootMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {sourceJoins : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {sourceResult : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  {resultRelation :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) →
+      <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+        Prop}
+  {root : Option <a href="api-CertiLean.Simulation.Lexical.Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>}
+  {clightTail : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  (certificate :
+    <a href="api-CertiLean.Simulation.Concrete.Main.Program.html#d-CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate">CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate</a>
+      program)
+  (composites_eq :
+    program.composites =
+      <a href="api-CertiLean.Simulation.Concrete.Main.Header.html#d-CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.Layout.composites">CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.Layout.composites</a>)
+  (getters :
+    (∃ declaration,
+        declaration ∈ lets ∧
+          ∃ wordIndex offset,
+            declaration.value =
+              Lean.Compiler.LCNF.LetValue.sproj wordIndex offset x
+                CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads._proof_1) →
+      <a href="api-CertiLean.Simulation.Concrete.Data.ScalarProjCall.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GetterMembers">CertiLean.CompCert.V318.Concrete.Runtime.GetterMembers</a> program)
+  (functionNames :
+    <a href="api-CertiLean.Simulation.Names.html#d-CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate">CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate</a>
+      directContext lowered.function)
+  (compatibility :
+    <a href="api-CertiLean.ToClight.Literal.html#d-CertiLean.EmitC.RuntimeRefinement.NatLiteralTargetCompatibility">CertiLean.EmitC.RuntimeRefinement.NatLiteralTargetCompatibility</a> directContext
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>)
+  (littleEndian : primitives.byteOrder = <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ByteOrder.little">CertiLean.Runtime.ByteOrder.little</a>)
+  {extra :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (scalarReady :
+    (∃ declaration,
+        declaration ∈ lets ∧
+          ∃ wordIndex offset,
+            declaration.value =
+              Lean.Compiler.LCNF.LetValue.sproj wordIndex offset x
+                CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads._proof_1) →
+      ∀ {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+        {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+        {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+        extra allocation state memory →
+          <a href="api-CertiLean.Simulation.Concrete.Data.ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady">CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady</a> allocation state
+            memory)
+  (keeps : <a href="api-CertiLean.Simulation.Concrete.Data.ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsLetAssign">CertiLean.CompCert.V318.Concrete.Runtime.KeepsLetAssign</a> extra) {headroom : Nat}
+  {fact : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  (keepWrite :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈ lets →
+        ∀ {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>},
+          fact state → fact (state.write declaration.fvarId value))
+  (nextRecursive :
+    <a href="api-CertiLean.Simulation.Concrete.Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith">CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith</a>
+      (Option.some
+        { reserved := reserved, rootMemory := rootMemory,
+          returnType := Inhabited.default })
+      Option.none program runtime primitives
+      CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+      directContext lowered functionContinuation executionContinuation targetLocals
+      rootAllocation sourceJoins sourceResult resultRelation next clightTail root
+      [<a href="api-CertiLean.Simulation.Concrete.Heap.Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom,
+        fun x_1 sourceState x_2 =&gt;
+        fact sourceState ∧
+          <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetPositions">CertiLean.CompCert.V318.Concrete.Runtime.ResetPositions</a> x released&#x27; masked&#x27;
+            indices&#x27; sourceState,
+        extra]) :
+  <a href="api-CertiLean.Simulation.Concrete.Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith">CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith</a>
+    (Option.some
+      { reserved := reserved, rootMemory := rootMemory, returnType := Inhabited.default })
+    Option.none program runtime primitives
+    CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+    directContext lowered functionContinuation executionContinuation targetLocals
+    rootAllocation sourceJoins sourceResult resultRelation
+    (List.foldr (fun declaration code =&gt; Lean.Compiler.LCNF.Code.let declaration code)
+      next lets)
+    clightTail root
+    [<a href="api-CertiLean.Simulation.Concrete.Heap.Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom,
+      fun x_1 sourceState x_2 =&gt;
+      fact sourceState ∧
+        <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.HeldNested.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderFields">CertiLean.CompCert.V318.Concrete.Runtime.HolderFields</a> x count sourceState,
+      extra]</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below.nil" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below.nil"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below.nil</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/HolderScalarReads.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below.nil {x : Lean.FVarId}
+  {motive :
+    (a : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)) →
+      (a_1 : List (Lean.FVarId × Nat)) →
+        (a_2 : List Lean.FVarId) →
+          (a_3 : List Nat) →
+            (a_4 : List (Lean.FVarId × Nat)) →
+              (a_5 : List Lean.FVarId) →
+                (a_6 : List Nat) →
+                  <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads</a> x a a_1 a_2
+                      a_3 a_4 a_5 a_6 →
+                    Prop}
+  {released : List (Lean.FVarId × Nat)} {masked : List Lean.FVarId} {indices : List Nat} :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below</a> ⋯</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below.read" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below.read"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below.read</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/HolderScalarReads.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below.read {x : Lean.FVarId}
+  {motive :
+    (a : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)) →
+      (a_1 : List (Lean.FVarId × Nat)) →
+        (a_2 : List Lean.FVarId) →
+          (a_3 : List Nat) →
+            (a_4 : List (Lean.FVarId × Nat)) →
+              (a_5 : List Lean.FVarId) →
+                (a_6 : List Nat) →
+                  <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads</a> x a a_1 a_2
+                      a_3 a_4 a_5 a_6 →
+                    Prop}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {lets : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {pending : Lean.FVarId} {index : Nat} {released released&#x27; : List (Lean.FVarId × Nat)}
+  {masked masked&#x27; : List Lean.FVarId} {indices indices&#x27; : List Nat}
+  (valueShape :
+    declaration.value =
+      Lean.Compiler.LCNF.LetValue.oproj index x
+        CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads._proof_1)
+  (objectType : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> declaration.type = Bool.true)
+  (fresh :
+    x.name ≠ declaration.fvarId.name ∧
+      ∀ (other : Lean.FVarId), other ∈ masked → other.name ≠ declaration.fvarId.name)
+  (rest :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads</a> x lets released
+      (declaration.fvarId :: masked) (index :: indices) released&#x27; masked&#x27; indices&#x27;) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below</a> rest →
+    ∀
+      (rest_ih :
+        motive lets released (declaration.fvarId :: masked) (index :: indices) released&#x27;
+          masked&#x27; indices&#x27; rest),
+      <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below</a> ⋯</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below.scalar" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below.scalar"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below.scalar</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/HolderScalarReads.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below.scalar {x : Lean.FVarId}
+  {motive :
+    (a : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)) →
+      (a_1 : List (Lean.FVarId × Nat)) →
+        (a_2 : List Lean.FVarId) →
+          (a_3 : List Nat) →
+            (a_4 : List (Lean.FVarId × Nat)) →
+              (a_5 : List Lean.FVarId) →
+                (a_6 : List Nat) →
+                  <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads</a> x a a_1 a_2
+                      a_3 a_4 a_5 a_6 →
+                    Prop}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {lets : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {released released&#x27; : List (Lean.FVarId × Nat)} {masked masked&#x27; : List Lean.FVarId}
+  {indices indices&#x27; : List Nat} {wordIndex offset : Nat}
+  {fieldType : <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.ScalarFieldType">CertiLean.EmitC.Correspondence.ScalarFieldType</a>}
+  (valueShape :
+    declaration.value =
+      Lean.Compiler.LCNF.LetValue.sproj wordIndex offset x
+        CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads._proof_1)
+  (typed : fieldType.supported.expr = declaration.type)
+  (aligned :
+    offset %
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.chunkSize">CertiLean.CompCert.V318.Concrete.Memory.chunkSize</a>
+          (<a href="api-CertiLean.Simulation.Concrete.Data.ScalarStore.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.valueChunk">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.valueChunk</a>
+            fieldType) =
+      0)
+  (fit : 8 * wordIndex + offset &lt; UInt32.size)
+  (fresh :
+    x.name ≠ declaration.fvarId.name ∧
+      ∀ (other : Lean.FVarId), other ∈ masked → other.name ≠ declaration.fvarId.name)
+  (rest :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads</a> x lets released masked
+      indices released&#x27; masked&#x27; indices&#x27;) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below</a> rest →
+    ∀ (rest_ih : motive lets released masked indices released&#x27; masked&#x27; indices&#x27; rest),
+      <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below</a> ⋯</code></pre></article><details class="api-generated"><summary>Generated declarations <code>2</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/HolderScalarReads.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below {x : Lean.FVarId}
+  {motive :
+    (a : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)) →
+      (a_1 : List (Lean.FVarId × Nat)) →
+        (a_2 : List Lean.FVarId) →
+          (a_3 : List Nat) →
+            (a_4 : List (Lean.FVarId × Nat)) →
+              (a_5 : List Lean.FVarId) →
+                (a_6 : List Nat) →
+                  <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads</a> x a a_1 a_2
+                      a_3 a_4 a_5 a_6 →
+                    Prop}
+  {a✝ : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {a✝¹ : List (Lean.FVarId × Nat)} {a✝² : List Lean.FVarId} {a✝³ : List Nat}
+  {a✝⁴ : List (Lean.FVarId × Nat)} {a✝⁵ : List Lean.FVarId} {a✝⁶ : List Nat}
+  (t :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads</a> x a✝ a✝¹ a✝² a✝³ a✝⁴ a✝⁵
+      a✝⁶) :
+  Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.brecOn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.brecOn"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.brecOn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/HolderScalarReads.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.brecOn {x : Lean.FVarId}
+  {motive :
+    (a : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)) →
+      (a_1 : List (Lean.FVarId × Nat)) →
+        (a_2 : List Lean.FVarId) →
+          (a_3 : List Nat) →
+            (a_4 : List (Lean.FVarId × Nat)) →
+              (a_5 : List Lean.FVarId) →
+                (a_6 : List Nat) →
+                  <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads</a> x a a_1 a_2
+                      a_3 a_4 a_5 a_6 →
+                    Prop}
+  {a✝ : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)}
+  {a✝¹ : List (Lean.FVarId × Nat)} {a✝² : List Lean.FVarId} {a✝³ : List Nat}
+  {a✝⁴ : List (Lean.FVarId × Nat)} {a✝⁵ : List Lean.FVarId} {a✝⁶ : List Nat}
+  (t :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads</a> x a✝ a✝¹ a✝² a✝³ a✝⁴ a✝⁵
+      a✝⁶)
+  (F_1 :
+    ∀ (a : List (Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure))
+      (a_1 : List (Lean.FVarId × Nat)) (a_2 : List Lean.FVarId) (a_3 : List Nat)
+      (a_4 : List (Lean.FVarId × Nat)) (a_5 : List Lean.FVarId) (a_6 : List Nat)
+      (t :
+        <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads</a> x a a_1 a_2 a_3 a_4 a_5
+          a_6),
+      <a href="api-CertiLean.Simulation.Concrete.Heap.HolderScalarReads.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below">CertiLean.CompCert.V318.Concrete.Runtime.HolderScalarReads.below</a> t →
+        motive a a_1 a_2 a_3 a_4 a_5 a_6 t) :
+  motive a✝ a✝¹ a✝² a✝³ a✝⁴ a✝⁵ a✝⁶ t</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

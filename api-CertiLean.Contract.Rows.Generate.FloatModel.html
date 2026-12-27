@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.Rows.Generate.FloatModel · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.Rows.Generate.FloatModel · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Generate/FloatModel.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.Rows.Generate.FloatModel</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.Rows.Generate.FloatModel</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The lemmas of both binary formats, generated from one text</h3><p>Lean&#x27;s <code>Float.Model</code> (binary64) and <code>Float32.Model</code> (binary32) are two structures, over <code>UInt64</code>
+and <code>UInt32</code>, with the same definitions over the format-generic <code>Float.Model.UnpackedFloat</code>
+(<code>ofBits</code> is <code>pack (UnpackedFloat.unpack spec a.toBitVec)</code>, <code>add</code> is
+<code>pack (UnpackedFloat.add spec a.unpack b.unpack)</code>, …); the concrete model&#x27;s operations on the
+bits (<code>FloatFormat.isNaN</code>, <code>quietNaN</code>, <code>binary</code>, <code>neg</code>, …, <code>CompCert.V318.Concrete</code>) are defined
+once over the class <code>FloatFormat</code>, whose two instances read the bits through the two structures,
+with the masks of each width (<code>Binary64.exponentMask</code>, <code>Binary32.exponentMask</code>, …). The facts about
+<code>UnpackedFloat</code> are proved once for every format (<code>Tactic.Header.LeanFloat.pack_unpack</code> and the
+others); the facts about the two structures and the two instances are generated here from one
+text per fact, once per width:</p><p>* <code>float_model_theorems M F</code>, in the namespace of the lemmas of the model <code>M</code> (<code>Float.Model</code> or
+  <code>Float32.Model</code>) of the float type <code>F</code> (<code>Float</code> or <code>Float32</code>), declares
+  <code>model_ofBits_toBits</code> (<code>M.ofBits x.toBits = x</code>), <code>ofBits_toBits</code> (<code>F.ofBits x.toBits = x</code>),
+  <code>model_eq_nan_of_isNaN</code> (a model whose <code>isNaN</code> holds is <code>M.nan</code>), <code>nan_unpack</code>, the eight NaN
+  propagation lemmas <code>nan_add</code>, <code>add_nan</code>, …, <code>div_nan</code> (<code>M.add .nan y = .nan</code>, …), and
+  <code>decide_lt</code>, <code>decide_le</code> (<code>F.decLt</code> and <code>F.decLe</code> decide by <code>F.lt</code> and <code>F.le</code>);
+* <code>binary_word_theorems L M F spec U W n p k q</code>, in the namespace <code>Binary64</code> or <code>Binary32</code> of the
+  concrete model, with <code>L</code> the namespace of the model lemmas of <code>M</code>, <code>U</code> the unsigned type and <code>W</code>
+  the word type of the width <code>n</code>, <code>p</code> and <code>k</code> the widths of the mantissa and exponent fields and
+  <code>q</code> the quiet bit, declares the mask lemmas of <code>isNaN</code>, <code>quietNaN</code> and <code>neg</code>
+  (<code>exponent_of_and_exponentMask</code>, …, <code>sign_neg</code>), <code>unpack_of_isNaN</code>, <code>unpack_quietNaN</code>,
+  <code>model_of_unpack</code>, <code>model_binary</code> (<code>binary operation</code> is the model&#x27;s <code>operation</code> on the floats
+  the bits read as, for an operation that returns the NaN at a NaN argument), <code>model_add</code>, …,
+  <code>model_div</code>, <code>ofBits_add</code>, …, <code>ofBits_div</code> (<code>F.ofBits (add a b) = F.ofBits a + F.ofBits b</code>, …),
+  <code>unpack_neg</code>, <code>model_neg</code>, <code>ofBits_neg</code> (<code>F.ofBits (neg v) = -F.ofBits v</code>) and the comparisons
+  <code>equal_eq_beq</code>, <code>less_eq_lt</code>, <code>lessEqual_eq_le</code>, for every bit pattern.</p><p>The generated text is not hygienic: it names the masks of the width by the names of the
+namespace it runs in and the operations by their names in <code>FloatFormat</code>, and the modules that run
+the commands open <code>Float.Model</code> and <code>Float.Model.UnpackedFloat</code> (<code>Tactic.Header.LeanFloat</code>,
+<code>Tactic.Header.LeanFloat32</code>).</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.Runtime.Rows.Generate.html"><code>CertiLean.Runtime.Rows.Generate</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="api-CertiLean.Contract.Rows.Generate.FloatHeader.html"><code>CertiLean.Contract.Rows.Generate.FloatHeader</code></a></li><li><a href="api-CertiLean.Contract.Rows.LeanFloat.html"><code>CertiLean.Contract.Rows.LeanFloat</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Header.Generate.nsIdent">Tactic.Header.Generate.nsIdent</a></li><li><a href="#d-CertiLean.Tactic.Header.Generate.floatOperations">Tactic.Header.Generate.floatOperations</a></li><li><a href="#d-CertiLean.Tactic.Header.Generate.commandFloat_model_theorems__">Tactic.Header.Generate.commandFloat_model_theorems__</a></li><li><a href="#d-CertiLean.Tactic.Header.Generate.commandBinary_word_theorems__________">Tactic.Header.Generate.commandBinary_word_theorems__________</a></li></ul></details></div>
+<article id="d-CertiLean.Tactic.Header.Generate.nsIdent" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Generate.nsIdent"><code>CertiLean.Tactic.Header.Generate.nsIdent</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Generate/FloatModel.lean#L54-L56">Source ↗</a></h2><div class="lean-doc"><p>The constant <code>name</code> of the namespace <code>ns</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Generate.nsIdent (ns : Lean.Syntax.Ident) (name : String) :
+  Lean.Syntax.Ident</code></pre></article><article id="d-CertiLean.Tactic.Header.Generate.floatOperations" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Generate.floatOperations"><code>CertiLean.Tactic.Header.Generate.floatOperations</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Generate/FloatModel.lean#L58-L60">Source ↗</a></h2><div class="lean-doc"><p>The four arithmetic operations with the nouns of their results.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Generate.floatOperations : List (String × String)</code></pre></article><article id="d-CertiLean.Tactic.Header.Generate.commandFloat_model_theorems__" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Generate.commandFloat_model_theorems__"><code>CertiLean.Tactic.Header.Generate.commandFloat_model_theorems__</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Generate/FloatModel.lean#L63-L111">Source ↗</a></h2><div class="lean-doc"><p><code>float_model_theorems M F</code> declares the lemmas of the model <code>M</code> of <code>F</code> (module docstring).</p></div><pre class="type"><code>CertiLean.Tactic.Header.Generate.commandFloat_model_theorems__ : Lean.ParserDescr</code></pre></article><article id="d-CertiLean.Tactic.Header.Generate.commandBinary_word_theorems__________" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Generate.commandBinary_word_theorems__________"><code>CertiLean.Tactic.Header.Generate.commandBinary_word_theorems__________</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Generate/FloatModel.lean#L114-L314">Source ↗</a></h2><div class="lean-doc"><p><code>binary_word_theorems L M F spec U W n p k q</code> declares the lemmas of the concrete binary
+operations of one width (module docstring).</p></div><pre class="type"><code>CertiLean.Tactic.Header.Generate.commandBinary_word_theorems__________ : Lean.ParserDescr</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

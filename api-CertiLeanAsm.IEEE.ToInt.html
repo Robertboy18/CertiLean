@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLeanAsm.IEEE.ToInt · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLeanAsm.IEEE.ToInt · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLeanAsm">CertiLeanAsm</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/IEEE/ToInt.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLeanAsm.IEEE.ToInt</code></h1>
+<div class="api-import"><code>import CertiLeanAsm.IEEE.ToInt</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>IEEE floating point: conversion to integers</h3><p>Lean&#x27;s rounding toward zero (<code>UnpackedFloat.roundToInt</code>) against Flocq&#x27;s integer part (<code>ZofB</code>, and
+<code>ZofB_range</code> with its range check):
+* <code>roundToInt_eq</code>: for every sign <code>s</code>, mantissa <code>m</code> and exponent <code>e</code>, Lean&#x27;s rounding toward zero of
+  <code>±m · 2 ^ e</code> is the signed quotient <code>m · 2 ^ max e 0 / 2 ^ max (-e) 0</code>;
+* <code>zofb_finite</code>: at every format, for every positive mantissa, Flocq&#x27;s integer part of a finite
+  float is Lean&#x27;s rounding toward zero of it;
+* <code>zofb_range</code>: at every format, for every float whose specification float is that of an unpacked
+  float <code>x</code> and all integer bounds <code>lo</code>, <code>hi</code>, Flocq&#x27;s <code>ZofB_range</code> is our
+  <code>floatToIntInRange lo hi x</code>: rounding toward zero, then the range check, and none at NaNs and
+  infinities.</p><p>Each of the following theorems says that one of our conversions is CompCert4Lean&#x27;s, as
+<a href="api-CertiLeanAsm.Cast.html"><code>CertiLeanAsm.Cast</code></a> uses it. Each holds at both signednesses and every bit pattern, so for all
+programs. Both sides round toward zero and are undefined at NaNs, at infinities and at results out
+of range:
+* <code>floatToInt</code>, <code>singleToInt</code>: conversion of doubles and singles to <code>int</code>;
+* <code>floatToLong</code>, <code>singleToLong</code>: conversion of doubles and singles to <code>long</code>.</p><p>No premises.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLeanAsm.IEEE.Compare.html"><code>CertiLeanAsm.IEEE.Compare</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="api-CertiLeanAsm.IEEE.Widen.html"><code>CertiLeanAsm.IEEE.Widen</code></a></li><li><a href="api-CertiLeanFloatAsm.Integer.html"><code>CertiLeanFloatAsm.Integer</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.IEEE.roundToInt_eq">IEEE.roundToInt_eq</a></li><li><a href="#d-CertiLean.IEEE.zofb_finite">IEEE.zofb_finite</a></li><li><a href="#d-CertiLean.IEEE.zofb_range">IEEE.zofb_range</a></li><li><a href="#d-CertiLean.IEEE.floatToInt">IEEE.floatToInt</a></li><li><a href="#d-CertiLean.IEEE.singleToInt">IEEE.singleToInt</a></li><li><a href="#d-CertiLean.IEEE.floatToLong">IEEE.floatToLong</a></li><li><a href="#d-CertiLean.IEEE.singleToLong">IEEE.singleToLong</a></li></ul></details></div>
+<article id="d-CertiLean.IEEE.roundToInt_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.IEEE.roundToInt_eq"><code>CertiLean.IEEE.roundToInt_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/IEEE/ToInt.lean#L52-L60">Source ↗</a></h2><div class="lean-doc"><p>Lean&#x27;s rounding toward zero of <code>±m · 2 ^ e</code> is the signed quotient
+<code>m · 2 ^ max e 0 / 2 ^ max (-e) 0</code>.</p></div><pre class="type"><code>CertiLean.IEEE.roundToInt_eq (s : Float.Model.UnpackedFloat.Sign) (m : Nat) (e : Int) :
+  Float.Model.UnpackedFloat.roundToInt s m e = s.apply ↑(m * 2 ^ e.toNat / 2 ^ (-e).toNat)</code></pre></article><article id="d-CertiLean.IEEE.zofb_finite" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.IEEE.zofb_finite"><code>CertiLean.IEEE.zofb_finite</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/IEEE/ToInt.lean#L99-L121">Source ↗</a></h2><div class="lean-doc"><p>Flocq&#x27;s integer part of a finite float of sign <code>s == negative</code>, mantissa <code>m</code> and exponent <code>e</code>
+is Lean&#x27;s rounding toward zero of it, at every format.</p></div><pre class="type"><code>CertiLean.IEEE.zofb_finite {p q : CompCert4Lean.Foundation.Numbers.Rocq.Coq.Z}
+  (s : Float.Model.UnpackedFloat.Sign) (m : Nat) (e : Int) (hm : 0 &lt; m) :
+  CompCert4Lean.Lib.IEEE754_extra.ZofB
+      (CompCert4Lean.Flocq.IEEE754.Binary.binary_float.B754_finite
+        (s == Float.Model.UnpackedFloat.Sign.negative)
+        (CompCert4Lean.Foundation.Numbers.Rocq.Coq.posOfNat m)
+        (CompCert4Lean.Foundation.Numbers.Rocq.Coq.zOfInt e)) =
+    Option.some
+      (CompCert4Lean.Foundation.Numbers.Rocq.Coq.zOfInt
+        (Float.Model.UnpackedFloat.roundToInt s m e))</code></pre></article><article id="d-CertiLean.IEEE.zofb_range" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.IEEE.zofb_range"><code>CertiLean.IEEE.zofb_range</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/IEEE/ToInt.lean#L129-L154">Source ↗</a></h2><div class="lean-doc"><p>**Flocq&#x27;s range-checked integer part is ours**: for every float <code>f</code> of every format whose
+specification float is that of an unpacked float <code>x</code>, and all integer bounds <code>lo</code>, <code>hi</code>, Flocq&#x27;s
+<code>ZofB_range f lo hi</code> is our <code>floatToIntInRange lo hi x</code> (rounding toward zero, then the range
+check; none at NaNs and infinities).</p></div><pre class="type"><code>CertiLean.IEEE.zofb_range {p q : CompCert4Lean.Foundation.Numbers.Rocq.Coq.Z}
+  {f : CompCert4Lean.Flocq.IEEE754.Binary.binary_float p q}
+  {x : Float.Model.UnpackedFloat}
+  (h :
+    CompCert4Lean.Flocq.IEEE754.BinarySingleNaN.B2SF
+        (CompCert4Lean.Flocq.IEEE754.Binary.B2BSN f) =
+      <a href="api-CertiLeanAsm.IEEE.Decode.html#d-CertiLean.IEEE.toSF">CertiLean.IEEE.toSF</a> x)
+  (lo hi : Int) :
+  CompCert4Lean.Lib.IEEE754_extra.ZofB_range f
+      (CompCert4Lean.Foundation.Numbers.Rocq.Coq.zOfInt lo)
+      (CompCert4Lean.Foundation.Numbers.Rocq.Coq.zOfInt hi) =
+    Option.map CompCert4Lean.Foundation.Numbers.Rocq.Coq.zOfInt
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.floatToIntInRange">CertiLean.CompCert.V318.Concrete.floatToIntInRange</a> lo hi x)</code></pre></article><article id="d-CertiLean.IEEE.floatToInt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.IEEE.floatToInt"><code>CertiLean.IEEE.floatToInt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/IEEE/ToInt.lean#L185-L193">Source ↗</a></h2><div class="lean-doc"><p>**Conversion of doubles to <code>int</code> agrees**, at both signednesses and every bit pattern: both
+round toward zero and are undefined at NaNs, infinities and results out of range.</p></div><pre class="type"><code>CertiLean.IEEE.floatToInt (g : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) (b : UInt64) :
+  Option.map <a href="api-CertiLeanAsm.Translate.html#d-CertiLean.Translate.int32">CertiLean.Translate.int32</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.FloatFormat.toWord">CertiLean.CompCert.V318.Concrete.FloatFormat.toWord</a> UInt32 g b) =
+    CompCert4Lean.Cfrontend.Cop.cast_float_int (<a href="api-CertiLeanAsm.Translate.html#d-CertiLean.Translate.signedness">CertiLean.Translate.signedness</a> g)
+      (<a href="api-CertiLeanAsm.Translate.html#d-CertiLean.Translate.float">CertiLean.Translate.float</a> b)</code></pre></article><article id="d-CertiLean.IEEE.singleToInt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.IEEE.singleToInt"><code>CertiLean.IEEE.singleToInt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/IEEE/ToInt.lean#L195-L203">Source ↗</a></h2><div class="lean-doc"><p>**Conversion of singles to <code>int</code> agrees**, at both signednesses and every bit pattern: both
+round toward zero and are undefined at NaNs, infinities and results out of range.</p></div><pre class="type"><code>CertiLean.IEEE.singleToInt (g : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) (b : UInt32) :
+  Option.map <a href="api-CertiLeanAsm.Translate.html#d-CertiLean.Translate.int32">CertiLean.Translate.int32</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.FloatFormat.toWord">CertiLean.CompCert.V318.Concrete.FloatFormat.toWord</a> UInt32 g b) =
+    CompCert4Lean.Cfrontend.Cop.cast_single_int (<a href="api-CertiLeanAsm.Translate.html#d-CertiLean.Translate.signedness">CertiLean.Translate.signedness</a> g)
+      (<a href="api-CertiLeanAsm.Translate.html#d-CertiLean.Translate.single">CertiLean.Translate.single</a> b)</code></pre></article><article id="d-CertiLean.IEEE.floatToLong" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.IEEE.floatToLong"><code>CertiLean.IEEE.floatToLong</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/IEEE/ToInt.lean#L205-L213">Source ↗</a></h2><div class="lean-doc"><p>**Conversion of doubles to <code>long</code> agrees**, at both signednesses and every bit pattern: both
+round toward zero and are undefined at NaNs, infinities and results out of range.</p></div><pre class="type"><code>CertiLean.IEEE.floatToLong (g : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) (b : UInt64) :
+  Option.map <a href="api-CertiLeanAsm.Translate.html#d-CertiLean.Translate.int64">CertiLean.Translate.int64</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.FloatFormat.toWord">CertiLean.CompCert.V318.Concrete.FloatFormat.toWord</a> UInt64 g b) =
+    CompCert4Lean.Cfrontend.Cop.cast_float_long (<a href="api-CertiLeanAsm.Translate.html#d-CertiLean.Translate.signedness">CertiLean.Translate.signedness</a> g)
+      (<a href="api-CertiLeanAsm.Translate.html#d-CertiLean.Translate.float">CertiLean.Translate.float</a> b)</code></pre></article><article id="d-CertiLean.IEEE.singleToLong" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.IEEE.singleToLong"><code>CertiLean.IEEE.singleToLong</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/IEEE/ToInt.lean#L215-L223">Source ↗</a></h2><div class="lean-doc"><p>**Conversion of singles to <code>long</code> agrees**, at both signednesses and every bit pattern: both
+round toward zero and are undefined at NaNs, infinities and results out of range.</p></div><pre class="type"><code>CertiLean.IEEE.singleToLong (g : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>) (b : UInt32) :
+  Option.map <a href="api-CertiLeanAsm.Translate.html#d-CertiLean.Translate.int64">CertiLean.Translate.int64</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.FloatFormat.toWord">CertiLean.CompCert.V318.Concrete.FloatFormat.toWord</a> UInt64 g b) =
+    CompCert4Lean.Cfrontend.Cop.cast_single_long (<a href="api-CertiLeanAsm.Translate.html#d-CertiLean.Translate.signedness">CertiLean.Translate.signedness</a> g)
+      (<a href="api-CertiLeanAsm.Translate.html#d-CertiLean.Translate.single">CertiLean.Translate.single</a> b)</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

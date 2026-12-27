@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Body.PersistentRead · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Body.PersistentRead · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/PersistentRead.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Body.PersistentRead</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Body.PersistentRead</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The check of a covered body after owned reads</h3><p>* <code>checkPersistentReads module callee call fuel budget owned code</code>: the check of a body of the
+  generated callee <code>callee</code> that begins with reads of the tables of <code>module</code>
+  (<code>BodyModule.checkCoveredRead</code>: ground reads of <code>module.statics</code> and once reads of its once
+  targets), each of whose locals is not owned and joins the owned locals of the rest, with object
+  projections <code>let y := x.i</code> between them whose locals stay borrowed, unboxed scalar literals
+  and <code>Nat</code> literals below <code>UInt32.size</code> whose locals join the owned locals, and the nodes of a
+  covered body that <code>checkCoveredBody</code> takes: boxed scalars, constructors with runtime fields
+  together with the scalar and machine-word stores into the new object after them, calls that
+  pass the call check, nonpersistent and persistent <code>inc</code>; the first other node starts a body of
+  <code>checkCoveredReads</code>.
+  Each read and each boxed scalar walks the rest of the body once (<code>argumentUses</code>), and a node
+  between the reads whose rest fails is checked again by <code>checkCoveredReads</code>.
+* <code>checkPersistentReads_sound</code>: for every body that passes it and whose returns have the result
+  representation, at the premises of <code>checkCoveredReads_sound</code>, the body is <code>PersistentReadReady</code>
+  at the tables <code>module.statics</code> and <code>module.cells</code> on <code>owned</code> from <code>finalHeadroom + budget</code> to
+  <code>finalHeadroom</code>. With <code>PersistentReadReady.countedReturnRecursiveAboveWith</code> this is the counted
+  simulation of every such body of every program, from entry states where the values of the
+  tables are persistent.</p></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Body.Covered.Read.html"><code>CertiLean.Simulation.Concrete.Body.Covered.Read</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Body.RunValidate.html"><code>CertiLean.Simulation.Concrete.Body.RunValidate</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.PersistentRead.html"><code>CertiLean.Simulation.Concrete.Heap.PersistentRead</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Body.Covered.ReadChecked.html"><code>CertiLean.Simulation.Concrete.Body.Covered.ReadChecked</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads">CompCert.V318.Concrete.Runtime.checkPersistentReads</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads_sound">CompCert.V318.Concrete.Runtime.checkPersistentReads_sound</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/PersistentRead.lean#L65-L153">Source ↗</a></h2><div class="lean-doc"><p>The check of a body of <code>callee</code> that begins with owned reads of the tables of <code>module</code>, with at
+most <code>fuel</code> nested nodes, within the headroom <code>budget</code>: a <code>let</code> that passes
+<code>BodyModule.checkCoveredRead</code> (a ground read of <code>module.statics</code> or a once read of a once target of
+<code>module</code>), whose local is not owned, is a read whose local joins <code>owned</code> in the rest once, and once
+more per use as an argument in the rest (<code>argumentUses</code>: the read value is persistent); a
+projection <code>let y := x.i</code> with an object type, whose local is not owned, leaves <code>owned</code> as it is
+(<code>y</code> is borrowed) and the reads go on after it, as they do after an unboxed scalar literal
+<code>let x := l</code> of a local with no object type and after a <code>Nat</code> literal <code>let x := n</code> below
+<code>UInt32.size</code> of a local with an object type, when <code>x</code> is not owned (<code>x</code> joins <code>owned</code>), and after
+the nodes that <code>checkCoveredBody</code> takes without a call, on the same owned locals as there: a
+constructor <code>let y := ctor xs</code> with a runtime field whose arguments are locals of object types
+(<code>objectArguments</code>, consumed by <code>consumeOwned</code>; <code>y</code> joins the rest), with the front chain of
+stores into <code>y</code> that follows it (<code>ScalarSetChain.strip</code>: scalar stores <code>sset</code> whose offset fits in
+32 bits and whose address is aligned for its type, machine-word stores <code>uset</code> whose index fits in
+32 bits), after which the reads go on, a boxed scalar
+<code>let y := v</code> (<code>boxedScalarLet</code>; <code>y</code> joins <code>owned</code> <code>1 + argumentUses</code> times), a nonpersistent
+<code>inc x n</code> with <code>n ≤ LEAN_RC_INC_MAX</code> and <code>n ≤ budget</code> (<code>x</code> joins <code>owned</code> <code>n</code> times, the rest
+within <code>budget - n</code>), a persistent <code>inc</code>, and a call <code>let y := f ids</code> that passes the call check <code>call</code> with the borrow flags <code>flags</code> and the cost
+<code>cost ≤ budget</code>, on owned locals <code>ids</code>, whose local is not owned (the owned locals of the owned
+positions move into the call by <code>consumeOwned</code>; <code>y</code> joins the rest, within <code>budget - cost</code>); any
+other body passes <code>checkCoveredReads</code> with the call check <code>call</code>, as does a node between the reads
+whose rest fails. The locals are compared by the UTF-8 bytes of their names
+(<code>Utf8.FVarId.bytesBEq</code>). Each read and each boxed scalar walks the rest of the body once
+(<code>argumentUses</code>). A store is taken only into the object of the constructor just before it, which
+is counted, so no store reaches the object of a read value.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (module : <a href="api-CertiLean.Simulation.Concrete.Body.Table.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyModule">CertiLean.CompCert.V318.Concrete.Runtime.BodyModule</a> program functions)
+  (callee : <a href="api-CertiLean.Simulation.Concrete.Call.Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedCallee">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedCallee</a> program runtime)
+  (call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat)) :
+  Nat →
+    Nat →
+      List Lean.FVarId → Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads_sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads_sound"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads_sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/PersistentRead.lean#L155-L375">Source ↗</a></h2><div class="lean-doc"><p>A body of <code>callee</code> that passes <code>checkPersistentReads</code> on <code>owned</code> within the headroom <code>budget</code>,
+with a call check <code>call</code> that is <code>CoveredCallsChecked</code> at the function of <code>callee</code>, whose returns
+have the result representation, is <code>PersistentReadReady</code> at the tables <code>module.statics</code> and
+<code>module.cells</code> on <code>owned</code> from <code>finalHeadroom + budget</code> to <code>finalHeadroom</code>, for every final
+headroom, at the premises of <code>checkCoveredReads_sound</code> and the input <code>input_eq</code> of the checked
+program (for the <code>Nat</code> literals between the reads). A nonpersistent <code>inc</code> between the reads spends
+its count out of the budget, and a call between them the cost of its signature.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads_sound
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a> : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="api-CertiLean.Program.Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {callee : <a href="api-CertiLean.Simulation.Concrete.Call.Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedCallee">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedCallee</a> program runtime}
+  {returnType : Lean.Expr}
+  {signatures :
+    Lean.Name →
+      Option
+        (<a href="api-CertiLean.Simulation.Concrete.Heap.Module.CallRec.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature">CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature</a> certified program
+          runtime)}
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {finalHeadroom : Nat}
+  {module : <a href="api-CertiLean.Simulation.Concrete.Body.Table.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyModule">CertiLean.CompCert.V318.Concrete.Runtime.BodyModule</a> program functions}
+  {call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat)}
+  (calls :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked</a> callee.directContext
+      callee.lowered.function signatures call)
+  (includes :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes</a> runtime)
+  (decrementRefinement : <a href="api-CertiLean.Runtime.DecrementRefinement.html#d-CertiLean.Runtime.DecrementRefinement">CertiLean.Runtime.DecrementRefinement</a> primitives)
+  (incrementHeader :
+    <a href="api-CertiLean.Runtime.Header.Extern.html#d-CertiLean.EmitC.OwnershipHeaderClight.HeaderBoundaryCertificate">CertiLean.EmitC.OwnershipHeaderClight.HeaderBoundaryCertificate</a>
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader)
+  (decrementHeader :
+    <a href="api-CertiLean.Runtime.Header.Extern.html#d-CertiLean.EmitC.OwnershipDecrementHeaderClight.HeaderBoundaryCertificate">CertiLean.EmitC.OwnershipDecrementHeaderClight.HeaderBoundaryCertificate</a>
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader)
+  (lets :
+    projectionIds =
+        CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection ∧
+      <a href="api-CertiLean.Simulation.Concrete.Main.Program.html#d-CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate">CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate</a>
+          program ∧
+        program.composites =
+            <a href="api-CertiLean.Simulation.Concrete.Main.Header.html#d-CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.Layout.composites">CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.Layout.composites</a> ∧
+          <a href="api-CertiLean.Runtime.Box.html#d-CertiLean.Runtime.BoxingRefinement">CertiLean.Runtime.BoxingRefinement</a> primitives ∧
+            Nonempty
+              (<a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate">CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate</a>
+                <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader))
+  (literals :
+    (∃ functionDeclaration,
+        callee.directContext =
+          have __src := resolved.context runtimeBoundary;
+          { localName := __src.localName, localType := __src.localType,
+            functionInfo := __src.functionInfo, joinInfo := __src.joinInfo,
+            currentFunction := functionDeclaration.name,
+            currentParameters := functionDeclaration.params,
+            closureMaxArgs := __src.closureMaxArgs, target := __src.target,
+            targetValid := ⋯, inlineExpansion := __src.inlineExpansion }) ∧
+      <a href="api-CertiLean.Runtime.Literal.html#d-CertiLean.Runtime.LiteralRefinement">CertiLean.Runtime.LiteralRefinement</a> primitives <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> ∧
+        Nonempty
+          (<a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.LiteralRuntimeHeader.BoundaryCertificate">CertiLean.EmitC.Clight1.LiteralRuntimeHeader.BoundaryCertificate</a>
+            <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader))
+  (constructors :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ConstructorRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ConstructorRuntimeLayer.Includes</a> runtime
+        program projectionIds ∧
+      Nonempty
+          (<a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.ObjectSet.HeaderBoundaryCertificate">CertiLean.EmitC.Clight1.ObjectSet.HeaderBoundaryCertificate</a>
+            <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader) ∧
+        <a href="api-CertiLean.Simulation.Concrete.Layers.ScalarSet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.Includes</a> runtime
+            program ∧
+          Nonempty
+              (<a href="api-CertiLean.Simulation.Concrete.Data.ScalarSetInternal.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetters">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetters</a> program
+                runtimeHeader) ∧
+            primitives.byteOrder = <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ByteOrder.little">CertiLean.Runtime.ByteOrder.little</a>)
+  (input_eq : program.input = certified.program) {fuel budget : Nat}
+  {owned : List Lean.FVarId}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.EmitC.Ready.Returns.html#d-CertiLean.EmitC.ReturnTypeReadiness.CodeReady">CertiLean.EmitC.ReturnTypeReadiness.CodeReady</a> callee.directContext returnType code →
+    <a href="api-CertiLean.Simulation.Concrete.Body.PersistentRead.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads">CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads</a> module callee call fuel
+          budget owned code =
+        Bool.true →
+      <a href="api-CertiLean.Simulation.Concrete.Heap.PersistentRead.html#d-CertiLean.CompCert.V318.Concrete.Runtime.PersistentReadReady">CertiLean.CompCert.V318.Concrete.Runtime.PersistentReadReady</a> certified program
+        runtime projectionIds primitives callee.directContext returnType
+        callee.lowered.function signatures frame finalHeadroom module.statics module.cells
+        (finalHeadroom + budget) owned code</code></pre></article><details class="api-generated"><summary>Generated declarations <code>4</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads.eq_def"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/PersistentRead.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads.eq_def
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (module : <a href="api-CertiLean.Simulation.Concrete.Body.Table.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyModule">CertiLean.CompCert.V318.Concrete.Runtime.BodyModule</a> program functions)
+  (callee : <a href="api-CertiLean.Simulation.Concrete.Call.Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedCallee">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedCallee</a> program runtime)
+  (call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat))
+  (x✝ x✝¹ : Nat) (x✝² : List Lean.FVarId)
+  (x✝³ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) :
+  <a href="api-CertiLean.Simulation.Concrete.Body.PersistentRead.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads">CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads</a> module callee call x✝ x✝¹
+      x✝² x✝³ =
+    match x✝, x✝¹, x✝², x✝³ with
+    | fuel.succ, budget, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      if module.checkCoveredRead callee declaration = Bool.true then
+        !List.elem declaration.fvarId owned &amp;&amp;
+          <a href="api-CertiLean.Simulation.Concrete.Body.PersistentRead.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads">CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads</a> module callee call
+            fuel budget
+            (List.replicate
+                (<a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.argumentUses">CertiLean.CompCert.V318.Concrete.Runtime.argumentUses</a> declaration.fvarId
+                  fuel next)
+                declaration.fvarId ++
+              declaration.fvarId :: owned)
+            next
+      else
+        ((match declaration.value with
+              | Lean.Compiler.LCNF.LetValue.oproj i var ⋯ =&gt;
+                !List.elem declaration.fvarId owned &amp;&amp;
+                    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> declaration.type &amp;&amp;
+                  <a href="api-CertiLean.Simulation.Concrete.Body.PersistentRead.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads">CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads</a> module
+                    callee call fuel budget owned next
+              |
+              Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal) =&gt;
+                !List.elem declaration.fvarId owned &amp;&amp;
+                      Decidable.decide (literal &lt; UInt32.size) &amp;&amp;
+                    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> declaration.type &amp;&amp;
+                  <a href="api-CertiLean.Simulation.Concrete.Body.PersistentRead.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads">CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads</a> module
+                    callee call fuel budget (declaration.fvarId :: owned) next
+              | Lean.Compiler.LCNF.LetValue.lit literal =&gt;
+                !List.elem declaration.fvarId owned &amp;&amp;
+                      <a href="api-CertiLean.Simulation.Concrete.Body.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.isScalarLiteral">CertiLean.CompCert.V318.Concrete.Runtime.isScalarLiteral</a> literal &amp;&amp;
+                    <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal">CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal</a>
+                      callee.directContext declaration.fvarId &amp;&amp;
+                  <a href="api-CertiLean.Simulation.Concrete.Body.PersistentRead.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads">CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads</a> module
+                    callee call fuel budget (declaration.fvarId :: owned) next
+              | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt;
+                !List.elem declaration.fvarId owned &amp;&amp;
+                    !(info.size == 0 &amp;&amp; info.usize == 0 &amp;&amp; info.ssize == 0) &amp;&amp;
+                  match
+                    <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.objectArguments">CertiLean.CompCert.V318.Concrete.Runtime.objectArguments</a>
+                      callee.directContext arguments.toList with
+                  | Option.some ids =&gt;
+                    match <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.Runtime.consumeOwned">CertiLean.Runtime.consumeOwned</a> ids owned with
+                    | Option.some kept =&gt;
+                      <a href="api-CertiLean.Simulation.Concrete.Body.PersistentRead.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads">CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads</a> module
+                        callee call fuel budget (declaration.fvarId :: kept)
+                        (<a href="api-CertiLean.Simulation.Concrete.Data.ScalarSet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetChain.strip">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetChain.strip</a>
+                          declaration.fvarId next)
+                    | Option.none =&gt; Bool.false
+                  | Option.none =&gt; Bool.false
+              | x =&gt; Bool.false) ||
+              !List.elem declaration.fvarId owned &amp;&amp;
+                  <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet">CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet</a> declaration &amp;&amp;
+                <a href="api-CertiLean.Simulation.Concrete.Body.PersistentRead.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads">CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads</a> module
+                  callee call fuel budget
+                  (List.replicate
+                      (<a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.argumentUses">CertiLean.CompCert.V318.Concrete.Runtime.argumentUses</a>
+                        declaration.fvarId fuel next)
+                      declaration.fvarId ++
+                    declaration.fvarId :: owned)
+                  next ||
+            !List.elem declaration.fvarId owned &amp;&amp;
+              match call declaration next with
+              | Option.some (flags, ids, cost) =&gt;
+                (Decidable.decide (cost ≤ budget) &amp;&amp;
+                    ids.all fun id =&gt; List.elem id owned) &amp;&amp;
+                  match
+                    <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.Runtime.consumeOwned">CertiLean.Runtime.consumeOwned</a>
+                      (<a href="api-CertiLean.Simulation.Concrete.Heap.Call.Contract.html#d-CertiLean.Runtime.ownedArguments">CertiLean.Runtime.ownedArguments</a> flags ids) owned with
+                  | Option.some kept =&gt;
+                    <a href="api-CertiLean.Simulation.Concrete.Body.PersistentRead.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads">CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads</a> module
+                      callee call fuel (budget - cost) (declaration.fvarId :: kept) next
+                  | Option.none =&gt; Bool.false
+              | Option.none =&gt; Bool.false) ||
+          <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredReads">CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredReads</a> module callee call
+            (fuel + 1) budget owned (Lean.Compiler.LCNF.Code.let declaration next)
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      (if persistent = Bool.true then
+          <a href="api-CertiLean.Simulation.Concrete.Body.PersistentRead.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads">CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads</a> module callee call
+            fuel budget owned next
+        else
+          Decidable.decide (count ≤ 65536) &amp;&amp; Decidable.decide (count ≤ budget) &amp;&amp;
+            <a href="api-CertiLean.Simulation.Concrete.Body.PersistentRead.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads">CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads</a> module callee
+              call fuel (budget - count) (List.replicate count objectId ++ owned) next) ||
+        <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredReads">CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredReads</a> module callee call
+          (fuel + 1) budget owned
+          (Lean.Compiler.LCNF.Code.inc objectId count check persistent next
+            CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads._proof_1)
+    | fuel, budget, owned, code =&gt;
+      <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredReads">CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredReads</a> module callee call fuel
+        budget owned code</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads.match_10.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads.match_10.congr_eq_3"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads.match_10.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/PersistentRead.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads.match_10.congr_eq_3.{u_1}
+  (motive :
+    Nat →
+      Nat →
+        List Lean.FVarId →
+          Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ x✝¹ : Nat) (x✝² : List Lean.FVarId)
+  (x✝³ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive fuel.succ budget owned (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_2 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ budget owned
+                  (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_3 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive fuel budget owned code)
+  (fuel budget : Nat) (owned : List Lean.FVarId)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) (heq_1 : x✝ = fuel)
+  (heq_2 : x✝¹ = budget) (heq_3 : x✝² = owned) (heq_4 : x✝³ = code) :
+  (∀ (fuel_1 : Nat)
+      (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+      (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+      fuel = fuel_1.succ → code = Lean.Compiler.LCNF.Code.let declaration next → False) →
+    (∀ (fuel_1 : Nat) (objectId : Lean.FVarId) (count : Nat) (check persistent : Bool)
+        (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+        fuel = fuel_1.succ →
+          code = Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ →
+            False) →
+      (match x✝, x✝¹, x✝², x✝³ with
+        | fuel.succ, budget, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+          h_1 fuel budget owned declaration next
+        | fuel.succ, budget, owned,
+          Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+          h_2 fuel budget owned objectId count check persistent next
+        | fuel, budget, owned, code =&gt; h_3 fuel budget owned code) ≍
+        h_3 fuel budget owned code</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads.match_4.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads.match_4.congr_eq_3"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads.match_4.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/PersistentRead.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads.match_4.congr_eq_3.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (i : Nat) → (var : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj i var ⋯))
+  (h_2 :
+    (literal : Nat) →
+      motive (Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal)))
+  (h_3 :
+    (literal : Lean.Compiler.LCNF.LitValue) →
+      motive (Lean.Compiler.LCNF.LetValue.lit literal))
+  (h_4 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯))
+  (h_5 : (x : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (literal : Lean.Compiler.LCNF.LitValue)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.lit literal) :
+  (∀ (literal_1 : Nat), literal = Lean.Compiler.LCNF.LitValue.nat literal_1 → False) →
+    (match x✝ with
+      | Lean.Compiler.LCNF.LetValue.oproj i var ⋯ =&gt; h_1 i var
+      | Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal) =&gt;
+        h_2 literal
+      | Lean.Compiler.LCNF.LetValue.lit literal =&gt; h_3 literal
+      | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt; h_4 info arguments
+      | x =&gt; h_5 x) ≍
+      h_3 literal</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads.match_4.congr_eq_5" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads.match_4.congr_eq_5"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads.match_4.congr_eq_5</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/PersistentRead.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkPersistentReads.match_4.congr_eq_5.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (i : Nat) → (var : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj i var ⋯))
+  (h_2 :
+    (literal : Nat) →
+      motive (Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal)))
+  (h_3 :
+    (literal : Lean.Compiler.LCNF.LitValue) →
+      motive (Lean.Compiler.LCNF.LetValue.lit literal))
+  (h_4 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯))
+  (h_5 : (x : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (x✝¹ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = x✝¹) :
+  (∀ (i : Nat) (var : Lean.FVarId),
+      x✝¹ = Lean.Compiler.LCNF.LetValue.oproj i var ⋯ → False) →
+    (∀ (literal : Nat),
+        x✝¹ = Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal) →
+          False) →
+      (∀ (literal : Lean.Compiler.LCNF.LitValue),
+          x✝¹ = Lean.Compiler.LCNF.LetValue.lit literal → False) →
+        (∀ (info : Lean.Compiler.LCNF.CtorInfo)
+            (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)),
+            x✝¹ = Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ → False) →
+          (match x✝ with
+            | Lean.Compiler.LCNF.LetValue.oproj i var ⋯ =&gt; h_1 i var
+            | Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal) =&gt;
+              h_2 literal
+            | Lean.Compiler.LCNF.LetValue.lit literal =&gt; h_3 literal
+            | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt; h_4 info arguments
+            | x =&gt; h_5 x) ≍
+            h_5 x✝¹</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

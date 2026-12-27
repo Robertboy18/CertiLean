@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Certify/ArrayPersistent/Simulation.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Simulating the walk of <code>lean_mark_persistent</code> on mixed heaps</h3><p><code>MarkState</code> relates a source state to a Clight memory for the walk of <code>lean_mark_persistent</code>: the
+allocation relation (<code>AllocationStateRelation</code>), count words ready for increments (<code>CountsReady</code>),
+and for each counted object one branch of <code>Traversable</code>: a constructor, an array with its
+<code>ArrayBlock</code> and related elements, or an object without children whose header tag is an <code>AtomTag</code>.
+<code>MarkState.stepOffGlobals</code> simulates one step of the source walk (<code>Runtime.MarkPersistentStep</code>) by
+one step of the memory walk (<code>MarkPersistentMemoryStep</code>) on related worklists, keeping <code>MarkState</code>
+and the reserved blocks, when no counted object sits at the block of a global (<code>OffGlobals</code>);
+<code>MarkState.runOffGlobals</code> extends it to finite runs. <code>MarkState.step</code> and <code>MarkState.run</code> are the
+forms where every global block is reserved (<code>MarkState.offGlobals</code>). <code>MarkState.of_constructors</code>
+and <code>MarkState.of_arrays</code> build the state for heaps whose counted objects are constructors, or
+constructors and arrays tied by <code>ArrayTie</code>.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.html"><code>CertiLean.EndToEnd.Certify.ArrayPersistent</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.SetTag.html"><code>CertiLean.Simulation.Concrete.Heap.SetTag</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Cold.html"><code>CertiLean.EndToEnd.Certify.ArrayPersistent.Cold</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.countsAfterMark">Tactic.Certify.ArrayCall.countsAfterMark</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.Traversable">Tactic.Certify.ArrayCall.Traversable</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.Traversable.ofAgreesAt">Tactic.Certify.ArrayCall.Traversable.ofAgreesAt</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState">Tactic.Certify.ArrayCall.MarkState</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.mk">Tactic.Certify.ArrayCall.MarkState.mk</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.relation">Tactic.Certify.ArrayCall.MarkState.relation</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.counts">Tactic.Certify.ArrayCall.MarkState.counts</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.kinds">Tactic.Certify.ArrayCall.MarkState.kinds</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.of_constructors">Tactic.Certify.ArrayCall.MarkState.of_constructors</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.of_arrays">Tactic.Certify.ArrayCall.MarkState.of_arrays</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.clear">Tactic.Certify.ArrayCall.MarkState.clear</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.OffGlobals">Tactic.Certify.ArrayCall.OffGlobals</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.OffGlobals.step">Tactic.Certify.ArrayCall.OffGlobals.step</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.offGlobals">Tactic.Certify.ArrayCall.MarkState.offGlobals</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.stepOffGlobals">Tactic.Certify.ArrayCall.MarkState.stepOffGlobals</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.runOffGlobals">Tactic.Certify.ArrayCall.MarkState.runOffGlobals</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.step">Tactic.Certify.ArrayCall.MarkState.step</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.run">Tactic.Certify.ArrayCall.MarkState.run</a></li></ul></details></div>
+<article id="d-CertiLean.Tactic.Certify.ArrayCall.countsAfterMark" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.countsAfterMark"><code>CertiLean.Tactic.Certify.ArrayCall.countsAfterMark</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Certify/ArrayPersistent/Simulation.lean#L39-L62">Source ↗</a></h2><div class="lean-doc"><p>A zero count needs no increment budget or write permission. Every other
+address retains the same count word and permissions by allocation injectivity.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.countsAfterMark
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>} {room : Nat}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory marked : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {address : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {object : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  (relation :
+    <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation state memory)
+  (counts :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> room allocation state memory)
+  (lookup : state.heap address = Option.some object)
+  (store :
+    memory.store <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int32">CertiLean.CompCert.V318.Clight.MemoryChunk.int32</a>
+        (allocation.embedding.toBlock address) 0
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> 0) =
+      Option.some marked) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> room allocation
+    (state.replaceObject address
+      (object.withReferences <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount.uncounted">CertiLean.Runtime.RefCount.uncounted</a>))
+    marked</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.Traversable" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.Traversable"><code>CertiLean.Tactic.Certify.ArrayCall.Traversable</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Certify/ArrayPersistent/Simulation.lean#L64-L74">Source ↗</a></h2><div class="lean-doc"><p>A counted object needs exactly the observations used in its branch.
+In particular a shared, already persistent array needs no element reads.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.Traversable
+  (allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (o : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>) (m : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>) : Prop</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.Traversable.ofAgreesAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.Traversable.ofAgreesAt"><code>CertiLean.Tactic.Certify.ArrayCall.Traversable.ofAgreesAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Certify/ArrayPersistent/Simulation.lean#L76-L83">Source ↗</a></h2><div class="lean-doc"><p>A store outside the block preserves the tag and all occupied slots.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.Traversable.ofAgreesAt
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {o : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>} {m n : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {b : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (h : <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.Traversable">CertiLean.Tactic.Certify.ArrayCall.Traversable</a> allocation o m b)
+  (same : m.AgreesAt n b) :
+  <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.Traversable">CertiLean.Tactic.Certify.ArrayCall.Traversable</a> allocation o n b</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.MarkState" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Certify/ArrayPersistent/Simulation.lean#L85-L93">Source ↗</a></h2><div class="lean-doc"><p>The walk can encounter counted arrays, atomic objects and constructors in any order.
+Other objects may be present when their count is already zero.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState
+  (ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop)
+  (allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>) (room : Nat)
+  (s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (m : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) : Prop</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.MarkState.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.mk"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Certify/ArrayPersistent/Simulation.lean#L87">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.mk
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>} {room : Nat}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {m : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (relation :
+    <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation s m)
+  (counts : <a href="api-CertiLean.Simulation.Concrete.Heap.Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> room allocation s m)
+  (kinds :
+    ∀ (a : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (o : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+      s.heap a = Option.some o →
+        o.header.references ≠ <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount.uncounted">CertiLean.Runtime.RefCount.uncounted</a> →
+          <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.Traversable">CertiLean.Tactic.Certify.ArrayCall.Traversable</a> allocation o m
+            (allocation.embedding.toBlock a)) :
+  <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.MarkState">CertiLean.Tactic.Certify.ArrayCall.MarkState</a> ids reserved allocation room s m</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.MarkState.relation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.relation"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.relation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Certify/ArrayPersistent/Simulation.lean#L90">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.relation
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>} {room : Nat}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {m : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (self : <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.MarkState">CertiLean.Tactic.Certify.ArrayCall.MarkState</a> ids reserved allocation room s m) :
+  <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved allocation
+    s m</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.MarkState.counts" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.counts"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.counts</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Certify/ArrayPersistent/Simulation.lean#L91">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.counts
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>} {room : Nat}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {m : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (self : <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.MarkState">CertiLean.Tactic.Certify.ArrayCall.MarkState</a> ids reserved allocation room s m) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> room allocation s m</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.MarkState.kinds" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.kinds"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.kinds</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Certify/ArrayPersistent/Simulation.lean#L92">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.kinds
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>} {room : Nat}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {m : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (self : <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.MarkState">CertiLean.Tactic.Certify.ArrayCall.MarkState</a> ids reserved allocation room s m)
+  (a : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (o : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>) :
+  s.heap a = Option.some o →
+    o.header.references ≠ <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount.uncounted">CertiLean.Runtime.RefCount.uncounted</a> →
+      <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.Traversable">CertiLean.Tactic.Certify.ArrayCall.Traversable</a> allocation o m
+        (allocation.embedding.toBlock a)</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.MarkState.of_constructors" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.of_constructors"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.of_constructors</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Certify/ArrayPersistent/Simulation.lean#L95-L102">Source ↗</a></h2><div class="lean-doc"><p>Constructor roots may share already marked children of arbitrary kind.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.of_constructors
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>} {room : Nat}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (relation :
+    <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation state memory)
+  (counts :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> room allocation state memory)
+  (kinds :
+    ∀ (a : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (o : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+      state.heap a = Option.some o →
+        o.header.references ≠ <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount.uncounted">CertiLean.Runtime.RefCount.uncounted</a> →
+          ∃ fields us bytes,
+            o.payload = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> fields us bytes) :
+  <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.MarkState">CertiLean.Tactic.Certify.ArrayCall.MarkState</a> ids reserved allocation room state memory</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.MarkState.of_arrays" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.of_arrays"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.of_arrays</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Certify/ArrayPersistent/Simulation.lean#L104-L119">Source ↗</a></h2><div class="lean-doc"><p>Use a full array representation when one is available. The walk only
+retains the slot obligations of arrays that may still need marking.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.of_arrays
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>} {room : Nat}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (relation :
+    <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved
+      allocation state memory)
+  (counts :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> room allocation state memory)
+  (arrays : <a href="api-CertiLean.Contract.Certify.ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.ArrayTie">CertiLean.Tactic.Certify.ArrayCall.ArrayTie</a> allocation state memory)
+  (kinds :
+    ∀ (a : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (o : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+      state.heap a = Option.some o →
+        o.header.references ≠ <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount.uncounted">CertiLean.Runtime.RefCount.uncounted</a> →
+          (∃ fields us bytes,
+              o.payload = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> fields us bytes) ∨
+            ∃ size cap elements,
+              o.payload = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size cap elements) :
+  <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.MarkState">CertiLean.Tactic.Certify.ArrayCall.MarkState</a> ids reserved allocation room state memory</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.MarkState.clear" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.clear"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.clear</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Certify/ArrayPersistent/Simulation.lean#L121-L150">Source ↗</a></h2><div class="lean-doc"><p>The only store touches the count word. It preserves all pending slots, the
+constructor relation, the allocation frontier and the previous headroom.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.clear
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>} {room : Nat}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory marked : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {address : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {object : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  (h :
+    <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.MarkState">CertiLean.Tactic.Certify.ArrayCall.MarkState</a> ids reserved allocation room state
+      memory)
+  (lookup : state.heap address = Option.some object)
+  (wf :
+    <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>
+      (state.replaceObject address
+        (object.withReferences <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount.uncounted">CertiLean.Runtime.RefCount.uncounted</a>)))
+  (store :
+    memory.store <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int32">CertiLean.CompCert.V318.Clight.MemoryChunk.int32</a>
+        (allocation.embedding.toBlock address) 0
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> 0) =
+      Option.some marked) :
+  <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.MarkState">CertiLean.Tactic.Certify.ArrayCall.MarkState</a> ids reserved allocation room
+    (state.replaceObject address
+      (object.withReferences <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount.uncounted">CertiLean.Runtime.RefCount.uncounted</a>))
+    marked</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.OffGlobals" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.OffGlobals"><code>CertiLean.Tactic.Certify.ArrayCall.OffGlobals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Certify/ArrayPersistent/Simulation.lean#L154-L159">Source ↗</a></h2><div class="lean-doc"><p>Persistent globals may be mapped into the heap. Only a counted object
+can be written by the traversal, so only those blocks must avoid symbols.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.OffGlobals
+  (input : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>)
+  (allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) : Prop</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.OffGlobals.step" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.OffGlobals.step"><code>CertiLean.Tactic.Certify.ArrayCall.OffGlobals.step</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Certify/ArrayPersistent/Simulation.lean#L161-L177">Source ↗</a></h2><div class="lean-doc"><p>A traversal step can only remove addresses from the counted set.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.OffGlobals.step
+  {input : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {xs ys : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  (fresh : <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.OffGlobals">CertiLean.Tactic.Certify.ArrayCall.OffGlobals</a> input allocation state)
+  (step : <a href="api-CertiLean.Runtime.Literal.html#d-CertiLean.Runtime.MarkPersistentStep">CertiLean.Runtime.MarkPersistentStep</a> xs state ys later) :
+  <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.OffGlobals">CertiLean.Tactic.Certify.ArrayCall.OffGlobals</a> input allocation later</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.MarkState.offGlobals" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.offGlobals"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.offGlobals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Certify/ArrayPersistent/Simulation.lean#L179-L184">Source ↗</a></h2><div class="lean-doc"><p>Reserving all globals is sufficient when no static objects are mapped.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.offGlobals
+  {input : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>} {room : Nat}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (h :
+    <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.MarkState">CertiLean.Tactic.Certify.ArrayCall.MarkState</a> ids reserved allocation room state
+      memory)
+  (globals :
+    ∀ (identifier : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+      (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Global.ofProgram">CertiLean.CompCert.V318.Concrete.Global.ofProgram</a> input).findSymbol identifier =
+          Option.some block →
+        reserved block) :
+  <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.OffGlobals">CertiLean.Tactic.Certify.ArrayCall.OffGlobals</a> input allocation state</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.MarkState.stepOffGlobals" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.stepOffGlobals"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.stepOffGlobals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Certify/ArrayPersistent/Simulation.lean#L186-L281">Source ↗</a></h2><div class="lean-doc"><p>Simulate a single source iteration. For every payload the
+children have exactly the order of the stack after the target&#x27;s loads.
+A repeated reference takes the zero-count branch on every later visit.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.stepOffGlobals
+  {input : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>} {room : Nat}
+  {state later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {xs ys : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {targets : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (h :
+    <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.MarkState">CertiLean.Tactic.Certify.ArrayCall.MarkState</a> ids reserved allocation room state
+      memory)
+  (fresh : <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.OffGlobals">CertiLean.Tactic.Certify.ArrayCall.OffGlobals</a> input allocation state)
+  (step : <a href="api-CertiLean.Runtime.Literal.html#d-CertiLean.Runtime.MarkPersistentStep">CertiLean.Runtime.MarkPersistentStep</a> xs state ys later)
+  (related :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Once.Mark.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectWorklistRelation">CertiLean.CompCert.V318.Concrete.Runtime.ObjectWorklistRelation</a>
+      allocation.embedding.toBlock xs targets) :
+  ∃ next marked,
+    <a href="api-CertiLean.Simulation.Concrete.Body.Once.Mark.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MarkPersistentMemoryStep">CertiLean.CompCert.V318.Concrete.Runtime.MarkPersistentMemoryStep</a> input targets memory
+        next marked ∧
+      <a href="api-CertiLean.Simulation.Concrete.Body.Once.Mark.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectWorklistRelation">CertiLean.CompCert.V318.Concrete.Runtime.ObjectWorklistRelation</a>
+          allocation.embedding.toBlock ys next ∧
+        <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.MarkState">CertiLean.Tactic.Certify.ArrayCall.MarkState</a> ids reserved allocation room later
+            marked ∧
+          ∀ (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+            reserved block → memory.AgreesAt marked block</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.MarkState.runOffGlobals" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.runOffGlobals"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.runOffGlobals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Certify/ArrayPersistent/Simulation.lean#L283-L303">Source ↗</a></h2><div class="lean-doc"><p>Every finite source walk has a matching target walk. The same allocation,
+array representations and increment budget remain available after the walk.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.runOffGlobals
+  {input : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>} {room : Nat}
+  {state later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {xs ys : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  (fresh : <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.OffGlobals">CertiLean.Tactic.Certify.ArrayCall.OffGlobals</a> input allocation state)
+  (run : <a href="api-CertiLean.Runtime.Literal.html#d-CertiLean.Runtime.MarkPersistentRun">CertiLean.Runtime.MarkPersistentRun</a> xs state ys later)
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {targets : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} :
+  <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.MarkState">CertiLean.Tactic.Certify.ArrayCall.MarkState</a> ids reserved allocation room state memory →
+    <a href="api-CertiLean.Simulation.Concrete.Body.Once.Mark.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectWorklistRelation">CertiLean.CompCert.V318.Concrete.Runtime.ObjectWorklistRelation</a>
+        allocation.embedding.toBlock xs targets →
+      ∃ next marked,
+        <a href="api-CertiLean.Simulation.Concrete.Body.Once.Mark.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MarkPersistentMemoryRun">CertiLean.CompCert.V318.Concrete.Runtime.MarkPersistentMemoryRun</a> input targets
+            memory next marked ∧
+          <a href="api-CertiLean.Simulation.Concrete.Body.Once.Mark.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectWorklistRelation">CertiLean.CompCert.V318.Concrete.Runtime.ObjectWorklistRelation</a>
+              allocation.embedding.toBlock ys next ∧
+            <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.MarkState">CertiLean.Tactic.Certify.ArrayCall.MarkState</a> ids reserved allocation room
+                later marked ∧
+              ∀ (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                reserved block → memory.AgreesAt marked block</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.MarkState.step" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.step"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.step</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Certify/ArrayPersistent/Simulation.lean#L305-L315">Source ↗</a></h2><div class="lean-doc"><p>When all globals are reserved, the allocation relation discharges separation.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.step
+  {input : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>} {room : Nat}
+  {state later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {xs ys : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {targets : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (h :
+    <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.MarkState">CertiLean.Tactic.Certify.ArrayCall.MarkState</a> ids reserved allocation room state
+      memory)
+  (globals :
+    ∀ (identifier : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+      (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Global.ofProgram">CertiLean.CompCert.V318.Concrete.Global.ofProgram</a> input).findSymbol identifier =
+          Option.some block →
+        reserved block)
+  (step : <a href="api-CertiLean.Runtime.Literal.html#d-CertiLean.Runtime.MarkPersistentStep">CertiLean.Runtime.MarkPersistentStep</a> xs state ys later)
+  (related :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Once.Mark.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectWorklistRelation">CertiLean.CompCert.V318.Concrete.Runtime.ObjectWorklistRelation</a>
+      allocation.embedding.toBlock xs targets) :
+  ∃ next marked,
+    <a href="api-CertiLean.Simulation.Concrete.Body.Once.Mark.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MarkPersistentMemoryStep">CertiLean.CompCert.V318.Concrete.Runtime.MarkPersistentMemoryStep</a> input targets memory
+        next marked ∧
+      <a href="api-CertiLean.Simulation.Concrete.Body.Once.Mark.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectWorklistRelation">CertiLean.CompCert.V318.Concrete.Runtime.ObjectWorklistRelation</a>
+          allocation.embedding.toBlock ys next ∧
+        <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.MarkState">CertiLean.Tactic.Certify.ArrayCall.MarkState</a> ids reserved allocation room later
+            marked ∧
+          ∀ (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+            reserved block → memory.AgreesAt marked block</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayCall.MarkState.run" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayCall.MarkState.run"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.run</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Certify/ArrayPersistent/Simulation.lean#L317-L329">Source ↗</a></h2><div class="lean-doc"><p>A complete walk for a caller reserving all globals.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayCall.MarkState.run
+  {input : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>} {room : Nat}
+  {state later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {xs ys : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  (globals :
+    ∀ (identifier : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+      (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Global.ofProgram">CertiLean.CompCert.V318.Concrete.Global.ofProgram</a> input).findSymbol identifier =
+          Option.some block →
+        reserved block)
+  (run : <a href="api-CertiLean.Runtime.Literal.html#d-CertiLean.Runtime.MarkPersistentRun">CertiLean.Runtime.MarkPersistentRun</a> xs state ys later)
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {targets : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} :
+  <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.MarkState">CertiLean.Tactic.Certify.ArrayCall.MarkState</a> ids reserved allocation room state memory →
+    <a href="api-CertiLean.Simulation.Concrete.Body.Once.Mark.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectWorklistRelation">CertiLean.CompCert.V318.Concrete.Runtime.ObjectWorklistRelation</a>
+        allocation.embedding.toBlock xs targets →
+      ∃ next marked,
+        <a href="api-CertiLean.Simulation.Concrete.Body.Once.Mark.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MarkPersistentMemoryRun">CertiLean.CompCert.V318.Concrete.Runtime.MarkPersistentMemoryRun</a> input targets
+            memory next marked ∧
+          <a href="api-CertiLean.Simulation.Concrete.Body.Once.Mark.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectWorklistRelation">CertiLean.CompCert.V318.Concrete.Runtime.ObjectWorklistRelation</a>
+              allocation.embedding.toBlock ys next ∧
+            <a href="api-CertiLean.EndToEnd.Certify.ArrayPersistent.Simulation.html#d-CertiLean.Tactic.Certify.ArrayCall.MarkState">CertiLean.Tactic.Certify.ArrayCall.MarkState</a> ids reserved allocation room
+                later marked ∧
+              ∀ (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                reserved block → memory.AgreesAt marked block</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

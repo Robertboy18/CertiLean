@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Tactic.Certify.Scalar.Prefix · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Tactic.Certify.Scalar.Prefix · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Tactic">CertiLean.Tactic</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Scalar/Prefix.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Tactic.Certify.Scalar.Prefix</code></h1>
+<div class="api-import"><code>import CertiLean.Tactic.Certify.Scalar.Prefix</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The join route with a prefix of join points and field reads at the inline-closure header</h3><p>A body whose spine starts with join declarations and <code>let</code>s, among them reads of scalar or
+<code>usize</code> fields (<code>sproj</code>, <code>uproj</code>), followed by a body of the join route with projections, is
+certified at the inline-closure header by
+<code>Closing.Input.CalleeEntryReady.scalarPrefixCallRefines_header</code>: the field reads need the scalar
+getters of the header, which the program of that header has.</p><p>* <code>prefixRead</code>: whether the spine of a body starts with join declarations and <code>let</code>s, one of them
+  a scalar or <code>usize</code> field read; <code>JoinData.candidate</code> at <code>prefixRead</code> gives the candidates, which
+  <code>Verdict.routeFlagsWithRoots</code> evaluates at the inline-closure header (<code>joinDataHeader</code>), where
+  <code>selectBody</code> with <code>joinData</code> takes such a body when <code>Closing.scalarPrefixBodyCheck</code> accepts it;
+* <code>claimName</code>, <code>bodyE</code>, <code>claim</code> and <code>claimDoc</code>: for a body with such a prefix (<code>reads</code>), the name
+  of the closing theorem, the body facts <code>Closing.Input.ScalarPrefixBody.of_check</code> of the kernel&#x27;s
+  evaluation of <code>Closing.Input.scalarPrefixBodyWith</code>, and the claim <code>ScalarShapedCallRefines</code> of
+  <code>Closing.Input.CalleeEntryReady.scalarPrefixCallRefines_header</code> at the empty shape and claim
+  contexts, with its docstring; for the other candidates of <code>JoinData.candidate</code>, those of the
+  join route with projections (<code>Closing.Input.JoinStepsBody.of_check</code>, <code>JoinData.claim</code> and
+  <code>JoinData.claimDoc</code>).</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Closing.Scalar.PrefixHeader.html"><code>CertiLean.EndToEnd.Closing.Scalar.PrefixHeader</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Join.Data.html"><code>CertiLean.Tactic.Certify.Join.Data</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>3</code></summary><ul><li><a href="api-CertiLean.Tactic.Certify.Verdict.JoinCalls.html"><code>CertiLean.Tactic.Certify.Verdict.JoinCalls</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Verdict.Routes.html"><code>CertiLean.Tactic.Certify.Verdict.Routes</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Wrapper.html"><code>CertiLean.Tactic.Certify.Wrapper</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Certify.ScalarPrefix.prefixRead">Tactic.Certify.ScalarPrefix.prefixRead</a></li><li><a href="#d-CertiLean.Tactic.Certify.ScalarPrefix.claimName">Tactic.Certify.ScalarPrefix.claimName</a></li><li><a href="#d-CertiLean.Tactic.Certify.ScalarPrefix.bodyE">Tactic.Certify.ScalarPrefix.bodyE</a></li><li><a href="#d-CertiLean.Tactic.Certify.ScalarPrefix.claim">Tactic.Certify.ScalarPrefix.claim</a></li><li><a href="#d-CertiLean.Tactic.Certify.ScalarPrefix.claimDoc">Tactic.Certify.ScalarPrefix.claimDoc</a></li></ul></details></div>
+<article id="d-CertiLean.Tactic.Certify.ScalarPrefix.prefixRead" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ScalarPrefix.prefixRead"><code>CertiLean.Tactic.Certify.ScalarPrefix.prefixRead</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Scalar/Prefix.lean#L45-L54">Source ↗</a></h2><div class="lean-doc"><p>Whether the spine of an impure LCNF body starts with join declarations and <code>let</code>s, one of
+them a read of a scalar field (<code>sproj</code>) or a <code>usize</code> field (<code>uproj</code>): the prefix of the bodies
+that <code>Closing.scalarPrefixBodyCheck</code> takes.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ScalarPrefix.prefixRead :
+  Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Bool</code></pre></article><article id="d-CertiLean.Tactic.Certify.ScalarPrefix.claimName" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ScalarPrefix.claimName"><code>CertiLean.Tactic.Certify.ScalarPrefix.claimName</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Scalar/Prefix.lean#L56-L61">Source ↗</a></h2><div class="lean-doc"><p>The name of the closing theorem at the inline-closure header of a candidate of
+<code>JoinData.candidate</code> with the body <code>code</code>: <code>scalarPrefixCallRefines_header</code> when its spine starts
+with field reads (<code>prefixRead</code>), else <code>joinDataRefine_header</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ScalarPrefix.claimName
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : String</code></pre></article><article id="d-CertiLean.Tactic.Certify.ScalarPrefix.bodyE" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ScalarPrefix.bodyE"><code>CertiLean.Tactic.Certify.ScalarPrefix.bodyE</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Scalar/Prefix.lean#L63-L73">Source ↗</a></h2><div class="lean-doc"><p>The body facts of the input <code>inputE</code> at the <code>let</code> check <code>extraCheckE</code> and the arities <code>arityE</code>,
+from the kernel&#x27;s evaluation of the body check to <code>true</code> (<code>isTrue</code> gives the proof of <code>e = true</code>
+that the kernel checks): with <code>reads</code> (a spine that starts with field reads),
+<code>Closing.Input.ScalarPrefixBody.of_check</code> at <code>Closing.Input.scalarPrefixBodyWith</code>, else
+<code>Closing.Input.JoinStepsBody.of_check</code> at <code>Closing.Input.joinStepsBodyWith</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ScalarPrefix.bodyE (reads : Bool)
+  (inputE extraCheckE arityE : Lean.Expr) (isTrue : Lean.Expr → Lean.Expr) : Lean.Expr</code></pre></article><article id="d-CertiLean.Tactic.Certify.ScalarPrefix.claim" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ScalarPrefix.claim"><code>CertiLean.Tactic.Certify.ScalarPrefix.claim</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Scalar/Prefix.lean#L75-L104">Source ↗</a></h2><div class="lean-doc"><p>The claim of the route and its proof, with <code>reads</code> (a spine that starts with field reads):
+<code>ScalarShapedCallRefines</code> at <code>JoinData.programE inputE inlineE</code>, the runtime
+<code>Closing.Input.headerRuntime</code>, the generated-main projection identifiers, the top-half primitives
+and the empty shape and claim contexts, of the function <code>functionE</code>, the declaration
+<code>declarationE</code> in the module <code>declarationsE</code> and the body <code>codeE</code>, from
+<code>Closing.Input.CalleeEntryReady.scalarPrefixCallRefines_header</code> at the readiness <code>readyE</code>, the
+links <code>linksE</code> with their proof <code>linkedE</code>, the call table <code>moduleE</code> and the body facts <code>bodyE</code>;
+without <code>reads</code>, <code>JoinData.claim</code> of the same arguments.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ScalarPrefix.claim (reads : Bool)
+  (inputE inlineE readyE linksE linkedE moduleE bodyE declarationsE functionE declarationE
+    codeE : Lean.Expr) :
+  Lean.Meta.MetaM (Lean.Expr × Lean.Expr)</code></pre></article><article id="d-CertiLean.Tactic.Certify.ScalarPrefix.claimDoc" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ScalarPrefix.claimDoc"><code>CertiLean.Tactic.Certify.ScalarPrefix.claimDoc</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Scalar/Prefix.lean#L106-L120">Source ↗</a></h2><div class="lean-doc"><p>The docstring of the claim of <code>claim</code> for <code>f</code>, whose declaration is <code>declaration</code>, with
+<code>reads</code> (else <code>JoinData.claimDoc</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ScalarPrefix.claimDoc (reads : Bool)
+  (f declaration : Lean.Name) : String</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

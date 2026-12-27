@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Tactic.Certify.Once.InitCalls · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Tactic.Certify.Once.InitCalls · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Tactic">CertiLean.Tactic</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Once/InitCalls.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Tactic.Certify.Once.InitCalls</code></h1>
+<div class="api-import"><code>import CertiLean.Tactic.Certify.Once.InitCalls</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The initializer of a once cell on the call route</h3><p>A once cell stores the value of a closed term <code>c</code> that the compiler extracts
+(<code>Lean.Compiler.LCNF.extractClosed</code>): a declaration of the mono phase with no parameter and no
+kernel constant. Its C definition in the evaluation is the initializer of the cell, which the
+emitter names by the <code>initName</code> of <code>c</code>. The premise <code>OnceInitRefines program initFunction value</code>
+of the cold claims (<code>OnceColdCallRefines</code>, <code>OnceInitialRefines</code>) is about that initializer.</p><p>* <code>Once.closedMeaning?</code>: the Lean meaning of <code>c</code>, the term of its mono code (<code>Code.toExpr</code>) with
+  its <code>let</code>s substituted and each call of an auxiliary <code>g._redArg</code> of reduced arity replaced by the
+  Lean function of its node on the call route (<code>Once.reducedApplications?</code>), when it checks. The
+  binder types of the mono phase are not those of the source (a <code>Char</code> is a <code>UInt32</code> there), so
+  the term keeps no binder.
+* <code>Once.initializerComputes</code>: the call route (<code>callsTotalOf</code>) on the initializer at that meaning,
+  under the names <code>scope.certified.*</code> of a name <code>scope</code> of the reader (<code>f.certified.init._closed_0</code>
+  for the closed term <code>f._closed_0</code> of a reader <code>f</code>): the theorem <code>scope.certified.computes</code>, that
+  the initializer computes the Clight value of the scalar of the meaning from no argument, and
+  <code>scope.certified.total</code>. A meaning that is a small non-negative <code>Int</code> (<code>Once.taggedIntLiteral?</code>)
+  goes to the call route at its tagged word.
+* <code>OnceInitRefines.of_computes_scalar</code>, <code>OnceInitRefines.of_computes_tagged</code> and
+  <code>Once.initRefinesProof</code>: the premise <code>OnceInitRefines</code> of the initializer at the stored value
+  <code>.scalar s</code>, for the scalar <code>s</code> of the meaning, or <code>.tagged p</code>, for an initializer that returns
+  <code>lean_box(p)</code>, from <code>scope.certified.computes</code> at the dispatcher of the program of the reader.
+* <code>Once.closedInitRefines</code>: the stored value of a closed term and the premise <code>OnceInitRefines</code> of
+  its initializer, by the three steps above.
+* <code>Once.addInitialClosedClaim</code>: certify&#x27;s claim <code>f.certified.refines_initial_closed</code>, the claim
+  <code>f.certified.refines_initial</code> from the initial memory of the program with every premise
+  discharged by the three steps above at each closed term that the body of <code>f</code> reads.
+* <code>BodyProfile.headerFree</code>, <code>BodyProfile.inlineHeader</code> and <code>Once.profileInline</code>: at an input
+  evaluated with the inline-closure header, the once route validates the body under the facts of
+  its profile that state nothing of a header and the header certificates of that header, at the
+  header of the input&#x27;s certificate; the initializers of its cells then go to the call route at
+  that header.</p><p>These hold for every closed term whose meaning checks and whose initializer the call route
+takes, at every program; the pinned tests are examples.</p></div><div class="api-edges"><details><summary>Imports <code>5</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Closing.Once.Cold.html"><code>CertiLean.EndToEnd.Closing.Once.Cold</code></a></li><li><a href="api-CertiLean.Tactic.Certify.BoundedHeartbeats.html"><code>CertiLean.Tactic.Certify.BoundedHeartbeats</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Call.Route.html"><code>CertiLean.Tactic.Certify.Call.Route</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Once.html"><code>CertiLean.Tactic.Certify.Once</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>6</code></summary><ul><li><a href="api-CertiLean.Tactic.Certify.Once.InitInt.html"><code>CertiLean.Tactic.Certify.Once.InitInt</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Once.InitNested.html"><code>CertiLean.Tactic.Certify.Once.InitNested</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Once.InitObjectNested.html"><code>CertiLean.Tactic.Certify.Once.InitObjectNested</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Verdict.Claims.html"><code>CertiLean.Tactic.Certify.Verdict.Claims</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Verdict.Steps.html"><code>CertiLean.Tactic.Certify.Verdict.Steps</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Warm.Module.html"><code>CertiLean.Tactic.Certify.Warm.Module</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.OnceInitRefines.of_computes_scalar">EndToEnd.OnceInitRefines.of_computes_scalar</a></li><li><a href="#d-CertiLean.EndToEnd.OnceInitRefines.of_computes_tagged">EndToEnd.OnceInitRefines.of_computes_tagged</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.headerFree">CompCert.V318.Concrete.Runtime.BodyProfile.headerFree</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.inlineHeader">CompCert.V318.Concrete.Runtime.BodyProfile.inlineHeader</a></li><li><a href="#d-CertiLean.Tactic.Certify.Once.substituteLets">Tactic.Certify.Once.substituteLets</a></li><li><a href="#d-CertiLean.Tactic.Certify.Once.reducedApplications%3F">Tactic.Certify.Once.reducedApplications?</a></li><li><a href="#d-CertiLean.Tactic.Certify.Once.closedMeaning%3F">Tactic.Certify.Once.closedMeaning?</a></li><li><a href="#d-CertiLean.Tactic.Certify.Once.taggedIntLiteral%3F">Tactic.Certify.Once.taggedIntLiteral?</a></li><li><a href="#d-CertiLean.Tactic.Certify.Once.initializerComputes">Tactic.Certify.Once.initializerComputes</a></li><li><a href="#d-CertiLean.Tactic.Certify.Once.initRefinesProof">Tactic.Certify.Once.initRefinesProof</a></li><li><a href="#d-CertiLean.Tactic.Certify.Once.valueMap">Tactic.Certify.Once.valueMap</a></li><li><a href="#d-CertiLean.Tactic.Certify.Once.closedInitRefines">Tactic.Certify.Once.closedInitRefines</a></li><li><a href="#d-CertiLean.Tactic.Certify.Once.refinesClosedDoc">Tactic.Certify.Once.refinesClosedDoc</a></li><li><a href="#d-CertiLean.Tactic.Certify.Once.addInitialClosedClaim">Tactic.Certify.Once.addInitialClosedClaim</a></li><li><a href="#d-CertiLean.Tactic.Certify.Once.profileInline">Tactic.Certify.Once.profileInline</a></li><li><a href="#d-CertiLean.Tactic.Certify.Once.inlineDoc">Tactic.Certify.Once.inlineDoc</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.OnceInitRefines.of_computes_scalar" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OnceInitRefines.of_computes_scalar"><code>CertiLean.EndToEnd.OnceInitRefines.of_computes_scalar</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Once/InitCalls.lean#L61-L73">Source ↗</a></h2><div class="lean-doc"><p>**The premise <code>OnceInitRefines</code> of an initializer that computes a scalar.** An initializer
+<code>initFunction</code> without parameters that computes, at the dispatcher of <code>program</code>, the Clight
+value <code>scalarValue scalar</code> of a scalar from no argument meets `OnceInitRefines program
+initFunction (.scalar scalar)<code>: </code>OnceInitRefines.of_computes`, where every world relates the
+scalar to its Clight value (<code>valueRelation_scalarValue</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.OnceInitRefines.of_computes_scalar
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {initFunction : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {scalar : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>} (parameters : initFunction.parameters = [])
+  (computes :
+    <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program
+      (<a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> program) initFunction []
+      (<a href="api-CertiLean.EndToEnd.Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> scalar)) :
+  <a href="api-CertiLean.EndToEnd.Closing.Once.Cold.html#d-CertiLean.EndToEnd.OnceInitRefines">CertiLean.EndToEnd.OnceInitRefines</a> program initFunction
+    (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar)</code></pre></article><article id="d-CertiLean.EndToEnd.OnceInitRefines.of_computes_tagged" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OnceInitRefines.of_computes_tagged"><code>CertiLean.EndToEnd.OnceInitRefines.of_computes_tagged</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Once/InitCalls.lean#L75-L89">Source ↗</a></h2><div class="lean-doc"><p>**The premise <code>OnceInitRefines</code> of an initializer that computes a tagged scalar.** An
+initializer <code>initFunction</code> without parameters that computes, at the dispatcher of <code>program</code>, the
+tagged word <code>taggedWord payload</code> of <code>lean_box(payload)</code> from no argument, with <code>payload</code> below the
+small-number bound of the 64-bit runtime, meets `OnceInitRefines program initFunction (.tagged
+payload)<code>: </code>OnceInitRefines.of_computes`, where every world relates the tagged scalar to its word
+(<code>ValueRelation.tagged</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.OnceInitRefines.of_computes_tagged
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {initFunction : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {payload : Nat}
+  (fits : payload &lt; <a href="api-CertiLean.Runtime.Literal.html#d-CertiLean.Runtime.smallNatBound">CertiLean.Runtime.smallNatBound</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>)
+  (parameters : initFunction.parameters = [])
+  (computes :
+    <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program
+      (<a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> program) initFunction []
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+        (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> payload))) :
+  <a href="api-CertiLean.EndToEnd.Closing.Once.Cold.html#d-CertiLean.EndToEnd.OnceInitRefines">CertiLean.EndToEnd.OnceInitRefines</a> program initFunction
+    (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> payload)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.headerFree" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.headerFree"><code>CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.headerFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Once/InitCalls.lean#L102-L131">Source ↗</a></h2><div class="lean-doc"><p>The facts of <code>profile</code> that state nothing of its runtime header, at the header <code>header</code>: the
+literal, boxing, byte-order, runtime-layer, projection-identifier, program, composite,
+extern-call, decrement, partial-application, <code>Array</code>-table, <code>Nat</code>-call, row-result and
+exact-call facts of <code>profile</code>, and no header certificate (<code>boxHeader</code>, <code>literalHeader</code>,
+<code>scalarBoxHeader</code>, <code>setterHeader</code>, <code>unreachableHeader</code>, <code>setTagHeader</code>, <code>decrementHeader</code>), no
+scalar setters, no reference counts, no closures, no release facts and no exclusivity chain.
+This holds for every program, runtime, projection identifiers, pair of headers and primitives.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.headerFree
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  (profile :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Validate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile">CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile</a> program runtime projectionIds
+      runtimeHeader primitives)
+  (header : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>) :
+  <a href="api-CertiLean.Simulation.Concrete.Body.Validate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile">CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile</a> program runtime projectionIds
+    header primitives</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.inlineHeader" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.inlineHeader"><code>CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.inlineHeader</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Once/InitCalls.lean#L133-L167">Source ↗</a></h2><div class="lean-doc"><p>The facts of <code>profile</code> that state nothing of a header (<code>BodyProfile.headerFree</code>), at the header
+of the input <code>input</code> evaluated with the inline-closure header (<code>inline</code>), with the header
+certificates of that header that <code>BodyProfile.headerContractAt</code> gives as well: those of
+<code>lean_box</code>, <code>lean_unsigned_to_nat</code>, the object setters and constructor allocation, the scalar
+boxes and <code>lean_internal_panic_unreachable</code>. This holds for every program, runtime, projection
+identifiers, header and primitives of <code>profile</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.inlineHeader
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  (profile :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Validate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile">CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile</a> program runtime projectionIds
+      runtimeHeader primitives)
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) (inline : input.inlineClosure = Bool.true) :
+  <a href="api-CertiLean.Simulation.Concrete.Body.Validate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile">CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile</a> program runtime projectionIds
+    input.header primitives</code></pre></article><article id="d-CertiLean.Tactic.Certify.Once.substituteLets" class="decl" data-kind="opaque"><h2><span>opaque</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Once.substituteLets"><code>CertiLean.Tactic.Certify.Once.substituteLets</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Once/InitCalls.lean#L181-L185">Source ↗</a></h2><div class="lean-doc"><p>The term <code>e</code> with every <code>let</code> replaced by its value, outermost first (the mono code of a
+closed term, <code>Code.toExpr</code>, is a chain of <code>let</code>s).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Once.substituteLets : Lean.Expr → Lean.Expr</code></pre></article><article id="d-CertiLean.Tactic.Certify.Once.reducedApplications?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Once.reducedApplications%3F"><code>CertiLean.Tactic.Certify.Once.reducedApplications?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Once/InitCalls.lean#L187-L213">Source ↗</a></h2><div class="lean-doc"><p>The term <code>e</code> with each application <code>g._redArg a ...</code> of an auxiliary of reduced arity
+(<code>Compiler.LCNF.Decl.reduceArity</code>, which drops the parameters of <code>g</code> that its body does not use),
+which is no declaration and whose C definition is a definition of <code>evaluation</code>, replaced by the
+application of the Lean function of its node on the call route
+(<code>Calls.reducedAuxiliarySignature?</code>, <code>g</code> at the kept parameters and at <code>default</code> at the dropped
+ones) to the arguments that are not erased (<code>lcErased</code>, the argument of the parameter
+<code>_dummy : lcVoid</code> of an auxiliary that keeps no parameter); or why there is none: such an
+auxiliary has no C definition or no such Lean function.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Once.reducedApplications?
+  (evaluation : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>) (e : Lean.Expr) :
+  Lean.Meta.MetaM (Except String Lean.Expr)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Once.closedMeaning?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Once.closedMeaning%3F"><code>CertiLean.Tactic.Certify.Once.closedMeaning?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Once/InitCalls.lean#L215-L243">Source ↗</a></h2><div class="lean-doc"><p>The Lean meaning of the closed term <code>c</code>: the term of its mono code (<code>getMonoDecl?</code>,
+<code>Code.toExpr</code>) with its <code>let</code>s substituted (<code>Once.substituteLets</code>), each constant of <code>known</code>
+replaced by its meaning there (the closed terms that <code>c</code> reads, whose constants exist in the
+compiler&#x27;s environment only), and its calls of auxiliaries of reduced arity replaced
+(<code>Once.reducedApplications?</code> over <code>evaluation</code>), when <code>c</code> has no parameter and no universe
+parameter and the term has no free variable and checks (<code>Meta.check</code>); or why there is none, such
+as for a code that branches or binds a local function, or that reads a closed term which is not in
+<code>known</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Once.closedMeaning? (evaluation : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>)
+  (c : Lean.Name) (known : List (Lean.Name × Lean.Expr) := []) :
+  Lean.Meta.MetaM (Except String Lean.Expr)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Once.taggedIntLiteral?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Once.taggedIntLiteral%3F"><code>CertiLean.Tactic.Certify.Once.taggedIntLiteral?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Once/InitCalls.lean#L245-L256">Source ↗</a></h2><div class="lean-doc"><p>The payload <code>n</code> of the meaning <code>lean</code> of a closed term when it is the <code>Int</code> literal <code>n</code> or
+<code>Int.ofNat m</code> where <code>m</code> reduces (<code>whnf</code>) to the literal <code>n</code>, with <code>n &lt; 2 ^ 31</code>: the <code>Int</code> whose
+object is the tagged scalar <code>lean_box(n)</code> on a 64-bit target; <code>none</code> otherwise.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Once.taggedIntLiteral? (lean : Lean.Expr) :
+  Lean.Meta.MetaM (Option Nat)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Once.initializerComputes" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Once.initializerComputes"><code>CertiLean.Tactic.Certify.Once.initializerComputes</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Once/InitCalls.lean#L258-L303">Source ↗</a></h2><div class="lean-doc"><p>For the closed term <code>c</code> with the Lean meaning <code>lean</code> (<code>Once.closedMeaning?</code>), whose C
+definition, the initializer of its once cell, is the definition <code>index</code> of <code>evaluation</code> (the
+evaluation <code>evaluationE</code> of the recording <code>recordE</code> under the configuration <code>configName</code>, with the
+facts <code>validE</code> and the checks <code>checksE</code>), under the names <code>scope.certified.*</code>: the input
+<code>scope.certified.input</code>, the program <code>scope.certified.program</code> and the function
+<code>scope.certified.function</code> of the initializer, then the theorems of the call route at the root
+signature of <code>lean</code> (<code>callsTotalOf</code>), the names of which it returns: <code>scope.certified.computes</code>,
+that the initializer computes the Clight value of the scalar of <code>lean</code> from no argument, the
+theorems of its callees and <code>scope.certified.total</code>. When <code>lean</code> is a small non-negative <code>Int</code>
+<code>n</code> (<code>Once.taggedIntLiteral?</code>), the meaning is its tagged word <code>taggedWord n</code> instead, a <code>UInt64</code>:
+<code>computes</code> then says that the initializer returns the tagged scalar object <code>lean_box(n)</code>. Rejects
+(<code>fail</code>) when <code>lean</code> has no scalar signature or the call route does not take the initializer.
+With <code>contracts</code>, the call route takes the contract node of <code>lean_nat_to_int</code> under the LP64
+header and the inline-closure header (<code>callsTotalOf</code> with <code>contracts</code>): the theorems then hold at every runtime interface with
+the contracts and the adapted <code>lean_is_scalar</code>, and the route rejects after <code>computes</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Once.initializerComputes
+  (spent : IO.Ref (Nat × Array <a href="api-CertiLean.Tactic.Certify.Decision.html#d-CertiLean.Tactic.Certify.StepCost">CertiLean.Tactic.Certify.StepCost</a>))
+  (c scope configName : Lean.Name) (evaluation : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>)
+  (index : Nat) (recordE evaluationE validE checksE lean : Lean.Expr)
+  (fail : {α : Type} → String → <a href="api-CertiLean.Tactic.Certify.Decision.html#d-CertiLean.Tactic.Certify.DecisionM">CertiLean.Tactic.Certify.DecisionM</a> α)
+  (contracts : Bool := Bool.false) : <a href="api-CertiLean.Tactic.Certify.Decision.html#d-CertiLean.Tactic.Certify.DecisionM">CertiLean.Tactic.Certify.DecisionM</a> (Array Lean.Name)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Once.initRefinesProof" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Once.initRefinesProof"><code>CertiLean.Tactic.Certify.Once.initRefinesProof</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Once/InitCalls.lean#L305-L346">Source ↗</a></h2><div class="lean-doc"><p>The stored value and the proof of <code>OnceInitRefines program function value</code> from the theorem
+<code>computes</code> of <code>Once.initializerComputes</code>, that the initializer <code>function</code> of a closed term
+computes the Clight value <code>scalarValue s</code> of the scalar <code>s</code> of its meaning from no argument:
+<code>OnceInitRefines.of_computes_scalar</code> at the dispatcher of <code>program</code>, the program of the reader of
+the once cell (that of the initializer up to unfolding), with the stored value <code>.scalar s</code>; or
+the tagged word of <code>lean_box(p)</code> (<code>Calls.taggedNat?</code>) with <code>p</code> below the small-number bound of the
+64-bit runtime (by <code>decide</code>): <code>OnceInitRefines.of_computes_tagged</code>, with the stored value
+<code>.tagged p</code>. The proof is checked (<code>Meta.check</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Once.initRefinesProof (program function : Lean.Expr)
+  (computes : Lean.Name) : Lean.Meta.MetaM (Lean.Expr × Lean.Expr)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Once.valueMap" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Once.valueMap"><code>CertiLean.Tactic.Certify.Once.valueMap</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Once/InitCalls.lean#L349-L358">Source ↗</a></h2><div class="lean-doc"><p>The value map <code>fun n =&gt; bif n == c₁ then v₁ else … else vₖ</code> of the closed terms <code>cᵢ</code> with the
+stored values <code>vᵢ</code> (the last value at every other name), and none when there is no entry.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Once.valueMap (entries : List (Lean.Name × Lean.Expr)) :
+  Lean.Meta.MetaM (Option Lean.Expr)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Once.closedInitRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Once.closedInitRefines"><code>CertiLean.Tactic.Certify.Once.closedInitRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Once/InitCalls.lean#L360-L388">Source ↗</a></h2><div class="lean-doc"><p>The stored value of the closed term <code>c</code>, the initializer of its once cell and the proof of
+<code>OnceInitRefines</code> of that initializer at the program <code>programE</code>: its Lean meaning
+(<code>Once.closedMeaning?</code>), the theorems of the call route on its initializer, the definition of <code>c</code>
+in <code>evaluation</code>, under the names <code>base.&lt;c&gt;.certified.*</code> at the last component <code>&lt;c&gt;</code> of <code>c</code>
+(<code>Once.initializerComputes</code>, at the record <code>recordE</code>, the evaluation <code>evaluationE</code>, the facts
+<code>validE</code> and the checks <code>checksE</code> of the reader), the initializer <code>base.&lt;c&gt;.certified.function</code> and
+<code>Once.initRefinesProof</code>. An error when <code>c</code> has no meaning, its initializer no definition or the
+call route rejects it.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Once.closedInitRefines
+  (spent : IO.Ref (Nat × Array <a href="api-CertiLean.Tactic.Certify.Decision.html#d-CertiLean.Tactic.Certify.StepCost">CertiLean.Tactic.Certify.StepCost</a>))
+  (configName : Lean.Name) (evaluation : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>)
+  (recordE evaluationE validE checksE : Lean.Expr) (base : Lean.Name)
+  (programE : Lean.Expr) (c : Lean.Name) :
+  Lean.Elab.Term.TermElabM (Lean.Expr × Lean.Expr × Lean.Expr)</code></pre></article><article id="d-CertiLean.Tactic.Certify.Once.refinesClosedDoc" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Once.refinesClosedDoc"><code>CertiLean.Tactic.Certify.Once.refinesClosedDoc</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Once/InitCalls.lean#L390-L404">Source ↗</a></h2><div class="lean-doc"><p>The docstring of the claim <code>f.certified.refines_initial_closed</code> of the once route, of the
+function <code>f</code>, whose body starts with the scalar once reads of the closed terms <a href="api-CertiLeanAsm.Witness.Native.html#d-names"><code>names</code></a>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Once.refinesClosedDoc (ns f : Lean.Name)
+  (<a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> : List Lean.Name) : String</code></pre></article><article id="d-CertiLean.Tactic.Certify.Once.addInitialClosedClaim" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Once.addInitialClosedClaim"><code>CertiLean.Tactic.Certify.Once.addInitialClosedClaim</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Once/InitCalls.lean#L406-L462">Source ↗</a></h2><div class="lean-doc"><p>The claim <code>ns.refines_initial_closed</code> of the once route: <code>ns.refines_initial</code> (the claim from
+the initial memory of the program under the premises of each read, <code>Once.addInitialClaim</code>) at
+the scalar once reads of the closed terms <code>reads</code> at the head of the body, in order, with every
+premise discharged. For each closed term <code>c</code>: its Lean meaning (<code>Once.closedMeaning?</code>), the
+theorems of the call route on its initializer, the definition of <code>c</code> in <code>evaluation</code>, under the
+names <code>ns.init.&lt;c&gt;.certified.*</code> at the last component <code>&lt;c&gt;</code> of <code>c</code>
+(<code>Once.initializerComputes</code>, at the record <code>recordE</code>, the evaluation <code>evaluationE</code>, the facts
+<code>validE</code> and the checks <code>checksE</code> of the reader), and the proof of <code>OnceInitRefines</code> at the
+program <code>ns.program</code> (<code>Once.initRefinesProof</code>) with the stored value <code>.scalar s</code>; then
+<code>ns.refines_initial</code> at the value map of the stored values (<code>Once.valueMap</code>), the typing proofs
+<code>GeneratedValueType.scalar s</code>, the initializers <code>ns.init.&lt;c&gt;.certified.function</code>, the proofs
+<code>Eq.refl</code> of their lookups and those of <code>OnceInitRefines</code>. The kernel&#x27;s cost of the claim, or the
+zero cost, with the environment and the messages of before (no declaration or message of the attempt
+stays), when <code>ns.refines_initial</code> does not exist, when a closed term has no meaning, its initializer
+no definition or the call route rejects it, when half of the heartbeats are spent, or when an error,
+a runtime one included, stops the attempt (the trace class <code>CertiLean.kernel</code> prints the reason).
+The attempt runs with half of the heartbeats left.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Once.addInitialClosedClaim
+  (spent : IO.Ref (Nat × Array <a href="api-CertiLean.Tactic.Certify.Decision.html#d-CertiLean.Tactic.Certify.StepCost">CertiLean.Tactic.Certify.StepCost</a>))
+  (configName : Lean.Name) (evaluation : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>)
+  (recordE evaluationE validE checksE : Lean.Expr) (ns f : Lean.Name)
+  (reads : List Lean.Name) : Lean.Elab.Term.TermElabM <a href="api-CertiLean.Tactic.Certify.CheckedDecl.html#d-CertiLean.Tactic.Certify.KernelCost">CertiLean.Tactic.Certify.KernelCost</a></code></pre></article><article id="d-CertiLean.Tactic.Certify.Once.profileInline" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Once.profileInline"><code>CertiLean.Tactic.Certify.Once.profileInline</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Once/InitCalls.lean#L464-L474">Source ↗</a></h2><div class="lean-doc"><p>The profile <code>profileE</code> of a body of the once route, stated at the header of
+<code>Config.lp64Facts</code> (or at that of a filtered input, <code>Module.profileAtInput</code>), at the header of the
+program certificate of the input <code>inputE</code>: at an input evaluated with the inline-closure header
+(<code>Module.inputInline</code>), the facts of <code>profileE</code> that state nothing of a header with the header
+certificates of the inline-closure header (<code>BodyProfile.inlineHeader</code>) at
+<code>Closing.Input.header inputE</code>; <code>profileE</code> itself otherwise.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Once.profileInline (inputE profileE : Lean.Expr) :
+  Lean.Meta.MetaM Lean.Expr</code></pre></article><article id="d-CertiLean.Tactic.Certify.Once.inlineDoc" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Once.inlineDoc"><code>CertiLean.Tactic.Certify.Once.inlineDoc</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Once/InitCalls.lean#L476-L484">Source ↗</a></h2><div class="lean-doc"><p>The sentence that the docstring of a theorem of a body of the once route ends with at an
+input evaluated with the inline-closure header (<code>inline</code>, <code>Once.profileInline</code>); the empty string
+otherwise.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Once.inlineDoc (inline : Bool) : String</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

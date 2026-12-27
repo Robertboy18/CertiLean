@@ -1,0 +1,1047 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.Rows.Inline.OfNat · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.Rows.Inline.OfNat · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.Rows.Inline.OfNat</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.Rows.Inline.OfNat</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The conversions of numbers to words</h3><p>The claims of <code>lean_uintN_of_nat</code>, <code>lean_intN_of_nat</code> and <code>lean_intN_of_int</code> for every number. A
+tagged number is unboxed and converted. A big one goes to <code>lean_uintN_of_big_nat</code> or
+<code>lean_intN_of_big_int</code>, whose contracts (<code>Contract.Number.bigNat</code>, <code>Contract.BigWord.bigIntTo</code>) are
+premises: they return the low bits of the number.</p><p>The body of <code>lean_uintN_of_nat</code> serves <code>UIntN.ofNat</code> and the externs that take a proof of the
+range, <code>UIntN.ofNatLT</code>, <code>USize.ofNat32</code> and <code>Char.ofNatAux</code>, whose C function does not take the
+proof. Its run (<code>nat_returned_of</code>) is at all identifiers and also holds in the programs of the LP64
+header, where <code>lean_unbox</code> is an external function; the number table takes it from here
+(<code>Tactic.Header.OfNatLT.run</code>).</p><p>The rows of <code>USize.ofNat</code>, <code>ISize.ofNat</code> and <code>ISize.ofInt</code> have the premise
+<code>System.Platform.numBits = 64</code> of the 64-bit targets, where the word of a number is its residue
+modulo <code>2 ^ 64</code>.</p></div><div class="lean-doc"><h3>The rows</h3></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="api-CertiLean.Contract.Exact.Scalar.html"><code>CertiLean.Contract.Exact.Scalar</code></a></li><li><a href="api-CertiLean.Contract.Rows.Inline.ToNat.html"><code>CertiLean.Contract.Rows.Inline.ToNat</code></a></li><li><a href="api-CertiLean.Runtime.Header.OfNatHeap.html"><code>CertiLean.Runtime.Header.OfNatHeap</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>6</code></summary><ul><li><a href="api-CertiLean.Contract.Rows.Inline.ColdTests.html"><code>CertiLean.Contract.Rows.Inline.ColdTests</code></a></li><li><a href="api-CertiLean.Contract.Rows.OfNatLT.html"><code>CertiLean.Contract.Rows.OfNatLT</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Certify.html"><code>CertiLean.Tactic.Certify.Certify</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Counted.NumberCells.html"><code>CertiLean.Tactic.Certify.Counted.NumberCells</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Route.Numbers.Cast.html"><code>CertiLean.Tactic.Certify.Route.Numbers.Cast</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Route.Numbers.Replay.html"><code>CertiLean.Tactic.Certify.Route.Numbers.Replay</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.names">Tactic.Header.Inline.OfNat.names</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.scalarToInt64">Tactic.Header.Inline.OfNat.scalarToInt64</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Body">Tactic.Header.Inline.OfNat.Body</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat">Tactic.Header.Inline.OfNat.Body.nat</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat">Tactic.Header.Inline.OfNat.Body.signedNat</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Body.int">Tactic.Header.Inline.OfNat.Body.int</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.code">Tactic.Header.Inline.OfNat.code</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.code.big">Tactic.Header.Inline.OfNat.code.big</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.sound">Tactic.Header.Inline.OfNat.sound</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.residue">Tactic.Header.Inline.OfNat.residue</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.resultValue_residue">Tactic.Header.Inline.OfNat.resultValue_residue</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.signedValue_narrow">Tactic.Header.Inline.OfNat.signedValue_narrow</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.signedValue_casts">Tactic.Header.Inline.OfNat.signedValue_casts</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.promoted_casts">Tactic.Header.Inline.OfNat.promoted_casts</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.object_casts">Tactic.Header.Inline.OfNat.object_casts</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.scalarValue_value">Tactic.Header.Inline.OfNat.scalarValue_value</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.nat_shape">Tactic.Header.Inline.OfNat.nat_shape</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.int_shape">Tactic.Header.Inline.OfNat.int_shape</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.nat_returned_of">Tactic.Header.Inline.OfNat.nat_returned_of</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.nat_returned">Tactic.Header.Inline.OfNat.nat_returned</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.signed_returned">Tactic.Header.Inline.OfNat.signed_returned</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.signed_mpz_returned">Tactic.Header.Inline.OfNat.signed_mpz_returned</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.inner_value">Tactic.Header.Inline.OfNat.inner_value</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.signedNat_returned">Tactic.Header.Inline.OfNat.signedNat_returned</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.int_returned">Tactic.Header.Inline.OfNat.int_returned</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.width">Tactic.Header.Inline.OfNat.width</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.target_eq">Tactic.Header.Inline.OfNat.target_eq</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.word_of_number">Tactic.Header.Inline.OfNat.word_of_number</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.word_of_int">Tactic.Header.Inline.OfNat.word_of_int</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.refines_nat">Tactic.Header.Inline.OfNat.refines_nat</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.refines_natProof">Tactic.Header.Inline.OfNat.refines_natProof</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.refines_signedNat">Tactic.Header.Inline.OfNat.refines_signedNat</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.refines_int">Tactic.Header.Inline.OfNat.refines_int</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.usize_ofNat">Tactic.Header.Inline.OfNat.usize_ofNat</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.isize_ofInt">Tactic.Header.Inline.OfNat.isize_ofInt</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Char.ofNatAux">Tactic.Header.Inline.OfNat.Rows.Char.ofNatAux</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.ISize.ofInt">Tactic.Header.Inline.OfNat.Rows.ISize.ofInt</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.ISize.ofNat">Tactic.Header.Inline.OfNat.Rows.ISize.ofNat</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int16.ofInt">Tactic.Header.Inline.OfNat.Rows.Int16.ofInt</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int16.ofNat">Tactic.Header.Inline.OfNat.Rows.Int16.ofNat</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int32.ofInt">Tactic.Header.Inline.OfNat.Rows.Int32.ofInt</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int32.ofNat">Tactic.Header.Inline.OfNat.Rows.Int32.ofNat</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int64.ofInt">Tactic.Header.Inline.OfNat.Rows.Int64.ofInt</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int64.ofNat">Tactic.Header.Inline.OfNat.Rows.Int64.ofNat</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int8.ofInt">Tactic.Header.Inline.OfNat.Rows.Int8.ofInt</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int8.ofNat">Tactic.Header.Inline.OfNat.Rows.Int8.ofNat</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt16.ofNat">Tactic.Header.Inline.OfNat.Rows.UInt16.ofNat</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt16.ofNatLT">Tactic.Header.Inline.OfNat.Rows.UInt16.ofNatLT</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt32.ofNat">Tactic.Header.Inline.OfNat.Rows.UInt32.ofNat</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt32.ofNatLT">Tactic.Header.Inline.OfNat.Rows.UInt32.ofNatLT</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt64.ofNat">Tactic.Header.Inline.OfNat.Rows.UInt64.ofNat</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt64.ofNatLT">Tactic.Header.Inline.OfNat.Rows.UInt64.ofNatLT</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt8.ofNat">Tactic.Header.Inline.OfNat.Rows.UInt8.ofNat</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt8.ofNatLT">Tactic.Header.Inline.OfNat.Rows.UInt8.ofNatLT</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.USize.ofNat">Tactic.Header.Inline.OfNat.Rows.USize.ofNat</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.USize.ofNat32">Tactic.Header.Inline.OfNat.Rows.USize.ofNat32</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.USize.ofNatLT">Tactic.Header.Inline.OfNat.Rows.USize.ofNatLT</a></li></ul></details></div>
+<article id="d-CertiLean.Tactic.Header.Inline.OfNat.names" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.names"><code>CertiLean.Tactic.Header.Inline.OfNat.names</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L50-L52">Source ↗</a></h2><div class="lean-doc"><p>The names of a kind.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.names (kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) :
+  <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a></code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.scalarToInt64" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.scalarToInt64"><code>CertiLean.Tactic.Header.Inline.OfNat.scalarToInt64</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L54-L58">Source ↗</a></h2><div class="lean-doc"><p><code>lean_scalar_to_int64</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.scalarToInt64 :
+  <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a></code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Body" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Body"><code>CertiLean.Tactic.Header.Inline.OfNat.Body</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L60-L65">Source ↗</a></h2><div class="lean-doc"><p>The three bodies of a kind: from a natural number to the unsigned or the signed type, and from
+an integer to the signed type.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Body : Type</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat"><code>CertiLean.Tactic.Header.Inline.OfNat.Body.nat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L63">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Body.nat : <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body">CertiLean.Tactic.Header.Inline.OfNat.Body</a></code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat"><code>CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L64">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat :
+  <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body">CertiLean.Tactic.Header.Inline.OfNat.Body</a></code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Body.int" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Body.int"><code>CertiLean.Tactic.Header.Inline.OfNat.Body.int</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L65">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Body.int : <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body">CertiLean.Tactic.Header.Inline.OfNat.Body</a></code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.code" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.code"><code>CertiLean.Tactic.Header.Inline.OfNat.code</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L67-L91">Source ↗</a></h2><div class="lean-doc"><p>The C code.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.code
+  (body : <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body">CertiLean.Tactic.Header.Inline.OfNat.Body</a>)
+  (kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) : <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Code">CertiLean.Tactic.Header.Inline.Code</a></code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.code.big" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.code.big"><code>CertiLean.Tactic.Header.Inline.OfNat.code.big</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L89-L91">Source ↗</a></h2><div class="lean-doc"><p><code>lean_intN_of_big_int</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.code.big (kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) :
+  <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a></code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.sound"><code>CertiLean.Tactic.Header.Inline.OfNat.sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L93-L96">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.sound
+  (body : <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body">CertiLean.Tactic.Header.Inline.OfNat.Body</a>)
+  (kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) :
+  (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a> body kind).Sound</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.residue" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.residue"><code>CertiLean.Tactic.Header.Inline.OfNat.residue</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L101-L102">Source ↗</a></h2><div class="lean-doc"><p>The residue modulo <code>2 ^ 64</code> of an integer, as a natural number.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.residue (i : Int) : Nat</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.resultValue_residue" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.resultValue_residue"><code>CertiLean.Tactic.Header.Inline.OfNat.resultValue_residue</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L104-L114">Source ↗</a></h2><div class="lean-doc"><p>The word of a kind of a natural number is that of its residue modulo <code>2 ^ 64</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.resultValue_residue
+  (kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (n : Nat) :
+  <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a> kind
+      (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.residue">CertiLean.Tactic.Header.Inline.OfNat.residue</a> ↑n) =
+    <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a> kind n</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.signedValue_narrow" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.signedValue_narrow"><code>CertiLean.Tactic.Header.Inline.OfNat.signedValue_narrow</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L116-L130">Source ↗</a></h2><div class="lean-doc"><p>The conversion of the 64-bit word of an integer to the signed type is the signed value of the
+integer, whether the word has the unsigned or the signed 64-bit type.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.signedValue_narrow
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (i : Int)
+  (m : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+          (UInt64.ofNat (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.residue">CertiLean.Tactic.Header.Inline.OfNat.residue</a> i)))
+        <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a>
+        (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+            kind).signedType
+        m =
+      Option.some
+        (<a href="api-CertiLean.Contract.Big.Word.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.BigWord.signedValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.BigWord.signedValue</a> kind i) ∧
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+          (UInt64.ofNat (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.residue">CertiLean.Tactic.Header.Inline.OfNat.residue</a> i)))
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a>
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.signed">CertiLean.CompCert.V318.Clight.Signedness.signed</a>
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.noAttr">CertiLean.CompCert.V318.Clight.noAttr</a>)
+        (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+            kind).signedType
+        m =
+      Option.some
+        (<a href="api-CertiLean.Contract.Big.Word.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.BigWord.signedValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.BigWord.signedValue</a> kind i)</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.signedValue_casts" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.signedValue_casts"><code>CertiLean.Tactic.Header.Inline.OfNat.signedValue_casts</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L132-L142">Source ↗</a></h2><div class="lean-doc"><p>The signed value of an integer keeps its type in an assignment, and its conversion to the
+unsigned type is the word of the integer.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.signedValue_casts
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (i : Int) :
+  (∀ (m : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory),
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast
+          (<a href="api-CertiLean.Contract.Big.Word.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.BigWord.signedValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.BigWord.signedValue</a> kind i)
+          (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+              kind).signedType
+          (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+              kind).signedType
+          m =
+        Option.some
+          (<a href="api-CertiLean.Contract.Big.Word.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.BigWord.signedValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.BigWord.signedValue</a> kind
+            i)) ∧
+    ∀ (m : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory),
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast
+          (<a href="api-CertiLean.Contract.Big.Word.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.BigWord.signedValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.BigWord.signedValue</a> kind i)
+          (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+              kind).signedType
+          (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+                kind).width.type
+          m =
+        Option.some
+          (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a> kind
+            (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.residue">CertiLean.Tactic.Header.Inline.OfNat.residue</a> i))</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.promoted_casts" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.promoted_casts"><code>CertiLean.Tactic.Header.Inline.OfNat.promoted_casts</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L144-L158">Source ↗</a></h2><div class="lean-doc"><p>The value of the big branch of <code>lean_uintN_of_nat</code> after the promotion of the conditional and
+the conversion to the result type.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.promoted_casts
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (n : Nat)
+  (m : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  ∃ promoted,
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast
+          (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a> kind n)
+          (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+                kind).width.type
+          (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+                kind).width.operationType
+          m =
+        Option.some promoted ∧
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast promoted
+          (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+                kind).width.operationType
+          (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+                kind).width.type
+          m =
+        Option.some
+          (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a> kind n)</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.object_casts" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.object_casts"><code>CertiLean.Tactic.Header.Inline.OfNat.object_casts</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L160-L163">Source ↗</a></h2><div class="lean-doc"><p>The object that a body takes, as <code>lean_object *</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.object_casts
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {x : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (object :
+    (∃ w, x = <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> w) ∨
+      ∃ block,
+        x =
+          <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+            <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)
+  (m : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast x
+      <a href="api-CertiLean.Contract.Rows.Inline.Callees.html#d-CertiLean.Tactic.Header.Inline.objectPointer">CertiLean.Tactic.Header.Inline.objectPointer</a>
+      <a href="api-CertiLean.Contract.Rows.Inline.Callees.html#d-CertiLean.Tactic.Header.Inline.objectPointer">CertiLean.Tactic.Header.Inline.objectPointer</a> m =
+    Option.some x</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.scalarValue_value" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.scalarValue_value"><code>CertiLean.Tactic.Header.Inline.OfNat.scalarValue_value</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L165-L182">Source ↗</a></h2><div class="lean-doc"><p>The value of the scalar branch of <code>lean_uintN_of_nat</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.scalarValue_value
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {kind : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Kind">CertiLean.EmitC.OfNatClight.Kind</a>} {var : <a href="api-CertiLean.Runtime.Header.Inline.Run.html#d-CertiLean.Runtime.Header.Inline.Reader">CertiLean.Runtime.Header.Inline.Reader</a>}
+  {t : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {m : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {w : UInt64}
+  {converted : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (casts :
+    <a href="api-CertiLean.Runtime.Header.OfNat.html#d-CertiLean.EmitC.OfNatClight.ScalarCasts">CertiLean.EmitC.OfNatClight.ScalarCasts</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) kind m
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> w) converted) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Run.html#d-CertiLean.Runtime.Header.Inline.value%3F">CertiLean.Runtime.Header.Inline.value?</a> program runtime var
+      (temps.set t (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> w)) m
+      (<a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.scalarValue">CertiLean.EmitC.OfNatClight.scalarValue</a> kind
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr.tempVariable">CertiLean.CompCert.V318.Clight.Expr.tempVariable</a> t
+          <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a>)) =
+    Option.some converted</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.nat_shape" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.nat_shape"><code>CertiLean.Tactic.Header.Inline.OfNat.nat_shape</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L184-L190">Source ↗</a></h2><div class="lean-doc"><p>A number that a body takes: the tagged word of a small one, or a pointer to an object.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.nat_shape
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {n : Nat}
+  {x : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (reads : ghost.natOf memory x = Option.some n) :
+  n &lt; <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a> ∧
+      x =
+        <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+          (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> n) ∨
+    ∃ block,
+      x =
+        <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+          <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a></code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.int_shape" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.int_shape"><code>CertiLean.Tactic.Header.Inline.OfNat.int_shape</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L192-L199">Source ↗</a></h2><div class="lean-doc"><p>An integer that a body takes: the tagged payload of a small one, or a pointer to an object.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.int_shape
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {i : Int}
+  {x : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (reads : ghost.intOf memory x = Option.some i) :
+  <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.IntSmall">CertiLean.Source.Model.IntSmall</a> i ∧
+      x =
+        <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+          (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a>
+            (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.intPayload">CertiLean.Source.Model.intPayload</a> i)) ∨
+    ∃ block,
+      x =
+        <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+          <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a></code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.nat_returned_of" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.nat_returned_of"><code>CertiLean.Tactic.Header.Inline.OfNat.nat_returned_of</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L201-L287">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_uintN_of_nat</code> returns the word of every number**, at all identifiers and in every
+program with distinct definition names that has <code>lean_is_scalar</code> and <code>lean_unbox</code> there: the body of
+the inline header, or the external function of the LP64 header with its contract
+(<code>Contract.unboxEntry</code>). A number that is an object also needs the helper <code>lean_uintN_of_big_nat</code>
+with its contract (<code>large</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.nat_returned_of
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>} {<a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  (nodup : (List.map Prod.fst program.input.definitions).Nodup)
+  (layer : <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  (isScalarMember :
+    (names.isScalar, CertiLean.Tactic.Header.Inline.isScalar.snd) ∈
+      program.input.definitions)
+  (isScalar_not_mem : ¬names.isScalar ∈ [names.argument])
+  (unboxMember :
+    (names.unbox, CertiLean.Tactic.Header.Inline.unbox.snd) ∈ program.input.definitions ∨
+      (names.unbox, <a href="api-CertiLean.Contract.Rows.Nat.ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.unboxDefinition">CertiLean.Tactic.Header.NatArithRun.unboxDefinition</a> Bool.false) ∈
+          program.input.definitions ∧
+        <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.Includes</a> runtime ghost)
+  (unbox_not_mem : ¬names.unbox ∈ [names.argument]) {n : Nat}
+  {x : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (large :
+    (∃ block,
+        x =
+          <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+            <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>) →
+      (names.big,
+            <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+              (<a href="api-CertiLean.Runtime.Header.Basic.html#d-CertiLean.EmitC.RuntimeHeaderClight.externalFundef">CertiLean.EmitC.RuntimeHeaderClight.externalFundef</a>
+                <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+                (<a href="api-CertiLean.Contract.Number.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Number.bigNat">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Number.bigNat</a>
+                    kind).spec)) ∈
+          program.input.definitions ∧
+        ¬names.big ∈ [names.argument] ∧
+          <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+            [<a href="api-CertiLean.Contract.Number.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Number.bigNat">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Number.bigNat</a> kind] runtime
+            ghost)
+  (passed :
+    ∀ (later : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      memory.PreservesExistingBlocks later → ghost.natOf later x = Option.some n) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Run.html#d-CertiLean.Runtime.Header.Inline.Returned">CertiLean.Runtime.Header.Inline.Returned</a> program runtime
+    (<a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.clight1OfNatFunction">CertiLean.EmitC.OfNatClight.clight1OfNatFunction</a>
+      (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a> kind)
+      <a href="api-CertiLean.Contract.Rows.Inline.Callees.html#d-CertiLean.Tactic.Header.Inline.objectPointer">CertiLean.Tactic.Header.Inline.objectPointer</a> <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a>)
+    [x] memory fun x v =&gt;
+    v = <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a> kind n</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.nat_returned" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.nat_returned"><code>CertiLean.Tactic.Header.Inline.OfNat.nat_returned</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L289-L301">Source ↗</a></h2><div class="lean-doc"><p><code>lean_uintN_of_nat</code> on every number in a program of the inline header: the word of the
+number.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.nat_returned
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>}
+  (setting :
+    <a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Setting">CertiLean.Tactic.Header.Inline.Setting</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+        <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat">CertiLean.Tactic.Header.Inline.OfNat.Body.nat</a> kind)
+      program runtime ids ghost memory)
+  {n : Nat} {x : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (passed :
+    ∀ (later : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      memory.PreservesExistingBlocks later → ghost.natOf later x = Option.some n) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Run.html#d-CertiLean.Runtime.Header.Inline.Returned">CertiLean.Runtime.Header.Inline.Returned</a> program runtime
+    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+        <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat">CertiLean.Tactic.Header.Inline.OfNat.Body.nat</a> kind).function
+    [x] memory fun x v =&gt;
+    v = <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a> kind n</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.signed_returned" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.signed_returned"><code>CertiLean.Tactic.Header.Inline.OfNat.signed_returned</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L406-L438">Source ↗</a></h2><div class="lean-doc"><p>The body of <code>lean_intN_of_nat</code> and <code>lean_intN_of_int</code> on an object <code>x</code> of the integer <code>i</code>: the
+word of <code>i</code>. The inner call of the scalar branch returns the 64-bit word of <code>i</code> when <code>x</code> is
+tagged.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.signed_returned
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>} {inner : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Inner">CertiLean.EmitC.OfNatClight.Inner</a>}
+  {callee : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (nodup : (List.map Prod.fst program.input.definitions).Nodup)
+  (layer : <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  (isScalarMember : <a href="api-CertiLean.Contract.Rows.Inline.Callees.html#d-CertiLean.Tactic.Header.Inline.isScalar">CertiLean.Tactic.Header.Inline.isScalar</a> ∈ program.input.definitions)
+  (innerMember :
+    (inner.function,
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> callee)) ∈
+      program.input.definitions)
+  (innerType :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.functionType">CertiLean.CompCert.V318.ClightSemantics.functionType</a> callee =
+      inner.type <a href="api-CertiLean.Contract.Rows.Inline.Callees.html#d-CertiLean.Tactic.Header.Inline.objectPointer">CertiLean.Tactic.Header.Inline.objectPointer</a>)
+  (innerAbsent :
+    ¬inner.function ∈
+        [(<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.names">CertiLean.Tactic.Header.Inline.OfNat.names</a> kind).argument,
+          (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.names">CertiLean.Tactic.Header.Inline.OfNat.names</a> kind).intResult])
+  (bigMember :
+    <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code.big">CertiLean.Tactic.Header.Inline.OfNat.code.big</a> kind ∈ program.input.definitions)
+  (contracts :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      [<a href="api-CertiLean.Contract.Big.Word.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.BigWord.bigIntTo">CertiLean.CompCert.V318.Concrete.Runtime.Contract.BigWord.bigIntTo</a> kind] runtime
+      ghost)
+  {i : Int} {x : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (innerValue :
+    ∀ (var : <a href="api-CertiLean.Runtime.Header.Inline.Run.html#d-CertiLean.Runtime.Header.Inline.Reader">CertiLean.Runtime.Header.Inline.Reader</a>)
+      (temps :
+        <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+      (m : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      ∃ u,
+        <a href="api-CertiLean.Runtime.Header.Inline.Run.html#d-CertiLean.Runtime.Header.Inline.value%3F">CertiLean.Runtime.Header.Inline.value?</a> program runtime var
+              (temps.set (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.names">CertiLean.Tactic.Header.Inline.OfNat.names</a> kind).unboxTemporary
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+                  (UInt64.ofNat (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.residue">CertiLean.Tactic.Header.Inline.OfNat.residue</a> i))))
+              m
+              (inner.value
+                (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a> kind)
+                (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr.tempVariable">CertiLean.CompCert.V318.Clight.Expr.tempVariable</a>
+                  (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.names">CertiLean.Tactic.Header.Inline.OfNat.names</a> kind).unboxTemporary
+                  inner.result)) =
+            Option.some u ∧
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast u
+              (inner.value
+                  (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+                    kind)
+                  (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr.tempVariable">CertiLean.CompCert.V318.Clight.Expr.tempVariable</a>
+                    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.names">CertiLean.Tactic.Header.Inline.OfNat.names</a> kind).unboxTemporary
+                    inner.result)).typeOf
+              (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+                  kind).signedType
+              m =
+            Option.some
+              (<a href="api-CertiLean.Contract.Big.Word.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.BigWord.signedValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.BigWord.signedValue</a> kind
+                i))
+  (shape :
+    (∃ w,
+        x = <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> w ∧
+          w % 2 = 1 ∧
+            ∀ (m : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+              <a href="api-CertiLean.Runtime.Header.Inline.Run.html#d-CertiLean.Runtime.Header.Inline.Returned">CertiLean.Runtime.Header.Inline.Returned</a> program runtime callee [x] m
+                fun x v =&gt;
+                v =
+                  <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+                    (UInt64.ofNat (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.residue">CertiLean.Tactic.Header.Inline.OfNat.residue</a> i))) ∨
+      ∃ block,
+        x =
+            <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+              <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a> ∧
+          ∀ (later : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+            memory.PreservesExistingBlocks later → ghost.intOf later x = Option.some i) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Run.html#d-CertiLean.Runtime.Header.Inline.Returned">CertiLean.Runtime.Header.Inline.Returned</a> program runtime
+    (<a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.clight1IntOfNatFunction">CertiLean.EmitC.OfNatClight.clight1IntOfNatFunction</a>
+      (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a> kind)
+      <a href="api-CertiLean.Contract.Rows.Inline.Callees.html#d-CertiLean.Tactic.Header.Inline.objectPointer">CertiLean.Tactic.Header.Inline.objectPointer</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.names">CertiLean.Tactic.Header.Inline.OfNat.names</a> kind) inner)
+    [x] memory fun x v =&gt;
+    v =
+      <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a> kind
+        (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.residue">CertiLean.Tactic.Header.Inline.OfNat.residue</a> i)</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.signed_mpz_returned" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.signed_mpz_returned"><code>CertiLean.Tactic.Header.Inline.OfNat.signed_mpz_returned</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L440-L454">Source ↗</a></h2><div class="lean-doc"><p>A cached MPZ object takes the big-number branch in either signed conversion.
+The unused scalar helper may be an external declaration, as in the LP64 header.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.signed_mpz_returned
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>} {inner : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Inner">CertiLean.EmitC.OfNatClight.Inner</a>}
+  (nodup : (List.map Prod.fst program.input.definitions).Nodup)
+  (layer : <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  (isScalarMember : <a href="api-CertiLean.Contract.Rows.Inline.Callees.html#d-CertiLean.Tactic.Header.Inline.isScalar">CertiLean.Tactic.Header.Inline.isScalar</a> ∈ program.input.definitions)
+  (bigMember :
+    <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code.big">CertiLean.Tactic.Header.Inline.OfNat.code.big</a> kind ∈ program.input.definitions)
+  (contracts :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      [<a href="api-CertiLean.Contract.Big.Word.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.BigWord.bigIntTo">CertiLean.CompCert.V318.Concrete.Runtime.Contract.BigWord.bigIntTo</a> kind] runtime
+      ghost)
+  {i : Int} {block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (reads :
+    ∀ (later : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      memory.PreservesExistingBlocks later →
+        ghost.intOf later
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+              <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>) =
+          Option.some i) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Run.html#d-CertiLean.Runtime.Header.Inline.Returned">CertiLean.Runtime.Header.Inline.Returned</a> program runtime
+    (<a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.clight1IntOfNatFunction">CertiLean.EmitC.OfNatClight.clight1IntOfNatFunction</a>
+      (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a> kind)
+      <a href="api-CertiLean.Contract.Rows.Inline.Callees.html#d-CertiLean.Tactic.Header.Inline.objectPointer">CertiLean.Tactic.Header.Inline.objectPointer</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.names">CertiLean.Tactic.Header.Inline.OfNat.names</a> kind) inner)
+    [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+        <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>]
+    memory fun x v =&gt;
+    v =
+      <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a> kind
+        (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.residue">CertiLean.Tactic.Header.Inline.OfNat.residue</a> i)</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.inner_value" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.inner_value"><code>CertiLean.Tactic.Header.Inline.OfNat.inner_value</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L456-L477">Source ↗</a></h2><div class="lean-doc"><p>The value that the scalar branch of <code>lean_intN_of_nat</code> and <code>lean_intN_of_int</code> assigns.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.inner_value
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (i : Int)
+  (inner : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Inner">CertiLean.EmitC.OfNatClight.Inner</a>)
+  (which :
+    inner =
+        <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.unboxInner">CertiLean.EmitC.OfNatClight.unboxInner</a>
+          (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.names">CertiLean.Tactic.Header.Inline.OfNat.names</a> kind) ∨
+      inner =
+        <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.ofIntInner">CertiLean.EmitC.OfNatClight.ofIntInner</a>
+          (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a> kind)
+          (<a href="api-CertiLean.Runtime.Lowering.LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a>
+            <a href="api-CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions.html#d-CertiLean.EmitC.NatCompareClight.scalarToInt64Name">CertiLean.EmitC.NatCompareClight.scalarToInt64Name</a>))
+  (var : <a href="api-CertiLean.Runtime.Header.Inline.Run.html#d-CertiLean.Runtime.Header.Inline.Reader">CertiLean.Runtime.Header.Inline.Reader</a>)
+  (temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+  (m : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  ∃ u,
+    <a href="api-CertiLean.Runtime.Header.Inline.Run.html#d-CertiLean.Runtime.Header.Inline.value%3F">CertiLean.Runtime.Header.Inline.value?</a> program runtime var
+          (temps.set (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.names">CertiLean.Tactic.Header.Inline.OfNat.names</a> kind).unboxTemporary
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+              (UInt64.ofNat (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.residue">CertiLean.Tactic.Header.Inline.OfNat.residue</a> i))))
+          m
+          (inner.value
+            (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a> kind)
+            (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr.tempVariable">CertiLean.CompCert.V318.Clight.Expr.tempVariable</a>
+              (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.names">CertiLean.Tactic.Header.Inline.OfNat.names</a> kind).unboxTemporary
+              inner.result)) =
+        Option.some u ∧
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast u
+          (inner.value
+              (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a> kind)
+              (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr.tempVariable">CertiLean.CompCert.V318.Clight.Expr.tempVariable</a>
+                (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.names">CertiLean.Tactic.Header.Inline.OfNat.names</a> kind).unboxTemporary
+                inner.result)).typeOf
+          (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a>
+              kind).signedType
+          m =
+        Option.some
+          (<a href="api-CertiLean.Contract.Big.Word.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.BigWord.signedValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.BigWord.signedValue</a> kind i)</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.signedNat_returned" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.signedNat_returned"><code>CertiLean.Tactic.Header.Inline.OfNat.signedNat_returned</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L479-L506">Source ↗</a></h2><div class="lean-doc"><p><code>lean_intN_of_nat</code> on every number.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.signedNat_returned
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>}
+  (setting :
+    <a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Setting">CertiLean.Tactic.Header.Inline.Setting</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+        <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat">CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat</a> kind)
+      program runtime ids ghost memory)
+  {n : Nat} {x : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (passed :
+    ∀ (later : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      memory.PreservesExistingBlocks later → ghost.natOf later x = Option.some n) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Run.html#d-CertiLean.Runtime.Header.Inline.Returned">CertiLean.Runtime.Header.Inline.Returned</a> program runtime
+    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+        <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat">CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat</a> kind).function
+    [x] memory fun x v =&gt;
+    v = <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a> kind n</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.int_returned" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.int_returned"><code>CertiLean.Tactic.Header.Inline.OfNat.int_returned</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L508-L530">Source ↗</a></h2><div class="lean-doc"><p><code>lean_intN_of_int</code> on every integer.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.int_returned
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>}
+  (setting :
+    <a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Setting">CertiLean.Tactic.Header.Inline.Setting</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+        <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.int">CertiLean.Tactic.Header.Inline.OfNat.Body.int</a> kind)
+      program runtime ids ghost memory)
+  {i : Int} {x : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (passed :
+    ∀ (later : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      memory.PreservesExistingBlocks later → ghost.intOf later x = Option.some i) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Run.html#d-CertiLean.Runtime.Header.Inline.Returned">CertiLean.Runtime.Header.Inline.Returned</a> program runtime
+    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+        <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.int">CertiLean.Tactic.Header.Inline.OfNat.Body.int</a> kind).function
+    [x] memory fun x v =&gt;
+    v =
+      <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a> kind
+        (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.residue">CertiLean.Tactic.Header.Inline.OfNat.residue</a> i)</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.width" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.width"><code>CertiLean.Tactic.Header.Inline.OfNat.width</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L534-L539">Source ↗</a></h2><div class="lean-doc"><p>The width of a kind in bits.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.width : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → Nat</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.target_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.target_eq"><code>CertiLean.Tactic.Header.Inline.OfNat.target_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L541-L548">Source ↗</a></h2><div class="lean-doc"><p>The C value of a result that is the word of <code>n</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.target_eq {β : Type}
+  [<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word">CertiLean.Tactic.Header.Inline.Word</a> β] {b : β} {n : Nat}
+  (word :
+    <a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.word">CertiLean.Tactic.Header.Inline.Word.word</a> b =
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> β).ofNatWord n) :
+  <a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Word.target">CertiLean.Tactic.Header.Inline.Word.target</a> b =
+    <a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> β) n</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.word_of_number" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.word_of_number"><code>CertiLean.Tactic.Header.Inline.OfNat.word_of_number</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L550-L559">Source ↗</a></h2><div class="lean-doc"><p>A word whose number is <code>n</code> is the word of <code>n</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.word_of_number {kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>}
+  {w : kind.Word} {n : Nat} (number : kind.wordToNat w = n) : w = kind.ofNatWord n</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.word_of_int" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.word_of_int"><code>CertiLean.Tactic.Header.Inline.OfNat.word_of_int</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L561-L576">Source ↗</a></h2><div class="lean-doc"><p>A word with the bits of the integer <code>i</code> is the word of the residue of <code>i</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.word_of_int {kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>}
+  {w : kind.Word} {i : Int}
+  (number :
+    kind.wordToNat w =
+      (BitVec.ofInt (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.width">CertiLean.Tactic.Header.Inline.OfNat.width</a> kind) i).toNat) :
+  w = kind.ofNatWord (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.residue">CertiLean.Tactic.Header.Inline.OfNat.residue</a> i)</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.refines_nat" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.refines_nat"><code>CertiLean.Tactic.Header.Inline.OfNat.refines_nat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L578-L586">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_uintN_of_nat</code> implements every function <code>f</code> whose result is the word of its
+argument.**</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.refines_nat {β : Type}
+  [<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word">CertiLean.Tactic.Header.Inline.Word</a> β] (f : Nat → β)
+  (word :
+    ∀ (n : Nat),
+      <a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.word">CertiLean.Tactic.Header.Inline.Word.word</a> (f n) =
+        (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> β).ofNatWord n) :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a> (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.unary">CertiLean.Tactic.Header.Inline.Step.unary</a> f)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat">CertiLean.Tactic.Header.Inline.OfNat.Body.nat</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> β))</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.refines_natProof" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.refines_natProof"><code>CertiLean.Tactic.Header.Inline.OfNat.refines_natProof</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L588-L598">Source ↗</a></h2><div class="lean-doc"><p>The same for a function that also takes a proof about its argument, which the C function does
+not take.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.refines_natProof {β : Type}
+  [<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word">CertiLean.Tactic.Header.Inline.Word</a> β] {P : Nat → Prop} (f : (n : Nat) → P n → β)
+  (zero : P 0)
+  (number :
+    ∀ (n : Nat) (h : P n),
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> β).wordToNat
+          (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.word">CertiLean.Tactic.Header.Inline.Word.word</a> (f n h)) =
+        n) :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a> (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.guarded">CertiLean.Tactic.Header.Inline.Step.guarded</a> f)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (have __src :=
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+        <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat">CertiLean.Tactic.Header.Inline.OfNat.Body.nat</a>
+        (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> β);
+    { symbol := __src.symbol, function := __src.function, callees := __src.callees,
+      contracts := __src.contracts, fields := __src.fields, sizes := __src.sizes,
+      dropped := [Bool.false, Bool.true] })</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.refines_signedNat" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.refines_signedNat"><code>CertiLean.Tactic.Header.Inline.OfNat.refines_signedNat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L600-L608">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_intN_of_nat</code> implements every function <code>f</code> whose result is the word of its
+argument.**</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.refines_signedNat {β : Type}
+  [<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word">CertiLean.Tactic.Header.Inline.Word</a> β] (f : Nat → β)
+  (word :
+    ∀ (n : Nat),
+      <a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.word">CertiLean.Tactic.Header.Inline.Word.word</a> (f n) =
+        (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> β).ofNatWord n) :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a> (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.unary">CertiLean.Tactic.Header.Inline.Step.unary</a> f)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat">CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> β))</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.refines_int" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.refines_int"><code>CertiLean.Tactic.Header.Inline.OfNat.refines_int</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L610-L619">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_intN_of_int</code> implements every function <code>f</code> whose result has the bits of its
+argument.**</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.refines_int {β : Type}
+  [<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word">CertiLean.Tactic.Header.Inline.Word</a> β] (f : Int → β)
+  (bits :
+    ∀ (i : Int),
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> β).wordToNat
+          (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.word">CertiLean.Tactic.Header.Inline.Word.word</a> (f i)) =
+        (BitVec.ofInt
+            (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.width">CertiLean.Tactic.Header.Inline.OfNat.width</a>
+              (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> β))
+            i).toNat) :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a> (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.unary">CertiLean.Tactic.Header.Inline.Step.unary</a> f)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.int">CertiLean.Tactic.Header.Inline.OfNat.Body.int</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> β))</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.usize_ofNat" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.usize_ofNat"><code>CertiLean.Tactic.Header.Inline.OfNat.usize_ofNat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L621-L625">Source ↗</a></h2><div class="lean-doc"><p>On the 64-bit targets the word of <code>USize.ofNat n</code> is that of <code>n</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.usize_ofNat (numBits : System.Platform.numBits = 64)
+  (n : Nat) : (USize.ofNat n).toUInt64 = UInt64.ofNat n</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.isize_ofInt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.isize_ofInt"><code>CertiLean.Tactic.Header.Inline.OfNat.isize_ofInt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean#L627-L631">Source ↗</a></h2><div class="lean-doc"><p>On the 64-bit targets <code>ISize.ofInt i</code> has the bits of the 64-bit word of <code>i</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.isize_ofInt (numBits : System.Platform.numBits = 64)
+  (i : Int) : (ISize.ofInt i).toUSize.toUInt64.toNat = (BitVec.ofInt 64 i).toNat</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Char.ofNatAux" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Char.ofNatAux"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.Char.ofNatAux</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>Char.ofNatAux</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.Char.ofNatAux :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.guarded">CertiLean.Tactic.Header.Inline.Step.guarded</a> Char.ofNatAux)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (have __src :=
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+        <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat">CertiLean.Tactic.Header.Inline.OfNat.Body.nat</a>
+        (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> Char);
+    { symbol := __src.symbol, function := __src.function, callees := __src.callees,
+      contracts := __src.contracts, fields := __src.fields, sizes := __src.sizes,
+      dropped := [Bool.false, Bool.true] })</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.ISize.ofInt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.ISize.ofInt"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.ISize.ofInt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>ISize.ofInt</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.ISize.ofInt
+  (numBits : System.Platform.numBits = 64) :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.unary">CertiLean.Tactic.Header.Inline.Step.unary</a> ISize.ofInt)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.int">CertiLean.Tactic.Header.Inline.OfNat.Body.int</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> ISize))</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.ISize.ofNat" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.ISize.ofNat"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.ISize.ofNat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>ISize.ofNat</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.ISize.ofNat
+  (numBits : System.Platform.numBits = 64) :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.unary">CertiLean.Tactic.Header.Inline.Step.unary</a> ISize.ofNat)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat">CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> ISize))</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int16.ofInt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int16.ofInt"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.Int16.ofInt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>Int16.ofInt</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.Int16.ofInt :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.unary">CertiLean.Tactic.Header.Inline.Step.unary</a> Int16.ofInt)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.int">CertiLean.Tactic.Header.Inline.OfNat.Body.int</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> Int16))</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int16.ofNat" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int16.ofNat"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.Int16.ofNat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>Int16.ofNat</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.Int16.ofNat :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.unary">CertiLean.Tactic.Header.Inline.Step.unary</a> Int16.ofNat)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat">CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> Int16))</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int32.ofInt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int32.ofInt"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.Int32.ofInt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>Int32.ofInt</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.Int32.ofInt :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.unary">CertiLean.Tactic.Header.Inline.Step.unary</a> Int32.ofInt)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.int">CertiLean.Tactic.Header.Inline.OfNat.Body.int</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> Int32))</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int32.ofNat" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int32.ofNat"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.Int32.ofNat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>Int32.ofNat</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.Int32.ofNat :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.unary">CertiLean.Tactic.Header.Inline.Step.unary</a> Int32.ofNat)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat">CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> Int32))</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int64.ofInt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int64.ofInt"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.Int64.ofInt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>Int64.ofInt</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.Int64.ofInt :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.unary">CertiLean.Tactic.Header.Inline.Step.unary</a> Int64.ofInt)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.int">CertiLean.Tactic.Header.Inline.OfNat.Body.int</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> Int64))</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int64.ofNat" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int64.ofNat"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.Int64.ofNat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>Int64.ofNat</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.Int64.ofNat :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.unary">CertiLean.Tactic.Header.Inline.Step.unary</a> Int64.ofNat)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat">CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> Int64))</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int8.ofInt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int8.ofInt"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.Int8.ofInt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>Int8.ofInt</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.Int8.ofInt :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.unary">CertiLean.Tactic.Header.Inline.Step.unary</a> Int8.ofInt)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.int">CertiLean.Tactic.Header.Inline.OfNat.Body.int</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> Int8))</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int8.ofNat" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.Int8.ofNat"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.Int8.ofNat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>Int8.ofNat</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.Int8.ofNat :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.unary">CertiLean.Tactic.Header.Inline.Step.unary</a> Int8.ofNat)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat">CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> Int8))</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt16.ofNat" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt16.ofNat"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt16.ofNat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>UInt16.ofNat</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt16.ofNat :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.unary">CertiLean.Tactic.Header.Inline.Step.unary</a> UInt16.ofNat)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat">CertiLean.Tactic.Header.Inline.OfNat.Body.nat</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> UInt16))</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt16.ofNatLT" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt16.ofNatLT"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt16.ofNatLT</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>UInt16.ofNatLT</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt16.ofNatLT :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.guarded">CertiLean.Tactic.Header.Inline.Step.guarded</a> UInt16.ofNatLT)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (have __src :=
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+        <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat">CertiLean.Tactic.Header.Inline.OfNat.Body.nat</a>
+        (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> UInt16);
+    { symbol := __src.symbol, function := __src.function, callees := __src.callees,
+      contracts := __src.contracts, fields := __src.fields, sizes := __src.sizes,
+      dropped := [Bool.false, Bool.true] })</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt32.ofNat" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt32.ofNat"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt32.ofNat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>UInt32.ofNat</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt32.ofNat :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.unary">CertiLean.Tactic.Header.Inline.Step.unary</a> UInt32.ofNat)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat">CertiLean.Tactic.Header.Inline.OfNat.Body.nat</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> UInt32))</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt32.ofNatLT" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt32.ofNatLT"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt32.ofNatLT</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>UInt32.ofNatLT</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt32.ofNatLT :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.guarded">CertiLean.Tactic.Header.Inline.Step.guarded</a> UInt32.ofNatLT)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (have __src :=
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+        <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat">CertiLean.Tactic.Header.Inline.OfNat.Body.nat</a>
+        (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> UInt32);
+    { symbol := __src.symbol, function := __src.function, callees := __src.callees,
+      contracts := __src.contracts, fields := __src.fields, sizes := __src.sizes,
+      dropped := [Bool.false, Bool.true] })</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt64.ofNat" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt64.ofNat"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt64.ofNat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>UInt64.ofNat</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt64.ofNat :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.unary">CertiLean.Tactic.Header.Inline.Step.unary</a> UInt64.ofNat)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat">CertiLean.Tactic.Header.Inline.OfNat.Body.nat</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> UInt64))</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt64.ofNatLT" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt64.ofNatLT"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt64.ofNatLT</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>UInt64.ofNatLT</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt64.ofNatLT :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.guarded">CertiLean.Tactic.Header.Inline.Step.guarded</a> UInt64.ofNatLT)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (have __src :=
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+        <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat">CertiLean.Tactic.Header.Inline.OfNat.Body.nat</a>
+        (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> UInt64);
+    { symbol := __src.symbol, function := __src.function, callees := __src.callees,
+      contracts := __src.contracts, fields := __src.fields, sizes := __src.sizes,
+      dropped := [Bool.false, Bool.true] })</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt8.ofNat" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt8.ofNat"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt8.ofNat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>UInt8.ofNat</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt8.ofNat :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.unary">CertiLean.Tactic.Header.Inline.Step.unary</a> UInt8.ofNat)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat">CertiLean.Tactic.Header.Inline.OfNat.Body.nat</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> UInt8))</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt8.ofNatLT" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt8.ofNatLT"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt8.ofNatLT</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>UInt8.ofNatLT</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.UInt8.ofNatLT :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.guarded">CertiLean.Tactic.Header.Inline.Step.guarded</a> UInt8.ofNatLT)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (have __src :=
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+        <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat">CertiLean.Tactic.Header.Inline.OfNat.Body.nat</a>
+        (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> UInt8);
+    { symbol := __src.symbol, function := __src.function, callees := __src.callees,
+      contracts := __src.contracts, fields := __src.fields, sizes := __src.sizes,
+      dropped := [Bool.false, Bool.true] })</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.USize.ofNat" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.USize.ofNat"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.USize.ofNat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>USize.ofNat</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.USize.ofNat
+  (numBits : System.Platform.numBits = 64) :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.unary">CertiLean.Tactic.Header.Inline.Step.unary</a> USize.ofNat)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat">CertiLean.Tactic.Header.Inline.OfNat.Body.nat</a>
+      (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> USize))</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.USize.ofNat32" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.USize.ofNat32"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.USize.ofNat32</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>USize.ofNat32</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.USize.ofNat32 :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.guarded">CertiLean.Tactic.Header.Inline.Step.guarded</a> USize.ofNat32)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (have __src :=
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+        <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat">CertiLean.Tactic.Header.Inline.OfNat.Body.nat</a>
+        (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> USize);
+    { symbol := __src.symbol, function := __src.function, callees := __src.callees,
+      contracts := __src.contracts, fields := __src.fields, sizes := __src.sizes,
+      dropped := [Bool.false, Bool.true] })</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Rows.USize.ofNatLT" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Rows.USize.ofNatLT"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.USize.ofNatLT</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><div class="lean-doc"><p>The body of the C function of <code>USize.ofNatLT</code> implements it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Rows.USize.ofNatLT :
+  <a href="api-CertiLean.Contract.Rows.Inline.Claim.html#d-CertiLean.Tactic.Header.Inline.Refines">CertiLean.Tactic.Header.Inline.Refines</a>
+    (<a href="api-CertiLean.Contract.Rows.Inline.Step.html#d-CertiLean.Tactic.Header.Inline.Step.guarded">CertiLean.Tactic.Header.Inline.Step.guarded</a> USize.ofNatLT)
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+    (have __src :=
+      <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.code">CertiLean.Tactic.Header.Inline.OfNat.code</a>
+        <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat">CertiLean.Tactic.Header.Inline.OfNat.Body.nat</a>
+        (<a href="api-CertiLean.Contract.Rows.Inline.Calls.html#d-CertiLean.Tactic.Header.Inline.Word.kind">CertiLean.Tactic.Header.Inline.Word.kind</a> USize);
+    { symbol := __src.symbol, function := __src.function, callees := __src.callees,
+      contracts := __src.contracts, fields := __src.fields, sizes := __src.sizes,
+      dropped := [Bool.false, Bool.true] })</code></pre></article><details class="api-generated"><summary>Generated declarations <code>26</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue.match_1.congr_eq_1.{u_1}
+  (motive : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → Nat → Sort u_1)
+  (x✝ : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (x✝¹ : Nat)
+  (h_1 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a> n)
+  (h_2 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a> n)
+  (h_3 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a> n)
+  (h_4 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a> n)
+  (h_5 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a> n) (n : Nat)
+  (heq_1 : x✝ = <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>) (heq_2 : x✝¹ = n) :
+  (match x✝, x✝¹ with
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>, n =&gt; h_1 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>, n =&gt; h_2 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>, n =&gt; h_3 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>, n =&gt; h_4 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>, n =&gt; h_5 n) ≍
+    h_1 n</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue.match_1.congr_eq_2.{u_1}
+  (motive : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → Nat → Sort u_1)
+  (x✝ : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (x✝¹ : Nat)
+  (h_1 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a> n)
+  (h_2 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a> n)
+  (h_3 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a> n)
+  (h_4 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a> n)
+  (h_5 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a> n) (n : Nat)
+  (heq_1 : x✝ = <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>) (heq_2 : x✝¹ = n) :
+  (match x✝, x✝¹ with
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>, n =&gt; h_1 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>, n =&gt; h_2 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>, n =&gt; h_3 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>, n =&gt; h_4 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>, n =&gt; h_5 n) ≍
+    h_2 n</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue.match_1.congr_eq_3"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue.match_1.congr_eq_3.{u_1}
+  (motive : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → Nat → Sort u_1)
+  (x✝ : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (x✝¹ : Nat)
+  (h_1 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a> n)
+  (h_2 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a> n)
+  (h_3 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a> n)
+  (h_4 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a> n)
+  (h_5 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a> n) (n : Nat)
+  (heq_1 : x✝ = <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>) (heq_2 : x✝¹ = n) :
+  (match x✝, x✝¹ with
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>, n =&gt; h_1 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>, n =&gt; h_2 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>, n =&gt; h_3 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>, n =&gt; h_4 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>, n =&gt; h_5 n) ≍
+    h_3 n</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue.match_1.congr_eq_4" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue.match_1.congr_eq_4"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue.match_1.congr_eq_4</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue.match_1.congr_eq_4.{u_1}
+  (motive : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → Nat → Sort u_1)
+  (x✝ : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (x✝¹ : Nat)
+  (h_1 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a> n)
+  (h_2 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a> n)
+  (h_3 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a> n)
+  (h_4 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a> n)
+  (h_5 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a> n) (n : Nat)
+  (heq_1 : x✝ = <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>) (heq_2 : x✝¹ = n) :
+  (match x✝, x✝¹ with
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>, n =&gt; h_1 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>, n =&gt; h_2 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>, n =&gt; h_3 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>, n =&gt; h_4 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>, n =&gt; h_5 n) ≍
+    h_4 n</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue.match_1.congr_eq_5" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue.match_1.congr_eq_5"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue.match_1.congr_eq_5</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue.match_1.congr_eq_5.{u_1}
+  (motive : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → Nat → Sort u_1)
+  (x✝ : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (x✝¹ : Nat)
+  (h_1 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a> n)
+  (h_2 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a> n)
+  (h_3 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a> n)
+  (h_4 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a> n)
+  (h_5 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a> n) (n : Nat)
+  (heq_1 : x✝ = <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>) (heq_2 : x✝¹ = n) :
+  (match x✝, x✝¹ with
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>, n =&gt; h_1 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>, n =&gt; h_2 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>, n =&gt; h_3 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>, n =&gt; h_4 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>, n =&gt; h_5 n) ≍
+    h_5 n</code></pre></article><article id="d-CertiLean.Source.ScalarKind.ofNatWord.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.ScalarKind.ofNatWord.match_1.congr_eq_1"><code>CertiLean.Source.ScalarKind.ofNatWord.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.ScalarKind.ofNatWord.match_1.congr_eq_1.{u_1}
+  (motive : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → Nat → Sort u_1)
+  (x✝ : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (x✝¹ : Nat)
+  (h_1 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a> n)
+  (h_2 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a> n)
+  (h_3 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a> n)
+  (h_4 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a> n)
+  (h_5 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a> n) (n : Nat)
+  (heq_1 : x✝ = <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>) (heq_2 : x✝¹ = n) :
+  (match x✝, x✝¹ with
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>, n =&gt; h_1 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>, n =&gt; h_2 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>, n =&gt; h_3 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>, n =&gt; h_4 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>, n =&gt; h_5 n) ≍
+    h_1 n</code></pre></article><article id="d-CertiLean.Source.ScalarKind.ofNatWord.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.ScalarKind.ofNatWord.match_1.congr_eq_2"><code>CertiLean.Source.ScalarKind.ofNatWord.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.ScalarKind.ofNatWord.match_1.congr_eq_2.{u_1}
+  (motive : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → Nat → Sort u_1)
+  (x✝ : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (x✝¹ : Nat)
+  (h_1 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a> n)
+  (h_2 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a> n)
+  (h_3 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a> n)
+  (h_4 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a> n)
+  (h_5 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a> n) (n : Nat)
+  (heq_1 : x✝ = <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>) (heq_2 : x✝¹ = n) :
+  (match x✝, x✝¹ with
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>, n =&gt; h_1 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>, n =&gt; h_2 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>, n =&gt; h_3 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>, n =&gt; h_4 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>, n =&gt; h_5 n) ≍
+    h_2 n</code></pre></article><article id="d-CertiLean.Source.ScalarKind.ofNatWord.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.ScalarKind.ofNatWord.match_1.congr_eq_3"><code>CertiLean.Source.ScalarKind.ofNatWord.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.ScalarKind.ofNatWord.match_1.congr_eq_3.{u_1}
+  (motive : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → Nat → Sort u_1)
+  (x✝ : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (x✝¹ : Nat)
+  (h_1 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a> n)
+  (h_2 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a> n)
+  (h_3 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a> n)
+  (h_4 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a> n)
+  (h_5 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a> n) (n : Nat)
+  (heq_1 : x✝ = <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>) (heq_2 : x✝¹ = n) :
+  (match x✝, x✝¹ with
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>, n =&gt; h_1 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>, n =&gt; h_2 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>, n =&gt; h_3 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>, n =&gt; h_4 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>, n =&gt; h_5 n) ≍
+    h_3 n</code></pre></article><article id="d-CertiLean.Source.ScalarKind.ofNatWord.match_1.congr_eq_4" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.ScalarKind.ofNatWord.match_1.congr_eq_4"><code>CertiLean.Source.ScalarKind.ofNatWord.match_1.congr_eq_4</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.ScalarKind.ofNatWord.match_1.congr_eq_4.{u_1}
+  (motive : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → Nat → Sort u_1)
+  (x✝ : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (x✝¹ : Nat)
+  (h_1 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a> n)
+  (h_2 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a> n)
+  (h_3 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a> n)
+  (h_4 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a> n)
+  (h_5 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a> n) (n : Nat)
+  (heq_1 : x✝ = <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>) (heq_2 : x✝¹ = n) :
+  (match x✝, x✝¹ with
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>, n =&gt; h_1 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>, n =&gt; h_2 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>, n =&gt; h_3 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>, n =&gt; h_4 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>, n =&gt; h_5 n) ≍
+    h_4 n</code></pre></article><article id="d-CertiLean.Source.ScalarKind.ofNatWord.match_1.congr_eq_5" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.ScalarKind.ofNatWord.match_1.congr_eq_5"><code>CertiLean.Source.ScalarKind.ofNatWord.match_1.congr_eq_5</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.ScalarKind.ofNatWord.match_1.congr_eq_5.{u_1}
+  (motive : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → Nat → Sort u_1)
+  (x✝ : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (x✝¹ : Nat)
+  (h_1 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a> n)
+  (h_2 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a> n)
+  (h_3 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a> n)
+  (h_4 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a> n)
+  (h_5 : (n : Nat) → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a> n) (n : Nat)
+  (heq_1 : x✝ = <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>) (heq_2 : x✝¹ = n) :
+  (match x✝, x✝¹ with
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>, n =&gt; h_1 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>, n =&gt; h_2 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>, n =&gt; h_3 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>, n =&gt; h_4 n
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>, n =&gt; h_5 n) ≍
+    h_5 n</code></pre></article><article id="d-CertiLean.Source.ScalarKind.scalar.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.ScalarKind.scalar.match_1.congr_eq_1"><code>CertiLean.Source.ScalarKind.scalar.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.ScalarKind.scalar.match_1.congr_eq_1.{u_1}
+  (motive : (x : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) → x.Word → Sort u_1)
+  (x✝ : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (x✝¹ : x✝.Word)
+  (h_1 :
+    (w : CertiLean.Source.ScalarKind.uint8.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a> w)
+  (h_2 :
+    (w : CertiLean.Source.ScalarKind.uint16.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a> w)
+  (h_3 :
+    (w : CertiLean.Source.ScalarKind.uint32.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a> w)
+  (h_4 :
+    (w : CertiLean.Source.ScalarKind.uint64.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a> w)
+  (h_5 :
+    (w : CertiLean.Source.ScalarKind.usize.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a> w)
+  (w : CertiLean.Source.ScalarKind.uint8.Word)
+  (heq_1 : x✝ = <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>) (heq_2 : x✝¹ ≍ w) :
+  (match x✝, x✝¹ with
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>, w =&gt; h_1 w
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>, w =&gt; h_2 w
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>, w =&gt; h_3 w
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>, w =&gt; h_4 w
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>, w =&gt; h_5 w) ≍
+    h_1 w</code></pre></article><article id="d-CertiLean.Source.ScalarKind.scalar.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.ScalarKind.scalar.match_1.congr_eq_2"><code>CertiLean.Source.ScalarKind.scalar.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.ScalarKind.scalar.match_1.congr_eq_2.{u_1}
+  (motive : (x : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) → x.Word → Sort u_1)
+  (x✝ : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (x✝¹ : x✝.Word)
+  (h_1 :
+    (w : CertiLean.Source.ScalarKind.uint8.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a> w)
+  (h_2 :
+    (w : CertiLean.Source.ScalarKind.uint16.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a> w)
+  (h_3 :
+    (w : CertiLean.Source.ScalarKind.uint32.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a> w)
+  (h_4 :
+    (w : CertiLean.Source.ScalarKind.uint64.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a> w)
+  (h_5 :
+    (w : CertiLean.Source.ScalarKind.usize.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a> w)
+  (w : CertiLean.Source.ScalarKind.uint16.Word)
+  (heq_1 : x✝ = <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>) (heq_2 : x✝¹ ≍ w) :
+  (match x✝, x✝¹ with
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>, w =&gt; h_1 w
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>, w =&gt; h_2 w
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>, w =&gt; h_3 w
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>, w =&gt; h_4 w
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>, w =&gt; h_5 w) ≍
+    h_2 w</code></pre></article><article id="d-CertiLean.Source.ScalarKind.scalar.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.ScalarKind.scalar.match_1.congr_eq_3"><code>CertiLean.Source.ScalarKind.scalar.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.ScalarKind.scalar.match_1.congr_eq_3.{u_1}
+  (motive : (x : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) → x.Word → Sort u_1)
+  (x✝ : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (x✝¹ : x✝.Word)
+  (h_1 :
+    (w : CertiLean.Source.ScalarKind.uint8.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a> w)
+  (h_2 :
+    (w : CertiLean.Source.ScalarKind.uint16.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a> w)
+  (h_3 :
+    (w : CertiLean.Source.ScalarKind.uint32.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a> w)
+  (h_4 :
+    (w : CertiLean.Source.ScalarKind.uint64.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a> w)
+  (h_5 :
+    (w : CertiLean.Source.ScalarKind.usize.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a> w)
+  (w : CertiLean.Source.ScalarKind.uint32.Word)
+  (heq_1 : x✝ = <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>) (heq_2 : x✝¹ ≍ w) :
+  (match x✝, x✝¹ with
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>, w =&gt; h_1 w
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>, w =&gt; h_2 w
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>, w =&gt; h_3 w
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>, w =&gt; h_4 w
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>, w =&gt; h_5 w) ≍
+    h_3 w</code></pre></article><article id="d-CertiLean.Source.ScalarKind.scalar.match_1.congr_eq_4" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.ScalarKind.scalar.match_1.congr_eq_4"><code>CertiLean.Source.ScalarKind.scalar.match_1.congr_eq_4</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.ScalarKind.scalar.match_1.congr_eq_4.{u_1}
+  (motive : (x : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) → x.Word → Sort u_1)
+  (x✝ : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (x✝¹ : x✝.Word)
+  (h_1 :
+    (w : CertiLean.Source.ScalarKind.uint8.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a> w)
+  (h_2 :
+    (w : CertiLean.Source.ScalarKind.uint16.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a> w)
+  (h_3 :
+    (w : CertiLean.Source.ScalarKind.uint32.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a> w)
+  (h_4 :
+    (w : CertiLean.Source.ScalarKind.uint64.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a> w)
+  (h_5 :
+    (w : CertiLean.Source.ScalarKind.usize.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a> w)
+  (w : CertiLean.Source.ScalarKind.uint64.Word)
+  (heq_1 : x✝ = <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>) (heq_2 : x✝¹ ≍ w) :
+  (match x✝, x✝¹ with
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>, w =&gt; h_1 w
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>, w =&gt; h_2 w
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>, w =&gt; h_3 w
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>, w =&gt; h_4 w
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>, w =&gt; h_5 w) ≍
+    h_4 w</code></pre></article><article id="d-CertiLean.Source.ScalarKind.scalar.match_1.congr_eq_5" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.ScalarKind.scalar.match_1.congr_eq_5"><code>CertiLean.Source.ScalarKind.scalar.match_1.congr_eq_5</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.ScalarKind.scalar.match_1.congr_eq_5.{u_1}
+  (motive : (x : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) → x.Word → Sort u_1)
+  (x✝ : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>) (x✝¹ : x✝.Word)
+  (h_1 :
+    (w : CertiLean.Source.ScalarKind.uint8.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a> w)
+  (h_2 :
+    (w : CertiLean.Source.ScalarKind.uint16.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a> w)
+  (h_3 :
+    (w : CertiLean.Source.ScalarKind.uint32.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a> w)
+  (h_4 :
+    (w : CertiLean.Source.ScalarKind.uint64.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a> w)
+  (h_5 :
+    (w : CertiLean.Source.ScalarKind.usize.Word) →
+      motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a> w)
+  (w : CertiLean.Source.ScalarKind.usize.Word)
+  (heq_1 : x✝ = <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>) (heq_2 : x✝¹ ≍ w) :
+  (match x✝, x✝¹ with
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>, w =&gt; h_1 w
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>, w =&gt; h_2 w
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>, w =&gt; h_3 w
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>, w =&gt; h_4 w
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>, w =&gt; h_5 w) ≍
+    h_5 w</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Body.ctorElimType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Body.ctorElimType"><code>CertiLean.Tactic.Header.Inline.OfNat.Body.ctorElimType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Body.ctorElimType.{u}
+  {motive : <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body">CertiLean.Tactic.Header.Inline.OfNat.Body</a> → Sort u} (ctorIdx : Nat) :
+  Sort (max 1 u)</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Body.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Body.ctorIdx"><code>CertiLean.Tactic.Header.Inline.OfNat.Body.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Body.ctorIdx :
+  <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body">CertiLean.Tactic.Header.Inline.OfNat.Body</a> → Nat</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Body.int.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Body.int.sizeOf_spec"><code>CertiLean.Tactic.Header.Inline.OfNat.Body.int.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Body.int.sizeOf_spec :
+  SizeOf.sizeOf <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.int">CertiLean.Tactic.Header.Inline.OfNat.Body.int</a> = 1</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat.sizeOf_spec"><code>CertiLean.Tactic.Header.Inline.OfNat.Body.nat.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Body.nat.sizeOf_spec :
+  SizeOf.sizeOf <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.nat">CertiLean.Tactic.Header.Inline.OfNat.Body.nat</a> = 1</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Body.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Body.noConfusionType"><code>CertiLean.Tactic.Header.Inline.OfNat.Body.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Body.noConfusionType.{v✝} (P : Sort v✝)
+  (x y : <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body">CertiLean.Tactic.Header.Inline.OfNat.Body</a>) : Sort v✝</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat.sizeOf_spec"><code>CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat.sizeOf_spec :
+  SizeOf.sizeOf <a href="api-CertiLean.Contract.Rows.Inline.OfNat.html#d-CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat">CertiLean.Tactic.Header.Inline.OfNat.Body.signedNat</a> = 1</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.width.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.width.match_1.congr_eq_1"><code>CertiLean.Tactic.Header.Inline.OfNat.width.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.width.match_1.congr_eq_1.{u_1}
+  (motive : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → Sort u_1) (x✝ : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>)
+  (h_1 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>)
+  (h_2 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>)
+  (h_3 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>)
+  (h_4 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>)
+  (h_5 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>)
+  (heq_1 : x✝ = <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>) :
+  (match x✝ with
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a> =&gt; h_1 ()
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a> =&gt; h_2 ()
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a> =&gt; h_3 ()
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a> =&gt; h_4 ()
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a> =&gt; h_5 ()) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.width.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.width.match_1.congr_eq_2"><code>CertiLean.Tactic.Header.Inline.OfNat.width.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.width.match_1.congr_eq_2.{u_1}
+  (motive : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → Sort u_1) (x✝ : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>)
+  (h_1 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>)
+  (h_2 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>)
+  (h_3 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>)
+  (h_4 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>)
+  (h_5 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>)
+  (heq_1 : x✝ = <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>) :
+  (match x✝ with
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a> =&gt; h_1 ()
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a> =&gt; h_2 ()
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a> =&gt; h_3 ()
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a> =&gt; h_4 ()
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a> =&gt; h_5 ()) ≍
+    h_2 ()</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.width.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.width.match_1.congr_eq_3"><code>CertiLean.Tactic.Header.Inline.OfNat.width.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.width.match_1.congr_eq_3.{u_1}
+  (motive : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → Sort u_1) (x✝ : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>)
+  (h_1 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>)
+  (h_2 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>)
+  (h_3 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>)
+  (h_4 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>)
+  (h_5 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>)
+  (heq_1 : x✝ = <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>) :
+  (match x✝ with
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a> =&gt; h_1 ()
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a> =&gt; h_2 ()
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a> =&gt; h_3 ()
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a> =&gt; h_4 ()
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a> =&gt; h_5 ()) ≍
+    h_3 ()</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.width.match_1.congr_eq_4" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.width.match_1.congr_eq_4"><code>CertiLean.Tactic.Header.Inline.OfNat.width.match_1.congr_eq_4</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.width.match_1.congr_eq_4.{u_1}
+  (motive : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → Sort u_1) (x✝ : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>)
+  (h_1 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>)
+  (h_2 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>)
+  (h_3 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>)
+  (h_4 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>)
+  (h_5 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>)
+  (heq_1 : x✝ = <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>) :
+  (match x✝ with
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a> =&gt; h_1 ()
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a> =&gt; h_2 ()
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a> =&gt; h_3 ()
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a> =&gt; h_4 ()
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a> =&gt; h_5 ()) ≍
+    h_4 ()</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.OfNat.width.match_1.congr_eq_5" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.OfNat.width.match_1.congr_eq_5"><code>CertiLean.Tactic.Header.Inline.OfNat.width.match_1.congr_eq_5</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Inline/OfNat.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.Inline.OfNat.width.match_1.congr_eq_5.{u_1}
+  (motive : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a> → Sort u_1) (x✝ : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>)
+  (h_1 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a>)
+  (h_2 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a>)
+  (h_3 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a>)
+  (h_4 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a>)
+  (h_5 : Unit → motive <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>)
+  (heq_1 : x✝ = <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a>) :
+  (match x✝ with
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint8">CertiLean.Source.ScalarKind.uint8</a> =&gt; h_1 ()
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint16">CertiLean.Source.ScalarKind.uint16</a> =&gt; h_2 ()
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint32">CertiLean.Source.ScalarKind.uint32</a> =&gt; h_3 ()
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.uint64">CertiLean.Source.ScalarKind.uint64</a> =&gt; h_4 ()
+    | <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind.usize">CertiLean.Source.ScalarKind.usize</a> =&gt; h_5 ()) ≍
+    h_5 ()</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

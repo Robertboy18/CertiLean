@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Heap.Covered.ReadImage · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Heap.Covered.ReadImage · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Covered/ReadImage.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Heap.Covered.ReadImage</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Heap.Covered.ReadImage</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Covered read calls on the arguments of a heap image, from warm worlds</h3><p>The analogue of <code>CoveredModule.returning_of_imageArguments</code> (<code>Heap/Covered/Image.lean</code>) for a
+module whose bodies read ground statics and once cells (<code>CoveredReadModule above</code>):</p><p>* <code>CountedClightCallReturnAt.returning</code>: a top-level counted call from the caller worlds of a
+  premise returns at every call continuation from a world with the premise.
+* <code>CoveredEntryRefinesWarm above projectionIds primitives P name signature</code>: for arguments placed
+  by a heap image, some world carries the <code>HeapBoundary</code> of the image and maps no object to a block
+  of the caller&#x27;s initial memory, and for every set of valid caller blocks that the world avoids,
+  when <code>above</code> holds there, every closed call of <code>P</code> of the
+  name is matched by the call of the generated function at every call continuation. At
+  <code>above := fun _ _ _ =&gt; True</code> the premise is trivial.
+* <code>CoveredReadModule.coveredEntryRefinesWarm</code>: every signature of a <code>CoveredReadModule above</code> has
+  <code>CoveredEntryRefinesWarm above</code>, for every program, module, premise and tables.
+* <code>HeapImage.heapBoundary_sourceFrom</code>: an image placed after a caller state with the
+  <code>HeapBoundary</code>, whose objects may be of any kind (static strings included), gives the
+  <code>HeapBoundary</code> of the state after the image in a world that extends the caller&#x27;s world.
+* <code>HeapImage.sourceFrom_entry</code>: the state after an image placed after uncounted objects (persistent
+  statics) is at <code>Entry</code> for the roots of the image.
+* <code>CoveredEntryRefinesWarmFrom above projectionIds primitives P name signature</code>: the claim of
+  <code>CoveredEntryRefinesWarm</code> for arguments placed by an image after a caller state with the
+  <code>HeapBoundary</code> whose objects are uncounted (the persistent statics of the caller, static strings
+  included), from a world that extends the caller&#x27;s world.
+* <code>CoveredReadModule.coveredEntryRefinesWarmFrom</code>: every signature of a <code>CoveredReadModule above</code>
+  has <code>CoveredEntryRefinesWarmFrom above</code>, for every program, module, premise and tables.
+* <code>CoveredEntryRefinesWarmFrom.coveredEntryRefinesWarm</code>: the claim after a caller state gives
+  <code>CoveredEntryRefinesWarm</code> (the empty caller state).</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Image.html"><code>CertiLean.Simulation.Concrete.Heap.Covered.Image</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.Covered.ReadModule.html"><code>CertiLean.Simulation.Concrete.Heap.Covered.ReadModule</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>3</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Body.Covered.ReadChecked.html"><code>CertiLean.Simulation.Concrete.Body.Covered.ReadChecked</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.Covered.LeafImage.html"><code>CertiLean.Simulation.Concrete.Heap.Covered.LeafImage</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.Covered.ScalarJoinsCall.html"><code>CertiLean.Simulation.Concrete.Heap.Covered.ScalarJoinsCall</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallReturnAt.returning">CompCert.V318.Concrete.Runtime.CountedClightCallReturnAt.returning</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarm">CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarm</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredReadModule.coveredEntryRefinesWarm">CompCert.V318.Concrete.Runtime.CoveredReadModule.coveredEntryRefinesWarm</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.heapBoundary_sourceFrom">CompCert.V318.Concrete.Runtime.HeapImage.heapBoundary_sourceFrom</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.sourceFrom_entry">CompCert.V318.Concrete.Runtime.HeapImage.sourceFrom_entry</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarmFrom">CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarmFrom</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredReadModule.coveredEntryRefinesWarmFrom">CompCert.V318.Concrete.Runtime.CoveredReadModule.coveredEntryRefinesWarmFrom</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarmFrom.coveredEntryRefinesWarm">CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarmFrom.coveredEntryRefinesWarm</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallReturnAt.returning" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallReturnAt.returning"><code>CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallReturnAt.returning</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Covered/ReadImage.lean#L67-L102">Source ↗</a></h2><div class="lean-doc"><p>**A top-level counted call from the worlds of a premise returns at every call continuation.**
+Under the premises of <code>CountedClightCallReturnAt premise</code> at a caller world where <code>premise</code>
+holds, the call of <code>function</code> with a call continuation <code>continuation</code> steps to a state that
+returns the result value to <code>continuation.callContinuation</code>, with a result value related to
+<code>result</code> in a world extending <code>allocation</code>, as <code>CountedClightCallReturn.returning</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallReturnAt.returning
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {premise :
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop) →
+      <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {resultTyped : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {headroom finalHeadroom : Nat}
+  {arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state finalState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (run :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.StaticsCall.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallReturnAt">CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallReturnAt</a> premise program
+      runtime projectionIds function resultTyped headroom finalHeadroom arguments state
+      finalState result)
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {argumentValues : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {continuation :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  (call : continuation.IsCall)
+  (relation :
+    <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+      reserved allocation state memory)
+  (counts :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Counts.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsReady">CertiLean.CompCert.V318.Concrete.Runtime.CountsReady</a> headroom allocation state memory)
+  (valid :
+    ∀ (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      reserved block → memory.validBlock block)
+  (holds : premise reserved allocation memory)
+  (related : allocation.ArgumentsRelation arguments argumentValues)
+  (casted :
+    <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted">CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted</a> program runtime memory
+      (List.map Prod.snd function.parameters) argumentValues) :
+  ∃ resultValue finalMemory finalAllocation traces,
+    <a href="api-CertiLean.CompCert.V318.Semantics.Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program runtime)
+        (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> function) argumentValues
+          continuation memory)
+        traces
+        (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.returning">CertiLean.CompCert.V318.ClightSemantics.State.returning</a> resultValue
+          continuation.callContinuation finalMemory) ∧
+      allocation.Extends finalAllocation ∧
+        finalAllocation.ValueRelation result resultValue</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarm" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarm"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarm</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Covered/ReadImage.lean#L104-L145">Source ↗</a></h2><div class="lean-doc"><p>**The claim of the covered read route from warm worlds (compiler IR → C refinement under <code>above</code>).** For
+the name <code>name</code> of the module <code>P</code> over <code>primitives</code> at the counted signature <code>signature</code>: for
+arguments placed by a heap image (<code>ImageArguments</code>) of the parameter types, whose owned arguments
+share no object with each other or with the object fields of the image (<code>ImageUnshared</code>), cast to
+the parameter types of the generated function in the memory built from <code>initialMemory</code>, and every
+headroom with <code>1 + (headroom + signature.cost) &lt; 2 ^ 31</code>, some world carries the <code>HeapBoundary</code> of
+the source state of the image in the placed memory and maps no object to a block valid in
+<code>initialMemory</code> (the image objects get fresh blocks, so the blocks of the caller&#x27;s memory, such as
+the globals of the statics, are avoided), and for every set <code>reserved</code> of blocks valid
+in that memory that no object of the world maps to (the caller&#x27;s blocks, such as the globals of
+the statics), when <code>above</code> holds at <code>reserved</code>, that world and memory, every closed call of <code>P</code> of
+the name on the source arguments from that state is matched, at every call continuation, by the
+call of the generated function: it steps to a state that returns a value related to the source
+result in a world extending the first. At <code>reserved := LocalBlock HeapImage.noLocals</code> (no block)
+both conditions on <code>reserved</code> hold.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarm {moduleName : Lean.Name}
+  {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a> : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="api-CertiLean.Program.Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (above :
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop) →
+      <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop)
+  (projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)) (name : Lean.Name)
+  (signature :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Module.CallRec.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature">CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature</a> certified program runtime) :
+  Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredReadModule.coveredEntryRefinesWarm" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredReadModule.coveredEntryRefinesWarm"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredReadModule.coveredEntryRefinesWarm</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Covered/ReadImage.lean#L147-L175">Source ↗</a></h2><div class="lean-doc"><p>**Every signature of a covered read module has the claim of the covered read route from warm
+worlds, for all programs.** For a <code>CoveredReadModule above</code> <code>P</code> and a name that <code>signatures</code> maps
+to <code>signature</code>, <code>CoveredEntryRefinesWarm above</code> holds: the world of
+<code>HeapBoundary.of_imageArgumentsFresh</code>
+and, from it, the top-level call of <code>CoveredReadModule.coveredCalls</code> with no caller frame
+(<code>CountedClightCallReturnAt.returning</code>), at <code>Entry</code> for the owned arguments
+(<code>ImageArguments.entry</code>), in the heap scope, at every set of reserved blocks of the caller.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredReadModule.coveredEntryRefinesWarm
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a> : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="api-CertiLean.Program.Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {above :
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop) →
+      <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {signatures :
+    Lean.Name →
+      Option
+        (<a href="api-CertiLean.Simulation.Concrete.Heap.Module.CallRec.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature">CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature</a> certified program
+          runtime)}
+  {pointers : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  (module :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.ReadModule.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredReadModule">CertiLean.CompCert.V318.Concrete.Runtime.CoveredReadModule</a> above projectionIds
+      primitives P signatures pointers cells value)
+  {name : Lean.Name}
+  {signature :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Module.CallRec.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature">CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature</a> certified program runtime}
+  (signature_eq : signatures name = Option.some signature) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.ReadImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarm">CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarm</a> above projectionIds
+    primitives P name signature</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.heapBoundary_sourceFrom" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.heapBoundary_sourceFrom"><code>CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.heapBoundary_sourceFrom</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Covered/ReadImage.lean#L177-L239">Source ↗</a></h2><div class="lean-doc"><p>**Input placement after a caller state.** For a source state <code>base</code> with the <code>HeapBoundary</code>
+(no shape claims, the blocks of no local reserved) in <code>baseMemory</code> at the world <code>baseAllocation</code>,
+whose objects have the C values <code>objects</code> (<code>base.next = objects.length</code>, and every image value
+well-formed among them related at <code>baseAllocation</code>), every image <code>image</code> well-formed after them,
+and every headroom with <code>1 + headroom &lt; 2 ^ 31</code>: some world carries the <code>HeapBoundary</code> of
+<code>HeapImage.sourceFrom base image</code> in the memory <code>(HeapImage.targetFrom baseMemory objects image).1</code>
+that places the image after <code>baseMemory</code>, relates every image value well-formed among all objects
+to its C value, extends <code>baseAllocation</code> (every object of <code>base</code>, such as a static string of the
+caller, keeps its block), and avoids every set of blocks valid in <code>baseMemory</code> that
+<code>baseAllocation</code> avoids. The objects of <code>base</code> may be of any kind (their counts come from the
+boundary of <code>base</code>); the image objects are constructors with count 1. <code>HeapBoundary.of_heapImage</code>
+is the case of the empty state.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.heapBoundary_sourceFrom
+  (ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (image : <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage">CertiLean.CompCert.V318.Concrete.Runtime.HeapImage</a>)
+  {base : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {objects : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {baseAllocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {baseMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {headroom : Nat}
+  (boundary :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Boundary.html#d-CertiLean.Simulation.Concrete.Heap.HeapBoundary">CertiLean.Simulation.Concrete.Heap.HeapBoundary</a> ids
+      (<a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocalBlock">CertiLean.CompCert.V318.Concrete.Runtime.LocalBlock</a>
+        <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.noLocals">CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.noLocals</a>)
+      (fun x =&gt; Option.none) headroom baseAllocation base baseMemory)
+  (next_eq : base.next = objects.length)
+  (values :
+    ∀ (value : <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue</a>),
+      <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.WellFormed">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.WellFormed</a> objects.length
+          value →
+        baseAllocation.ValueRelation value.source
+          (<a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.target">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.target</a> objects value))
+  (wellFormed :
+    <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.WellFormedFrom">CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.WellFormedFrom</a> objects.length
+      image)
+  (room : 1 + headroom &lt; 2 ^ 31) :
+  ∃ allocation,
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Boundary.html#d-CertiLean.Simulation.Concrete.Heap.HeapBoundary">CertiLean.Simulation.Concrete.Heap.HeapBoundary</a> ids
+        (<a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocalBlock">CertiLean.CompCert.V318.Concrete.Runtime.LocalBlock</a>
+          <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.noLocals">CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.noLocals</a>)
+        (fun x =&gt; Option.none) headroom allocation
+        (<a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.sourceFrom">CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.sourceFrom</a> base image)
+        (<a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.targetFrom">CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.targetFrom</a> baseMemory objects
+            image).fst ∧
+      (∀ (value : <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue</a>),
+          <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.WellFormed">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.WellFormed</a>
+              (objects.length + List.length image) value →
+            allocation.ValueRelation value.source
+              (<a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.target">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.target</a>
+                (<a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.targetFrom">CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.targetFrom</a> baseMemory
+                    objects image).snd
+                value)) ∧
+        baseAllocation.Extends allocation ∧
+          ∀ (reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop),
+            (∀ (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                reserved block → baseMemory.validBlock block) →
+              baseAllocation.embedding.Avoids reserved →
+                allocation.embedding.Avoids reserved</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.sourceFrom_entry" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.sourceFrom_entry"><code>CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.sourceFrom_entry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Covered/ReadImage.lean#L241-L302">Source ↗</a></h2><div class="lean-doc"><p>**The state after an image placed after uncounted objects is at <code>Entry</code>.** For a source state
+<code>base</code> whose objects lie below its <code>next</code>, are present at every address below it, are all
+uncounted (persistent statics: <code>count?</code> is <code>none</code>) and own no edge into an address at or beyond
+<code>next</code>, an image <code>image</code> and roots <code>roots</code> well-formed among all objects, with no object of the
+image referenced twice among the object fields of the image and <code>roots</code>: the state
+<code>HeapImage.sourceFrom base image</code> is at <code>Entry</code> for the source values of <code>roots</code>. Every image
+object has count 1; the objects of <code>base</code> have no count to cover. <code>HeapImage.source_entry</code> is the
+case of the empty state.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.sourceFrom_entry
+  {image : <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage">CertiLean.CompCert.V318.Concrete.Runtime.HeapImage</a>}
+  {base : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {roots : List <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue</a>}
+  (below : base.HeapBelowNext)
+  (present :
+    ∀ (address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+      address &lt; base.next → (base.heap address).isSome = Bool.true)
+  (uncounted :
+    ∀ (address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (object : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+      base.heap address = Option.some object →
+        object.header.references.count? = Option.none)
+  (edges :
+    ∀ (target : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+      base.next ≤ target → base.heapOwnedCount target = 0)
+  (formed :
+    ∀ (value : <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue</a>),
+      value ∈ roots →
+        <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.WellFormed">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.WellFormed</a>
+          (base.next + List.length image) value)
+  (unshared :
+    ∀ (index : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+      base.next ≤ index →
+        index &lt; base.next + List.length image →
+          <a href="api-CertiLean.Runtime.Ownership.html#d-CertiLean.Runtime.ownedAddressCount">CertiLean.Runtime.ownedAddressCount</a> index
+              (List.map <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.source">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.source</a>
+                (List.flatMap (fun x =&gt; x.objectFields) image ++ roots)) ≤
+            1) :
+  <a href="api-CertiLean.Source.Ownership.Invariant.html#d-CertiLean.Source.Ownership.Invariant.Entry">CertiLean.Source.Ownership.Invariant.Entry</a>
+    (List.map <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.source">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.source</a> roots)
+    (<a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.sourceFrom">CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.sourceFrom</a> base image)
+    (<a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.sourceFrom">CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.sourceFrom</a> base image)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarmFrom" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarmFrom"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarmFrom</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Covered/ReadImage.lean#L304-L372">Source ↗</a></h2><div class="lean-doc"><p>**The claim of the covered read route from warm worlds after a caller state (compiler IR → C refinement
+under <code>above</code>).** For the name <code>name</code> of the module <code>P</code> over <code>primitives</code> at the counted signature
+<code>signature</code>: for a caller state <code>base</code> with the <code>HeapBoundary</code> in <code>baseMemory</code> at the world
+<code>baseAllocation</code> (headroom <code>headroom + signature.cost</code>, with `1 + (headroom + signature.cost) &lt;
+2 ^ 31<code>), whose objects have the C values </code>objects<code> (</code>base.next = objects.length`, every image
+value well-formed among them related at <code>baseAllocation</code>), are present at every address below
+<code>next</code>, are uncounted (the persistent statics of the caller, such as static strings) with children
+that are image values well-formed below <code>next</code>, and own no edge into an address at or beyond
+<code>next</code>; an image <code>image</code> well-formed after them; and arguments <code>values</code> well-formed among all
+objects, whose owned arguments share no image object with each other or with the object fields of
+the image, of the parameter types and cast to the parameter types of the generated function in
+the memory <code>(HeapImage.targetFrom baseMemory objects image).1</code>: some world carries the
+<code>HeapBoundary</code> of <code>HeapImage.sourceFrom base image</code> in that memory, extends <code>baseAllocation</code>
+(every caller object keeps its block) and avoids every set of blocks valid in <code>baseMemory</code> that
+<code>baseAllocation</code> avoids, and for every set <code>reserved</code> of blocks valid in the placed memory that
+the world avoids, when <code>above</code> holds at <code>reserved</code>, that world and memory, every closed call of
+<code>P</code> of the name on the source arguments from <code>HeapImage.sourceFrom base image</code> is matched, at
+every call continuation, by the call of the generated function: it steps to a state that returns
+a value related to the source result in a world extending the first.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarmFrom
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a> : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="api-CertiLean.Program.Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (above :
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop) →
+      <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop)
+  (projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)) (name : Lean.Name)
+  (signature :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Module.CallRec.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature">CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature</a> certified program runtime) :
+  Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredReadModule.coveredEntryRefinesWarmFrom" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredReadModule.coveredEntryRefinesWarmFrom"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredReadModule.coveredEntryRefinesWarmFrom</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Covered/ReadImage.lean#L374-L472">Source ↗</a></h2><div class="lean-doc"><p>**Every signature of a covered read module has the claim of the covered read route from warm
+worlds after a caller state, for all programs.** For a <code>CoveredReadModule above</code> <code>P</code> and a name
+that <code>signatures</code> maps to <code>signature</code>, <code>CoveredEntryRefinesWarmFrom above</code> holds: the world of
+<code>HeapImage.heapBoundary_sourceFrom</code> and, from it, the top-level call of
+<code>CoveredReadModule.coveredCalls</code> with no caller frame (<code>CountedClightCallReturnAt.returning</code>), at
+<code>Entry</code> for the owned arguments (<code>HeapImage.sourceFrom_entry</code>), with every child present and
+every object uncounted or a single-threaded constructor, at every set of reserved blocks of the
+caller.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredReadModule.coveredEntryRefinesWarmFrom
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a> : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="api-CertiLean.Program.Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {above :
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop) →
+      <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {signatures :
+    Lean.Name →
+      Option
+        (<a href="api-CertiLean.Simulation.Concrete.Heap.Module.CallRec.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature">CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature</a> certified program
+          runtime)}
+  {pointers : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  (module :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.ReadModule.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredReadModule">CertiLean.CompCert.V318.Concrete.Runtime.CoveredReadModule</a> above projectionIds
+      primitives P signatures pointers cells value)
+  {name : Lean.Name}
+  {signature :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Module.CallRec.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature">CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature</a> certified program runtime}
+  (signature_eq : signatures name = Option.some signature) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.ReadImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarmFrom">CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarmFrom</a> above projectionIds
+    primitives P name signature</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarmFrom.coveredEntryRefinesWarm" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarmFrom.coveredEntryRefinesWarm"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarmFrom.coveredEntryRefinesWarm</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Covered/ReadImage.lean#L474-L500">Source ↗</a></h2><div class="lean-doc"><p>**The claim after a caller state gives the claim from the empty state.**
+<code>CoveredEntryRefinesWarmFrom above</code> gives <code>CoveredEntryRefinesWarm above</code>: at the empty caller
+state with no objects, in the world of <code>HeapBoundary.of_heapImage</code> of the empty image in the
+initial memory, every premise on the caller state holds (no object, no edge), and that world
+avoids the blocks of the initial memory, so the image world does too.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarmFrom.coveredEntryRefinesWarm
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a> : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="api-CertiLean.Program.Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {above :
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop) →
+      <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)} {name : Lean.Name}
+  {signature :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Module.CallRec.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature">CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature</a> certified program runtime}
+  (claim :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.ReadImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarmFrom">CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarmFrom</a> above
+      projectionIds primitives P name signature) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.ReadImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarm">CertiLean.CompCert.V318.Concrete.Runtime.CoveredEntryRefinesWarm</a> above projectionIds
+    primitives P name signature</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

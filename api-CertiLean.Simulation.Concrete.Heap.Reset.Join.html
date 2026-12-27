@@ -1,0 +1,839 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Heap.Reset.Join · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Heap.Reset.Join · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Heap.Reset.Join</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Heap.Reset.Join</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The covered run of a <code>resetjp</code> block</h3><p>Lean&#x27;s reset expansion of an owned discriminant <code>x</code> declares the join point
+<code>jp resetjp t f := del t; rest</code> and continues with the switch <code>let c := isShared x; cases c</code> that
+<code>Source.Ownership.resetSwitchOf?</code> reads: the fast arm
+<code>(let u := oproj[i] x; dec u)*; jmp resetjp x c</code> releases the fields of <code>x</code> at the indices of
+<code>released</code>, the slow arm
+<code>(inc z)*; dec x; jmp resetjp ◾ c</code> increments the locals <code>masked</code> that hold the other fields.</p><p>* <code>Source.Ownership.resetArmsTyped next</code>: every alternative of the switch <code>next</code> has projected
+  locals of object type (<code>releasedTyped</code>); <code>IsAlternative.typed</code> gives it for each alternative.
+* <code>ResetSplit x released masked</code>: <code>x</code> reads a cell that holds a constructor whose object fields
+  are, up to order, the fields at the indices of <code>released</code> and the values of the locals <code>masked</code>.
+  <code>ResetSplit.write</code>: writing a local whose name is not that of <code>x</code> or of a local of <code>masked</code>
+  keeps it.
+* <code>ResetPositions x released masked indices</code>: each local of <code>masked</code> reads the field at its index
+  in <code>indices</code>, and the indices of <code>released</code> and <code>indices</code> are, up to order, the positions of the
+  object fields. <code>ResetSplit.of_positions</code>: it gives <code>ResetSplit x released masked</code>.
+* <code>ResetCellFact.toCoveredFact</code>: at the end of the fast arm, when the children of the reuse cell are
+  the pending values and the values of the moved locals, the fast-arm fact gives the covered fact
+  of the other owned locals (<code>State.CoversExcept.releaseCell</code>).
+  The steps of the fast arm of a reuse switch keep the fast-arm fact:
+  <code>ResetCellFact.storeField</code> (a store <code>oset t[i] := y</code>), <code>ResetCellFact.setTag</code> (a
+  <code>setTag t tag</code>), <code>ResetCellFact.pendTagged</code> (a tagged value becomes pending), and
+  <code>ResetCellFact.objectSet</code> (a store <code>oset t[i] := v</code> of
+  the owned local <code>v</code>, which moves its value to the pending values). All but <code>objectSet</code> are the
+  cases of one cell of the lemmas of <code>ResetCellsFact</code> of the same names (<code>releaseCell</code> for
+  <code>toCoveredFact</code>), which hold at a list of open reuse cells.
+* <code>FieldPositions fields remaining done kept pending keptValues</code>: the indices of the stores to come,
+  of the stores made and of the kept fields are, up to order, the positions of the object fields
+  of the reuse cell, and the fields at the stores made and at the kept indices are the pending and
+  the kept values. <code>FieldPositions.set</code>: a store at the next index keeps it.
+  <code>FieldPositions.perm</code>: with no store left, the fields are, up to order, the pending values
+  followed by the kept values (the split that <code>ResetCellFact.toCoveredFact</code> takes).
+  <code>FieldPositions.of_reads</code>: before the first store, from the reads of the kept locals.
+* <code>ReuseCellsFact frame owned kept keptIndices t cell cells code</code>: the state along the fast arm of
+  a reuse switch on the token <code>t</code> whose rest <code>code</code> is the stores <code>(oset t[i] := y)*; jmp r t</code>,
+  while the reuse cells <code>cells</code> of enclosing reset blocks are open: the field positions of the
+  reuse cell, the fast-arm fact at the cells <code>cell :: cells</code> with the locals still to be stored
+  owned, and the presence of the pending and kept values. <code>ReuseCellFact</code> is its abbreviation at
+  no open cell. <code>ReuseCellsFact.objectSetWith</code> (a store whose value becomes pending), its
+  instances <code>ReuseCellsFact.objectSet</code> (a local) and <code>ReuseCellsFact.objectSetErased</code> (the erased
+  value), and <code>ReuseCellsFact.setTag</code> keep it, and the <code>ReuseCellFact</code> lemmas of the same names are
+  their cases at no open cell; at the jump, <code>ReuseCellsFact.toCellsFact</code> gives the fast-arm fact
+  at <code>cells</code> of <code>t</code> and the other owned locals, and <code>ReuseCellFact.toCoveredFact</code> its case at no
+  open cell, the covered fact.
+* <code>reuseArmFact fast slow</code>: the arm fact of a reuse switch read off the code (<code>slow</code> at the
+  allocation <code>let</code>, <code>fast</code> after a <code>setTag</code> and at the other codes). <code>ReuseCellsFact.reuseArmFact</code>
+  enters it, and <code>reuseArmFact_setTag</code>, <code>reuseArmFact_objectSet</code> and
+  <code>reuseArmFact_objectSetErased</code> are the <code>tagged</code>, <code>stored</code> and <code>storedErased</code> premises of
+  <code>countedReuseSwitchTailRecursive</code> at <code>fast := ReuseCellsFact …</code>, for every list of open cells.
+  <code>reuseArmFact_select</code>: the arm that a tag selects from the alternatives of a reuse switch has the
+  arm fact.
+* <code>JumpStructuralEnvironment.countedCoveredResetJoinRecursive</code>: the whole block <code>.jp decl next</code>
+  has a counted simulation at the covered fact <code>CoveredFact frame (x :: owned)</code> together with
+  <code>ResetSplit x released masked</code>, from the headroom <code>headroom + masked.length</code>, when <code>rest</code> has one
+  at <code>CoveredFact frame (masked ++ owned)</code> from <code>headroom</code>. The steps: the <code>jp</code> step
+  (<code>CountedLocatedRecursiveWith.joinPoint</code>); the switch (<code>countedResetSwitchRecursive</code>), whose
+  observation writes only <code>c</code>; the fast arm (<code>countedResetFastArmRecursive</code>, entered by
+  <code>ResetArmFact.of_exclusiveLive</code> with the locals <code>masked</code> kept, at the headroom raised by
+  <code>CountsReady.mono</code>); and the slow arm (<code>countedResetSlowArmRecursive</code>, which uses one unit of
+  headroom per increment).</p><p>It holds for every program, every join declaration whose continuation <code>resetSwitchOf?</code> reads,
+every frame and list of owned locals, and every <code>rest</code> that emits no join point; the facts along
+the arms are the covered facts of the two arm theorems, so no fact is left to the caller but the
+entry fact and the simulation of <code>rest</code>.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Block.html"><code>CertiLean.Simulation.Concrete.Heap.Reset.Block</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Heap.Reset.ReuseEntry.html"><code>CertiLean.Simulation.Concrete.Heap.Reset.ReuseEntry</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Source.Ownership.resetArmsTyped">Source.Ownership.resetArmsTyped</a></li><li><a href="#d-CertiLean.Source.Ownership.IsAlternative.typed">Source.Ownership.IsAlternative.typed</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit">CompCert.V318.Concrete.Runtime.ResetSplit</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit.write">CompCert.V318.Concrete.Runtime.ResetSplit.write</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.filterMap_getElem%3F_range">CompCert.V318.Concrete.Runtime.filterMap_getElem?_range</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetPositions">CompCert.V318.Concrete.Runtime.ResetPositions</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit.of_positions">CompCert.V318.Concrete.Runtime.ResetSplit.of_positions</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.toCoveredFact">CompCert.V318.Concrete.Runtime.ResetCellFact.toCoveredFact</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.storeField">CompCert.V318.Concrete.Runtime.ResetCellFact.storeField</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.objectSet">CompCert.V318.Concrete.Runtime.ResetCellFact.objectSet</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.pendTagged">CompCert.V318.Concrete.Runtime.ResetCellFact.pendTagged</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.setTag">CompCert.V318.Concrete.Runtime.ResetCellFact.setTag</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions">CompCert.V318.Concrete.Runtime.FieldPositions</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.mk">CompCert.V318.Concrete.Runtime.FieldPositions.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.positions">CompCert.V318.Concrete.Runtime.FieldPositions.positions</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.doneFields">CompCert.V318.Concrete.Runtime.FieldPositions.doneFields</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.keptFields">CompCert.V318.Concrete.Runtime.FieldPositions.keptFields</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.set">CompCert.V318.Concrete.Runtime.FieldPositions.set</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.perm">CompCert.V318.Concrete.Runtime.FieldPositions.perm</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.of_reads">CompCert.V318.Concrete.Runtime.FieldPositions.of_reads</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseStoredLocals">CompCert.V318.Concrete.Runtime.reuseStoredLocals</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CompCert.V318.Concrete.Runtime.ReuseCellsFact</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact">CompCert.V318.Concrete.Runtime.ReuseCellFact</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.storedFields_oset">CompCert.V318.Concrete.Runtime.storedFields_oset</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.objectSetWith">CompCert.V318.Concrete.Runtime.ReuseCellsFact.objectSetWith</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.objectSet">CompCert.V318.Concrete.Runtime.ReuseCellsFact.objectSet</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact.objectSet">CompCert.V318.Concrete.Runtime.ReuseCellFact.objectSet</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.objectSetErased">CompCert.V318.Concrete.Runtime.ReuseCellsFact.objectSetErased</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact.objectSetErased">CompCert.V318.Concrete.Runtime.ReuseCellFact.objectSetErased</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.setTag">CompCert.V318.Concrete.Runtime.ReuseCellsFact.setTag</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact.setTag">CompCert.V318.Concrete.Runtime.ReuseCellFact.setTag</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.toCellsFact">CompCert.V318.Concrete.Runtime.ReuseCellsFact.toCellsFact</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact.toCoveredFact">CompCert.V318.Concrete.Runtime.ReuseCellFact.toCoveredFact</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.shape">CompCert.V318.Concrete.Runtime.ReuseCellsFact.shape</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact">CompCert.V318.Concrete.Runtime.reuseArmFact</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.reuseArmFact">CompCert.V318.Concrete.Runtime.ReuseCellsFact.reuseArmFact</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.countedAt">CompCert.V318.Concrete.Runtime.ReuseCellsFact.countedAt</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact_setTag">CompCert.V318.Concrete.Runtime.reuseArmFact_setTag</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact_objectSet">CompCert.V318.Concrete.Runtime.reuseArmFact_objectSet</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact_objectSetErased">CompCert.V318.Concrete.Runtime.reuseArmFact_objectSetErased</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact_select">CompCert.V318.Concrete.Runtime.reuseArmFact_select</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JumpStructuralEnvironment.countedCoveredResetJoinRecursive">CompCert.V318.Concrete.Runtime.JumpStructuralEnvironment.countedCoveredResetJoinRecursive</a></li></ul></details></div>
+<article id="d-CertiLean.Source.Ownership.resetArmsTyped" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.resetArmsTyped"><code>CertiLean.Source.Ownership.resetArmsTyped</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L87-L91">Source ↗</a></h2><div class="lean-doc"><p><code>resetArmsTyped next</code>: <code>next</code> is a <code>cases</code> behind one <code>let</code>, and in every alternative each
+projected local of a fast arm has an object type (<code>releasedTyped</code>).</p></div><pre class="type"><code>CertiLean.Source.Ownership.resetArmsTyped :
+  Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Bool</code></pre></article><article id="d-CertiLean.Source.Ownership.IsAlternative.typed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.IsAlternative.typed"><code>CertiLean.Source.Ownership.IsAlternative.typed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L93-L99">Source ↗</a></h2><div class="lean-doc"><p>Every alternative of a switch whose arms are typed (<code>resetArmsTyped</code>) has object-typed
+projected locals.</p></div><pre class="type"><code>CertiLean.Source.Ownership.IsAlternative.typed
+  {next code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (alternative : <a href="api-CertiLean.Simulation.Concrete.Heap.DeleteReset.html#d-CertiLean.Source.Ownership.IsAlternative">CertiLean.Source.Ownership.IsAlternative</a> next code)
+  (typed : <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.Source.Ownership.resetArmsTyped">CertiLean.Source.Ownership.resetArmsTyped</a> next = Bool.true) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Block.html#d-CertiLean.Source.Ownership.releasedTyped">CertiLean.Source.Ownership.releasedTyped</a> code = Bool.true</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit"><code>CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L113-L120">Source ↗</a></h2><div class="lean-doc"><p><code>ResetSplit x released masked state</code>: <code>x</code> reads <code>.heap cell</code>, the object at <code>cell</code> is a
+constructor, and its object fields are, up to order, the fields at the indices of <code>released</code> and
+the values of the locals <code>masked</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit (x : Lean.FVarId)
+  (released : List (Lean.FVarId × Nat)) (masked : List Lean.FVarId)
+  (state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit.write" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit.write"><code>CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit.write</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L122-L135">Source ↗</a></h2><div class="lean-doc"><p>Writing a local whose name is neither that of <code>x</code> nor that of a local of <code>masked</code> keeps
+<code>ResetSplit x released masked</code>, for every split and value: the heap stays, and so do the values of
+<code>x</code> and of <code>masked</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit.write {x localId : Lean.FVarId}
+  {released : List (Lean.FVarId × Nat)} {masked : List Lean.FVarId}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (holds : <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit">CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit</a> x released masked state)
+  (originFresh : x.name ≠ localId.name)
+  (maskedFresh : ∀ (other : Lean.FVarId), other ∈ masked → other.name ≠ localId.name) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit">CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit</a> x released masked
+    (state.write localId value)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.filterMap_getElem?_range" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.filterMap_getElem%3F_range"><code>CertiLean.CompCert.V318.Concrete.Runtime.filterMap_getElem?_range</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L137-L143">Source ↗</a></h2><div class="lean-doc"><p>Reading a list at each of its positions gives the list back.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.filterMap_getElem?_range {α : Type}
+  (list : List α) :
+  List.filterMap (fun index =&gt; list[index]?) (List.range list.length) = list</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ResetPositions" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetPositions"><code>CertiLean.CompCert.V318.Concrete.Runtime.ResetPositions</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L145-L154">Source ↗</a></h2><div class="lean-doc"><p><code>ResetPositions x released masked indices state</code>: the field positions of a reset. <code>x</code> reads
+<code>.heap cell</code>, the object at <code>cell</code> is a constructor with the object fields <code>fields</code>, the locals
+<code>masked</code> read the fields at the indices <code>indices</code>, and the indices of <code>released</code> followed by
+<code>indices</code> are, up to order, the positions of <code>fields</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ResetPositions (x : Lean.FVarId)
+  (released : List (Lean.FVarId × Nat)) (masked : List Lean.FVarId) (indices : List Nat)
+  (state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit.of_positions" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit.of_positions"><code>CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit.of_positions</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L156-L178">Source ↗</a></h2><div class="lean-doc"><p><code>ResetSplit x released masked</code> from the field positions `ResetPositions x released masked
+indices<code>, for every split, list of indices and state: the fields at the indices of </code>released` and
+at <code>indices</code> are, up to order, all the fields.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit.of_positions {x : Lean.FVarId}
+  {released : List (Lean.FVarId × Nat)} {masked : List Lean.FVarId} {indices : List Nat}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetPositions">CertiLean.CompCert.V318.Concrete.Runtime.ResetPositions</a> x released masked indices
+      state) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit">CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit</a> x released masked state</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.toCoveredFact" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.toCoveredFact"><code>CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.toCoveredFact</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L180-L199">Source ↗</a></h2><div class="lean-doc"><p>**The end of the fast arm.** When the synchronous children <code>children</code> of the object at the
+reuse cell <code>cell</code> are, up to order, the pending values and the values of the locals <code>moved</code>, and
+each child is a tagged value or a present object, the fast-arm fact with <code>moved</code> owned in front of
+<code>owned</code> gives the covered fact <code>CoveredFact frame owned</code>, for every frame, lists of owned locals,
+cell, pending values and state: <code>State.CoversExcept.releaseCell</code> counts the edges of <code>cell</code> again
+in place of the roots <code>children</code>. The converse of <code>ResetCellFact.ofCoveredFact</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.toCoveredFact
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned moved : List Lean.FVarId}
+  {cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {object : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  {children pending : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Block.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact">CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact</a> frame (moved ++ owned) cell
+      pending state)
+  (lookup : state.heap cell = Option.some object)
+  (cellChildren : object.payload.synchronousChildren? = Option.some children)
+  (split : children.Perm (pending ++ List.filterMap state.read moved))
+  (present :
+    ∀ (value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      value ∈ children → <a href="api-CertiLean.Source.Ownership.Invariant.html#d-CertiLean.Source.Ownership.Invariant.PresentValue">CertiLean.Source.Ownership.Invariant.PresentValue</a> state value) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Fact.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredFact">CertiLean.CompCert.V318.Concrete.Runtime.CoveredFact</a> frame owned state</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.storeField" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.storeField"><code>CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.storeField</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L201-L212">Source ↗</a></h2><div class="lean-doc"><p>**A store into the reuse cell.** On the fast arm at the reuse cell <code>cell</code>, a store
+<code>oset t[index] := y</code> into the object at <code>cell</code> keeps the fast-arm fact, for every frame, list of
+owned locals, cell, pending values, index, value and state: the store replaces the object at <code>cell</code>
+by one with the same header (<code>HeapObject.withObjectField_header</code>), whose edges the cover does not
+count (<code>ResetCellsFact.storeField</code> at <code>[cell]</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.storeField
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned : List Lean.FVarId}
+  {cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {pending : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {index : Nat} {source later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Block.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact">CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact</a> frame owned cell pending
+      source)
+  (store :
+    <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.ObjectSet">CertiLean.Runtime.ObjectSet</a> (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> cell) index value source
+      later) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Block.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact">CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact</a> frame owned cell pending later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.objectSet" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.objectSet"><code>CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.objectSet</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L214-L226">Source ↗</a></h2><div class="lean-doc"><p>**A store of the next owned local into the reuse cell.** On the fast arm at the reuse cell
+<code>cell</code> that the first owned local <code>t</code> names, the store <code>oset t[index] := v</code> of the next owned local
+<code>v</code> moves the value of <code>v</code> from the owned locals to the pending values, for every frame, list of
+owned locals, cell, pending values, index and state: <code>ResetCellsFact.objectSet</code> at <code>[cell]</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.objectSet
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned : List Lean.FVarId} {t v : Lean.FVarId}
+  {cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {pending : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {index : Nat} {source later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Block.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact">CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact</a> frame (t :: v :: owned) cell
+      pending source)
+  (token : source.read t = Option.some (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> cell))
+  (read : source.read v = Option.some value)
+  (store :
+    <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.ObjectSet">CertiLean.Runtime.ObjectSet</a> (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> cell) index value source
+      later) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Block.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact">CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact</a> frame (t :: owned) cell
+    (value :: pending) later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.pendTagged" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.pendTagged"><code>CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.pendTagged</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L228-L237">Source ↗</a></h2><div class="lean-doc"><p>**A pending tagged value.** A tagged value (the erased value <code>.tagged 0</code>, for instance) may be
+added to the pending values of the fast-arm fact, for every frame, list of owned locals, cell,
+pending values, tag and state: a tagged root counts no address. With <code>ResetCellFact.storeField</code> it
+gives the store <code>oset t[index] := ◾</code> of the erased value into the reuse cell.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.pendTagged
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned : List Lean.FVarId}
+  {cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {pending : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Block.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact">CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact</a> frame owned cell pending state)
+  (tag : Nat) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Block.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact">CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact</a> frame owned cell
+    (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> tag :: pending) state</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.setTag" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.setTag"><code>CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.setTag</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L239-L248">Source ↗</a></h2><div class="lean-doc"><p>**A tag set on the reuse cell.** On the fast arm at the reuse cell <code>cell</code>, the step
+<code>setTag t tag</code> keeps the fast-arm fact, for every frame, list of owned locals, cell, pending values,
+tag and state: the new header has the same count and the payload stays.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact.setTag
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned : List Lean.FVarId}
+  {cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {pending : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {tag : Nat}
+  {source later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Block.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact">CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact</a> frame owned cell pending
+      source)
+  (set : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.SetTag">CertiLean.Runtime.SetTag</a> (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> cell) tag source later) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Block.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact">CertiLean.CompCert.V318.Concrete.Runtime.ResetCellFact</a> frame owned cell pending later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions"><code>CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L250-L260">Source ↗</a></h2><div class="lean-doc"><p><code>FieldPositions fields remaining done kept pending keptValues</code>: the positions of the object
+fields <code>fields</code> of the reuse cell along the fast arm of a reuse switch. The indices <code>remaining</code>
+(the stores still to come, in order), <code>done</code> (the stores made, the last one first) and <code>kept</code> (the
+fields no store changes) are, up to order, the positions of <code>fields</code> (<code>positions</code>); the fields at
+<code>done</code> are the values <code>pending</code>, in order (<code>doneFields</code>), and the fields at <code>kept</code> are the values
+<code>keptValues</code>, in order (<code>keptFields</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions {α : Type} (fields : List α)
+  (remaining done kept : List Nat) (pending keptValues : List α) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.mk"><code>CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L256">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.mk {α : Type} {fields : List α}
+  {remaining done kept : List Nat} {pending keptValues : List α}
+  (positions : (remaining ++ done ++ kept).Perm (List.range fields.length))
+  (doneFields :
+    List.map (fun index =&gt; fields[index]?) done = List.map Option.some pending)
+  (keptFields :
+    List.map (fun index =&gt; fields[index]?) kept = List.map Option.some keptValues) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions">CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions</a> fields remaining done kept
+    pending keptValues</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.positions" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.positions"><code>CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.positions</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L258">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.positions {α : Type}
+  {fields : List α} {remaining done kept : List Nat} {pending keptValues : List α}
+  (self :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions">CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions</a> fields remaining done kept
+      pending keptValues) :
+  (remaining ++ done ++ kept).Perm (List.range fields.length)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.doneFields" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.doneFields"><code>CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.doneFields</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L259">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.doneFields {α : Type}
+  {fields : List α} {remaining done kept : List Nat} {pending keptValues : List α}
+  (self :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions">CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions</a> fields remaining done kept
+      pending keptValues) :
+  List.map (fun index =&gt; fields[index]?) done = List.map Option.some pending</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.keptFields" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.keptFields"><code>CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.keptFields</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L260">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.keptFields {α : Type}
+  {fields : List α} {remaining done kept : List Nat} {pending keptValues : List α}
+  (self :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions">CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions</a> fields remaining done kept
+      pending keptValues) :
+  List.map (fun index =&gt; fields[index]?) kept = List.map Option.some keptValues</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.set" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.set"><code>CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.set</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L262-L294">Source ↗</a></h2><div class="lean-doc"><p>**A store at the next position.** Setting the field at the next index <code>index</code> of the stores
+still to come to <code>value</code> moves <code>index</code> to the stores made and <code>value</code> to the pending values, for
+every list of fields, lists of indices and values and value: the indices have no repeats, so the
+fields at the other indices stay.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.set {α : Type} {fields : List α}
+  {index : Nat} {remaining done kept : List Nat} {pending keptValues : List α} {value : α}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions">CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions</a> fields (index :: remaining)
+      done kept pending keptValues) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions">CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions</a> (fields.set index value)
+    remaining (index :: done) kept (value :: pending) keptValues</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.perm" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.perm"><code>CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.perm</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L296-L313">Source ↗</a></h2><div class="lean-doc"><p>**The positions with no store left.** When every store is made, the fields are, up to order,
+the stored values followed by the kept values, for every list of fields and lists of indices and
+values: the indices are the positions of the fields (<code>filterMap_getElem?_range</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.perm {α : Type} {fields : List α}
+  {done kept : List Nat} {pending keptValues : List α}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions">CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions</a> fields [] done kept pending
+      keptValues) :
+  fields.Perm (pending ++ keptValues)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.of_reads" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.of_reads"><code>CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.of_reads</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L315-L332">Source ↗</a></h2><div class="lean-doc"><p>**The positions before the first store.** When the locals <code>kept</code> read the fields at the
+indices <code>keptIndices</code>, and the indices <code>stored</code> of the stores followed by <code>keptIndices</code> are, up to
+order, the positions of <code>fields</code>, <code>FieldPositions fields stored [] keptIndices []</code> holds with the
+values of <code>kept</code> as the kept values, for every list of fields, lists of indices and of locals and
+state: each kept index is a position, so each local of <code>kept</code> reads a value.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions.of_reads
+  {fields : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {stored keptIndices : List Nat}
+  {kept : List Lean.FVarId} {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (keptReads :
+    List.map state.read kept = List.map (fun index =&gt; fields[index]?) keptIndices)
+  (positions : (stored ++ keptIndices).Perm (List.range fields.length)) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions">CertiLean.CompCert.V318.Concrete.Runtime.FieldPositions</a> fields stored [] keptIndices []
+    (List.filterMap state.read kept)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.reuseStoredLocals" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseStoredLocals"><code>CertiLean.CompCert.V318.Concrete.Runtime.reuseStoredLocals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L334-L339">Source ↗</a></h2><div class="lean-doc"><p>The locals that the stores <code>stores</code> of the fast arm of a reuse switch move into the reuse cell,
+in order: the stores of a local, not those of the erased value.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.reuseStoredLocals
+  (stores : List (Nat × Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) :
+  List Lean.FVarId</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L341-L365">Source ↗</a></h2><div class="lean-doc"><p><code>ReuseCellsFact frame owned kept keptIndices t cell cells code state</code>: the state along the fast
+arm of a reuse switch on the token <code>t</code> while the reuse cells <code>cells</code> of enclosing reset blocks are
+open, whose rest <code>code</code> is the stores <code>(oset t[i] := y)*; jmp r t</code>
+(<code>Source.Ownership.storedFields</code>). The token reads the reuse cell <code>cell</code>, which holds a constructor
+with the object fields <code>fields</code>; the indices of the stores still to come, the indices of the
+stores made and <code>keptIndices</code> are, up to order, the positions of <code>fields</code>, the stores made wrote
+the values <code>pending</code>, and the fields at <code>keptIndices</code> are the values of the locals <code>kept</code>
+(<code>FieldPositions</code>). The fast-arm fact at the cells <code>cell :: cells</code> holds with <code>t</code>, the locals still
+to be stored, <code>kept</code> and <code>owned</code> owned (<code>ResetCellsFact</code>), and the pending values and the values of
+<code>kept</code> are tagged values or present objects.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact
+  (frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (owned kept : List Lean.FVarId)
+  (keptIndices : List Nat) (t : Lean.FVarId) (cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>)
+  (cells : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L367-L380">Source ↗</a></h2><div class="lean-doc"><p><code>ReuseCellFact frame owned kept keptIndices t cell code state</code>: the state along the fast arm of
+a reuse switch on the token <code>t</code>, whose rest <code>code</code> is the stores <code>(oset t[i] := y)*; jmp r t</code>
+(<code>Source.Ownership.storedFields</code>), with no open reuse cell of an enclosing reset block, that is
+<code>ReuseCellsFact</code> at no cell <code>[]</code>. The token reads the reuse cell <code>cell</code>, which holds a constructor
+with the object fields <code>fields</code>; the indices of the stores still to come, the indices of the
+stores made and <code>keptIndices</code> are, up to order, the positions of <code>fields</code>, the stores made wrote
+the values <code>pending</code>, and the fields at <code>keptIndices</code> are the values of the locals <code>kept</code>
+(<code>FieldPositions</code>). The fast-arm fact holds with <code>t</code>, the locals still to be stored, <code>kept</code> and
+<code>owned</code> owned (<code>ResetCellFact</code>), and the pending values and the values of <code>kept</code> are tagged values
+or present objects.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact
+  (frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (owned kept : List Lean.FVarId)
+  (keptIndices : List Nat) (t : Lean.FVarId) (cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.storedFields_oset" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.storedFields_oset"><code>CertiLean.CompCert.V318.Concrete.Runtime.storedFields_oset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L382-L397">Source ↗</a></h2><div class="lean-doc"><p>The parse of the stores at an object store into the token: the store comes first, and the
+rest parses with one unit of fuel less, for every token, fuel, index, argument, rest and parse.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.storedFields_oset {t target : Lean.FVarId}
+  {fuel index : Nat} {argument : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {stores : List (Nat × Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  (parsed :
+    <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.storedFields">CertiLean.Source.Ownership.storedFields</a> t fuel
+        (Lean.Compiler.LCNF.Code.oset t index argument next
+          CertiLean.CompCert.V318.Concrete.Runtime.storedFields_oset._proof_1) =
+      Option.some (stores, target)) :
+  ∃ rest,
+    <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.storedFields">CertiLean.Source.Ownership.storedFields</a> t (fuel - 1) next =
+        Option.some (rest, target) ∧
+      stores = (index, argument) :: rest</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.objectSetWith" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.objectSetWith"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.objectSetWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L399-L451">Source ↗</a></h2><div class="lean-doc"><p>**A store into the reuse cell at open enclosing cells.** On the fast arm of a reuse switch at
+the reuse cell <code>cell</code> while the reuse cells <code>cells</code> of enclosing reset blocks are open, the next
+store <code>oset t[index] := y</code> of the argument <code>y</code> keeps the fact on the rest of the stores, for every
+frame, lists of owned and kept locals, kept indices, token, cell, list of cells, index, argument,
+rest, state and value, when the store writes <code>value</code> and <code>step</code> makes it pending in the fast-arm
+fact at <code>cell :: cells</code> and present: the index moves to the stores made (<code>FieldPositions.set</code>),
+and replacing the cell keeps every present object present.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.objectSetWith
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned kept : List Lean.FVarId}
+  {keptIndices : List Nat} {t : Lean.FVarId} {cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {cells : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {index : Nat}
+  {argument : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {source later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</a> frame owned kept keptIndices t
+      cell cells
+      (Lean.Compiler.LCNF.Code.oset t index argument next
+        CertiLean.CompCert.V318.Concrete.Runtime.storedFields_oset._proof_1)
+      source)
+  (store :
+    <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.ObjectSet">CertiLean.Runtime.ObjectSet</a> (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> cell) index value source
+      later)
+  (step :
+    ∀ (rest : List (Nat × Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+      (pending : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      source.read t = Option.some (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> cell) →
+        <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ResetCellsFact</a> frame
+            (t ::
+              (<a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseStoredLocals">CertiLean.CompCert.V318.Concrete.Runtime.reuseStoredLocals</a>
+                  ((index, argument) :: rest) ++
+                (kept ++ owned)))
+            (cell :: cells) pending source →
+          <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ResetCellsFact</a> frame
+              (t ::
+                (<a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseStoredLocals">CertiLean.CompCert.V318.Concrete.Runtime.reuseStoredLocals</a> rest ++
+                  (kept ++ owned)))
+              (cell :: cells) (value :: pending) later ∧
+            <a href="api-CertiLean.Source.Ownership.Invariant.html#d-CertiLean.Source.Ownership.Invariant.PresentValue">CertiLean.Source.Ownership.Invariant.PresentValue</a> source value) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</a> frame owned kept keptIndices t
+    cell cells next later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.objectSet" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.objectSet"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.objectSet</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L453-L485">Source ↗</a></h2><div class="lean-doc"><p>**A store of a local into the reuse cell at open enclosing cells.** On the fast arm of a reuse
+switch at the reuse cell <code>cell</code> while the reuse cells <code>cells</code> of enclosing reset blocks are open,
+the next store <code>oset t[index] := y</code> of the local <code>y</code> keeps the fact on the rest of the stores, for
+every frame, lists of owned and kept locals, kept indices, token, cell, list of cells, index, rest
+and state, when the value of <code>y</code> names none of <code>cells</code>: that value becomes pending
+(<code>ResetCellsFact.objectSet</code>), and it is present since <code>y</code> is owned and the store writes an object
+(<code>ReuseCellsFact.objectSetWith</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.objectSet
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned kept : List Lean.FVarId}
+  {keptIndices : List Nat} {t valueId : Lean.FVarId} {cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {cells : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {index : Nat}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {source later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</a> frame owned kept keptIndices t
+      cell cells
+      (Lean.Compiler.LCNF.Code.oset t index (Lean.Compiler.LCNF.Arg.fvar valueId) next
+        CertiLean.CompCert.V318.Concrete.Runtime.storedFields_oset._proof_1)
+      source)
+  (read : source.read valueId = Option.some value)
+  (away :
+    ∀ (other : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+      other ∈ cells → value ≠ <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> other)
+  (store :
+    <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.ObjectSet">CertiLean.Runtime.ObjectSet</a> (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> cell) index value source
+      later) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</a> frame owned kept keptIndices t
+    cell cells next later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact.objectSet" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact.objectSet"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact.objectSet</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L487-L501">Source ↗</a></h2><div class="lean-doc"><p>**A store of a local into the reuse cell.** On the fast arm of a reuse switch at the reuse cell
+<code>cell</code>, the next store <code>oset t[index] := y</code> of the local <code>y</code> keeps the fact on the rest of the
+stores, for every frame, lists of owned and kept locals, kept indices, token, cell, index, rest
+and state: the value of <code>y</code> becomes pending (<code>ResetCellFact.objectSet</code>), and it is present since
+<code>y</code> is owned and the store writes an object (<code>ReuseCellsFact.objectSetWith</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact.objectSet
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned kept : List Lean.FVarId}
+  {keptIndices : List Nat} {t valueId : Lean.FVarId} {cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {index : Nat} {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {source later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact</a> frame owned kept keptIndices t
+      cell
+      (Lean.Compiler.LCNF.Code.oset t index (Lean.Compiler.LCNF.Arg.fvar valueId) next
+        CertiLean.CompCert.V318.Concrete.Runtime.storedFields_oset._proof_1)
+      source)
+  (read : source.read valueId = Option.some value)
+  (store :
+    <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.ObjectSet">CertiLean.Runtime.ObjectSet</a> (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> cell) index value source
+      later) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact</a> frame owned kept keptIndices t
+    cell next later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.objectSetErased" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.objectSetErased"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.objectSetErased</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L503-L519">Source ↗</a></h2><div class="lean-doc"><p>**A store of the erased value into the reuse cell at open enclosing cells.** On the fast arm
+of a reuse switch at the reuse cell <code>cell</code> while the reuse cells <code>cells</code> of enclosing reset blocks
+are open, the next store <code>oset t[index] := ◾</code> keeps the fact on the rest of the stores, for every
+frame, lists of owned and kept locals, kept indices, token, cell, list of cells, index, rest and
+state: the erased value becomes pending (<code>ResetCellsFact.pendTagged</code>,
+<code>ResetCellsFact.storeField</code>) and a tagged value is present (<code>ReuseCellsFact.objectSetWith</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.objectSetErased
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned kept : List Lean.FVarId}
+  {keptIndices : List Nat} {t : Lean.FVarId} {cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {cells : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {index : Nat}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {source later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</a> frame owned kept keptIndices t
+      cell cells
+      (Lean.Compiler.LCNF.Code.oset t index Lean.Compiler.LCNF.Arg.erased next
+        CertiLean.CompCert.V318.Concrete.Runtime.storedFields_oset._proof_1)
+      source)
+  (store :
+    <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.ObjectSet">CertiLean.Runtime.ObjectSet</a> (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> cell) index
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.erased">CertiLean.Runtime.Value.erased</a> source later) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</a> frame owned kept keptIndices t
+    cell cells next later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact.objectSetErased" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact.objectSetErased"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact.objectSetErased</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L521-L534">Source ↗</a></h2><div class="lean-doc"><p>**A store of the erased value into the reuse cell.** On the fast arm of a reuse switch at the
+reuse cell <code>cell</code>, the next store <code>oset t[index] := ◾</code> keeps the fact on the rest of the stores, for
+every frame, lists of owned and kept locals, kept indices, token, cell, index, rest and state: the
+erased value becomes pending (<code>ResetCellFact.pendTagged</code>, <code>ResetCellFact.storeField</code>) and a tagged
+value is present (<code>ReuseCellsFact.objectSetWith</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact.objectSetErased
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned kept : List Lean.FVarId}
+  {keptIndices : List Nat} {t : Lean.FVarId} {cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {index : Nat} {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {source later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact</a> frame owned kept keptIndices t
+      cell
+      (Lean.Compiler.LCNF.Code.oset t index Lean.Compiler.LCNF.Arg.erased next
+        CertiLean.CompCert.V318.Concrete.Runtime.storedFields_oset._proof_1)
+      source)
+  (store :
+    <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.ObjectSet">CertiLean.Runtime.ObjectSet</a> (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> cell) index
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.erased">CertiLean.Runtime.Value.erased</a> source later) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact</a> frame owned kept keptIndices t
+    cell next later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.setTag" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.setTag"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.setTag</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L536-L566">Source ↗</a></h2><div class="lean-doc"><p>**A tag set on the reuse cell at open enclosing cells.** On the fast arm of a reuse switch at
+the reuse cell <code>cell</code> while the reuse cells <code>cells</code> of enclosing reset blocks are open, the step
+<code>setTag t tag</code> keeps the fact, for every frame, lists of owned and kept locals, kept indices, token,
+cell, list of cells, rest of the stores, tag and state: the payload of the cell stays
+(<code>ResetCellsFact.setTag</code>), and replacing the cell keeps every present object present.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.setTag
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned kept : List Lean.FVarId}
+  {keptIndices : List Nat} {t : Lean.FVarId} {cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {cells : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {tag : Nat}
+  {source later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</a> frame owned kept keptIndices t
+      cell cells code source)
+  (set : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.SetTag">CertiLean.Runtime.SetTag</a> (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> cell) tag source later) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</a> frame owned kept keptIndices t
+    cell cells code later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact.setTag" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact.setTag"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact.setTag</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L568-L579">Source ↗</a></h2><div class="lean-doc"><p>**A tag set on the reuse cell.** On the fast arm of a reuse switch at the reuse cell <code>cell</code>, the
+step <code>setTag t tag</code> keeps the fact, for every frame, lists of owned and kept locals, kept indices,
+token, cell, rest of the stores, tag and state: the payload of the cell stays
+(<code>ResetCellFact.setTag</code>), and replacing the cell keeps every present object present.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact.setTag
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned kept : List Lean.FVarId}
+  {keptIndices : List Nat} {t : Lean.FVarId} {cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {tag : Nat}
+  {source later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact</a> frame owned kept keptIndices t
+      cell code source)
+  (set : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.SetTag">CertiLean.Runtime.SetTag</a> (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> cell) tag source later) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact</a> frame owned kept keptIndices t
+    cell code later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.toCellsFact" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.toCellsFact"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.toCellsFact</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L581-L615">Source ↗</a></h2><div class="lean-doc"><p>**The end of the stores at open enclosing cells.** At the jump <code>jmp r t</code> that ends the fast arm
+of a reuse switch while the reuse cells <code>cells</code> of enclosing reset blocks are open, the fact gives
+the fast-arm fact at <code>cells</code> of the token and the other owned locals, for every frame, lists of
+owned and kept locals, kept indices, token, cell, list of cells, jump and state, when <code>cell</code> is not
+one of <code>cells</code> and the token, the other owned locals and the frame own the counts of <code>cells</code>: the
+stores are all made, so the fields of the cell are, up to order, the pending values and the values
+of <code>kept</code> (<code>FieldPositions.perm</code>), and <code>ResetCellsFact.releaseCell</code> counts the edges of the cell
+again.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.toCellsFact
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned kept : List Lean.FVarId}
+  {keptIndices : List Nat} {t target : Lean.FVarId} {cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {cells : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</a> frame owned kept keptIndices t
+      cell cells (Lean.Compiler.LCNF.Code.jmp target args) state)
+  (fresh : ¬cell ∈ cells)
+  (owners : state.CellsOwnedBy cells (List.filterMap state.read (t :: owned) ++ frame)) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Cells.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ResetCellsFact</a> frame (t :: owned) cells []
+    state</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact.toCoveredFact" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact.toCoveredFact"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact.toCoveredFact</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L617-L629">Source ↗</a></h2><div class="lean-doc"><p>**The end of the stores.** At the jump <code>jmp r t</code> that ends the fast arm of a reuse switch, the
+fact gives the covered fact of the token and the other owned locals, for every frame, lists of
+owned and kept locals, kept indices, token, cell, jump and state: <code>ReuseCellsFact.toCellsFact</code> at
+no open cell of an enclosing reset block.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact.toCoveredFact
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned kept : List Lean.FVarId}
+  {keptIndices : List Nat} {t target : Lean.FVarId} {cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellFact</a> frame owned kept keptIndices t
+      cell (Lean.Compiler.LCNF.Code.jmp target args) state) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Fact.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredFact">CertiLean.CompCert.V318.Concrete.Runtime.CoveredFact</a> frame (t :: owned) state</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.shape" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.shape"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.shape</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L631-L648">Source ↗</a></h2><div class="lean-doc"><p>The shape of the rest of the fast arm under <code>ReuseCellsFact</code>: an object store into the token or
+the jump, for every frame, lists of owned and kept locals, kept indices, token, cell, list of open
+cells, code and state (<code>Source.Ownership.storedFields_succ_eq_some</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.shape
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned kept : List Lean.FVarId}
+  {keptIndices : List Nat} {t : Lean.FVarId} {cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {cells : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</a> frame owned kept keptIndices t
+      cell cells code state) :
+  (∃ index argument next,
+      code =
+        Lean.Compiler.LCNF.Code.oset t index argument next
+          CertiLean.CompCert.V318.Concrete.Runtime.storedFields_oset._proof_1) ∨
+    ∃ target args, code = Lean.Compiler.LCNF.Code.jmp target args</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact"><code>CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L650-L657">Source ↗</a></h2><div class="lean-doc"><p><code>reuseArmFact fast slow code state</code>: the arm fact of a reuse switch, read off the code of the
+arm. It is <code>slow</code> at the allocation <code>let</code> that starts the slow arm, <code>fast</code> at the rest of a fast arm
+after its <code>setTag</code>, and <code>fast</code> at every other code.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact
+  (fast slow :
+    Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop) :
+  Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+    <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.reuseArmFact" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.reuseArmFact"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.reuseArmFact</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L659-L668">Source ↗</a></h2><div class="lean-doc"><p><code>ReuseCellsFact</code> at the rest of a fast arm is the arm fact <code>reuseArmFact</code> there, for every list
+of open cells and slow fact: the rest is an object store or the jump (<code>ReuseCellsFact.shape</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.reuseArmFact
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned kept : List Lean.FVarId}
+  {keptIndices : List Nat} {t : Lean.FVarId} {cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {cells : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {slow :
+    Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</a> frame owned kept keptIndices t
+      cell cells code state) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact">CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact</a>
+    (<a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</a> frame owned kept keptIndices
+      t cell cells)
+    slow code state</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.countedAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.countedAt"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.countedAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L670-L688">Source ↗</a></h2><div class="lean-doc"><p>The token of <code>ReuseCellsFact</code> is counted (<code>State.CountedAt</code>), for every frame, lists of owned
+and kept locals, kept indices, token, cell, list of open cells, code and state: it reads the reuse
+cell, whose object has the exclusive count <code>.singleThreaded 1</code> (<code>ResetCellsFact.exclusive</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.countedAt
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned kept : List Lean.FVarId}
+  {keptIndices : List Nat} {t : Lean.FVarId} {cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {cells : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</a> frame owned kept keptIndices t
+      cell cells code state) :
+  state.CountedAt t</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact_setTag" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact_setTag"><code>CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact_setTag</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L690-L708">Source ↗</a></h2><div class="lean-doc"><p>**The tag step of the reuse arms.** The arm fact at <code>setTag t tag; code</code> gives the arm fact at
+<code>code</code> after the tag is set on the value of <code>t</code>, for every frame, lists of owned and kept locals,
+kept indices, token, cell, list of open cells, slow fact, tag, code, states and value
+(<code>ReuseCellsFact.setTag</code>): the <code>tagged</code> premise of <code>countedReuseSwitchTailRecursive</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact_setTag
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned kept : List Lean.FVarId}
+  {keptIndices : List Nat} {t : Lean.FVarId} {cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {cells : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {slow :
+    Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  {tag : Nat} {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {source later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact">CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact</a>
+      (<a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</a> frame owned kept
+        keptIndices t cell cells)
+      slow
+      (Lean.Compiler.LCNF.Code.setTag t tag code
+        CertiLean.CompCert.V318.Concrete.Runtime.storedFields_oset._proof_1)
+      source)
+  (read : source.read t = Option.some value)
+  (set : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.SetTag">CertiLean.Runtime.SetTag</a> value tag source later) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact">CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact</a>
+    (<a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</a> frame owned kept keptIndices
+      t cell cells)
+    slow code later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact_objectSet" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact_objectSet"><code>CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact_objectSet</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L710-L731">Source ↗</a></h2><div class="lean-doc"><p>**The store steps of the reuse arms.** The arm fact at <code>oset t[index] := y; next</code> gives the
+arm fact at <code>next</code> after the store of the value of the local <code>y</code>, for every frame, lists of owned
+and kept locals, kept indices, token, cell, list of open cells, slow fact, index, local, rest,
+states and values, when the value of <code>y</code> names none of the open cells (<code>away</code>)
+(<code>ReuseCellsFact.objectSet</code>): the <code>stored</code> premise of <code>countedReuseSwitchTailRecursive</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact_objectSet
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned kept : List Lean.FVarId}
+  {keptIndices : List Nat} {t valueId : Lean.FVarId} {cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {cells : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {slow :
+    Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  {index : Nat} {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {source later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {object value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact">CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact</a>
+      (<a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</a> frame owned kept
+        keptIndices t cell cells)
+      slow
+      (Lean.Compiler.LCNF.Code.oset t index (Lean.Compiler.LCNF.Arg.fvar valueId) next
+        CertiLean.CompCert.V318.Concrete.Runtime.storedFields_oset._proof_1)
+      source)
+  (read : source.read t = Option.some object)
+  (valueRead : source.read valueId = Option.some value)
+  (away :
+    ∀ (other : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+      other ∈ cells → value ≠ <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> other)
+  (store : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.ObjectSet">CertiLean.Runtime.ObjectSet</a> object index value source later) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact">CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact</a>
+    (<a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</a> frame owned kept keptIndices
+      t cell cells)
+    slow next later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact_objectSetErased" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact_objectSetErased"><code>CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact_objectSetErased</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L733-L751">Source ↗</a></h2><div class="lean-doc"><p>The same step for the store <code>oset t[index] := ◾</code> of the erased value, for every list of open
+cells (<code>ReuseCellsFact.objectSetErased</code>): the <code>storedErased</code> premise of
+<code>countedReuseSwitchTailRecursive</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact_objectSetErased
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned kept : List Lean.FVarId}
+  {keptIndices : List Nat} {t : Lean.FVarId} {cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {cells : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {slow :
+    Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  {index : Nat} {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {source later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {object : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact">CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact</a>
+      (<a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</a> frame owned kept
+        keptIndices t cell cells)
+      slow
+      (Lean.Compiler.LCNF.Code.oset t index Lean.Compiler.LCNF.Arg.erased next
+        CertiLean.CompCert.V318.Concrete.Runtime.storedFields_oset._proof_1)
+      source)
+  (read : source.read t = Option.some object)
+  (store :
+    <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.ObjectSet">CertiLean.Runtime.ObjectSet</a> object index <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.erased">CertiLean.Runtime.Value.erased</a> source
+      later) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact">CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact</a>
+    (<a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</a> frame owned kept keptIndices
+      t cell cells)
+    slow next later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact_select" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact_select"><code>CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact_select</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L753-L789">Source ↗</a></h2><div class="lean-doc"><p>**The arm that the flag selects.** For the reuse switch <code>rsw</code> that <code>reuseSwitchOf? fuel t</code>
+reads from <code>alternatives</code>, the arm <code>code</code> that the tag <code>tag</code> selects satisfies the arm fact
+<code>reuseArmFact (ReuseCellsFact frame owned kept keptIndices t cell cells) slow</code>, for every frame,
+list of owned and kept locals, list of kept indices, cell, list of open cells, slow fact, tag and
+state, when the fast fact holds at every rest of the fast arm that parses as the stores of <code>rsw</code>
+for the tag <code>0</code> (<code>fast</code>) and the slow fact holds at the allocation of <code>rsw</code> for the tag <code>1</code>
+(<code>slowArm</code>): the tag <code>0</code> selects the fast arm, with or without its <code>setTag t</code>, the tag <code>1</code> the
+slow arm, and no other tag selects an arm.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact_select
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned kept : List Lean.FVarId}
+  {keptIndices : List Nat} {t : Lean.FVarId} {cell : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {cells : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {fuel tag : Nat}
+  {alternatives : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)}
+  {rsw : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.ReuseSwitch">CertiLean.Source.Ownership.ReuseSwitch</a>}
+  {slow :
+    Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  {source : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (reuseSwitch :
+    <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.reuseSwitchOf%3F">CertiLean.Source.Ownership.reuseSwitchOf?</a> fuel t alternatives = Option.some rsw)
+  (fast :
+    tag = 0 →
+      ∀ (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+        <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.storedFields">CertiLean.Source.Ownership.storedFields</a> t fuel next =
+            Option.some (rsw.stores, rsw.target) →
+          <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</a> frame owned kept
+            keptIndices t cell cells next source)
+  (slowArm :
+    tag = 1 →
+      ∀ (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+        slow (Lean.Compiler.LCNF.Code.let rsw.alloc next) source)
+  (selected : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.selectAlt%3F">CertiLean.selectAlt?</a> tag alternatives = Option.some code) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact">CertiLean.CompCert.V318.Concrete.Runtime.reuseArmFact</a>
+    (<a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact">CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact</a> frame owned kept keptIndices
+      t cell cells)
+    slow code source</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.JumpStructuralEnvironment.countedCoveredResetJoinRecursive" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JumpStructuralEnvironment.countedCoveredResetJoinRecursive"><code>CertiLean.CompCert.V318.Concrete.Runtime.JumpStructuralEnvironment.countedCoveredResetJoinRecursive</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean#L797-L1034">Source ↗</a></h2><div class="lean-doc"><p>**The covered reset block.** Under lexical entries anchored at <code>root</code> and before the Clight tail
+<code>clightTail</code>, every join declaration <code>jp resetjp t f := del t; rest</code> (<code>value</code>, <code>params</code>) whose
+continuation <code>next</code> is a switch that <code>resetSwitchOf?</code> reads (<code>sw</code>, with the origin <code>x</code>, the check
+<code>c</code>, the projections <code>released</code> and the incremented locals <code>masked</code>) has a counted simulation
+from the headroom <code>headroom + masked.length</code> at the fact <code>CoveredFact frame (x :: owned)</code> and
+<code>ResetSplit x released masked</code>, for every frame and list of owned locals, when the arms of the
+switch are typed (<code>typed</code>), <code>c</code> is a byte (<code>declarationType</code>, <code>discriminantType</code>), no projected
+local has the name of <code>x</code> or of a local of <code>masked ++ x :: owned</code> (<code>releasedFresh</code>), no local of
+<code>masked ++ owned</code> has the name of <code>c</code> (<code>checkFresh</code>), the names of <code>t</code> and <code>f</code> differ from each
+other and from <code>masked ++ x :: owned</code>, <code>rest</code> emits no join point (<code>restJoins</code>), and <code>rest</code> has a
+counted simulation at <code>CoveredFact frame (masked ++ owned)</code> from <code>headroom</code>, under the join
+environment that contains the declaration, from unanchored located entries at the Clight tail
+<code>[]</code> and under every continuation with the call continuation of <code>executionContinuation</code>
+(<code>restRecursive</code>): the <code>jp</code> step, the switch (<code>countedResetSwitchRecursive</code>; the observation
+writes <code>c</code>, which keeps both facts), the fast arm (<code>countedResetFastArmRecursive</code>, entered at
+<code>ResetArmFact</code> by <code>ResetArmFact.of_exclusiveLive</code> with the locals <code>masked</code> kept, its <code>rest</code> at the
+raised headroom by <code>CountsReady.mono</code>) and the slow arm (<code>countedResetSlowArmRecursive</code>). The
+projection identifiers are those of the generated inline header (<code>projection_eq</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.JumpStructuralEnvironment.countedCoveredResetJoinRecursive
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a> : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="api-CertiLean.Program.Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight.Identifiers</a>}
+  {functionDeclaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="api-CertiLean.ToClight.FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {functionContinuation executionContinuation :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetLocals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {rootAllocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {rootMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {resultRelation :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) →
+      <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+        Prop}
+  {headroom : Nat}
+  (projection_eq :
+    ids.release.projection =
+      CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection)
+  (certificate :
+    <a href="api-CertiLean.Simulation.Concrete.Main.Program.html#d-CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate">CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate</a>
+      program)
+  (composites_eq :
+    program.composites =
+      <a href="api-CertiLean.Simulation.Concrete.Main.Header.html#d-CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.Layout.composites">CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.Layout.composites</a>)
+  (includes :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes</a> runtime)
+  (decrementRefinement : <a href="api-CertiLean.Runtime.DecrementRefinement.html#d-CertiLean.Runtime.DecrementRefinement">CertiLean.Runtime.DecrementRefinement</a> primitives)
+  (checkedProgramInput : program.input = certified.program)
+  (directTarget : directContext.target = <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.TargetModel.lp64">CertiLean.EmitC.Surface.TargetModel.lp64</a>)
+  (exclusive :
+    <a href="api-CertiLean.Runtime.Header.Data.html#d-CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight.ExclusiveBoundaryCertificate">CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight.ExclusiveBoundaryCertificate</a>
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader
+      (<a href="api-CertiLean.Runtime.Header.Inline.ExclusiveDefinitions.html#d-CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight.exclusiveIdentifiers">CertiLean.EmitC.GeneratedMain.DataRuntimeHeaderClight.exclusiveIdentifiers</a> ids))
+  (objectLayout :
+    program.composites ids.release.projection.objectComposite =
+      Option.some ids.release.projection.objectLayout)
+  (namesNodup : (List.map Prod.fst program.input.definitions).Nodup)
+  (incrementHeader :
+    <a href="api-CertiLean.Runtime.Header.Extern.html#d-CertiLean.EmitC.OwnershipHeaderClight.HeaderBoundaryCertificate">CertiLean.EmitC.OwnershipHeaderClight.HeaderBoundaryCertificate</a>
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader)
+  (decrementHeader :
+    <a href="api-CertiLean.Runtime.Header.Extern.html#d-CertiLean.EmitC.OwnershipDecrementHeaderClight.HeaderBoundaryCertificate">CertiLean.EmitC.OwnershipDecrementHeaderClight.HeaderBoundaryCertificate</a>
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader)
+  (deleteHeader :
+    <a href="api-CertiLean.Runtime.Header.Extern.html#d-CertiLean.EmitC.DeleteHeaderClight.HeaderBoundaryCertificate">CertiLean.EmitC.DeleteHeaderClight.HeaderBoundaryCertificate</a>
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader)
+  (functionNames :
+    <a href="api-CertiLean.Simulation.Names.html#d-CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate">CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate</a>
+      directContext lowered.function)
+  (compatibility :
+    <a href="api-CertiLean.ToClight.Literal.html#d-CertiLean.EmitC.RuntimeRefinement.NatLiteralTargetCompatibility">CertiLean.EmitC.RuntimeRefinement.NatLiteralTargetCompatibility</a> directContext
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>)
+  (argumentsEnvironment :
+    <a href="api-CertiLean.Simulation.Concrete.Let.Edge.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ErasedLetProgramEnvironment">CertiLean.CompCert.V318.Concrete.Runtime.ErasedLetProgramEnvironment</a> certified program
+      runtime functionDeclaration directContext lowered.function)
+  (header :
+    <a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate">CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate</a>
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader)
+  {root : Option <a href="api-CertiLean.Simulation.Lexical.Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>}
+  (structural :
+    <a href="api-CertiLean.Simulation.Concrete.Jump.Edge.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JumpStructuralEnvironment">CertiLean.CompCert.V318.Concrete.Runtime.JumpStructuralEnvironment</a> program runtime
+      ids.release.projection directContext lowered functionContinuation root)
+  {sourceJoins : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {sourceResult : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)} {fuel : Nat}
+  {decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {sw : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.ResetSwitch">CertiLean.Source.Ownership.ResetSwitch</a>}
+  {clightTail : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {token flag : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  {rest : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned : List Lean.FVarId}
+  (switch : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.resetSwitchOf%3F">CertiLean.Source.Ownership.resetSwitchOf?</a> fuel decl next = Option.some sw)
+  (value :
+    decl.value =
+      Lean.Compiler.LCNF.Code.del token.fvarId rest
+        CertiLean.CompCert.V318.Concrete.Runtime.storedFields_oset._proof_1)
+  (params : decl.params.toList = [token, flag])
+  (typed : <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.Source.Ownership.resetArmsTyped">CertiLean.Source.Ownership.resetArmsTyped</a> next = Bool.true)
+  (declarationType :
+    ∀ {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+      {rest : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure},
+      next = Lean.Compiler.LCNF.Code.let declaration rest →
+        declaration.type = Lean.Compiler.LCNF.ImpureType.uint8)
+  (discriminantType :
+    directContext.localType sw.check = Option.some Lean.Compiler.LCNF.ImpureType.uint8)
+  (releasedFresh :
+    ∀ (pair : Lean.FVarId × Nat),
+      pair ∈ sw.released →
+        sw.origin.name ≠ pair.fst.name ∧
+          ∀ (other : Lean.FVarId),
+            other ∈ sw.masked ++ sw.origin :: owned → other.name ≠ pair.fst.name)
+  (checkFresh :
+    ∀ (other : Lean.FVarId), other ∈ sw.masked ++ owned → other.name ≠ sw.check.name)
+  (tokenFresh :
+    ∀ (other : Lean.FVarId),
+      other ∈ sw.masked ++ sw.origin :: owned → other.name ≠ token.fvarId.name)
+  (flagFresh :
+    ∀ (other : Lean.FVarId),
+      other ∈ sw.masked ++ sw.origin :: owned → other.name ≠ flag.fvarId.name)
+  (distinct : token.fvarId.name ≠ flag.fvarId.name)
+  (restJoins : <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitJoinPoints">CertiLean.EmitC.Direct.emitJoinPoints</a> directContext rest = Except.ok [])
+  (restRecursive :
+    ∀
+      {bodyContinuation :
+        <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)},
+      bodyContinuation.callContinuation = executionContinuation.callContinuation →
+        <a href="api-CertiLean.Simulation.Concrete.Heap.Counted.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedLocatedRecursiveWith">CertiLean.CompCert.V318.Concrete.Runtime.CountedLocatedRecursiveWith</a> program
+          runtime primitives ids.release.projection directContext lowered
+          functionContinuation bodyContinuation targetLocals rootAllocation reserved
+          rootMemory (sourceJoins.insert decl) sourceResult resultRelation headroom
+          (<a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Fact.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredFact">CertiLean.CompCert.V318.Concrete.Runtime.CoveredFact</a> frame
+            (sw.masked ++ owned))
+          rest) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Counted.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedLocatedRecursiveWith">CertiLean.CompCert.V318.Concrete.Runtime.CountedLocatedRecursiveWith</a> program runtime
+    primitives ids.release.projection directContext lowered functionContinuation
+    executionContinuation targetLocals rootAllocation reserved rootMemory sourceJoins
+    sourceResult resultRelation (headroom + sw.masked.length)
+    (fun source =&gt;
+      <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Fact.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredFact">CertiLean.CompCert.V318.Concrete.Runtime.CoveredFact</a> frame (sw.origin :: owned)
+          source ∧
+        <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit">CertiLean.CompCert.V318.Concrete.Runtime.ResetSplit</a> sw.origin sw.released
+          sw.masked source)
+    (Lean.Compiler.LCNF.Code.jp decl next) root clightTail</code></pre></article><details class="api-generated"><summary>Generated declarations <code>3</code></summary><article id="d-CertiLean.Source.Ownership.resetArmsTyped.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.resetArmsTyped.eq_def"><code>CertiLean.Source.Ownership.resetArmsTyped.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Ownership.resetArmsTyped.eq_def
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Join.html#d-CertiLean.Source.Ownership.resetArmsTyped">CertiLean.Source.Ownership.resetArmsTyped</a> x✝ =
+    match x✝ with
+    | Lean.Compiler.LCNF.Code.let decl (Lean.Compiler.LCNF.Code.cases cases) =&gt;
+      cases.alts.toList.all fun alt =&gt;
+        <a href="api-CertiLean.Simulation.Concrete.Heap.Reset.Block.html#d-CertiLean.Source.Ownership.releasedTyped">CertiLean.Source.Ownership.releasedTyped</a> alt.getCode
+    | x =&gt; Bool.false</code></pre></article><article id="d-CertiLean.Source.Ownership.resetArmsTyped.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.resetArmsTyped.match_1.congr_eq_1"><code>CertiLean.Source.Ownership.resetArmsTyped.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Ownership.resetArmsTyped.match_1.congr_eq_1.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (cases : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let decl (Lean.Compiler.LCNF.Code.cases cases)))
+  (h_2 : (x : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (decl✝ : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (cases : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Code.let decl✝ (Lean.Compiler.LCNF.Code.cases cases)) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.let decl (Lean.Compiler.LCNF.Code.cases cases) =&gt;
+      h_1 decl cases
+    | x =&gt; h_2 x) ≍
+    h_1 decl✝ cases</code></pre></article><article id="d-CertiLean.Source.Ownership.resetArmsTyped.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.resetArmsTyped.match_1.congr_eq_2"><code>CertiLean.Source.Ownership.resetArmsTyped.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Reset/Join.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Ownership.resetArmsTyped.match_1.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (cases : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let decl (Lean.Compiler.LCNF.Code.cases cases)))
+  (h_2 : (x : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (x✝¹ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) (heq_1 : x✝ = x✝¹) :
+  (∀ (decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+      (cases : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure),
+      x✝¹ = Lean.Compiler.LCNF.Code.let decl (Lean.Compiler.LCNF.Code.cases cases) →
+        False) →
+    (match x✝ with
+      | Lean.Compiler.LCNF.Code.let decl (Lean.Compiler.LCNF.Code.cases cases) =&gt;
+        h_1 decl cases
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

@@ -1,0 +1,934 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.Closure.World · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.Closure.World · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Closure.World</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.Closure.World</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Worlds of certified functions</h3><p>The claim of the counted route for a module that applies closures has a premise on the closures that
+the module does not build: at each nesting depth their calls are runs of C functions
+(<code>RouteForeignClosuresAt</code>). This module proves it for the closures of certified functions of the
+same program, by induction on the depth.</p><p>* <code>RouteFunction</code>: a function with the data of its claim; <code>RouteFunction.Refines</code> is the claim and
+  <code>RouteFunction.Certified</code> the claim with a C function that <code>lean_apply_n</code> may call
+  (<code>Closing.ClosureCode</code>) and with the check of the setters and the deletions of its module
+  (<code>Runtime.declsInPlace</code>);
+* <code>RouteFunction.renameLocals</code>: the function with other names for the parameters, local variables,
+  temporaries and labels of its C function. The claim is the same for all choices of these names
+  (<code>RouteFunction.Refines.renameLocals</code>), so a certified function may have other local names in the
+  program than in its certificate, and it passes from the program with renamed functions to the
+  program (<code>RouteFunction.Refines.of_renameLocals</code>);
+* <code>World</code>: a set of certified functions of one program, all at the same tie <code>need</code>;
+* <code>World.calls depth</code>: the source runs of the functions of the world (<code>worldCalls</code>). The closures
+  that such a run applies are those that the module of the function builds itself or are calls of the
+  world one depth below, so at depth 0 there is none. <code>World.callsWith foreign</code> has the calls
+  <code>foreign</code> of functions outside the world beside them. <code>World.calls_succ</code> says what a call at
+  <code>depth + 1</code> is;
+* <code>World.closuresRun</code>: **the premise holds for the calls of every world, at every depth**.
+  <code>World.closuresRunWith</code> leaves the premise on the calls <code>foreign</code> only;
+* <code>World.refines</code>: the claim of a function over the closures of a world, with no premise on
+  closures; <code>World.refines_member</code> is the case of a function of the world;
+* <code>World.ofModule</code>: the functions of one module are a world when each has its claim, and
+  <code>World.refines_ofModule</code> is the claim of these functions over it. <code>HeaderWorld</code> is a world at the
+  inline-closure header, where <code>certilean</code> states its claims.</p><p>A world has one tie for all its functions, since a call has to keep what the caller needs. Every
+member assumes that the closed terms of all functions of the world are in place at the entry
+(<code>World.Tables</code>). The code map gives every function that a member may partially apply its C function
+(<code>CodePointers</code>). All results are for every program and every set of functions (compiler IR → C refinement).</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Closing.Closure.SameCalls.html"><code>CertiLean.EndToEnd.Closing.Closure.SameCalls</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>4</code></summary><ul><li><a href="api-CertiLean.html"><code>CertiLean</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.ApplicationDepth.html"><code>CertiLean.EndToEnd.Closing.ApplicationDepth</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.Closure.WorldReached.html"><code>CertiLean.EndToEnd.Closing.Closure.WorldReached</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Route.World.html"><code>CertiLean.Tactic.Certify.Route.World</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.RouteFunction">EndToEnd.RouteFunction</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.mk">EndToEnd.RouteFunction.mk</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.context">EndToEnd.RouteFunction.context</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.members">EndToEnd.RouteFunction.members</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.pointers">EndToEnd.RouteFunction.pointers</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.cells">EndToEnd.RouteFunction.cells</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.value">EndToEnd.RouteFunction.value</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.globals">EndToEnd.RouteFunction.globals</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.built">EndToEnd.RouteFunction.built</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.P">EndToEnd.RouteFunction.P</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.function">EndToEnd.RouteFunction.function</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.declaration">EndToEnd.RouteFunction.declaration</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.code">EndToEnd.RouteFunction.code</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.externs">EndToEnd.RouteFunction.externs</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.smallTags">EndToEnd.RouteFunction.smallTags</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.contracts">EndToEnd.RouteFunction.contracts</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.primitives">EndToEnd.RouteFunction.primitives</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.source">EndToEnd.RouteFunction.source</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.Tables">EndToEnd.RouteFunction.Tables</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.Refines">EndToEnd.RouteFunction.Refines</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.renameLocals">EndToEnd.RouteFunction.renameLocals</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.renameLocals_refl">EndToEnd.RouteFunction.renameLocals_refl</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.Refines.renameLocals">EndToEnd.RouteFunction.Refines.renameLocals</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.Refines.of_renameLocals">EndToEnd.RouteFunction.Refines.of_renameLocals</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.Certified">EndToEnd.RouteFunction.Certified</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.Certified.mk">EndToEnd.RouteFunction.Certified.mk</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.Certified.refines">EndToEnd.RouteFunction.Certified.refines</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.Certified.declared">EndToEnd.RouteFunction.Certified.declared</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.Certified.isCode">EndToEnd.RouteFunction.Certified.isCode</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.Certified.inPlace">EndToEnd.RouteFunction.Certified.inPlace</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.Certified.closureCode">EndToEnd.RouteFunction.Certified.closureCode</a></li><li><a href="#d-CertiLean.EndToEnd.RouteFunction.Certified.pointer">EndToEnd.RouteFunction.Certified.pointer</a></li><li><a href="#d-CertiLean.EndToEnd.World">EndToEnd.World</a></li><li><a href="#d-CertiLean.EndToEnd.World.mk">EndToEnd.World.mk</a></li><li><a href="#d-CertiLean.EndToEnd.World.functions">EndToEnd.World.functions</a></li><li><a href="#d-CertiLean.EndToEnd.World.certified">EndToEnd.World.certified</a></li><li><a href="#d-CertiLean.EndToEnd.World.tied">EndToEnd.World.tied</a></li><li><a href="#d-CertiLean.EndToEnd.World.silent">EndToEnd.World.silent</a></li><li><a href="#d-CertiLean.EndToEnd.World.callsWith">EndToEnd.World.callsWith</a></li><li><a href="#d-CertiLean.EndToEnd.World.calls">EndToEnd.World.calls</a></li><li><a href="#d-CertiLean.EndToEnd.World.not_calls_zero">EndToEnd.World.not_calls_zero</a></li><li><a href="#d-CertiLean.EndToEnd.World.calls_succ">EndToEnd.World.calls_succ</a></li><li><a href="#d-CertiLean.EndToEnd.World.Tables">EndToEnd.World.Tables</a></li><li><a href="#d-CertiLean.EndToEnd.World.tables_transport">EndToEnd.World.tables_transport</a></li><li><a href="#d-CertiLean.EndToEnd.World.tables_mono">EndToEnd.World.tables_mono</a></li><li><a href="#d-CertiLean.EndToEnd.World.Named">EndToEnd.World.Named</a></li><li><a href="#d-CertiLean.EndToEnd.World.closuresRunWith">EndToEnd.World.closuresRunWith</a></li><li><a href="#d-CertiLean.EndToEnd.World.closuresRun">EndToEnd.World.closuresRun</a></li><li><a href="#d-CertiLean.EndToEnd.World.refines">EndToEnd.World.refines</a></li><li><a href="#d-CertiLean.EndToEnd.World.refines_member">EndToEnd.World.refines_member</a></li><li><a href="#d-CertiLean.EndToEnd.World.ofModule">EndToEnd.World.ofModule</a></li><li><a href="#d-CertiLean.EndToEnd.World.moduleCallbacks">EndToEnd.World.moduleCallbacks</a></li><li><a href="#d-CertiLean.EndToEnd.World.refines_ofModule">EndToEnd.World.refines_ofModule</a></li><li><a href="#d-CertiLean.EndToEnd.HeaderWorld">EndToEnd.HeaderWorld</a></li><li><a href="#d-CertiLean.EndToEnd.RouteWarmModuleCallRefinesAt.programRuns">EndToEnd.RouteWarmModuleCallRefinesAt.programRuns</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.RouteFunction" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction"><code>CertiLean.EndToEnd.RouteFunction</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L60-L81">Source ↗</a></h2><div class="lean-doc"><p>A function with the data of its claim of the counted route (<code>RouteClosuresModuleCallRefines</code>):
+the function table <code>context</code> of its module, the inputs <code>members</code> and the tables of closed terms
+<code>pointers</code> and <code>cells</code> with their values <code>value</code>, the arities <code>globals</code>, the functions <code>built</code> that
+the module partially applies, its declarations <code>P</code>, whether it calls the tables of standard externs
+(<code>externs</code>), whether its <code>cases</code> read only tags below <code>2 ^ 32</code> (<code>smallTags</code>), the contracts for numbers that
+the module asks of a base runtime (<code>contracts</code>, see <code>RouteRuntime</code>), and the C function, the declaration and
+the body of the function itself.</p></div><pre class="type"><code>CertiLean.EndToEnd.RouteFunction : Type</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.mk"><code>CertiLean.EndToEnd.RouteFunction.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L67">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.mk (context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (pointers : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (value : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (globals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>) (built : List Lean.Name)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (externs : <a href="api-CertiLean.Source.Claim.AllTables.html#d-CertiLean.Source.Model.Externs">CertiLean.Source.Model.Externs</a>) (smallTags : Bool)
+  (contracts : List <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a>) :
+  <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a></code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.context" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.context"><code>CertiLean.EndToEnd.RouteFunction.context</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L68">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.context (self : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) :
+  <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a></code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.members" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.members"><code>CertiLean.EndToEnd.RouteFunction.members</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L69">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.members (self : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) :
+  List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a></code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.pointers" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.pointers"><code>CertiLean.EndToEnd.RouteFunction.pointers</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L70">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.pointers (self : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) :
+  List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.cells" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.cells"><code>CertiLean.EndToEnd.RouteFunction.cells</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L71">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.cells (self : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) :
+  List
+    (Lean.Name ×
+      Lean.Expr ×
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.value" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.value"><code>CertiLean.EndToEnd.RouteFunction.value</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L72">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.value (self : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) :
+  Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a></code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.globals" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.globals"><code>CertiLean.EndToEnd.RouteFunction.globals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L73">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.globals (self : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) :
+  <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a></code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.built" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.built"><code>CertiLean.EndToEnd.RouteFunction.built</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L74">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.built (self : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) :
+  List Lean.Name</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.P" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.P"><code>CertiLean.EndToEnd.RouteFunction.P</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L75">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.P (self : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) :
+  List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.function" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.function"><code>CertiLean.EndToEnd.RouteFunction.function</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L76">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.function (self : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) :
+  <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a></code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.declaration" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.declaration"><code>CertiLean.EndToEnd.RouteFunction.declaration</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L77">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.declaration (self : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) :
+  Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.code" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.code"><code>CertiLean.EndToEnd.RouteFunction.code</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L78">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.code (self : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) :
+  Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.externs" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.externs"><code>CertiLean.EndToEnd.RouteFunction.externs</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L79">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.externs (self : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) :
+  <a href="api-CertiLean.Source.Claim.AllTables.html#d-CertiLean.Source.Model.Externs">CertiLean.Source.Model.Externs</a></code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.smallTags" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.smallTags"><code>CertiLean.EndToEnd.RouteFunction.smallTags</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L80">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.smallTags (self : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) :
+  Bool</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.contracts" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.contracts"><code>CertiLean.EndToEnd.RouteFunction.contracts</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L81">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.contracts (self : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) :
+  List <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a></code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.primitives" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.primitives"><code>CertiLean.EndToEnd.RouteFunction.primitives</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L85-L90">Source ↗</a></h2><div class="lean-doc"><p>The source primitives of the claim: those of the source model, with the calls of the tables of
+standard externs when <code>f.externs</code> has them, with a <code>cases</code> that reads only tags below <code>2 ^ 32</code> when
+<code>f.smallTags</code> holds, and with the values of the closed terms.</p></div><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.primitives (f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) :
+  <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a></code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.source" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.source"><code>CertiLean.EndToEnd.RouteFunction.source</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L92-L94">Source ↗</a></h2><div class="lean-doc"><p>The function with the data of its source runs.</p></div><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.source (f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) :
+  <a href="api-CertiLean.Simulation.Concrete.Closure.NestedCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceFunction">CertiLean.CompCert.V318.Concrete.Runtime.SourceFunction</a></code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.Tables" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.Tables"><code>CertiLean.EndToEnd.RouteFunction.Tables</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L96-L99">Source ↗</a></h2><div class="lean-doc"><p>The closed terms of the module of the function are in place (<code>Closing.TablesWarm</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.Tables (f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>)
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop)
+  (allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.Refines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.Refines"><code>CertiLean.EndToEnd.RouteFunction.Refines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L101-L105">Source ↗</a></h2><div class="lean-doc"><p>The claim of the counted route of the function (<code>RouteClosuresModuleCallRefines</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.Refines (f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>)
+  (need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>)
+  (base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.renameLocals" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.renameLocals"><code>CertiLean.EndToEnd.RouteFunction.renameLocals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L107-L110">Source ↗</a></h2><div class="lean-doc"><p>The function with the parameters, local variables, temporaries and labels of its C function
+renamed by <a href="api-CertiLeanAsm.Witness.Native.html#d-names"><code>names</code></a>. The other data of its claim, among them its source runs, stay.</p></div><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.renameLocals
+  (<a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> : <a href="api-CertiLean.CompCert.V318.Rename.html#d-CertiLean.CompCert.V318.Clight.Renaming">CertiLean.CompCert.V318.Clight.Renaming</a>)
+  (f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a></code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.renameLocals_refl" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.renameLocals_refl"><code>CertiLean.EndToEnd.RouteFunction.renameLocals_refl</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L112-L115">Source ↗</a></h2><div class="lean-doc"><p>The renaming that changes no name leaves the function as it is.</p></div><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.renameLocals_refl
+  (f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) :
+  <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction.renameLocals">CertiLean.EndToEnd.RouteFunction.renameLocals</a>
+      <a href="api-CertiLean.CompCert.V318.Rename.html#d-CertiLean.CompCert.V318.Clight.Renaming.refl">CertiLean.CompCert.V318.Clight.Renaming.refl</a> f =
+    f</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.Refines.renameLocals" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.Refines.renameLocals"><code>CertiLean.EndToEnd.RouteFunction.Refines.renameLocals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L117-L125">Source ↗</a></h2><div class="lean-doc"><p>**The claim is the same for all names of the local variables**: a function with its claim has it
+under other local names, which leave the names of the definitions of the program alone.</p></div><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.Refines.renameLocals
+  {f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>}
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (refines : f.Refines need base program projectionIds)
+  {<a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> : <a href="api-CertiLean.CompCert.V318.Rename.html#d-CertiLean.CompCert.V318.Clight.Renaming">CertiLean.CompCert.V318.Clight.Renaming</a>} (fixed : names.Fixes program.input) :
+  (<a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction.renameLocals">CertiLean.EndToEnd.RouteFunction.renameLocals</a> <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> f).Refines need base program
+    projectionIds</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.Refines.of_renameLocals" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.Refines.of_renameLocals"><code>CertiLean.EndToEnd.RouteFunction.Refines.of_renameLocals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L127-L138">Source ↗</a></h2><div class="lean-doc"><p>**The claim passes from the program with renamed functions to the program**, for the function
+under all names of its local variables.</p></div><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.Refines.of_renameLocals
+  {f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>}
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {renamings :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> → <a href="api-CertiLean.CompCert.V318.Rename.html#d-CertiLean.CompCert.V318.Clight.Renaming">CertiLean.CompCert.V318.Clight.Renaming</a>}
+  (fixes :
+    ∀ (name : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>), (renamings name).Fixes program.input)
+  (refines :
+    f.Refines need base
+      (<a href="api-CertiLean.CompCert.V318.Concrete.RenameLocals.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram.renameLocals">CertiLean.CompCert.V318.Concrete.CheckedProgram.renameLocals</a> renamings program)
+      projectionIds)
+  {<a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> : <a href="api-CertiLean.CompCert.V318.Rename.html#d-CertiLean.CompCert.V318.Clight.Renaming">CertiLean.CompCert.V318.Clight.Renaming</a>} (fixed : names.Fixes program.input) :
+  (<a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction.renameLocals">CertiLean.EndToEnd.RouteFunction.renameLocals</a> <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> f).Refines need base program
+    projectionIds</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.Certified" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.Certified"><code>CertiLean.EndToEnd.RouteFunction.Certified</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L140-L155">Source ↗</a></h2><div class="lean-doc"><p>The function has its claim, its body is that of a declaration of its module, the setters and the
+deletions of this module act on objects with one reference (<code>inPlace</code>, a check that every
+certificate of the route makes), and at every code map with the pointers of the program
+<code>lean_apply_n</code> may call its C function for its closures. The program may have this C function under
+other names of its local variables, which does not change its calls (<code>Refines.renameLocals</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.Certified (f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>)
+  (need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>)
+  (base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.Certified.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.Certified.mk"><code>CertiLean.EndToEnd.RouteFunction.Certified.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L145">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.Certified.mk {f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>}
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (refines : f.Refines need base program projectionIds) (declared : f.declaration ∈ f.P)
+  (isCode : f.declaration.value = Lean.Compiler.LCNF.DeclValue.code f.code)
+  (inPlace : <a href="api-CertiLean.Simulation.Concrete.Heap.DeleteGuard.html#d-CertiLean.Runtime.declsInPlace">CertiLean.Runtime.declsInPlace</a> f.P = Bool.true)
+  (closureCode :
+    ∀ (codes : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      <a href="api-CertiLean.Contract.CodePointers.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CodePointers">CertiLean.CompCert.V318.Concrete.Runtime.CodePointers</a> program f.context codes →
+        ∃ <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a>,
+          names.Fixes program.input ∧
+            <a href="api-CertiLean.EndToEnd.Closing.NestedRuns.html#d-CertiLean.EndToEnd.Closing.ClosureCode">CertiLean.EndToEnd.Closing.ClosureCode</a> program
+              <a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty">CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty</a> codes f.declaration
+              (<a href="api-CertiLean.CompCert.V318.Rename.html#d-CertiLean.CompCert.V318.Clight.Function.renameLocals">CertiLean.CompCert.V318.Clight.Function.renameLocals</a> <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> f.function)) :
+  f.Certified need base program projectionIds</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.Certified.refines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.Certified.refines"><code>CertiLean.EndToEnd.RouteFunction.Certified.refines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L147">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.Certified.refines {f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>}
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (self : f.Certified need base program projectionIds) :
+  f.Refines need base program projectionIds</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.Certified.declared" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.Certified.declared"><code>CertiLean.EndToEnd.RouteFunction.Certified.declared</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L148">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.Certified.declared {f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>}
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (self : f.Certified need base program projectionIds) : f.declaration ∈ f.P</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.Certified.isCode" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.Certified.isCode"><code>CertiLean.EndToEnd.RouteFunction.Certified.isCode</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L149">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.Certified.isCode {f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>}
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (self : f.Certified need base program projectionIds) :
+  f.declaration.value = Lean.Compiler.LCNF.DeclValue.code f.code</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.Certified.inPlace" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.Certified.inPlace"><code>CertiLean.EndToEnd.RouteFunction.Certified.inPlace</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L150">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.Certified.inPlace {f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>}
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (self : f.Certified need base program projectionIds) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.DeleteGuard.html#d-CertiLean.Runtime.declsInPlace">CertiLean.Runtime.declsInPlace</a> f.P = Bool.true</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.Certified.closureCode" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.Certified.closureCode"><code>CertiLean.EndToEnd.RouteFunction.Certified.closureCode</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L151">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.Certified.closureCode
+  {f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>}
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (self : f.Certified need base program projectionIds)
+  (codes : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  <a href="api-CertiLean.Contract.CodePointers.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CodePointers">CertiLean.CompCert.V318.Concrete.Runtime.CodePointers</a> program f.context codes →
+    ∃ <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a>,
+      names.Fixes program.input ∧
+        <a href="api-CertiLean.EndToEnd.Closing.NestedRuns.html#d-CertiLean.EndToEnd.Closing.ClosureCode">CertiLean.EndToEnd.Closing.ClosureCode</a> program
+          <a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty">CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty</a> codes f.declaration
+          (<a href="api-CertiLean.CompCert.V318.Rename.html#d-CertiLean.CompCert.V318.Clight.Function.renameLocals">CertiLean.CompCert.V318.Clight.Function.renameLocals</a> <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> f.function)</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.Certified.pointer" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.Certified.pointer"><code>CertiLean.EndToEnd.RouteFunction.Certified.pointer</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L157-L166">Source ↗</a></h2><div class="lean-doc"><p>The code of a certified function is a pointer at every code map with the pointers of the
+program, as the block of a closure of this function asks.</p></div><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.Certified.pointer {f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>}
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (certified : f.Certified need base program projectionIds)
+  {codes : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (pointers :
+    <a href="api-CertiLean.Contract.CodePointers.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CodePointers">CertiLean.CompCert.V318.Concrete.Runtime.CodePointers</a> program f.context codes) :
+  ∃ block offset,
+    codes f.declaration.name = <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block offset</code></pre></article><article id="d-CertiLean.EndToEnd.World" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World"><code>CertiLean.EndToEnd.World</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L170-L178">Source ↗</a></h2><div class="lean-doc"><p>**A world**: a set <code>functions</code> of certified functions of <code>program</code>, all at the tie <code>need</code> and
+over the base runtime <code>base</code>. The tie has the closures of the heap (<code>tied</code>) and the base runtime has
+one trace (<code>silent</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.World (need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>)
+  (base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>) : Type</code></pre></article><article id="d-CertiLean.EndToEnd.World.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.mk"><code>CertiLean.EndToEnd.World.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L173">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.World.mk {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (functions : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a> → Prop)
+  (certified :
+    ∀ ⦃f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>⦄,
+      functions f → f.Certified need base program projectionIds)
+  (tied : (need.drops || need.closures) = Bool.true)
+  (silent :
+    ∀ (ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>)
+      (trace : (base ghost).Trace), trace = (base ghost).emptyTrace) :
+  <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World">CertiLean.EndToEnd.World</a> need base program projectionIds</code></pre></article><article id="d-CertiLean.EndToEnd.World.functions" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.functions"><code>CertiLean.EndToEnd.World.functions</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L175">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.World.functions
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (self : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World">CertiLean.EndToEnd.World</a> need base program projectionIds) :
+  <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a> → Prop</code></pre></article><article id="d-CertiLean.EndToEnd.World.certified" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.certified"><code>CertiLean.EndToEnd.World.certified</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L176">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.World.certified
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (self : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World">CertiLean.EndToEnd.World</a> need base program projectionIds)
+  ⦃f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>⦄ :
+  self.functions f → f.Certified need base program projectionIds</code></pre></article><article id="d-CertiLean.EndToEnd.World.tied" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.tied"><code>CertiLean.EndToEnd.World.tied</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L177">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.World.tied
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (self : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World">CertiLean.EndToEnd.World</a> need base program projectionIds) :
+  (need.drops || need.closures) = Bool.true</code></pre></article><article id="d-CertiLean.EndToEnd.World.silent" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.silent"><code>CertiLean.EndToEnd.World.silent</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L178">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.World.silent
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (self : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World">CertiLean.EndToEnd.World</a> need base program projectionIds)
+  (ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>)
+  (trace : (base ghost).Trace) : trace = (base ghost).emptyTrace</code></pre></article><article id="d-CertiLean.EndToEnd.World.callsWith" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.callsWith"><code>CertiLean.EndToEnd.World.callsWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L185-L189">Source ↗</a></h2><div class="lean-doc"><p>**The calls of closures at each nesting depth, over a world and calls <code>foreign</code> of other
+functions**: <code>worldCalls</code> at the functions of the world.</p></div><pre class="type"><code>CertiLean.EndToEnd.World.callsWith
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (w : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World">CertiLean.EndToEnd.World</a> need base program projectionIds)
+  (foreign : Nat → <a href="api-CertiLean.Simulation.Concrete.Closure.NestedCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceCalls">CertiLean.CompCert.V318.Concrete.Runtime.SourceCalls</a>) :
+  Nat → <a href="api-CertiLean.Simulation.Concrete.Closure.NestedCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceCalls">CertiLean.CompCert.V318.Concrete.Runtime.SourceCalls</a></code></pre></article><article id="d-CertiLean.EndToEnd.World.calls" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.calls"><code>CertiLean.EndToEnd.World.calls</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L191-L194">Source ↗</a></h2><div class="lean-doc"><p>**The source runs of the functions of the world at each nesting depth**, whose applied closures
+are those that a module of the world builds itself or closures of functions of the world.</p></div><pre class="type"><code>CertiLean.EndToEnd.World.calls
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (w : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World">CertiLean.EndToEnd.World</a> need base program projectionIds) :
+  Nat → <a href="api-CertiLean.Simulation.Concrete.Closure.NestedCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceCalls">CertiLean.CompCert.V318.Concrete.Runtime.SourceCalls</a></code></pre></article><article id="d-CertiLean.EndToEnd.World.not_calls_zero" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.not_calls_zero"><code>CertiLean.EndToEnd.World.not_calls_zero</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L196-L200">Source ↗</a></h2><div class="lean-doc"><p>At depth 0 a world has no call.</p></div><pre class="type"><code>CertiLean.EndToEnd.World.not_calls_zero
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (w : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World">CertiLean.EndToEnd.World</a> need base program projectionIds) {name : Lean.Name}
+  {arguments : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {state finalState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>} :
+  ¬w.calls 0 name arguments state finalState result</code></pre></article><article id="d-CertiLean.EndToEnd.World.calls_succ" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.calls_succ"><code>CertiLean.EndToEnd.World.calls_succ</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L202-L220">Source ↗</a></h2><div class="lean-doc"><p>**A call of a world at <code>depth + 1</code>** runs the body of a function of the world, with an object
+result, where the applied closures are those of the functions that its module builds or calls of the
+world at the depths up to <code>depth</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.World.calls_succ
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (w : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World">CertiLean.EndToEnd.World</a> need base program projectionIds) {depth : Nat}
+  {name : Lean.Name}
+  {arguments : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {state finalState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>} :
+  w.calls (depth + 1) name arguments state finalState result ↔
+    ∃ f,
+      w.functions f ∧
+        f.declaration.name = name ∧
+          <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.IsObject">CertiLean.Runtime.Value.IsObject</a> result ∧
+            <a href="api-CertiLean.Simulation.Concrete.Closure.NestedCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyCall">CertiLean.CompCert.V318.Concrete.Runtime.BodyCall</a> f.primitives f.globals f.P
+              f.declaration f.code
+              (<a href="api-CertiLean.Simulation.Concrete.Closure.NestedCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.gradedCalls">CertiLean.CompCert.V318.Concrete.Runtime.gradedCalls</a> f.primitives f.globals
+                f.P f.built w.calls depth)
+              arguments state finalState result</code></pre></article><article id="d-CertiLean.EndToEnd.World.Tables" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.Tables"><code>CertiLean.EndToEnd.World.Tables</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L222-L225">Source ↗</a></h2><div class="lean-doc"><p>The closed terms of all functions of the world are in place.</p></div><pre class="type"><code>CertiLean.EndToEnd.World.Tables
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (w : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World">CertiLean.EndToEnd.World</a> need base program projectionIds)
+  (reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop)
+  (allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.World.tables_transport" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.tables_transport"><code>CertiLean.EndToEnd.World.tables_transport</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L227-L229">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.World.tables_transport
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (w : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World">CertiLean.EndToEnd.World</a> need base program projectionIds) :
+  <a href="api-CertiLean.Simulation.Concrete.Call.Warm.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WarmTransport">CertiLean.CompCert.V318.Concrete.Runtime.WarmTransport</a> w.Tables</code></pre></article><article id="d-CertiLean.EndToEnd.World.tables_mono" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.tables_mono"><code>CertiLean.EndToEnd.World.tables_mono</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L231-L232">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.World.tables_mono
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (w : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World">CertiLean.EndToEnd.World</a> need base program projectionIds) :
+  <a href="api-CertiLean.Simulation.Concrete.Call.WarmLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WarmMono">CertiLean.CompCert.V318.Concrete.Runtime.WarmMono</a> w.Tables</code></pre></article><article id="d-CertiLean.EndToEnd.World.Named" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.Named"><code>CertiLean.EndToEnd.World.Named</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L234-L237">Source ↗</a></h2><div class="lean-doc"><p>The code map has the pointers of the program for the function tables of all functions of the
+world.</p></div><pre class="type"><code>CertiLean.EndToEnd.World.Named
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (w : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World">CertiLean.EndToEnd.World</a> need base program projectionIds)
+  (codes : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.World.closuresRunWith" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.closuresRunWith"><code>CertiLean.EndToEnd.World.closuresRunWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L239-L298">Source ↗</a></h2><div class="lean-doc"><p>**The premise on the closures of a world and of other functions holds at every depth when it
+holds for those of the other functions**, from the callers where <code>warm</code> holds, which gives the
+closed terms of the world (<code>tables</code>). By induction on the depth (<code>worldCalls_induction</code>): a call of
+a function of the world at <code>depth + 1</code> is a run of its C function by its claim at <code>depth</code>, whose
+premise is the statement at the depths up to <code>depth</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.World.closuresRunWith
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (w : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World">CertiLean.EndToEnd.World</a> need base program projectionIds)
+  {codes : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} (named : w.Named codes)
+  {warm :
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop) →
+      <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (transport : <a href="api-CertiLean.Simulation.Concrete.Call.Warm.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WarmTransport">CertiLean.CompCert.V318.Concrete.Runtime.WarmTransport</a> warm)
+  (mono : <a href="api-CertiLean.Simulation.Concrete.Call.WarmLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WarmMono">CertiLean.CompCert.V318.Concrete.Runtime.WarmMono</a> warm)
+  (tables :
+    ∀ ⦃reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      warm reserved allocation memory → w.Tables reserved allocation memory)
+  {foreign : Nat → <a href="api-CertiLean.Simulation.Concrete.Closure.NestedCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceCalls">CertiLean.CompCert.V318.Concrete.Runtime.SourceCalls</a>}
+  (others :
+    ∀ (depth : Nat),
+      <a href="api-CertiLean.Tactic.Certify.Route.Closures.html#d-CertiLean.EndToEnd.RouteForeignClosuresAt">CertiLean.EndToEnd.RouteForeignClosuresAt</a> need base program projectionIds codes []
+        warm (foreign depth) depth)
+  (depth : Nat) :
+  <a href="api-CertiLean.Tactic.Certify.Route.Closures.html#d-CertiLean.EndToEnd.RouteForeignClosuresAt">CertiLean.EndToEnd.RouteForeignClosuresAt</a> need base program projectionIds codes [] warm
+    (w.callsWith foreign depth) depth</code></pre></article><article id="d-CertiLean.EndToEnd.World.closuresRun" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.closuresRun"><code>CertiLean.EndToEnd.World.closuresRun</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L300-L311">Source ↗</a></h2><div class="lean-doc"><p>**The premise on the closures of a world is a theorem.** For every world and every nesting
+depth, the calls of its functions at that depth (<code>World.calls</code>) meet <code>RouteForeignClosuresAt</code>, from
+the callers where <code>warm</code> holds, which gives the closed terms of the world.</p></div><pre class="type"><code>CertiLean.EndToEnd.World.closuresRun
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (w : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World">CertiLean.EndToEnd.World</a> need base program projectionIds)
+  {codes : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} (named : w.Named codes)
+  {warm :
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop) →
+      <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (transport : <a href="api-CertiLean.Simulation.Concrete.Call.Warm.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WarmTransport">CertiLean.CompCert.V318.Concrete.Runtime.WarmTransport</a> warm)
+  (mono : <a href="api-CertiLean.Simulation.Concrete.Call.WarmLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WarmMono">CertiLean.CompCert.V318.Concrete.Runtime.WarmMono</a> warm)
+  (tables :
+    ∀ ⦃reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      warm reserved allocation memory → w.Tables reserved allocation memory)
+  (depth : Nat) :
+  <a href="api-CertiLean.Tactic.Certify.Route.Closures.html#d-CertiLean.EndToEnd.RouteForeignClosuresAt">CertiLean.EndToEnd.RouteForeignClosuresAt</a> need base program projectionIds codes [] warm
+    (w.calls depth) depth</code></pre></article><article id="d-CertiLean.EndToEnd.World.refines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.refines"><code>CertiLean.EndToEnd.World.refines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L313-L337">Source ↗</a></h2><div class="lean-doc"><p>**The claim of a function over the closures of a world**, with no premise on closures. Let
+<code>warm</code> be a premise on the callers that passes to later worlds and to more reserved blocks and gives
+the closed terms of the function (<code>own</code>) and of the world (<code>tables</code>). At every nesting depth every
+terminating run of the body, whose applied closures are those that the module of the function builds
+itself or calls of functions of the world, is a run of its C function under the counts and the
+tie.</p></div><pre class="type"><code>CertiLean.EndToEnd.World.refines
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (w : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World">CertiLean.EndToEnd.World</a> need base program projectionIds)
+  {codes : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} (named : w.Named codes)
+  {f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>}
+  (claim : f.Refines need base program projectionIds)
+  (codePointers :
+    <a href="api-CertiLean.Contract.CodePointers.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CodePointers">CertiLean.CompCert.V318.Concrete.Runtime.CodePointers</a> program f.context codes)
+  {warm :
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop) →
+      <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (transport : <a href="api-CertiLean.Simulation.Concrete.Call.Warm.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WarmTransport">CertiLean.CompCert.V318.Concrete.Runtime.WarmTransport</a> warm)
+  (mono : <a href="api-CertiLean.Simulation.Concrete.Call.WarmLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WarmMono">CertiLean.CompCert.V318.Concrete.Runtime.WarmMono</a> warm)
+  (own :
+    ∀ ⦃reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      warm reserved allocation memory → f.Tables program reserved allocation memory)
+  (tables :
+    ∀ ⦃reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      warm reserved allocation memory → w.Tables reserved allocation memory)
+  (depth : Nat) :
+  <a href="api-CertiLean.Tactic.Certify.Route.Claim.html#d-CertiLean.EndToEnd.RouteWarmModuleCallRefinesAt">CertiLean.EndToEnd.RouteWarmModuleCallRefinesAt</a> codes f.globals need
+    (<a href="api-CertiLean.Tactic.Certify.Route.Closures.html#d-CertiLean.EndToEnd.nestedRouteBase">CertiLean.EndToEnd.nestedRouteBase</a> program base (depth + 1))
+    (f.primitives.withApplyClosure
+      (<a href="api-CertiLean.Simulation.Concrete.Closure.Application.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MatchedApplyClosure">CertiLean.CompCert.V318.Concrete.Runtime.MatchedApplyClosure</a>
+        (<a href="api-CertiLean.Simulation.Concrete.Closure.NestedCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.gradedCalls">CertiLean.CompCert.V318.Concrete.Runtime.gradedCalls</a> f.primitives f.globals f.P
+          f.built w.calls depth)))
+    warm program projectionIds f.P f.function f.declaration f.code</code></pre></article><article id="d-CertiLean.EndToEnd.World.refines_member" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.refines_member"><code>CertiLean.EndToEnd.World.refines_member</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L339-L350">Source ↗</a></h2><div class="lean-doc"><p>**Every function of a world refines over the closures of the world**, at every nesting depth,
+from the callers with the closed terms of the world in place: <code>World.refines</code> at a function of the
+world.</p></div><pre class="type"><code>CertiLean.EndToEnd.World.refines_member
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (w : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World">CertiLean.EndToEnd.World</a> need base program projectionIds)
+  {codes : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} (named : w.Named codes)
+  {f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>} (member : w.functions f) (depth : Nat) :
+  <a href="api-CertiLean.Tactic.Certify.Route.Claim.html#d-CertiLean.EndToEnd.RouteWarmModuleCallRefinesAt">CertiLean.EndToEnd.RouteWarmModuleCallRefinesAt</a> codes f.globals need
+    (<a href="api-CertiLean.Tactic.Certify.Route.Closures.html#d-CertiLean.EndToEnd.nestedRouteBase">CertiLean.EndToEnd.nestedRouteBase</a> program base (depth + 1))
+    (f.primitives.withApplyClosure
+      (<a href="api-CertiLean.Simulation.Concrete.Closure.Application.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MatchedApplyClosure">CertiLean.CompCert.V318.Concrete.Runtime.MatchedApplyClosure</a>
+        (<a href="api-CertiLean.Simulation.Concrete.Closure.NestedCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.gradedCalls">CertiLean.CompCert.V318.Concrete.Runtime.gradedCalls</a> f.primitives f.globals f.P
+          f.built w.calls depth)))
+    w.Tables program projectionIds f.P f.function f.declaration f.code</code></pre></article><article id="d-CertiLean.EndToEnd.World.ofModule" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.ofModule"><code>CertiLean.EndToEnd.World.ofModule</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L352-L390">Source ↗</a></h2><div class="lean-doc"><p>**The functions of one module are a world when each has its claim** (<code>claims</code>, what
+<code>CalleeEntryReady.routeClosuresModuleCallRefines_linked</code> gives for every declaration of the module)
+and the module passes the check of its setters and deletions (<code>inPlace</code>): the functions <a href="api-CertiLeanAsm.Witness.Native.html#d-names"><code>names</code></a>,
+those of the module that <code>lean_apply_n</code> may call for their closures (<code>closureCode</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.World.ofModule
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (tied : (need.drops || need.closures) = Bool.true)
+  (silent :
+    ∀ (ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>)
+      (trace : (base ghost).Trace), trace = (base ghost).emptyTrace)
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {pointers : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {globals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>} {built : List Lean.Name}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {externs : <a href="api-CertiLean.Source.Claim.AllTables.html#d-CertiLean.Source.Model.Externs">CertiLean.Source.Model.Externs</a>} {smallTags : Bool}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (inPlace : <a href="api-CertiLean.Simulation.Concrete.Heap.DeleteGuard.html#d-CertiLean.Runtime.declsInPlace">CertiLean.Runtime.declsInPlace</a> P = Bool.true)
+  (claims :
+    ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈ P →
+        ∀ {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure},
+          declaration.value = Lean.Compiler.LCNF.DeclValue.code code →
+            ∀ {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>},
+              functions declaration.name = Option.some function →
+                <a href="api-CertiLean.Tactic.Certify.Route.Closures.html#d-CertiLean.EndToEnd.RouteClosuresModuleCallRefines">CertiLean.EndToEnd.RouteClosuresModuleCallRefines</a> need base program
+                  context projectionIds members pointers cells value globals built P
+                  function declaration code externs smallTags)
+  (<a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> : List Lean.Name)
+  (closureCode :
+    ∀ (codes : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      <a href="api-CertiLean.Contract.CodePointers.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CodePointers">CertiLean.CompCert.V318.Concrete.Runtime.CodePointers</a> program context codes →
+        <a href="api-CertiLean.EndToEnd.Closing.NestedRuns.html#d-CertiLean.EndToEnd.Closing.BuiltCode">CertiLean.EndToEnd.Closing.BuiltCode</a> program
+          <a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty">CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty</a> functions P codes
+          <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a>) :
+  <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World">CertiLean.EndToEnd.World</a> need base program projectionIds</code></pre></article><article id="d-CertiLean.EndToEnd.World.moduleCallbacks" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.moduleCallbacks"><code>CertiLean.EndToEnd.World.moduleCallbacks</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L392-L425">Source ↗</a></h2><div class="lean-doc"><p>Discharge the callback hypothesis of a caller certificate at the program&#x27;s resolved
+symbols. Calls already justified by partial applications remain the caller&#x27;s responsibility.
+The same evidence works for every placement satisfying the module tables.</p></div><pre class="type"><code>CertiLean.EndToEnd.World.moduleCallbacks
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (tied : (need.drops || need.closures) = Bool.true)
+  (silent :
+    ∀ (ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>)
+      (trace : (base ghost).Trace), trace = (base ghost).emptyTrace)
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {pointers : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {globals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>} {built : List Lean.Name}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {externs : <a href="api-CertiLean.Source.Claim.AllTables.html#d-CertiLean.Source.Model.Externs">CertiLean.Source.Model.Externs</a>} {smallTags : Bool}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (inPlace : <a href="api-CertiLean.Simulation.Concrete.Heap.DeleteGuard.html#d-CertiLean.Runtime.declsInPlace">CertiLean.Runtime.declsInPlace</a> P = Bool.true)
+  (claims :
+    ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈ P →
+        ∀ {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure},
+          declaration.value = Lean.Compiler.LCNF.DeclValue.code code →
+            ∀ {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>},
+              functions declaration.name = Option.some function →
+                <a href="api-CertiLean.Tactic.Certify.Route.Closures.html#d-CertiLean.EndToEnd.RouteClosuresModuleCallRefines">CertiLean.EndToEnd.RouteClosuresModuleCallRefines</a> need base program
+                  context projectionIds members pointers cells value globals built P
+                  function declaration code externs smallTags)
+  (<a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> : List Lean.Name)
+  (closureCode :
+    ∀ (codes : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      <a href="api-CertiLean.Contract.CodePointers.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CodePointers">CertiLean.CompCert.V318.Concrete.Runtime.CodePointers</a> program context codes →
+        <a href="api-CertiLean.EndToEnd.Closing.NestedRuns.html#d-CertiLean.EndToEnd.Closing.BuiltCode">CertiLean.EndToEnd.Closing.BuiltCode</a> program
+          <a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty">CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty</a> functions P codes
+          <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a>)
+  (other : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) (depth below : Nat) :
+  below ≤ depth →
+    <a href="api-CertiLean.Tactic.Certify.Route.Closures.html#d-CertiLean.EndToEnd.RouteForeignClosuresAt">CertiLean.EndToEnd.RouteForeignClosuresAt</a> need base program projectionIds
+      (<a href="api-CertiLean.Contract.CodePointers.html#d-CertiLean.CompCert.V318.Concrete.Runtime.codePointerMap">CertiLean.CompCert.V318.Concrete.Runtime.codePointerMap</a> program context other)
+      built
+      (<a href="api-CertiLean.EndToEnd.Closing.Warm.Tables.html#d-CertiLean.EndToEnd.Closing.TablesWarm">CertiLean.EndToEnd.Closing.TablesWarm</a> members program.input pointers cells value)
+      ((<a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World.ofModule">CertiLean.EndToEnd.World.ofModule</a> tied silent inPlace claims <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a>
+            closureCode).calls
+        below)
+      below</code></pre></article><article id="d-CertiLean.EndToEnd.World.refines_ofModule" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.refines_ofModule"><code>CertiLean.EndToEnd.World.refines_ofModule</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L427-L476">Source ↗</a></h2><div class="lean-doc"><p>**The functions of a module refine over the closures of their own module**
+(<code>World.ofModule</code>), with no premise on closures: at every code map with the pointers of the program
+and every nesting depth, from the callers with the closed terms of the module in place, every
+terminating run of the body of a declaration of the module, whose applied closures are those of the
+functions <code>built</code> and <a href="api-CertiLeanAsm.Witness.Native.html#d-names"><code>names</code></a>, is a run of its C function under the counts and the tie. It is
+<code>World.refines</code> at the world of the module.</p></div><pre class="type"><code>CertiLean.EndToEnd.World.refines_ofModule
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (tied : (need.drops || need.closures) = Bool.true)
+  (silent :
+    ∀ (ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>)
+      (trace : (base ghost).Trace), trace = (base ghost).emptyTrace)
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {pointers : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {globals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>} {built : List Lean.Name}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {externs : <a href="api-CertiLean.Source.Claim.AllTables.html#d-CertiLean.Source.Model.Externs">CertiLean.Source.Model.Externs</a>} {smallTags : Bool}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (inPlace : <a href="api-CertiLean.Simulation.Concrete.Heap.DeleteGuard.html#d-CertiLean.Runtime.declsInPlace">CertiLean.Runtime.declsInPlace</a> P = Bool.true)
+  (claims :
+    ∀ (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      declaration ∈ P →
+        ∀ {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure},
+          declaration.value = Lean.Compiler.LCNF.DeclValue.code code →
+            ∀ {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>},
+              functions declaration.name = Option.some function →
+                <a href="api-CertiLean.Tactic.Certify.Route.Closures.html#d-CertiLean.EndToEnd.RouteClosuresModuleCallRefines">CertiLean.EndToEnd.RouteClosuresModuleCallRefines</a> need base program
+                  context projectionIds members pointers cells value globals built P
+                  function declaration code externs smallTags)
+  (<a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> : List Lean.Name)
+  (closureCode :
+    ∀ (codes : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      <a href="api-CertiLean.Contract.CodePointers.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CodePointers">CertiLean.CompCert.V318.Concrete.Runtime.CodePointers</a> program context codes →
+        <a href="api-CertiLean.EndToEnd.Closing.NestedRuns.html#d-CertiLean.EndToEnd.Closing.BuiltCode">CertiLean.EndToEnd.Closing.BuiltCode</a> program
+          <a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty">CertiLean.CompCert.V318.Concrete.Runtime.Interface.empty</a> functions P codes
+          <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a>)
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (claim :
+    <a href="api-CertiLean.Tactic.Certify.Route.Closures.html#d-CertiLean.EndToEnd.RouteClosuresModuleCallRefines">CertiLean.EndToEnd.RouteClosuresModuleCallRefines</a> need base program context
+      projectionIds members pointers cells value globals built P function declaration code
+      externs smallTags)
+  (codes : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  <a href="api-CertiLean.Contract.CodePointers.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CodePointers">CertiLean.CompCert.V318.Concrete.Runtime.CodePointers</a> program context codes →
+    ∀ (depth : Nat),
+      <a href="api-CertiLean.Tactic.Certify.Route.Claim.html#d-CertiLean.EndToEnd.RouteWarmModuleCallRefinesAt">CertiLean.EndToEnd.RouteWarmModuleCallRefinesAt</a> codes globals need
+        (<a href="api-CertiLean.Tactic.Certify.Route.Closures.html#d-CertiLean.EndToEnd.nestedRouteBase">CertiLean.EndToEnd.nestedRouteBase</a> program base (depth + 1))
+        (((<a href="api-CertiLean.Source.Claim.AllTables.html#d-CertiLean.Source.Model.routePrims">CertiLean.Source.Model.routePrims</a> externs smallTags).withWarmCells
+              (<a href="api-CertiLean.EndToEnd.Closing.Warm.Tables.html#d-CertiLean.EndToEnd.Closing.tablesStored">CertiLean.EndToEnd.Closing.tablesStored</a> pointers cells
+                value)).withApplyClosure
+          (<a href="api-CertiLean.Simulation.Concrete.Closure.Application.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MatchedApplyClosure">CertiLean.CompCert.V318.Concrete.Runtime.MatchedApplyClosure</a>
+            (<a href="api-CertiLean.Simulation.Concrete.Closure.NestedCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.gradedCalls">CertiLean.CompCert.V318.Concrete.Runtime.gradedCalls</a>
+              ((<a href="api-CertiLean.Source.Claim.AllTables.html#d-CertiLean.Source.Model.routePrims">CertiLean.Source.Model.routePrims</a> externs smallTags).withWarmCells
+                (<a href="api-CertiLean.EndToEnd.Closing.Warm.Tables.html#d-CertiLean.EndToEnd.Closing.tablesStored">CertiLean.EndToEnd.Closing.tablesStored</a> pointers cells value))
+              globals P built
+              (<a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World.ofModule">CertiLean.EndToEnd.World.ofModule</a> tied silent inPlace claims <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a>
+                  closureCode).calls
+              depth)))
+        (<a href="api-CertiLean.EndToEnd.Closing.Warm.Tables.html#d-CertiLean.EndToEnd.Closing.TablesWarm">CertiLean.EndToEnd.Closing.TablesWarm</a> members program.input pointers cells value)
+        program projectionIds P function declaration code</code></pre></article><article id="d-CertiLean.EndToEnd.HeaderWorld" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.HeaderWorld"><code>CertiLean.EndToEnd.HeaderWorld</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L480-L484">Source ↗</a></h2><div class="lean-doc"><p>A world at the inline-closure header: over the base runtimes <code>base</code> and the generated-main projection
+identifiers, as the claims <code>HeaderRouteClosuresModuleCallRefines</code>, which hold at every <code>base</code> with the contracts of
+their module (<code>RouteRuntime</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.HeaderWorld
+  (need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>)
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>) :
+  Type</code></pre></article><article id="d-CertiLean.EndToEnd.RouteWarmModuleCallRefinesAt.programRuns" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteWarmModuleCallRefinesAt.programRuns"><code>CertiLean.EndToEnd.RouteWarmModuleCallRefinesAt.programRuns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean#L486-L503">Source ↗</a></h2><div class="lean-doc"><p>Specialize a module proof at the code pointers resolved from its own program. The
+fallback is arbitrary for names without a resolved symbol. Complete placements supply
+the scalar fields, so only the original warm tables are needed at those memories.</p></div><pre class="type"><code>CertiLean.EndToEnd.RouteWarmModuleCallRefinesAt.programRuns
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>} {globals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>}
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {warm :
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop) →
+      <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (refines :
+    ∀ (codes : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      <a href="api-CertiLean.Contract.CodePointers.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CodePointers">CertiLean.CompCert.V318.Concrete.Runtime.CodePointers</a> program context codes →
+        <a href="api-CertiLean.Tactic.Certify.Route.Claim.html#d-CertiLean.EndToEnd.RouteWarmModuleCallRefinesAt">CertiLean.EndToEnd.RouteWarmModuleCallRefinesAt</a> codes globals need base primitives
+          warm program projectionIds P function declaration code)
+  (other : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.StaticReached.html#d-CertiLean.EndToEnd.CountedStaticReachedRunsAt">CertiLean.EndToEnd.CountedStaticReachedRunsAt</a>
+    (<a href="api-CertiLean.Contract.CodePointers.html#d-CertiLean.CompCert.V318.Concrete.Runtime.codePointerMap">CertiLean.CompCert.V318.Concrete.Runtime.codePointerMap</a> program context other)
+    program
+    (fun entry heap =&gt;
+      base
+        (<a href="api-CertiLean.Contract.MallocGhost.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withMalloc">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withMalloc</a> entry heap).headed)
+    projectionIds (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCallsAt">CertiLean.Runtime.Primitives.closeCallsAt</a> globals P primitives)
+    (<a href="api-CertiLean.Simulation.Concrete.Call.Present.html#d-CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries">CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries</a> declaration.params.toList)
+    (<a href="api-CertiLean.Tactic.Certify.Route.Claim.html#d-CertiLean.EndToEnd.AtComplete">CertiLean.EndToEnd.AtComplete</a> program
+      (<a href="api-CertiLean.Contract.CodePointers.html#d-CertiLean.CompCert.V318.Concrete.Runtime.codePointerMap">CertiLean.CompCert.V318.Concrete.Runtime.codePointerMap</a> program context other)
+      warm)
+    function declaration code</code></pre></article><details class="api-generated"><summary>Generated declarations <code>10</code></summary><article id="d-CertiLean.EndToEnd.RouteFunction.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.ctorIdx"><code>CertiLean.EndToEnd.RouteFunction.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.ctorIdx : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a> → Nat</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.mk.inj"><code>CertiLean.EndToEnd.RouteFunction.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.mk.inj {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {pointers : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {globals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>} {built : List Lean.Name}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {externs : <a href="api-CertiLean.Source.Claim.AllTables.html#d-CertiLean.Source.Model.Externs">CertiLean.Source.Model.Externs</a>} {smallTags : Bool}
+  {contracts : List <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a>}
+  {context✝ : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {members✝ : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {pointers✝ : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells✝ :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value✝ : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {globals✝ : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>} {built✝ : List Lean.Name}
+  {P✝ : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {function✝ : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration✝ : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {externs✝ : <a href="api-CertiLean.Source.Claim.AllTables.html#d-CertiLean.Source.Model.Externs">CertiLean.Source.Model.Externs</a>} {smallTags✝ : Bool}
+  {contracts✝ : List <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a>} :
+  { context := context, members := members, pointers := pointers, cells := cells,
+        value := value, globals := globals, built := built, P := P, function := function,
+        declaration := declaration, code := code, externs := externs,
+        smallTags := smallTags, contracts := contracts } =
+      { context := context✝, members := members✝, pointers := pointers✝, cells := cells✝,
+        value := value✝, globals := globals✝, built := built✝, P := P✝,
+        function := function✝, declaration := declaration✝, code := code✝,
+        externs := externs✝, smallTags := smallTags✝, contracts := contracts✝ } →
+    context = context✝ ∧
+      members = members✝ ∧
+        pointers = pointers✝ ∧
+          cells = cells✝ ∧
+            value = value✝ ∧
+              globals = globals✝ ∧
+                built = built✝ ∧
+                  P = P✝ ∧
+                    function = function✝ ∧
+                      declaration = declaration✝ ∧
+                        code = code✝ ∧
+                          externs = externs✝ ∧
+                            smallTags = smallTags✝ ∧ contracts = contracts✝</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.mk.injEq"><code>CertiLean.EndToEnd.RouteFunction.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.mk.injEq (context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (pointers : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (value : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (globals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>) (built : List Lean.Name)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (externs : <a href="api-CertiLean.Source.Claim.AllTables.html#d-CertiLean.Source.Model.Externs">CertiLean.Source.Model.Externs</a>) (smallTags : Bool)
+  (contracts : List <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a>)
+  (context✝ : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (members✝ : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (pointers✝ : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells✝ :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (value✝ : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (globals✝ : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>) (built✝ : List Lean.Name)
+  (P✝ : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (function✝ : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration✝ : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (externs✝ : <a href="api-CertiLean.Source.Claim.AllTables.html#d-CertiLean.Source.Model.Externs">CertiLean.Source.Model.Externs</a>) (smallTags✝ : Bool)
+  (contracts✝ : List <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a>) :
+  ({ context := context, members := members, pointers := pointers, cells := cells,
+        value := value, globals := globals, built := built, P := P, function := function,
+        declaration := declaration, code := code, externs := externs,
+        smallTags := smallTags, contracts := contracts } =
+      { context := context✝, members := members✝, pointers := pointers✝, cells := cells✝,
+        value := value✝, globals := globals✝, built := built✝, P := P✝,
+        function := function✝, declaration := declaration✝, code := code✝,
+        externs := externs✝, smallTags := smallTags✝, contracts := contracts✝ }) =
+    (context = context✝ ∧
+      members = members✝ ∧
+        pointers = pointers✝ ∧
+          cells = cells✝ ∧
+            value = value✝ ∧
+              globals = globals✝ ∧
+                built = built✝ ∧
+                  P = P✝ ∧
+                    function = function✝ ∧
+                      declaration = declaration✝ ∧
+                        code = code✝ ∧
+                          externs = externs✝ ∧
+                            smallTags = smallTags✝ ∧ contracts = contracts✝)</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.mk.sizeOf_spec"><code>CertiLean.EndToEnd.RouteFunction.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.mk.sizeOf_spec (context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (pointers : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (value : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (globals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>) (built : List Lean.Name)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (externs : <a href="api-CertiLean.Source.Claim.AllTables.html#d-CertiLean.Source.Model.Externs">CertiLean.Source.Model.Externs</a>) (smallTags : Bool)
+  (contracts : List <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a>) :
+  SizeOf.sizeOf
+      { context := context, members := members, pointers := pointers, cells := cells,
+        value := value, globals := globals, built := built, P := P, function := function,
+        declaration := declaration, code := code, externs := externs,
+        smallTags := smallTags, contracts := contracts } =
+    1 + SizeOf.sizeOf context + SizeOf.sizeOf members + SizeOf.sizeOf pointers +
+                        SizeOf.sizeOf cells +
+                      SizeOf.sizeOf globals +
+                    SizeOf.sizeOf built +
+                  SizeOf.sizeOf P +
+                SizeOf.sizeOf function +
+              SizeOf.sizeOf declaration +
+            SizeOf.sizeOf code +
+          SizeOf.sizeOf externs +
+        SizeOf.sizeOf smallTags +
+      SizeOf.sizeOf contracts</code></pre></article><article id="d-CertiLean.EndToEnd.RouteFunction.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.RouteFunction.noConfusionType"><code>CertiLean.EndToEnd.RouteFunction.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.RouteFunction.noConfusionType.{u} (P : Sort u)
+  (t t&#x27; : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>) : Sort u</code></pre></article><article id="d-CertiLean.EndToEnd.World.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.ctorIdx"><code>CertiLean.EndToEnd.World.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.World.ctorIdx
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>} :
+  <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World">CertiLean.EndToEnd.World</a> need base program projectionIds → Nat</code></pre></article><article id="d-CertiLean.EndToEnd.World.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.mk.inj"><code>CertiLean.EndToEnd.World.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.World.mk.inj
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {functions : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a> → Prop}
+  {certified :
+    ∀ ⦃f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>⦄,
+      functions f → f.Certified need base program projectionIds}
+  {tied : (need.drops || need.closures) = Bool.true}
+  {silent :
+    ∀ (ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>)
+      (trace : (base ghost).Trace), trace = (base ghost).emptyTrace}
+  {functions✝ : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a> → Prop}
+  {certified✝ :
+    ∀ ⦃f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>⦄,
+      functions✝ f → f.Certified need base program projectionIds}
+  {tied✝ : (need.drops || need.closures) = Bool.true}
+  {silent✝ :
+    ∀ (ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>)
+      (trace : (base ghost).Trace), trace = (base ghost).emptyTrace} :
+  { functions := functions, certified := certified, tied := tied, silent := silent } =
+      { functions := functions✝, certified := certified✝, tied := tied✝,
+        silent := silent✝ } →
+    functions = functions✝</code></pre></article><article id="d-CertiLean.EndToEnd.World.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.mk.injEq"><code>CertiLean.EndToEnd.World.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.World.mk.injEq
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (functions : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a> → Prop)
+  (certified :
+    ∀ ⦃f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>⦄,
+      functions f → f.Certified need base program projectionIds)
+  (tied : (need.drops || need.closures) = Bool.true)
+  (silent :
+    ∀ (ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>)
+      (trace : (base ghost).Trace), trace = (base ghost).emptyTrace)
+  (functions✝ : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a> → Prop)
+  (certified✝ :
+    ∀ ⦃f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>⦄,
+      functions✝ f → f.Certified need base program projectionIds)
+  (tied✝ : (need.drops || need.closures) = Bool.true)
+  (silent✝ :
+    ∀ (ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>)
+      (trace : (base ghost).Trace), trace = (base ghost).emptyTrace) :
+  ({ functions := functions, certified := certified, tied := tied, silent := silent } =
+      { functions := functions✝, certified := certified✝, tied := tied✝,
+        silent := silent✝ }) =
+    (functions = functions✝)</code></pre></article><article id="d-CertiLean.EndToEnd.World.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.mk.sizeOf_spec"><code>CertiLean.EndToEnd.World.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.World.mk.sizeOf_spec
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (functions : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a> → Prop)
+  (certified :
+    ∀ ⦃f : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.RouteFunction">CertiLean.EndToEnd.RouteFunction</a>⦄,
+      functions f → f.Certified need base program projectionIds)
+  (tied : (need.drops || need.closures) = Bool.true)
+  (silent :
+    ∀ (ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>)
+      (trace : (base ghost).Trace), trace = (base ghost).emptyTrace) :
+  SizeOf.sizeOf
+      { functions := functions, certified := certified, tied := tied, silent := silent } =
+    1 + SizeOf.sizeOf tied</code></pre></article><article id="d-CertiLean.EndToEnd.World.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.World.noConfusionType"><code>CertiLean.EndToEnd.World.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Closure/World.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.World.noConfusionType.{u} (P : Sort u)
+  {need : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (t : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World">CertiLean.EndToEnd.World</a> need base program projectionIds)
+  {need&#x27; : <a href="api-CertiLean.Tactic.Certify.Route.Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
+  {base&#x27; :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program&#x27; : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds&#x27; : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (t&#x27; : <a href="api-CertiLean.EndToEnd.Closing.Closure.World.html#d-CertiLean.EndToEnd.World">CertiLean.EndToEnd.World</a> need&#x27; base&#x27; program&#x27; projectionIds&#x27;) : Sort u</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

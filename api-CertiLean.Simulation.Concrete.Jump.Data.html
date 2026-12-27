@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Jump.Data · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Jump.Data · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Jump/Data.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Jump.Data</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Jump.Data</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Projection and unbox <code>let</code>s in bodies with join points</h3><p><code>JoinDataStep program projectionIds declaration</code> holds of a <code>let</code> of an object field
+(<code>projection</code>: <code>let y := x.i</code> at an object-represented result type) or of a scalar unbox
+(<code>unbox</code>: <code>let y := unbox x</code> at a <code>ScalarUnbox</code> type, that is <code>UInt8</code>, <code>UInt16</code> or <code>UInt32</code>), at
+the projection identifiers of the generated-main inline header, in a program that defines the
+transparent helpers of that header (and, for a projection, with its composite environment).</p><p>* <code>JoinDataStep.stepRecursive</code>: the <code>stepRecursive</code> premise of <code>JoinBodyReady.framedUnder</code> for
+  these <code>let</code>s. Given the emitted names of the function, the LP64 literal target of its emitter
+  context and the boxing facts of the primitives, each such <code>let</code> that keeps the invariant has
+  the framed simulation under every join environment, execution continuation, Clight tail and
+  lexical root, from that of its continuation (<code>LocatedRecursiveWith.projectionLet</code>,
+  <code>LocatedRecursiveWith.unboxLet</code>).
+* <code>JoinDataStep.shape</code>: such a <code>let</code> is a projection or an unbox.
+* <code>ScalarUnbox.check</code> and <code>ScalarUnbox.nonempty_of_check</code>: the Boolean check of the types of
+  <code>ScalarUnbox</code> and its soundness.
+* <code>JoinDataStep.check profile</code> and <code>JoinDataStep.check_sound</code>: the Boolean check of these <code>let</code>s
+  at a validator profile, which the kernel evaluates, and its soundness. The check asks the
+  profile for the header identifiers, the emitted program and (for a projection) the composite
+  environment, as <code>BodyProfile.checkValue</code> does.
+* <code>joinStepCheck profile module P directContext caller</code> and <code>joinStepCheck_sound</code>: the <code>let</code>
+  check of the join route with call <code>let</code>s, <code>JoinCallStep.check</code> or <code>JoinDataStep.check</code>, and its
+  soundness: an accepted <code>let</code> is a <code>JoinCallStep</code> or a <code>JoinDataStep</code>.</p><p>Compiler IR → C refinement, for every program, body, primitive set and invariant.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Data.Unbox.html"><code>CertiLean.Simulation.Concrete.Data.Unbox</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Jump.Calls.html"><code>CertiLean.Simulation.Concrete.Jump.Calls</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>5</code></summary><ul><li><a href="api-CertiLean.Contract.Route.Check.html"><code>CertiLean.Contract.Route.Check</code></a></li><li><a href="api-CertiLean.Contract.Route.Unpacked.html"><code>CertiLean.Contract.Route.Unpacked</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.Joined.Calls.html"><code>CertiLean.EndToEnd.Closing.Joined.Calls</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Body.Covered.ScalarJoinsCheck.html"><code>CertiLean.Simulation.Concrete.Body.Covered.ScalarJoinsCheck</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Jump.ShapedCallsRun.html"><code>CertiLean.Simulation.Concrete.Jump.ShapedCallsRun</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep">CompCert.V318.Concrete.Runtime.JoinDataStep</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.projection">CompCert.V318.Concrete.Runtime.JoinDataStep.projection</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.unbox">CompCert.V318.Concrete.Runtime.JoinDataStep.unbox</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.stepRecursive">CompCert.V318.Concrete.Runtime.JoinDataStep.stepRecursive</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.shape">CompCert.V318.Concrete.Runtime.JoinDataStep.shape</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarUnbox.check">CompCert.V318.Concrete.Runtime.ScalarUnbox.check</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarUnbox.nonempty_of_check">CompCert.V318.Concrete.Runtime.ScalarUnbox.nonempty_of_check</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.check">CompCert.V318.Concrete.Runtime.JoinDataStep.check</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.check_sound">CompCert.V318.Concrete.Runtime.JoinDataStep.check_sound</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.joinStepCheck">CompCert.V318.Concrete.Runtime.joinStepCheck</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.joinStepCheck_sound">CompCert.V318.Concrete.Runtime.joinStepCheck_sound</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Jump/Data.lean#L56-L82">Source ↗</a></h2><div class="lean-doc"><p>The projection and unbox <code>let</code>s of bodies with join points, at the projection identifiers
+<code>projectionIds</code> of the generated-main inline header: a <code>let</code> of an object field whose result
+type is an object type, in a program with the transparent helpers of that header and its
+composite environment (<code>projection</code>), and a <code>let</code> of a scalar unbox at a <code>ScalarUnbox</code> type, in a
+program with those helpers (<code>unbox</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>) :
+  Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.projection" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.projection"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.projection</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Jump/Data.lean#L65-L73">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.projection
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {index : Nat} {objectId : Lean.FVarId}
+  (projectionIds_eq :
+    projectionIds =
+      CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection)
+  (certificate :
+    <a href="api-CertiLean.Simulation.Concrete.Main.Program.html#d-CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate">CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate</a>
+      program)
+  (composites_eq :
+    program.composites =
+      <a href="api-CertiLean.Simulation.Concrete.Main.Header.html#d-CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.Layout.composites">CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.Layout.composites</a>)
+  (valueShape :
+    declaration.value =
+      Lean.Compiler.LCNF.LetValue.oproj index objectId
+        CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep._proof_1)
+  (objectType : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> declaration.type = Bool.true) :
+  <a href="api-CertiLean.Simulation.Concrete.Jump.Data.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep">CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep</a> program projectionIds declaration</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.unbox" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.unbox"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.unbox</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Jump/Data.lean#L74-L82">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.unbox
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {valueId : Lean.FVarId} {type : Lean.Expr} {surface : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>}
+  {destinationClightType : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  (projectionIds_eq :
+    projectionIds =
+      CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection)
+  (certificate :
+    <a href="api-CertiLean.Simulation.Concrete.Main.Program.html#d-CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate">CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate</a>
+      program)
+  (scalar :
+    <a href="api-CertiLean.Simulation.Concrete.Data.Unbox.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarUnbox">CertiLean.CompCert.V318.Concrete.Runtime.ScalarUnbox</a> type surface
+      destinationClightType)
+  (valueShape :
+    declaration.value =
+      Lean.Compiler.LCNF.LetValue.unbox valueId
+        CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep._proof_1)
+  (declarationType : declaration.type = type) :
+  <a href="api-CertiLean.Simulation.Concrete.Jump.Data.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep">CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep</a> program projectionIds declaration</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.stepRecursive" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.stepRecursive"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.stepRecursive</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Jump/Data.lean#L95-L135">Source ↗</a></h2><div class="lean-doc"><p>**The step of every projection and unbox <code>let</code> in a body with join points**, in the form of the
+<code>stepRecursive</code> premise of <code>JoinBodyReady.framedUnder</code>: given the emitted names of the function
+(<code>functionNames</code>), the LP64 literal target of the emitter context (<code>compatibility</code>) and the
+boxing facts of <code>primitives</code> (<code>boxing</code>), a <code>let</code> with <code>JoinDataStep</code> whose evaluation keeps
+<code>invariant</code> has the framed simulation under every join environment, execution continuation,
+Clight tail and lexical root, from that of its continuation. A projection is
+<code>LocatedRecursiveWith.projectionLet</code> and an unbox <code>LocatedRecursiveWith.unboxLet</code>, both at the
+header identifiers that the step&#x27;s equation names. Compiler IR → C refinement, for every program, body and
+primitive set.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.stepRecursive
+  {invariant : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="api-CertiLean.ToClight.FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {functionContinuation :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetLocals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {rootAllocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {rootMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {returnType : Lean.Expr}
+  {root : Option <a href="api-CertiLean.Simulation.Lexical.Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>}
+  (functionNames :
+    <a href="api-CertiLean.Simulation.Names.html#d-CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate">CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate</a>
+      directContext lowered.function)
+  (compatibility :
+    <a href="api-CertiLean.ToClight.Literal.html#d-CertiLean.EmitC.RuntimeRefinement.NatLiteralTargetCompatibility">CertiLean.EmitC.RuntimeRefinement.NatLiteralTargetCompatibility</a> directContext
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>)
+  (boxing : <a href="api-CertiLean.Runtime.Box.html#d-CertiLean.Runtime.BoxingRefinement">CertiLean.Runtime.BoxingRefinement</a> primitives)
+  ⦃declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure⦄ :
+  <a href="api-CertiLean.Simulation.Concrete.Jump.Data.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep">CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep</a> program projectionIds
+      declaration →
+    <a href="api-CertiLean.Simulation.Concrete.Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LetPreserves">CertiLean.CompCert.V318.Concrete.Runtime.LetPreserves</a> invariant primitives
+        declaration →
+      ∀ ⦃env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>⦄
+        ⦃next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure⦄
+        ⦃executionContinuation :
+          <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)⦄
+        ⦃clightTail : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>⦄,
+        <a href="api-CertiLean.Simulation.Concrete.Jump.Bodies.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FramedLocatedRecursiveUnder">CertiLean.CompCert.V318.Concrete.Runtime.FramedLocatedRecursiveUnder</a> invariant
+            program runtime primitives projectionIds directContext lowered
+            functionContinuation executionContinuation targetLocals rootAllocation
+            reserved rootMemory returnType env next clightTail root →
+          <a href="api-CertiLean.Simulation.Concrete.Jump.Bodies.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FramedLocatedRecursiveUnder">CertiLean.CompCert.V318.Concrete.Runtime.FramedLocatedRecursiveUnder</a> invariant
+            program runtime primitives projectionIds directContext lowered
+            functionContinuation executionContinuation targetLocals rootAllocation
+            reserved rootMemory returnType env
+            (Lean.Compiler.LCNF.Code.let declaration next) clightTail root</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.shape" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.shape"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.shape</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Jump/Data.lean#L137-L144">Source ↗</a></h2><div class="lean-doc"><p>A projection or unbox <code>let</code> is a projection or an unbox.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.shape
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  (step :
+    <a href="api-CertiLean.Simulation.Concrete.Jump.Data.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep">CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep</a> program projectionIds
+      declaration) :
+  (∃ index objectId,
+      declaration.value =
+        Lean.Compiler.LCNF.LetValue.oproj index objectId
+          CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep._proof_1) ∨
+    ∃ valueId,
+      declaration.value =
+        Lean.Compiler.LCNF.LetValue.unbox valueId
+          CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep._proof_1</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarUnbox.check" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarUnbox.check"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarUnbox.check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Jump/Data.lean#L154-L156">Source ↗</a></h2><div class="lean-doc"><p>The check of the types of <code>ScalarUnbox</code>: the constant <code>UInt8</code>, <code>UInt16</code> or <code>UInt32</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarUnbox.check (type : Lean.Expr) : Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarUnbox.nonempty_of_check" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarUnbox.nonempty_of_check"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarUnbox.nonempty_of_check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Jump/Data.lean#L158-L169">Source ↗</a></h2><div class="lean-doc"><p><code>ScalarUnbox.check</code> is sound: a type that it accepts is a <code>ScalarUnbox</code> type.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarUnbox.nonempty_of_check {type : Lean.Expr}
+  (checked :
+    <a href="api-CertiLean.Simulation.Concrete.Jump.Data.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarUnbox.check">CertiLean.CompCert.V318.Concrete.Runtime.ScalarUnbox.check</a> type = Bool.true) :
+  ∃ surface destinationClightType,
+    Nonempty
+      (<a href="api-CertiLean.Simulation.Concrete.Data.Unbox.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarUnbox">CertiLean.CompCert.V318.Concrete.Runtime.ScalarUnbox</a> type surface
+        destinationClightType)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.check" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.check"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Jump/Data.lean#L171-L185">Source ↗</a></h2><div class="lean-doc"><p>The check of a projection or unbox <code>let</code> at the profile <code>profile</code>: an object field at an
+object type, or an unbox at a type of <code>ScalarUnbox.check</code>, where the profile has the projection
+identifiers of the generated-main inline header and the emitted program, and for a projection its
+composite environment.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.check
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  (profile :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Validate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile">CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile</a> program runtime projectionIds
+      runtimeHeader primitives)
+  (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) : Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.check_sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.check_sound"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.check_sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Jump/Data.lean#L187-L206">Source ↗</a></h2><div class="lean-doc"><p><code>JoinDataStep.check</code> is sound: a <code>let</code> that it accepts is a <code>JoinDataStep</code> of the program
+and the projection identifiers of the profile.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.check_sound
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {profile :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Validate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile">CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile</a> program runtime projectionIds
+      runtimeHeader primitives}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  (checked :
+    <a href="api-CertiLean.Simulation.Concrete.Jump.Data.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.check">CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.check</a> profile declaration =
+      Bool.true) :
+  <a href="api-CertiLean.Simulation.Concrete.Jump.Data.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep">CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep</a> program projectionIds declaration</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.joinStepCheck" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.joinStepCheck"><code>CertiLean.CompCert.V318.Concrete.Runtime.joinStepCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Jump/Data.lean#L208-L216">Source ↗</a></h2><div class="lean-doc"><p>The <code>let</code> check of the join route with call <code>let</code>s, which the kernel evaluates: a call <code>let</code>
+(<code>JoinCallStep.check</code>) or a projection or unbox <code>let</code> (<code>JoinDataStep.check</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.joinStepCheck
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (profile :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Validate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile">CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile</a> program runtime projectionIds
+      runtimeHeader primitives)
+  (module : <a href="api-CertiLean.Simulation.Concrete.Body.Table.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyModule">CertiLean.CompCert.V318.Concrete.Runtime.BodyModule</a> program functions)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) : Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.joinStepCheck_sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.joinStepCheck_sound"><code>CertiLean.CompCert.V318.Concrete.Runtime.joinStepCheck_sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Jump/Data.lean#L218-L228">Source ↗</a></h2><div class="lean-doc"><p><code>joinStepCheck</code> is sound: a <code>let</code> that it accepts is a <code>JoinCallStep</code> at the primitives of
+the profile and the function map of the call table, or a <code>JoinDataStep</code> at the program and the
+projection identifiers of the profile.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.joinStepCheck_sound
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {profile :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Validate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile">CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile</a> program runtime projectionIds
+      runtimeHeader primitives}
+  {module : <a href="api-CertiLean.Simulation.Concrete.Body.Table.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyModule">CertiLean.CompCert.V318.Concrete.Runtime.BodyModule</a> program functions}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  (checked :
+    <a href="api-CertiLean.Simulation.Concrete.Jump.Data.html#d-CertiLean.CompCert.V318.Concrete.Runtime.joinStepCheck">CertiLean.CompCert.V318.Concrete.Runtime.joinStepCheck</a> profile module P directContext
+        caller declaration =
+      Bool.true) :
+  <a href="api-CertiLean.Simulation.Concrete.Jump.Calls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep">CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep</a> program primitives directContext
+      caller functions P declaration ∨
+    <a href="api-CertiLean.Simulation.Concrete.Jump.Data.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep">CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep</a> program projectionIds
+      declaration</code></pre></article><details class="api-generated"><summary>Generated declarations <code>1</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.check.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.check.match_1.congr_eq_3"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.check.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Jump/Data.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep.check.match_1.congr_eq_3.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (i : Nat) → (var : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj i var ⋯))
+  (h_2 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯))
+  (h_3 : (x : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (x✝¹ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = x✝¹) :
+  (∀ (i : Nat) (var : Lean.FVarId),
+      x✝¹ = Lean.Compiler.LCNF.LetValue.oproj i var ⋯ → False) →
+    (∀ (fvarId : Lean.FVarId), x✝¹ = Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ → False) →
+      (match x✝ with
+        | Lean.Compiler.LCNF.LetValue.oproj i var ⋯ =&gt; h_1 i var
+        | Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ =&gt; h_2 fvarId
+        | x =&gt; h_3 x) ≍
+        h_3 x✝¹</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

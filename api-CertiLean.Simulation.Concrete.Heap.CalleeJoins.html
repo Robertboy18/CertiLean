@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Heap.CalleeJoins · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Heap.CalleeJoins · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Heap.CalleeJoins</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Heap.CalleeJoins</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Certified callee bodies with join points and jumps</h3><p>A function body with join points is lowered to its statements followed by the lowered join
+points (a Clight tail that is not empty), so its counted steps are needed before every Clight tail;
+a <code>cases</code> arm or a join body is lowered before its own join points, which are empty when it
+declares none.</p><p><code>CalleeJoinsReady … directContext function free env code</code>: <code>code</code> is a tree, under the join
+environment <code>env</code>, of the body of a function emitted in the context <code>directContext</code> and lowered to
+the Clight function <code>function</code>, whose body may declare join points, made of
+* <code>return</code> and <code>unreachable</code>, only at <code>free = true</code>;
+* <code>jmp</code>: a jump to a join of <code>env</code>;
+* <code>jp</code>: a join declaration whose variable <code>env</code> does not bind, with a ready body and a
+  continuation ready under <code>env.insert declaration</code>, only at <code>free = false</code>;
+* <code>call</code>: a call <code>let</code> with the premises of <code>BodyReadyWith.call</code>, before a ready code;
+* <code>scalarIf</code>: a <code>cases</code> on a byte emitted as an <code>if</code>, whose arms are ready at <code>free = true</code>;
+* <code>scalarLiteral</code>: a <code>let</code> of a scalar literal before a ready code;
+* <code>inc</code>: a nonpersistent increment by at most <code>LEAN_RC_INC_MAX</code> before a ready code, only at
+  <code>counted = true</code>;
+* <code>externCall</code>: a call <code>let</code> of a modeled extern before a ready code.</p><p>The index <code>free = true</code> says that the code is lowered before the empty Clight tail: <code>return</code> and
+<code>unreachable</code> end the code, and their counted steps are proved there. The parameter
+<code>counted = true</code> says that the counted run starts at headroom 0, where an increment asks no room.</p><p>* <code>CalleeJoinsReady.emitJoinPoints_eq</code>: a ready code at <code>free = true</code> emits no join point.
+* <code>CalleeJoinsReady.countedReturnRecursive</code>: under the join bodies of <code>env</code> (<code>CountedJoinBodies</code>),
+  a ready code has the counted simulation to a return (<code>CountedReturnRecursive</code>) at the fact
+  <code>True</code> before every Clight tail that is empty at <code>free = true</code>, under every source join
+  environment that extends <code>env</code>, with lexical entries anchored at the root of the structural
+  environment of the function.
+* <code>CalleeJoinsReady.countedClightCallReturn</code>: a callee whose body is ready under the empty join
+  environment, with the structural environment of its jumps at the root anchored at its
+  parameters and body, has the top-level counted call (<code>CountedClightCallReturn</code>) from every
+  typed arguments whose binding runs the body to a result
+  (<code>CountedClightCallReturn.of_joinedRecursive</code>).</p><p>They hold for every program, callee, body, join environment, continuation and Clight tail.</p></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Heap.Counted.JoinBodies.html"><code>CertiLean.Simulation.Concrete.Heap.Counted.JoinBodies</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.JoinedRun.html"><code>CertiLean.Simulation.Concrete.Heap.JoinedRun</code></a></li><li><code>Init</code></li><li><code>Lean.Compiler.LCNF.Basic</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoinsCheck.html"><code>CertiLean.Simulation.Concrete.Heap.CalleeJoinsCheck</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.Covered.CalleeJoins.html"><code>CertiLean.Simulation.Concrete.Heap.Covered.CalleeJoins</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.return">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.return</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.unreachable">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.unreachable</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.jmp">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.jmp</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.jp">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.jp</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.call">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.call</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.scalarIf">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.scalarIf</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.scalarLiteral">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.scalarLiteral</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.inc">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.inc</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.externCall">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.externCall</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.emitJoinPoints_eq">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.emitJoinPoints_eq</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.countedReturnRecursive">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.countedReturnRecursive</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.countedClightCallReturn">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.countedClightCallReturn</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.call">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.call</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.externCall">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.externCall</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.inc">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.inc</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.jmp">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.jmp</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.jp">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.jp</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.return">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.return</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.scalarIf">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.scalarIf</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.scalarLiteral">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.scalarLiteral</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.unreachable">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.unreachable</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean#L70-L179">Source ↗</a></h2><div class="lean-doc"><p><code>CalleeJoinsReady program primitives P functions directContext function counted free env code</code>:
+the code <code>code</code> of the body of a generated function of the checked program <code>program</code>, emitted in
+the context <code>directContext</code> and lowered to the Clight function <code>function</code>, whose body may declare
+join points and whose calls are calls of the functions <code>functions</code> maps with the types of the
+module <code>P</code> or calls of modeled externs whose steps under <code>primitives</code> are steps of the source
+model, is ready under the join environment <code>env</code> for the counted simulation to a return
+before a Clight tail that is empty when <code>free = true</code>:
+* <code>return</code>, <code>unreachable</code>: at <code>free = true</code>, <code>return fvarId</code> and <code>unreach type</code>;
+* <code>jmp</code>: a jump <code>jmp fvarId arguments</code> to a join <code>declaration</code> of <code>env</code>;
+* <code>jp</code>: at <code>free = false</code>, a join declaration <code>jp declaration next</code> whose variable <code>env</code> does not
+  bind (<code>fresh</code>), whose body <code>declaration.value</code> is ready under <code>env</code> at some <code>bodyFree</code>, and
+  whose continuation <code>next</code> is ready under <code>env.insert declaration</code> at <code>free = false</code>;
+* <code>call</code>: a <code>let</code> of a full application whose callee <code>functions</code> maps (<code>CallLet</code>), with the
+  premises of <code>BodyReadyWith.call</code>, before a ready <code>next</code> at the same <code>free</code>;
+* <code>scalarIf</code>: a <code>cases</code> on a discriminant of type <code>UInt8</code> emitted as an <code>if</code>
+  (<code>caseAlternativesUseSwitch alternatives = false</code>) whose arms are ready under <code>env</code> at
+  <code>free = true</code>;
+* <code>scalarLiteral</code>: a <code>let</code> of a scalar literal (<code>LiteralLowering.IsScalarLiteral</code>) before a ready
+  <code>next</code> at the same <code>free</code>;
+* <code>inc</code>: at <code>counted = true</code>, a nonpersistent increment <code>inc x n c false</code> by at most
+  <code>LEAN_RC_INC_MAX</code> (<code>n ≤ 0x10000</code>) before a ready <code>next</code> at the same <code>free</code>;
+* <code>externCall</code>: a <code>let</code> of a call of a modeled extern (<code>ExternCallLet</code>), with the premises of
+  <code>BodyReadyWith.externCall</code>, before a ready <code>next</code> at the same <code>free</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>) (counted : Bool) :
+  Bool →
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a> → Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.return" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.return"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.return</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean#L99-L101">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.return
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted : Bool}
+  {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} (fvarId : Lean.FVarId) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P functions
+    directContext function counted Bool.true env (Lean.Compiler.LCNF.Code.return fvarId)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.unreachable" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.unreachable"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.unreachable</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean#L102-L104">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.unreachable
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted : Bool}
+  {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} (type : Lean.Expr) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P functions
+    directContext function counted Bool.true env (Lean.Compiler.LCNF.Code.unreach type)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.jmp" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.jmp"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.jmp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean#L105-L109">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.jmp
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted free : Bool}
+  {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {fvarId : Lean.FVarId}
+  {declaration : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure}
+  (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (declared : env fvarId = Option.some declaration) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P functions
+    directContext function counted free env (Lean.Compiler.LCNF.Code.jmp fvarId arguments)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.jp" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.jp"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.jp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean#L110-L119">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.jp
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted : Bool}
+  {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {declaration : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {bodyFree : Bool}
+  (fresh : env declaration.fvarId = Option.none)
+  (body :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+      functions directContext function counted bodyFree env declaration.value)
+  (nextReady :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+      functions directContext function counted Bool.false (env.insert declaration) next) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P functions
+    directContext function counted Bool.false env
+    (Lean.Compiler.LCNF.Code.jp declaration next)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.call" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.call"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.call</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean#L120-L132">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.call
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted free : Bool}
+  {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (call :
+    <a href="api-CertiLean.Simulation.Concrete.Call.Let.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallLet">CertiLean.CompCert.V318.Concrete.Runtime.CallLet</a> program directContext function
+      functions declaration)
+  (notTail :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.isTailCall">CertiLean.EmitC.Direct.isTailCall</a> directContext
+        (Lean.Compiler.LCNF.Code.let declaration next) =
+      Bool.false)
+  (parameterTypes :
+    <a href="api-CertiLean.Simulation.Concrete.Call.Types.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallParameterTypes.checkModule">CertiLean.CompCert.V318.Concrete.Runtime.CallParameterTypes.checkModule</a> directContext
+        P call.name call.arguments.toList =
+      Bool.true)
+  (variables :
+    ∀ (argument : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure),
+      argument ∈ call.arguments.toList → argument ≠ Lean.Compiler.LCNF.Arg.erased)
+  (resultType :
+    <a href="api-CertiLean.Simulation.Concrete.Call.Types.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallResultType.checkModule">CertiLean.CompCert.V318.Concrete.Runtime.CallResultType.checkModule</a> P call.name
+        declaration.type =
+      Bool.true)
+  (nextReady :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+      functions directContext function counted free env next) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P functions
+    directContext function counted free env (Lean.Compiler.LCNF.Code.let declaration next)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.scalarIf" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.scalarIf"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.scalarIf</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean#L133-L143">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.scalarIf
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted free : Bool}
+  {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {typeName : Lean.Name} {resultType : Lean.Expr}
+  {discriminant : Lean.FVarId}
+  {alternatives : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)}
+  (discriminantType :
+    directContext.localType discriminant =
+      Option.some Lean.Compiler.LCNF.ImpureType.uint8)
+  (route :
+    <a href="api-CertiLean.Simulation.Block.Switch.html#d-CertiLean.EmitC.SemanticBridge.caseAlternativesUseSwitch">CertiLean.EmitC.SemanticBridge.caseAlternativesUseSwitch</a> alternatives = Bool.false)
+  (armsReady :
+    ∀ (alternative : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure),
+      alternative ∈ alternatives →
+        <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+          functions directContext function counted Bool.true env alternative.getCode) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P functions
+    directContext function counted free env
+    (Lean.Compiler.LCNF.Code.cases
+      (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+        { toList := alternatives }))</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.scalarLiteral" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.scalarLiteral"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.scalarLiteral</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean#L144-L152">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.scalarLiteral
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted free : Bool}
+  {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {literal : Lean.Compiler.LCNF.LitValue}
+  (valueShape : declaration.value = Lean.Compiler.LCNF.LetValue.lit literal)
+  (scalarLiteral : <a href="api-CertiLean.ToClight.Literal.html#d-CertiLean.EmitC.LiteralLowering.IsScalarLiteral">CertiLean.EmitC.LiteralLowering.IsScalarLiteral</a> literal)
+  (nextReady :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+      functions directContext function counted free env next) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P functions
+    directContext function counted free env (Lean.Compiler.LCNF.Code.let declaration next)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.inc" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.inc"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.inc</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean#L153-L161">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.inc
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted free : Bool}
+  {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {objectId : Lean.FVarId} {count : Nat} {check : Bool}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (counted_eq : counted = Bool.true) (small : count ≤ 65536)
+  (nextReady :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+      functions directContext function counted free env next) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P functions
+    directContext function counted free env
+    (Lean.Compiler.LCNF.Code.inc objectId count check Bool.false next
+      CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady._proof_1)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.externCall" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.externCall"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.externCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean#L162-L179">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.externCall
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted free : Bool}
+  {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (call :
+    <a href="api-CertiLean.Simulation.Concrete.Call.Let.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ExternCallLet">CertiLean.CompCert.V318.Concrete.Runtime.ExternCallLet</a> program directContext function
+      functions declaration)
+  (notTail :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.isTailCall">CertiLean.EmitC.Direct.isTailCall</a> directContext
+        (Lean.Compiler.LCNF.Code.let declaration next) =
+      Bool.false)
+  (parameterTypes :
+    <a href="api-CertiLean.Simulation.Concrete.Call.Types.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallParameterTypes.checkModule">CertiLean.CompCert.V318.Concrete.Runtime.CallParameterTypes.checkModule</a> directContext
+        P call.name call.arguments.toList =
+      Bool.true)
+  (variables :
+    ∀ (argument : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure),
+      argument ∈ call.arguments.toList → argument ≠ Lean.Compiler.LCNF.Arg.erased)
+  (externCalls :
+    ∀ (arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+      (state finalState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      primitives.call call.name arguments state finalState result →
+        <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.Prim">CertiLean.Source.Model.Prim</a> call.name arguments state finalState result)
+  (resultType :
+    <a href="api-CertiLean.Simulation.Concrete.Call.Types.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallResultType.checkExtern">CertiLean.CompCert.V318.Concrete.Runtime.CallResultType.checkExtern</a> P call.name
+        declaration.type =
+      Bool.true)
+  (nextReady :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+      functions directContext function counted free env next) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P functions
+    directContext function counted free env (Lean.Compiler.LCNF.Code.let declaration next)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.emitJoinPoints_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.emitJoinPoints_eq"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.emitJoinPoints_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean#L193-L215">Source ↗</a></h2><div class="lean-doc"><p>A ready code at <code>free = true</code> emits no join point outside its <code>cases</code> arms: a <code>return</code>, an
+<code>unreach</code>, a jump and a <code>cases</code> emit none, a <code>let</code> emits those of its continuation, and a join
+declaration is ready only at <code>free = false</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.emitJoinPoints_eq
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {counted : Bool} {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {free : Bool}
+  {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (ready :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+      functions directContext function counted free env code)
+  (isFree : free = Bool.true) :
+  <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitJoinPoints">CertiLean.EmitC.Direct.emitJoinPoints</a> directContext code = Except.ok []</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.countedReturnRecursive" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.countedReturnRecursive"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.countedReturnRecursive</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean#L217-L417">Source ↗</a></h2><div class="lean-doc"><p>**Soundness of <code>CalleeJoinsReady</code>, for all programs.** Let <code>callee</code> be emitted in the context of the
+function section <code>resolved</code> (<code>baseContext_eq</code>), <code>R</code> a call relation of closed calls of <code>P</code> over the
+calls of <code>primitives</code> (<code>closed</code>) whose typed calls of the names that <code>functions</code> maps are counted
+runs from the caller worlds of <code>above</code> at <code>headroom</code> (<code>refined</code>), where every world after the root
+world <code>rootAllocation</code>, <code>rootMemory</code> that keeps the reserved blocks is such a caller world
+(<code>aboveAt</code>), with the program environment of the callee&#x27;s arguments (<code>argumentsEnvironment</code>), the
+box header certificate (<code>header</code>), the structural environment of the callee at the lexical root
+<code>root</code> (<code>structural</code>), the literal refinement of the primitives (<code>literalRefinement</code>) and, at
+<code>counted = true</code>, headroom 0 (<code>atZero</code>), the reference-count layer of the runtime and the ownership
+header certificate (<code>counts</code>). Then every code ready by `CalleeJoinsReady … callee.directContext
+callee.lowered.function counted free env code<code> whose returns have the representation of </code>returnType`
+has the counted simulation to a return (<code>CountedReturnRecursive</code>) from <code>headroom</code> to every
+<code>finalHeadroom ≤ headroom</code> at the fact <code>True</code> and every returned source result, over the primitives
+with calls <code>R</code>, under every execution continuation at which the join bodies of <code>env</code> hold for that
+result (<code>bodies</code>), before every Clight tail that is empty at <code>free = true</code> (<code>tailed</code>), under every
+source join environment that extends <code>env</code>, with lexical entries anchored at <code>root</code>: by induction on
+the readiness,
+* a <code>return</code> is <code>LocatedEntryRelation.countedReturnRecursive</code> and an <code>unreach</code> has no run to a
+  result (<code>LocatedEntryRelation.countedUnreachableRecursive</code>, anchored at <code>root</code>), both at the
+  empty tail;
+* a jump is <code>CountedJoinBodies.jump</code>;
+* a join declaration is <code>CountedJoinBodies.joinPoint</code>, its body before its own join points (empty
+  at <code>bodyFree = true</code>, <code>emitJoinPoints_eq</code>) under every continuation with the same call
+  continuation (<code>CountedJoinBodies.of_callContinuation_eq</code>);
+* a call <code>let</code> is <code>countedCallLetRecursive</code> before the tail, and an extern call <code>let</code>
+  <code>countedCallLetRecursive_of_lowering</code>, whose result has the extern&#x27;s type since the calls of
+  <code>R</code> are closed;
+* a <code>cases</code> on a byte is <code>countedScalarIfTailRecursive</code>, each arm at the empty tail under the
+  continuation that runs the tail after it;
+* a scalar literal <code>let</code> is <code>countedScalarLiteralLetRecursive</code> before the tail;
+* an increment is <code>countedIncRecursive_zero</code> at headroom 0 before the tail.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.countedReturnRecursive
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a> : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="api-CertiLean.Program.Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {callee : <a href="api-CertiLean.Simulation.Concrete.Call.Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee</a> program runtime}
+  (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
+  {R : <a href="api-CertiLean.Runtime.Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (closed :
+    ∀ (name : Lean.Name) (arguments : List (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value)
+      (state finalState : (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State)
+      (result : (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value),
+      R name arguments state finalState result →
+        <a href="api-CertiLean.Runtime.Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P primitives.call <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a>
+          <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> name arguments state finalState result)
+  {headroom finalHeadroom : Nat}
+  {above :
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop) →
+      <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (refined :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Counted.Steps.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedCallsRefineAbove">CertiLean.CompCert.V318.Concrete.Runtime.CountedCallsRefineAbove</a> above program runtime
+      projectionIds P functions headroom R)
+  (le : finalHeadroom ≤ headroom) {counted : Bool}
+  (atZero : counted = Bool.true → headroom = 0) {returnType : Lean.Expr}
+  {functionContinuation :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetLocals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {rootAllocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {rootMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (aboveAt :
+    ∀ {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+      {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+      rootAllocation.Extends allocation →
+        <a href="api-CertiLean.Simulation.Concrete.Call.Frame.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks</a> reserved
+            rootMemory memory →
+          above
+            (fun block =&gt;
+              <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocalBlock">CertiLean.CompCert.V318.Concrete.Runtime.LocalBlock</a> targetLocals block ∨
+                reserved block)
+            allocation memory)
+  (argumentsEnvironment :
+    <a href="api-CertiLean.Simulation.Concrete.Let.Edge.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ErasedLetProgramEnvironment">CertiLean.CompCert.V318.Concrete.Runtime.ErasedLetProgramEnvironment</a> certified program
+      runtime callee.declaration callee.directContext callee.lowered.function)
+  (header :
+    <a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate">CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate</a>
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader)
+  (literalRefinement :
+    <a href="api-CertiLean.Runtime.Literal.html#d-CertiLean.Runtime.LiteralRefinement">CertiLean.Runtime.LiteralRefinement</a> primitives <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>)
+  (counts :
+    counted = Bool.true →
+      <a href="api-CertiLean.Simulation.Concrete.Layers.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes</a> runtime ∧
+        Nonempty
+          (<a href="api-CertiLean.Runtime.Header.Extern.html#d-CertiLean.EmitC.OwnershipHeaderClight.HeaderBoundaryCertificate">CertiLean.EmitC.OwnershipHeaderClight.HeaderBoundaryCertificate</a>
+            <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader))
+  {root : Option <a href="api-CertiLean.Simulation.Lexical.Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>}
+  (structural :
+    <a href="api-CertiLean.Simulation.Concrete.Jump.Edge.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JumpStructuralEnvironment">CertiLean.CompCert.V318.Concrete.Runtime.JumpStructuralEnvironment</a> program runtime
+      projectionIds callee.directContext callee.lowered functionContinuation root)
+  {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {bodyState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {free : Bool}
+  {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (ready :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+      functions callee.directContext callee.lowered.function counted free env code)
+  (returnsReady :
+    <a href="api-CertiLean.EmitC.Ready.Returns.html#d-CertiLean.EmitC.ReturnTypeReadiness.CodeReady">CertiLean.EmitC.ReturnTypeReadiness.CodeReady</a> callee.directContext returnType code)
+  {executionContinuation :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  (bodies :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Counted.JoinBodies.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedJoinBodies">CertiLean.CompCert.V318.Concrete.Runtime.CountedJoinBodies</a> program runtime
+      { byteOrder := primitives.byteOrder, literal := primitives.literal, call := R,
+        partialApply := primitives.partialApply, applyClosure := primitives.applyClosure,
+        reset := primitives.reset, reuse := primitives.reuse, box := primitives.box,
+        unbox := primitives.unbox, decrement := primitives.decrement,
+        delete := primitives.delete, smallTags := primitives.smallTags }
+      projectionIds callee.directContext callee.lowered functionContinuation
+      executionContinuation targetLocals rootAllocation reserved rootMemory returnType
+      headroom finalHeadroom (fun x x_1 =&gt; True)
+      (<a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState) env root)
+  {sourceJoins : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  (sourceExtends :
+    <a href="api-CertiLean.Simulation.Concrete.Jump.Bodies.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinEnv.Extends">CertiLean.CompCert.V318.Concrete.Runtime.JoinEnv.Extends</a> sourceJoins env)
+  {clightTail : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  (tailed : free = Bool.true → clightTail = []) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedReturnRecursive">CertiLean.CompCert.V318.Concrete.Runtime.CountedReturnRecursive</a> program runtime
+    { byteOrder := primitives.byteOrder, literal := primitives.literal, call := R,
+      partialApply := primitives.partialApply, applyClosure := primitives.applyClosure,
+      reset := primitives.reset, reuse := primitives.reuse, box := primitives.box,
+      unbox := primitives.unbox, decrement := primitives.decrement,
+      delete := primitives.delete, smallTags := primitives.smallTags }
+    projectionIds callee.directContext callee.lowered functionContinuation
+    executionContinuation targetLocals rootAllocation reserved rootMemory returnType
+    sourceJoins (<a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState) headroom finalHeadroom
+    (fun x =&gt; True) code root clightTail</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.countedClightCallReturn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.countedClightCallReturn"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.countedClightCallReturn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean#L419-L490">Source ↗</a></h2><div class="lean-doc"><p>**The top-level counted call of a callee whose body is <code>CalleeJoinsReady</code> (compiler IR → C refinement), for
+all programs.** Let <code>callee</code> be a callee whose body may declare join points (<code>JoinedCallee</code>),
+emitted in the context of the function section <code>resolved</code> (<code>baseContext_eq</code>), whose body
+<code>callee.code</code> is ready under the empty join environment (<code>ready</code>) and whose jumps have the
+structural environment <code>structural</code> at the root anchored at its parameters and body, and let <code>R</code>
+be a call relation whose typed calls of the names that <code>functions</code> maps are counted runs at
+<code>headroom</code> (<code>refined</code>), with the premises <code>closed</code>, <code>atZero</code>, <code>literalRefinement</code> and <code>counts</code> of
+<code>countedReturnRecursive</code>. When <code>bindParams</code> binds the parameters of <code>callee.declaration</code> to
+arguments of the parameter types (<code>typed</code>) in the frame <code>Source.Model.enter state</code>, and the body
+runs from the bound state to <code>result</code> in <code>bodyState</code> with the calls <code>R</code>, the Clight function
+<code>callee.lowered.function</code> has a <code>CountedClightCallReturn</code> from <code>headroom</code> to every
+<code>finalHeadroom ≤ headroom</code> from <code>arguments</code>, from <code>state</code> to <code>Source.Model.leave state bodyState</code>
+with <code>result</code>, of the generated type <code>callee.declaration.type</code>: <code>of_joinedRecursive</code> at
+<code>countedReturnRecursive</code> under the empty join bodies (<code>CountedJoinBodies.empty</code>), at every Clight
+tail that is empty when the body emits no join point (<code>emitJoinPoints_eq</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.countedClightCallReturn
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a> : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="api-CertiLean.Program.Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (callee : <a href="api-CertiLean.Simulation.Concrete.Call.Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee</a> program runtime)
+  (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
+  {R : <a href="api-CertiLean.Runtime.Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (closed :
+    ∀ (name : Lean.Name) (arguments : List (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value)
+      (state finalState : (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State)
+      (result : (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value),
+      R name arguments state finalState result →
+        <a href="api-CertiLean.Runtime.Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P primitives.call <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a>
+          <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> name arguments state finalState result)
+  {headroom finalHeadroom : Nat}
+  (refined :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Counted.Steps.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedCallsRefine">CertiLean.CompCert.V318.Concrete.Runtime.CountedCallsRefine</a> program runtime
+      projectionIds P functions headroom R)
+  (le : finalHeadroom ≤ headroom) {counted : Bool}
+  (atZero : counted = Bool.true → headroom = 0)
+  (argumentsEnvironment :
+    <a href="api-CertiLean.Simulation.Concrete.Let.Edge.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ErasedLetProgramEnvironment">CertiLean.CompCert.V318.Concrete.Runtime.ErasedLetProgramEnvironment</a> certified program
+      runtime callee.declaration callee.directContext callee.lowered.function)
+  (header :
+    <a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate">CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate</a>
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader)
+  (literalRefinement :
+    <a href="api-CertiLean.Runtime.Literal.html#d-CertiLean.Runtime.LiteralRefinement">CertiLean.Runtime.LiteralRefinement</a> primitives <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>)
+  (counts :
+    counted = Bool.true →
+      <a href="api-CertiLean.Simulation.Concrete.Layers.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes</a> runtime ∧
+        Nonempty
+          (<a href="api-CertiLean.Runtime.Header.Extern.html#d-CertiLean.EmitC.OwnershipHeaderClight.HeaderBoundaryCertificate">CertiLean.EmitC.OwnershipHeaderClight.HeaderBoundaryCertificate</a>
+            <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader))
+  (structural :
+    <a href="api-CertiLean.Simulation.Concrete.Jump.Edge.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JumpStructuralEnvironment">CertiLean.CompCert.V318.Concrete.Runtime.JumpStructuralEnvironment</a> program runtime
+      projectionIds callee.directContext callee.lowered
+      <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.stop">CertiLean.CompCert.V318.ClightSemantics.Continuation.stop</a>
+      (Option.some
+        { parameters := callee.declaration.params.toList, body := callee.code }))
+  {free : Bool}
+  (ready :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+      functions callee.directContext callee.lowered.function counted free
+      <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> callee.code)
+  {arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state entryState bodyState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (typed :
+    <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped">CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped</a>
+      callee.declaration.params.toList arguments)
+  (bound :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a>
+        (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+          { byteOrder := primitives.byteOrder, literal := primitives.literal, call := R,
+            partialApply := primitives.partialApply,
+            applyClosure := primitives.applyClosure, reset := primitives.reset,
+            reuse := primitives.reuse, box := primitives.box, unbox := primitives.unbox,
+            decrement := primitives.decrement, delete := primitives.delete,
+            smallTags := primitives.smallTags })
+        callee.declaration.params.toList arguments (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+      Option.some entryState)
+  (execution :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+      (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        { byteOrder := primitives.byteOrder, literal := primitives.literal, call := R,
+          partialApply := primitives.partialApply,
+          applyClosure := primitives.applyClosure, reset := primitives.reset,
+          reuse := primitives.reuse, box := primitives.box, unbox := primitives.unbox,
+          decrement := primitives.decrement, delete := primitives.delete,
+          smallTags := primitives.smallTags })
+      <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> entryState callee.code
+      (<a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState)) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Call.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallReturn">CertiLean.CompCert.V318.Concrete.Runtime.CountedClightCallReturn</a> program runtime
+    projectionIds callee.lowered.function
+    (fun x =&gt;
+      <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> x
+        callee.declaration.type)
+    headroom finalHeadroom arguments state (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state bodyState)
+    result</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.call" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.call"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.call</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.call
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted : Bool}
+  {motive :
+    (a : Bool) →
+      (a_1 : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>) →
+        (a_2 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+              functions directContext function counted a a_1 a_2 →
+            Prop}
+  {free : Bool} {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (call :
+    <a href="api-CertiLean.Simulation.Concrete.Call.Let.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallLet">CertiLean.CompCert.V318.Concrete.Runtime.CallLet</a> program directContext function
+      functions declaration)
+  (notTail :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.isTailCall">CertiLean.EmitC.Direct.isTailCall</a> directContext
+        (Lean.Compiler.LCNF.Code.let declaration next) =
+      Bool.false)
+  (parameterTypes :
+    <a href="api-CertiLean.Simulation.Concrete.Call.Types.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallParameterTypes.checkModule">CertiLean.CompCert.V318.Concrete.Runtime.CallParameterTypes.checkModule</a> directContext
+        P call.name call.arguments.toList =
+      Bool.true)
+  (variables :
+    ∀ (argument : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure),
+      argument ∈ call.arguments.toList → argument ≠ Lean.Compiler.LCNF.Arg.erased)
+  (resultType :
+    <a href="api-CertiLean.Simulation.Concrete.Call.Types.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallResultType.checkModule">CertiLean.CompCert.V318.Concrete.Runtime.CallResultType.checkModule</a> P call.name
+        declaration.type =
+      Bool.true)
+  (nextReady :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+      functions directContext function counted free env next) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below</a> nextReady →
+    ∀ (nextReady_ih : motive free env next nextReady),
+      <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below</a> ⋯</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.externCall" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.externCall"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.externCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.externCall
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted : Bool}
+  {motive :
+    (a : Bool) →
+      (a_1 : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>) →
+        (a_2 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+              functions directContext function counted a a_1 a_2 →
+            Prop}
+  {free : Bool} {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (call :
+    <a href="api-CertiLean.Simulation.Concrete.Call.Let.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ExternCallLet">CertiLean.CompCert.V318.Concrete.Runtime.ExternCallLet</a> program directContext function
+      functions declaration)
+  (notTail :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.isTailCall">CertiLean.EmitC.Direct.isTailCall</a> directContext
+        (Lean.Compiler.LCNF.Code.let declaration next) =
+      Bool.false)
+  (parameterTypes :
+    <a href="api-CertiLean.Simulation.Concrete.Call.Types.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallParameterTypes.checkModule">CertiLean.CompCert.V318.Concrete.Runtime.CallParameterTypes.checkModule</a> directContext
+        P call.name call.arguments.toList =
+      Bool.true)
+  (variables :
+    ∀ (argument : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure),
+      argument ∈ call.arguments.toList → argument ≠ Lean.Compiler.LCNF.Arg.erased)
+  (externCalls :
+    ∀ (arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+      (state finalState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      primitives.call call.name arguments state finalState result →
+        <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.Prim">CertiLean.Source.Model.Prim</a> call.name arguments state finalState result)
+  (resultType :
+    <a href="api-CertiLean.Simulation.Concrete.Call.Types.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallResultType.checkExtern">CertiLean.CompCert.V318.Concrete.Runtime.CallResultType.checkExtern</a> P call.name
+        declaration.type =
+      Bool.true)
+  (nextReady :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+      functions directContext function counted free env next) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below</a> nextReady →
+    ∀ (nextReady_ih : motive free env next nextReady),
+      <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below</a> ⋯</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.inc" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.inc"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.inc</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.inc
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted : Bool}
+  {motive :
+    (a : Bool) →
+      (a_1 : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>) →
+        (a_2 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+              functions directContext function counted a a_1 a_2 →
+            Prop}
+  {free : Bool} {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {objectId : Lean.FVarId} {count : Nat}
+  {check : Bool} {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (counted_eq : counted = Bool.true) (small : count ≤ 65536)
+  (nextReady :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+      functions directContext function counted free env next) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below</a> nextReady →
+    ∀ (nextReady_ih : motive free env next nextReady),
+      <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below</a> ⋯</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.jmp" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.jmp"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.jmp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.jmp
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted : Bool}
+  {motive :
+    (a : Bool) →
+      (a_1 : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>) →
+        (a_2 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+              functions directContext function counted a a_1 a_2 →
+            Prop}
+  {free : Bool} {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {fvarId : Lean.FVarId}
+  {declaration : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure}
+  (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (declared : env fvarId = Option.some declaration) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below</a> ⋯</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.jp" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.jp"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.jp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.jp
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted : Bool}
+  {motive :
+    (a : Bool) →
+      (a_1 : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>) →
+        (a_2 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+              functions directContext function counted a a_1 a_2 →
+            Prop}
+  {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {declaration : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {bodyFree : Bool}
+  (fresh : env declaration.fvarId = Option.none)
+  (body :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+      functions directContext function counted bodyFree env declaration.value)
+  (nextReady :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+      functions directContext function counted Bool.false (env.insert declaration) next) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below</a> body →
+    ∀ (body_ih : motive bodyFree env declaration.value body),
+      <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below</a> nextReady →
+        ∀ (nextReady_ih : motive Bool.false (env.insert declaration) next nextReady),
+          <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below</a> ⋯</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.return" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.return"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.return</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.return
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted : Bool}
+  {motive :
+    (a : Bool) →
+      (a_1 : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>) →
+        (a_2 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+              functions directContext function counted a a_1 a_2 →
+            Prop}
+  {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} (fvarId : Lean.FVarId) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below</a> ⋯</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.scalarIf" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.scalarIf"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.scalarIf</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.scalarIf
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted : Bool}
+  {motive :
+    (a : Bool) →
+      (a_1 : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>) →
+        (a_2 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+              functions directContext function counted a a_1 a_2 →
+            Prop}
+  {free : Bool} {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {typeName : Lean.Name} {resultType : Lean.Expr}
+  {discriminant : Lean.FVarId}
+  {alternatives : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)}
+  (discriminantType :
+    directContext.localType discriminant =
+      Option.some Lean.Compiler.LCNF.ImpureType.uint8)
+  (route :
+    <a href="api-CertiLean.Simulation.Block.Switch.html#d-CertiLean.EmitC.SemanticBridge.caseAlternativesUseSwitch">CertiLean.EmitC.SemanticBridge.caseAlternativesUseSwitch</a> alternatives = Bool.false)
+  (armsReady :
+    ∀ (alternative : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure),
+      alternative ∈ alternatives →
+        <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+          functions directContext function counted Bool.true env alternative.getCode) :
+  (∀ (alternative : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)
+      (a : alternative ∈ alternatives),
+      <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below</a> ⋯) →
+    ∀
+      (armsReady_ih :
+        ∀ (alternative : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)
+          (a : alternative ∈ alternatives), motive Bool.true env alternative.getCode ⋯),
+      <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below</a> ⋯</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.scalarLiteral" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.scalarLiteral"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.scalarLiteral</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.scalarLiteral
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted : Bool}
+  {motive :
+    (a : Bool) →
+      (a_1 : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>) →
+        (a_2 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+              functions directContext function counted a a_1 a_2 →
+            Prop}
+  {free : Bool} {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {literal : Lean.Compiler.LCNF.LitValue}
+  (valueShape : declaration.value = Lean.Compiler.LCNF.LetValue.lit literal)
+  (scalarLiteral : <a href="api-CertiLean.ToClight.Literal.html#d-CertiLean.EmitC.LiteralLowering.IsScalarLiteral">CertiLean.EmitC.LiteralLowering.IsScalarLiteral</a> literal)
+  (nextReady :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+      functions directContext function counted free env next) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below</a> nextReady →
+    ∀ (nextReady_ih : motive free env next nextReady),
+      <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below</a> ⋯</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.unreachable" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.unreachable"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.unreachable</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below.unreachable
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted : Bool}
+  {motive :
+    (a : Bool) →
+      (a_1 : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>) →
+        (a_2 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+              functions directContext function counted a a_1 a_2 →
+            Prop}
+  {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} (type : Lean.Expr) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below</a> ⋯</code></pre></article><details class="api-generated"><summary>Generated declarations <code>2</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted : Bool}
+  {motive :
+    (a : Bool) →
+      (a_1 : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>) →
+        (a_2 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+              functions directContext function counted a a_1 a_2 →
+            Prop}
+  {a✝ : Bool} {a✝¹ : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {a✝² : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (t :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+      functions directContext function counted a✝ a✝¹ a✝²) :
+  Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.brecOn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.brecOn"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.brecOn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/CalleeJoins.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.brecOn
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted : Bool}
+  {motive :
+    (a : Bool) →
+      (a_1 : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>) →
+        (a_2 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+              functions directContext function counted a a_1 a_2 →
+            Prop}
+  {a✝ : Bool} {a✝¹ : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {a✝² : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (t :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+      functions directContext function counted a✝ a✝¹ a✝²)
+  (F_1 :
+    ∀ (a : Bool) (a_1 : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>)
+      (a_2 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+      (t :
+        <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+          functions directContext function counted a a_1 a_2),
+      <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.below</a> t →
+        motive a a_1 a_2 t) :
+  motive a✝ a✝¹ a✝² t</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

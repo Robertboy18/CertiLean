@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Data.ScalarSetCall · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Data.ScalarSetCall · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/ScalarSetCall.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Data.ScalarSetCall</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Data.ScalarSetCall</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The generated <code>sset</code> and <code>uset</code> calls on the concrete model</h3><p>The emitter lowers <code>sset x[n, k] := y</code> to
+<code>lean_ctor_set_&lt;type&gt;(x, sizeof(void *) * n + k, y)</code> and <code>uset x[i] := y</code> to
+<code>lean_ctor_set_usize(x, i, y)</code>. This module proves, on the concrete LP64
+CompCert 3.18 model:</p><p>* <code>evalScalarSetOffset</code>: the generated offset expression
+  (<code>ScalarSet.clightOffsetExpression</code>) evaluates, and its conversion to the
+  <code>uint32_t</code> parameter is <code>constructorNaturalValue (8 * n + k)</code> whenever
+  <code>8 * n + k</code> fits in 32 bits;
+* <code>CapturedLocalRead.scalarFieldType_typeOf</code> and
+  <code>CapturedLocalRead.usizeType_typeOf</code>: a captured local of a scalar field
+  type (resp. <code>usize</code>) has the setter&#x27;s value type (resp. <code>size_t</code>) on LP64
+  (<code>SourceStateTyped.localType_of_scalar</code> in
+  <code>Simulation.Concrete.Lexical</code> gives the LCNF type of a local holding a
+  source scalar);
+* <code>scalarSetArguments_evaluate</code> and <code>usizeSetArguments_evaluate</code>: the
+  lowered arguments of the call on a captured object local and a captured
+  value local evaluate, converted to the setter&#x27;s parameters, to the object&#x27;s
+  value, the offset or index <code>constructorNaturalValue</code>, and the value local&#x27;s
+  value, when the value local has the setter&#x27;s value type and its value is
+  canonical for it (<code>ValueRelation.canonical_clightValueType</code> gives this for
+  the target value of a source scalar of the setter&#x27;s type);
+* <code>ScalarSetRuntimeLayer.scalarExternal_eq</code> and <code>.usizeExternal_eq</code>: the
+  external payloads the reconstructed runtime header retains for the setters
+  (<code>ScalarSet.external</code>, <code>USizeSet.external</code>) are those the scalar-setter
+  runtime layer gives rules for;
+* <code>GeneratedFunctionStateRelation.exists_scalarSetCall</code> and
+  <code>.exists_usizeSetCall</code>: under a runtime that includes the scalar-setter
+  layer, a source <code>sset</code> or <code>uset</code> on a heap object whose stored location is
+  writable has a matching call of the setter on the object&#x27;s pointer. After
+  the call the generated-function state relation holds of the updated source
+  state and the memory effect is one store in the object&#x27;s block, which is
+  not a block of the caller&#x27;s locals.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Data.ScalarHeap.html"><code>CertiLean.Simulation.Concrete.Data.ScalarHeap</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>3</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Data.ScalarLoad.html"><code>CertiLean.Simulation.Concrete.Data.ScalarLoad</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Data.ScalarProjCall.html"><code>CertiLean.Simulation.Concrete.Data.ScalarProjCall</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Data.ScalarSet.html"><code>CertiLean.Simulation.Concrete.Data.ScalarSet</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.evalVoidPointerSizeOf">CompCert.V318.Concrete.Runtime.evalVoidPointerSizeOf</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.evalScalarSetOffset">CompCert.V318.Concrete.Runtime.evalScalarSetOffset</a></li><li><a href="#d-CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead.scalarFieldType_typeOf">EmitC.RuntimeRefinement.CapturedLocalRead.scalarFieldType_typeOf</a></li><li><a href="#d-CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead.usizeType_typeOf">EmitC.RuntimeRefinement.CapturedLocalRead.usizeType_typeOf</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ValueRelation.canonical_clightValueType">CompCert.V318.Concrete.Runtime.ValueRelation.canonical_clightValueType</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.scalarSetArguments_evaluate">CompCert.V318.Concrete.Runtime.scalarSetArguments_evaluate</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.usizeSetArguments_evaluate">CompCert.V318.Concrete.Runtime.usizeSetArguments_evaluate</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.scalarExternal_eq">CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.scalarExternal_eq</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.usizeExternal_eq">CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.usizeExternal_eq</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_scalarSetStore">CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_scalarSetStore</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_usizeSetStore">CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_usizeSetStore</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_scalarSetCall">CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_scalarSetCall</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_usizeSetCall">CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_usizeSetCall</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.evalVoidPointerSizeOf" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.evalVoidPointerSizeOf"><code>CertiLean.CompCert.V318.Concrete.Runtime.evalVoidPointerSizeOf</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/ScalarSetCall.lean#L96-L105">Source ↗</a></h2><div class="lean-doc"><p><code>sizeof(void *)</code> evaluates to the <code>size_t</code> 8 on the concrete LP64 model.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.evalVoidPointerSizeOf
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (locals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+  (temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalExpr">CertiLean.CompCert.V318.ClightSemantics.EvalExpr</a>
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) locals temps memory
+    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr.sizeOf">CertiLean.CompCert.V318.Clight.Expr.sizeOf</a> <a href="api-CertiLean.ToClight.Call.Field.html#d-CertiLean.EmitC.ScalarSet.voidPointerType">CertiLean.EmitC.ScalarSet.voidPointerType</a>
+      (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.sizeType">CertiLean.EmitC.InitializationHeaderClight.sizeType</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>))
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> (UInt64.ofNat 8))</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.evalScalarSetOffset" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.evalScalarSetOffset"><code>CertiLean.CompCert.V318.Concrete.Runtime.evalScalarSetOffset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/ScalarSetCall.lean#L107-L221">Source ↗</a></h2><div class="lean-doc"><p>The generated offset <code>sizeof(void *) * wordIndex + offset</code> of
+<code>lean_ctor_set_&lt;type&gt;</code> evaluates on the concrete LP64 model, and its
+conversion to the <code>uint32_t</code> parameter is
+<code>constructorNaturalValue (8 * wordIndex + offset)</code> when <code>8 * wordIndex + offset</code>
+fits in 32 bits.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.evalScalarSetOffset
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (locals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+  (temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) {wordIndex offset : Nat}
+  (fit : 8 * wordIndex + offset &lt; UInt32.size) :
+  ∃ value,
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalExpr">CertiLean.CompCert.V318.ClightSemantics.EvalExpr</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) locals temps memory
+        (<a href="api-CertiLean.ToClight.Call.Field.html#d-CertiLean.EmitC.ScalarSet.clightOffsetExpression">CertiLean.EmitC.ScalarSet.clightOffsetExpression</a>
+          <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> wordIndex offset)
+        value ∧
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast value
+          (<a href="api-CertiLean.ToClight.Call.Field.html#d-CertiLean.EmitC.ScalarSet.clightOffsetExpression">CertiLean.EmitC.ScalarSet.clightOffsetExpression</a>
+              <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> wordIndex offset).typeOf
+          <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> memory =
+        Option.some
+          (<a href="api-CertiLean.Simulation.Concrete.Abi.html#d-CertiLean.CompCert.V318.Concrete.Runtime.constructorNaturalValue">CertiLean.CompCert.V318.Concrete.Runtime.constructorNaturalValue</a>
+            (8 * wordIndex + offset))</code></pre></article><article id="d-CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead.scalarFieldType_typeOf" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead.scalarFieldType_typeOf"><code>CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead.scalarFieldType_typeOf</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/ScalarSetCall.lean#L223-L264">Source ↗</a></h2><div class="lean-doc"><p>A captured local whose LCNF type is the scalar field type <code>type</code> has the
+setter&#x27;s value type <code>ScalarSetHeaderClight.clightValueType type</code>.</p></div><pre class="type"><code>CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead.scalarFieldType_typeOf
+  {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>} {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {refinement :
+    <a href="api-CertiLean.Simulation.Jump.Relation.html#d-CertiLean.EmitC.RuntimeRefinement.JumpRuntimeRefinement">CertiLean.EmitC.RuntimeRefinement.JumpRuntimeRefinement</a> rt model clightContext}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory} {argumentId : Lean.FVarId} {sourceValue : rt.Value}
+  {type : <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.ScalarFieldType">CertiLean.EmitC.Correspondence.ScalarFieldType</a>}
+  (read :
+    <a href="api-CertiLean.Simulation.Locals.Captured.html#d-CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead">CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead</a> refinement directContext
+      loweringState targetLocals targetTemps memory argumentId sourceValue)
+  (localType : directContext.localType argumentId = Option.some type.supported.expr) :
+  (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.decayArray">CertiLean.EmitC.ToClight.decayArray</a>
+        (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.localExpr">CertiLean.EmitC.ToClight.localExpr</a> read.sourceBinding)).typeOf =
+    <a href="api-CertiLean.Runtime.Header.Extern.html#d-CertiLean.EmitC.ScalarSetHeaderClight.clightValueType">CertiLean.EmitC.ScalarSetHeaderClight.clightValueType</a> type</code></pre></article><article id="d-CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead.usizeType_typeOf" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead.usizeType_typeOf"><code>CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead.usizeType_typeOf</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/ScalarSetCall.lean#L266-L302">Source ↗</a></h2><div class="lean-doc"><p>A captured local whose LCNF type is <code>usize</code> has the LP64 <code>size_t</code> type.</p></div><pre class="type"><code>CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead.usizeType_typeOf
+  {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>} {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {refinement :
+    <a href="api-CertiLean.Simulation.Jump.Relation.html#d-CertiLean.EmitC.RuntimeRefinement.JumpRuntimeRefinement">CertiLean.EmitC.RuntimeRefinement.JumpRuntimeRefinement</a> rt model
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {targetTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory : model.Memory} {argumentId : Lean.FVarId} {sourceValue : rt.Value}
+  (read :
+    <a href="api-CertiLean.Simulation.Locals.Captured.html#d-CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead">CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead</a> refinement directContext
+      loweringState targetLocals targetTemps memory argumentId sourceValue)
+  (localType :
+    directContext.localType argumentId =
+      Option.some CertiLean.EmitC.Correspondence.SupportedType.usize.expr) :
+  (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.decayArray">CertiLean.EmitC.ToClight.decayArray</a>
+        (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.localExpr">CertiLean.EmitC.ToClight.localExpr</a> read.sourceBinding)).typeOf =
+    <a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.sizeType">CertiLean.EmitC.InitializationHeaderClight.sizeType</a>
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ValueRelation.canonical_clightValueType" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ValueRelation.canonical_clightValueType"><code>CertiLean.CompCert.V318.Concrete.Runtime.ValueRelation.canonical_clightValueType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/ScalarSetCall.lean#L305-L329">Source ↗</a></h2><div class="lean-doc"><p>The target value of a source scalar whose type is the setter type <code>type</code> is
+canonical for the setter&#x27;s value parameter type.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ValueRelation.canonical_clightValueType
+  {blocks :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {scalar : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceScalar">CertiLean.CompCert.V318.Concrete.Runtime.SourceScalar</a>}
+  {target : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {type : <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.ScalarFieldType">CertiLean.EmitC.Correspondence.ScalarFieldType</a>}
+  (relation :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ValueRelation">CertiLean.CompCert.V318.Concrete.Runtime.ValueRelation</a> blocks
+      (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar) target)
+  (typed : <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.Scalar.impureType">CertiLean.Runtime.Scalar.impureType</a> scalar = type.supported.expr) :
+  <a href="api-CertiLean.CompCert.V318.Concrete.Cop.html#d-CertiLean.CompCert.V318.Concrete.Scalar.CanonicalFor">CertiLean.CompCert.V318.Concrete.Scalar.CanonicalFor</a>
+    (<a href="api-CertiLean.Runtime.Header.Extern.html#d-CertiLean.EmitC.ScalarSetHeaderClight.clightValueType">CertiLean.EmitC.ScalarSetHeaderClight.clightValueType</a> type) target</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.scalarSetArguments_evaluate" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.scalarSetArguments_evaluate"><code>CertiLean.CompCert.V318.Concrete.Runtime.scalarSetArguments_evaluate</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/ScalarSetCall.lean#L346-L406">Source ↗</a></h2><div class="lean-doc"><p>The lowered arguments of a generated <code>lean_ctor_set_&lt;type&gt;</code> call on the
+captured object local <code>objectRead</code> and the captured value local <code>valueRead</code>
+evaluate on the concrete LP64 model, converted to the setter&#x27;s parameters, to
+the object&#x27;s value, <code>constructorNaturalValue (8 * wordIndex + offset)</code> and the
+value local&#x27;s value, when <code>8 * wordIndex + offset</code> fits in 32 bits, the object
+local has the <code>lean_object *</code> surface type, the value local has the setter&#x27;s
+value type, and its value is canonical for that type.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.scalarSetArguments_evaluate
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {refinement :
+    <a href="api-CertiLean.Simulation.Jump.Relation.html#d-CertiLean.EmitC.RuntimeRefinement.JumpRuntimeRefinement">CertiLean.EmitC.RuntimeRefinement.JumpRuntimeRefinement</a> rt
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {compatibility :
+    <a href="api-CertiLean.ToClight.Literal.html#d-CertiLean.EmitC.RuntimeRefinement.NatLiteralTargetCompatibility">CertiLean.EmitC.RuntimeRefinement.NatLiteralTargetCompatibility</a> directContext
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>}
+  {type : <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.ScalarFieldType">CertiLean.EmitC.Correspondence.ScalarFieldType</a>}
+  {identifier : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetTemps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {objectId valueId : Lean.FVarId} {sourceObject sourceValue : rt.Value}
+  {objectRead :
+    <a href="api-CertiLean.Simulation.Locals.Captured.html#d-CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead">CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead</a> refinement directContext
+      loweringState targetLocals targetTemps memory objectId sourceObject}
+  {valueRead :
+    <a href="api-CertiLean.Simulation.Locals.Captured.html#d-CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead">CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead</a> refinement directContext
+      loweringState targetLocals targetTemps memory valueId sourceValue}
+  {wordIndex offset : Nat}
+  (lowering :
+    <a href="api-CertiLean.ToClight.Call.Field.html#d-CertiLean.EmitC.ScalarSet.LoweringCertificate">CertiLean.EmitC.ScalarSet.LoweringCertificate</a> compatibility type identifier objectRead
+      valueRead wordIndex offset)
+  (objectType :
+    objectRead.sourceSurfaceType = <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType.leanObjectPointer">CertiLean.EmitC.Surface.CType.leanObjectPointer</a>)
+  (fit : 8 * wordIndex + offset &lt; UInt32.size)
+  (valueType :
+    (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.decayArray">CertiLean.EmitC.ToClight.decayArray</a>
+          (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.localExpr">CertiLean.EmitC.ToClight.localExpr</a> valueRead.sourceBinding)).typeOf =
+      <a href="api-CertiLean.Runtime.Header.Extern.html#d-CertiLean.EmitC.ScalarSetHeaderClight.clightValueType">CertiLean.EmitC.ScalarSetHeaderClight.clightValueType</a> type)
+  (canonical :
+    <a href="api-CertiLean.CompCert.V318.Concrete.Cop.html#d-CertiLean.CompCert.V318.Concrete.Scalar.CanonicalFor">CertiLean.CompCert.V318.Concrete.Scalar.CanonicalFor</a>
+      (<a href="api-CertiLean.Runtime.Header.Extern.html#d-CertiLean.EmitC.ScalarSetHeaderClight.clightValueType">CertiLean.EmitC.ScalarSetHeaderClight.clightValueType</a> type)
+      valueRead.targetValue) :
+  <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalExprList">CertiLean.CompCert.V318.ClightSemantics.EvalExprList</a>
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) targetLocals
+    targetTemps memory lowering.clightArguments
+    (<a href="api-CertiLean.ToClight.Call.Field.html#d-CertiLean.EmitC.ScalarSet.clightParameters">CertiLean.EmitC.ScalarSet.clightParameters</a> <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+      type)
+    [objectRead.targetValue,
+      <a href="api-CertiLean.Simulation.Concrete.Abi.html#d-CertiLean.CompCert.V318.Concrete.Runtime.constructorNaturalValue">CertiLean.CompCert.V318.Concrete.Runtime.constructorNaturalValue</a>
+        (8 * wordIndex + offset),
+      valueRead.targetValue]</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.usizeSetArguments_evaluate" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.usizeSetArguments_evaluate"><code>CertiLean.CompCert.V318.Concrete.Runtime.usizeSetArguments_evaluate</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/ScalarSetCall.lean#L408-L480">Source ↗</a></h2><div class="lean-doc"><p>The lowered arguments of a generated <code>lean_ctor_set_usize</code> call on the
+captured object local <code>objectRead</code> and the captured value local <code>valueRead</code>
+evaluate on the concrete LP64 model, converted to the setter&#x27;s parameters, to
+the object&#x27;s value, <code>constructorNaturalValue index</code> and the value local&#x27;s
+value, when <code>index</code> is below <code>2 ^ 63</code>, the object local has the
+<code>lean_object *</code> surface type, and the value local has type <code>size_t</code> and a
+64-bit integer value.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.usizeSetArguments_evaluate
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {refinement :
+    <a href="api-CertiLean.Simulation.Jump.Relation.html#d-CertiLean.EmitC.RuntimeRefinement.JumpRuntimeRefinement">CertiLean.EmitC.RuntimeRefinement.JumpRuntimeRefinement</a> rt
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {compatibility :
+    <a href="api-CertiLean.ToClight.Literal.html#d-CertiLean.EmitC.RuntimeRefinement.NatLiteralTargetCompatibility">CertiLean.EmitC.RuntimeRefinement.NatLiteralTargetCompatibility</a> directContext
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>}
+  {identifier : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {targetLocals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetTemps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {objectId valueId : Lean.FVarId} {sourceObject sourceValue : rt.Value}
+  {objectRead :
+    <a href="api-CertiLean.Simulation.Locals.Captured.html#d-CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead">CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead</a> refinement directContext
+      loweringState targetLocals targetTemps memory objectId sourceObject}
+  {valueRead :
+    <a href="api-CertiLean.Simulation.Locals.Captured.html#d-CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead">CertiLean.EmitC.RuntimeRefinement.CapturedLocalRead</a> refinement directContext
+      loweringState targetLocals targetTemps memory valueId sourceValue}
+  {index : Nat} {word : UInt64}
+  (lowering :
+    <a href="api-CertiLean.ToClight.Call.Field.html#d-CertiLean.EmitC.USizeSet.LoweringCertificate">CertiLean.EmitC.USizeSet.LoweringCertificate</a> compatibility identifier objectRead
+      valueRead index)
+  (objectType :
+    objectRead.sourceSurfaceType = <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType.leanObjectPointer">CertiLean.EmitC.Surface.CType.leanObjectPointer</a>)
+  (fit : index &lt; 2 ^ 63)
+  (valueType :
+    (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.decayArray">CertiLean.EmitC.ToClight.decayArray</a>
+          (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.localExpr">CertiLean.EmitC.ToClight.localExpr</a> valueRead.sourceBinding)).typeOf =
+      <a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.sizeType">CertiLean.EmitC.InitializationHeaderClight.sizeType</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>)
+  (valueWord : valueRead.targetValue = <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> word) :
+  <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalExprList">CertiLean.CompCert.V318.ClightSemantics.EvalExprList</a>
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) targetLocals
+    targetTemps memory lowering.clightArguments
+    (<a href="api-CertiLean.ToClight.Call.Field.html#d-CertiLean.EmitC.USizeSet.clightParameters">CertiLean.EmitC.USizeSet.clightParameters</a> <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>)
+    [objectRead.targetValue,
+      <a href="api-CertiLean.Simulation.Concrete.Abi.html#d-CertiLean.CompCert.V318.Concrete.Runtime.constructorNaturalValue">CertiLean.CompCert.V318.Concrete.Runtime.constructorNaturalValue</a> index,
+      valueRead.targetValue]</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.scalarExternal_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.scalarExternal_eq"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.scalarExternal_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/ScalarSetCall.lean#L486-L493">Source ↗</a></h2><div class="lean-doc"><p>The external payload the reconstructed runtime header retains for
+<code>lean_ctor_set_&lt;type&gt;</code> is the one the scalar-setter layer gives a rule for.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.scalarExternal_eq
+  (type : <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.ScalarFieldType">CertiLean.EmitC.Correspondence.ScalarFieldType</a>) :
+  <a href="api-CertiLean.ToClight.Call.Field.html#d-CertiLean.EmitC.ScalarSet.external">CertiLean.EmitC.ScalarSet.external</a> <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> type =
+    <a href="api-CertiLean.Simulation.Concrete.Layers.ScalarSet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.scalarExternal">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.scalarExternal</a>
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> type</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.usizeExternal_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.usizeExternal_eq"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.usizeExternal_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/ScalarSetCall.lean#L495-L502">Source ↗</a></h2><div class="lean-doc"><p>The external payload the reconstructed runtime header retains for
+<code>lean_ctor_set_usize</code> is the one the scalar-setter layer gives a rule for.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.usizeExternal_eq :
+  <a href="api-CertiLean.ToClight.Call.Field.html#d-CertiLean.EmitC.USizeSet.external">CertiLean.EmitC.USizeSet.external</a> <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> =
+    <a href="api-CertiLean.Simulation.Concrete.Layers.ScalarSet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.usizeExternal">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.usizeExternal</a>
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_scalarSetStore" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_scalarSetStore"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_scalarSetStore</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/ScalarSetCall.lean#L522-L575">Source ↗</a></h2><div class="lean-doc"><p>A little-endian source <code>sset</code> of <code>.scalar scalar</code> at byte <code>start</code> past word
+<code>wordIndex</code> of the heap object at <code>address</code> is, for every setter type
+<code>fieldType</code> and target value <code>target</code>, one store of <code>target</code> in the object&#x27;s
+block giving a memory <code>assigned</code>, when the stored location is writable; the
+store is the assignment of <code>lean_ctor_set_&lt;fieldType&gt;</code> (the premise of
+<code>scalarSetCall_steps</code> for the internal setter body) when
+<code>8 * wordIndex + start</code> fits in 32 bits, the object&#x27;s block is not a block of
+the caller&#x27;s locals, and at <code>assigned</code> the generated-function state relation
+holds of the updated source state. No runtime layer is involved.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_scalarSetStore
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {locals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {source source&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {address : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {wordIndex start : Nat} {scalar : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceScalar">CertiLean.CompCert.V318.Concrete.Runtime.SourceScalar</a>}
+  {type : Lean.Expr} {fieldType : <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.ScalarFieldType">CertiLean.EmitC.Correspondence.ScalarFieldType</a>}
+  {target : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (relation :
+    <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation</a> ids
+      program.composites locals allocation source memory)
+  (sourceSet :
+    <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ScalarSet">CertiLean.Runtime.ScalarSet</a> <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ByteOrder.little">CertiLean.Runtime.ByteOrder.little</a>
+      (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address) wordIndex start
+      (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar) type source source&#x27;)
+  (offsetFit : 8 * wordIndex + start &lt; UInt32.size)
+  (writable :
+    memory.validAccess
+        (<a href="api-CertiLean.Simulation.Concrete.Data.ScalarStore.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.valueChunk">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.valueChunk</a>
+          fieldType)
+        (allocation.embedding.toBlock address) (Int.ofNat (8 + (8 * wordIndex + start)))
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.Permission.writable">CertiLean.CompCert.V318.Concrete.Memory.Permission.writable</a> =
+      Bool.true) :
+  ∃ assigned,
+    <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.assign">CertiLean.CompCert.V318.Concrete.Memory.assign</a> program.composites
+        (<a href="api-CertiLean.Runtime.Header.Extern.html#d-CertiLean.EmitC.ScalarSetHeaderClight.clightValueType">CertiLean.EmitC.ScalarSetHeaderClight.clightValueType</a> fieldType) memory
+        (allocation.embedding.toBlock address)
+        (<a href="api-CertiLean.Simulation.Concrete.Layers.ScalarSet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.scalarOffset">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.scalarOffset</a>
+          (8 * wordIndex + start))
+        <a href="api-CertiLean.CompCert.V318.Concrete.Layout.html#d-CertiLean.CompCert.V318.Concrete.Bitfield.full">CertiLean.CompCert.V318.Concrete.Bitfield.full</a> target assigned ∧
+      <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation</a> ids
+          program.composites locals allocation source&#x27; assigned ∧
+        ¬<a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocalBlock">CertiLean.CompCert.V318.Concrete.Runtime.LocalBlock</a> locals
+              (allocation.embedding.toBlock address) ∧
+          memory.store
+              (<a href="api-CertiLean.Simulation.Concrete.Data.ScalarStore.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.valueChunk">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.valueChunk</a>
+                fieldType)
+              (allocation.embedding.toBlock address)
+              (Int.ofNat (8 + (8 * wordIndex + start))) target =
+            Option.some assigned</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_usizeSetStore" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_usizeSetStore"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_usizeSetStore</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/ScalarSetCall.lean#L577-L625">Source ↗</a></h2><div class="lean-doc"><p>A source <code>uset</code> of <code>word</code> at <code>size_t</code> field <code>index</code> of the heap object at
+<code>address</code> is one store of <code>.long word</code> in the object&#x27;s block giving a memory
+<code>assigned</code>, when the 64-bit location at byte <code>8 + 8 * index</code> is writable; the
+store is the assignment of <code>lean_ctor_set_usize</code> (the premise of
+<code>usizeSetCall_steps</code> for the internal setter body) when <code>index</code> fits in 32
+bits, the object&#x27;s block is not a block of the caller&#x27;s locals, and at
+<code>assigned</code> the generated-function state relation holds of the updated source
+state. No runtime layer is involved.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_usizeSetStore
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {locals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {source source&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {address : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>} {index : Nat}
+  {word : UInt64}
+  (relation :
+    <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation</a> ids
+      program.composites locals allocation source memory)
+  (sourceSet :
+    <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.USizeSet">CertiLean.Runtime.USizeSet</a> (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address) index
+      (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar.usize">CertiLean.Runtime.Scalar.usize</a> word)) source
+      source&#x27;)
+  (indexFit : index &lt; UInt32.size)
+  (writable :
+    memory.validAccess <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a>
+        (allocation.embedding.toBlock address) (Int.ofNat (8 + 8 * index))
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.Permission.writable">CertiLean.CompCert.V318.Concrete.Memory.Permission.writable</a> =
+      Bool.true) :
+  ∃ assigned,
+    <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.assign">CertiLean.CompCert.V318.Concrete.Memory.assign</a> program.composites
+        (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.sizeType">CertiLean.EmitC.InitializationHeaderClight.sizeType</a>
+          <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>)
+        memory (allocation.embedding.toBlock address)
+        (<a href="api-CertiLean.Runtime.Concrete.Layout.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectFieldOffset">CertiLean.CompCert.V318.Concrete.Runtime.Layout.constructorObjectFieldOffset</a>
+          index)
+        <a href="api-CertiLean.CompCert.V318.Concrete.Layout.html#d-CertiLean.CompCert.V318.Concrete.Bitfield.full">CertiLean.CompCert.V318.Concrete.Bitfield.full</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> word) assigned ∧
+      <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation</a> ids
+          program.composites locals allocation source&#x27; assigned ∧
+        ¬<a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocalBlock">CertiLean.CompCert.V318.Concrete.Runtime.LocalBlock</a> locals
+              (allocation.embedding.toBlock address) ∧
+          memory.store <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a>
+              (allocation.embedding.toBlock address) (Int.ofNat (8 + 8 * index))
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> word) =
+            Option.some assigned</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_scalarSetCall" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_scalarSetCall"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_scalarSetCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/ScalarSetCall.lean#L627-L681">Source ↗</a></h2><div class="lean-doc"><p>Under a runtime that includes the scalar-setter layer, a little-endian source
+<code>sset</code> of <code>.scalar scalar</code> at byte <code>start</code> past word <code>wordIndex</code> of the heap
+object at <code>address</code> has, for every setter type <code>fieldType</code> and target value
+<code>target</code>, a call of <code>lean_ctor_set_&lt;fieldType&gt;</code>
+on the object&#x27;s pointer, <code>constructorNaturalValue (8 * wordIndex + start)</code>
+and <code>target</code>, when <code>8 * wordIndex + start</code> fits in 32 bits and the stored
+location of the object&#x27;s block is writable. The call runs from <code>memory</code> to a
+memory <code>assigned</code> that is one store of <code>target</code> in the object&#x27;s block, which is
+not a block of the caller&#x27;s locals; at <code>assigned</code> the generated-function state
+relation holds of the updated source state.
+(<code>EmbeddedConstructorScalarHeapRelation.ofScalarSet</code> carries the <code>size_t</code> and
+scalar area relation across the same store.)</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_scalarSetCall
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {locals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {source source&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {address : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>}
+  {wordIndex start : Nat} {scalar : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceScalar">CertiLean.CompCert.V318.Concrete.Runtime.SourceScalar</a>}
+  {type : Lean.Expr} {fieldType : <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.ScalarFieldType">CertiLean.EmitC.Correspondence.ScalarFieldType</a>}
+  {target : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (includes :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.ScalarSet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.Includes</a> runtime
+      program)
+  (relation :
+    <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation</a> ids
+      program.composites locals allocation source memory)
+  (sourceSet :
+    <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ScalarSet">CertiLean.Runtime.ScalarSet</a> <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ByteOrder.little">CertiLean.Runtime.ByteOrder.little</a>
+      (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address) wordIndex start
+      (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar) type source source&#x27;)
+  (offsetFit : 8 * wordIndex + start &lt; UInt32.size)
+  (writable :
+    memory.validAccess
+        (<a href="api-CertiLean.Simulation.Concrete.Data.ScalarStore.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.valueChunk">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.valueChunk</a>
+          fieldType)
+        (allocation.embedding.toBlock address) (Int.ofNat (8 + (8 * wordIndex + start)))
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.Permission.writable">CertiLean.CompCert.V318.Concrete.Memory.Permission.writable</a> =
+      Bool.true) :
+  ∃ assigned,
+    runtime.externalCall
+        (<a href="api-CertiLean.Simulation.Concrete.Layers.ScalarSet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.scalarExternal">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.scalarExternal</a>
+          <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> fieldType)
+        [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a>
+            (allocation.embedding.toBlock address)
+            <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>,
+          <a href="api-CertiLean.Simulation.Concrete.Abi.html#d-CertiLean.CompCert.V318.Concrete.Runtime.constructorNaturalValue">CertiLean.CompCert.V318.Concrete.Runtime.constructorNaturalValue</a>
+            (8 * wordIndex + start),
+          target]
+        memory runtime.emptyTrace <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.undefined">CertiLean.CompCert.V318.Concrete.Value.undefined</a>
+        assigned ∧
+      <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation</a> ids
+          program.composites locals allocation source&#x27; assigned ∧
+        ¬<a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocalBlock">CertiLean.CompCert.V318.Concrete.Runtime.LocalBlock</a> locals
+              (allocation.embedding.toBlock address) ∧
+          memory.store
+              (<a href="api-CertiLean.Simulation.Concrete.Data.ScalarStore.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.valueChunk">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.valueChunk</a>
+                fieldType)
+              (allocation.embedding.toBlock address)
+              (Int.ofNat (8 + (8 * wordIndex + start))) target =
+            Option.some assigned</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_usizeSetCall" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_usizeSetCall"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_usizeSetCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/ScalarSetCall.lean#L683-L727">Source ↗</a></h2><div class="lean-doc"><p>Under a runtime that includes the scalar-setter layer, a source <code>uset</code> of
+<code>word</code> at <code>size_t</code> field <code>index</code> of the heap object at <code>address</code> has a call of
+<code>lean_ctor_set_usize</code> on the object&#x27;s pointer, <code>constructorNaturalValue index</code>
+and <code>.long word</code>, when <code>index</code> fits in 32 bits and the 64-bit location at byte
+<code>8 + 8 * index</code> of the object&#x27;s block is writable. The call runs from <code>memory</code>
+to a memory <code>assigned</code> that is one store of <code>.long word</code> in the object&#x27;s
+block, which is not a block of the caller&#x27;s locals; at <code>assigned</code> the
+generated-function state relation holds of the updated source state.
+(<code>EmbeddedConstructorScalarHeapRelation.ofUSizeSet</code> carries the <code>size_t</code> and
+scalar area relation across the same store.)</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation.exists_usizeSetCall
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {locals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {source source&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {address : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress">CertiLean.CompCert.V318.Concrete.Runtime.SourceAddress</a>} {index : Nat}
+  {word : UInt64}
+  (includes :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.ScalarSet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.Includes</a> runtime
+      program)
+  (relation :
+    <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation</a> ids
+      program.composites locals allocation source memory)
+  (sourceSet :
+    <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.USizeSet">CertiLean.Runtime.USizeSet</a> (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address) index
+      (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar.usize">CertiLean.Runtime.Scalar.usize</a> word)) source
+      source&#x27;)
+  (indexFit : index &lt; UInt32.size)
+  (writable :
+    memory.validAccess <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a>
+        (allocation.embedding.toBlock address) (Int.ofNat (8 + 8 * index))
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.Permission.writable">CertiLean.CompCert.V318.Concrete.Memory.Permission.writable</a> =
+      Bool.true) :
+  ∃ assigned,
+    runtime.externalCall
+        (<a href="api-CertiLean.Simulation.Concrete.Layers.ScalarSet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.usizeExternal">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.usizeExternal</a>
+          <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>)
+        [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a>
+            (allocation.embedding.toBlock address)
+            <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>,
+          <a href="api-CertiLean.Simulation.Concrete.Abi.html#d-CertiLean.CompCert.V318.Concrete.Runtime.constructorNaturalValue">CertiLean.CompCert.V318.Concrete.Runtime.constructorNaturalValue</a> index,
+          <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> word]
+        memory runtime.emptyTrace <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.undefined">CertiLean.CompCert.V318.Concrete.Value.undefined</a>
+        assigned ∧
+      <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation</a> ids
+          program.composites locals allocation source&#x27; assigned ∧
+        ¬<a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocalBlock">CertiLean.CompCert.V318.Concrete.Runtime.LocalBlock</a> locals
+              (allocation.embedding.toBlock address) ∧
+          memory.store <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a>
+              (allocation.embedding.toBlock address) (Int.ofNat (8 + 8 * index))
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> word) =
+            Option.some assigned</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

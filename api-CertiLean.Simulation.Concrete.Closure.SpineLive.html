@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Closure.SpineLive · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Closure.SpineLive · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Closure.SpineLive</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Closure.SpineLive</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Spine values of the live locals of a closure body</h3><p>A loop over a recursive value releases its parameter once it has read the recursive field, and the
+object of the parameter may then be freed. A fact that keeps a list of spine locals fixed for the
+whole body therefore asks the spine only of the locals of the list that are still owned or
+borrowed: <code>LiveSpines</code>. A release then drops the released local by itself, and a projection or an
+application adds its written local to the live ones.</p><p>* <code>LiveSpines spines owned borrowed source</code>: every local of <code>spines</code> that is among <code>owned</code> or
+  <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed"><code>borrowed</code></a> holds a spine value at its positions in <code>source</code>.
+* <code>LiveSpines.objectTag</code>: the value of a live local of the list is a constructor value.
+* <code>LiveSpines.mono</code>, <code>LiveSpines.write</code>: fewer live locals, or the write of a local outside the
+  list.
+* <code>SpineConstructors.of_constructors</code>, <code>LiveSpines.of_constructors</code>: a step that keeps every
+  constructor object of the heap as it was and the values of the locals, such as the decrement of
+  a shared local.
+* <code>LiveSpines.projection</code>, <code>LiveSpines.increment</code>, <code>LiveSpines.release</code>: the steps of a closure
+  body, each at its new owned and borrowed locals.
+* <code>spinesPassed</code>, <code>spinesPassed_sound</code>, <code>ParametersSpines.of_spinesPassed</code>: a check of the arguments
+  of a call against the spine locals of the callee, and the spine values it gives.
+* <code>spinesProjected</code>, <code>spinesProjected_sound</code>: a check of the premise of <code>LiveSpines.projection</code>.
+* <code>ParametersSpines.keptSpines</code>: the arguments that <code>keptArguments</code> keeps at spine parameters are
+  spine values.
+* <code>spinesCovered</code>, <code>spinesCovered_sound</code>: a check that the parameters a selection chooses are spine
+  parameters.
+* <code>LiveSpines.of_enter</code>: the parameters bound in a fresh frame to arguments with <code>ParametersSpines</code>,
+  at the entry of a call.</p><p>All results hold for every state, every list of locals and every list of positions.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Closure.PathLive.html"><code>CertiLean.Simulation.Concrete.Closure.PathLive</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Closure.Borrow.html"><code>CertiLean.Simulation.Concrete.Closure.Borrow</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Closure.BorrowPrefix.html"><code>CertiLean.Simulation.Concrete.Closure.BorrowPrefix</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines">CompCert.V318.Concrete.Runtime.LiveSpines</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.objectTag">CompCert.V318.Concrete.Runtime.LiveSpines.objectTag</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.mono">CompCert.V318.Concrete.Runtime.LiveSpines.mono</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SpineConstructors.of_constructors">CompCert.V318.Concrete.Runtime.SpineConstructors.of_constructors</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.of_constructors">CompCert.V318.Concrete.Runtime.LiveSpines.of_constructors</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.write">CompCert.V318.Concrete.Runtime.LiveSpines.write</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.projection">CompCert.V318.Concrete.Runtime.LiveSpines.projection</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.increment">CompCert.V318.Concrete.Runtime.LiveSpines.increment</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.release">CompCert.V318.Concrete.Runtime.LiveSpines.release</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed">CompCert.V318.Concrete.Runtime.spinesPassed</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed_sound">CompCert.V318.Concrete.Runtime.spinesPassed_sound</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ParameterPaths.of_spinesPassed">CompCert.V318.Concrete.Runtime.ParameterPaths.of_spinesPassed</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersSpines.of_spinesPassed">CompCert.V318.Concrete.Runtime.ParametersSpines.of_spinesPassed</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesProjected">CompCert.V318.Concrete.Runtime.spinesProjected</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesProjected_sound">CompCert.V318.Concrete.Runtime.spinesProjected_sound</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersSpines.keptSpines">CompCert.V318.Concrete.Runtime.ParametersSpines.keptSpines</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesCovered">CompCert.V318.Concrete.Runtime.spinesCovered</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesCovered_sound">CompCert.V318.Concrete.Runtime.spinesCovered_sound</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.of_enter">CompCert.V318.Concrete.Runtime.LiveSpines.of_enter</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines"><code>CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean#L49-L54">Source ↗</a></h2><div class="lean-doc"><p><code>LiveSpines spines owned borrowed source</code>: for every pair <code>(x, indices)</code> of <code>spines</code> whose local
+<code>x</code> is among <code>owned</code> or <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed"><code>borrowed</code></a>, every value of <code>x</code> in <code>source</code> is a spine value at <code>indices</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines
+  (spines : List (Lean.FVarId × List Nat)) (owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> : List Lean.FVarId)
+  (source : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.objectTag" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.objectTag"><code>CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.objectTag</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean#L56-L63">Source ↗</a></h2><div class="lean-doc"><p>The value of a live local of <code>spines</code> is a constructor value (<code>ObjectTagDiscriminant</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.objectTag
+  {spines : List (Lean.FVarId × List Nat)} {owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> : List Lean.FVarId}
+  {source : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {x : Lean.FVarId} {indices : List Nat}
+  {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines">CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines</a> spines owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> source)
+  (member : (x, indices) ∈ spines) (live : x ∈ owned ∨ x ∈ <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a>)
+  (read : source.read x = Option.some value) :
+  <a href="api-CertiLean.Simulation.Concrete.Cases.ObjTag.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectTagDiscriminant">CertiLean.CompCert.V318.Concrete.Runtime.ObjectTagDiscriminant</a> source value</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.mono" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.mono"><code>CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.mono</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean#L65-L71">Source ↗</a></h2><div class="lean-doc"><p><code>LiveSpines</code> holds at fewer live locals.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.mono
+  {spines : List (Lean.FVarId × List Nat)}
+  {owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> owned&#x27; borrowed&#x27; : List Lean.FVarId} {source : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (live : ∀ (x : Lean.FVarId), x ∈ owned&#x27; ∨ x ∈ borrowed&#x27; → x ∈ owned ∨ x ∈ <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a>)
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines">CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines</a> spines owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> source) :
+  <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines">CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines</a> spines owned&#x27; borrowed&#x27; source</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.SpineConstructors.of_constructors" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SpineConstructors.of_constructors"><code>CertiLean.CompCert.V318.Concrete.Runtime.SpineConstructors.of_constructors</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean#L73-L87">Source ↗</a></h2><div class="lean-doc"><p>A spine value stays one in a state that keeps every constructor object of the heap as it was,
+such as the state after the decrement of a shared local (<code>SharedValues.decrement</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.SpineConstructors.of_constructors
+  {indices : List Nat} {state later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (kept :
+    ∀ (address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (object : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+      state.heap address = Option.some object →
+        (∃ objectFields usizeFields scalarBytes,
+            object.payload =
+              <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields
+                scalarBytes) →
+          later.heap address = Option.some object)
+  (spine :
+    <a href="api-CertiLean.Simulation.Concrete.Closure.Spine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SpineConstructors">CertiLean.CompCert.V318.Concrete.Runtime.SpineConstructors</a> indices state value) :
+  <a href="api-CertiLean.Simulation.Concrete.Closure.Spine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SpineConstructors">CertiLean.CompCert.V318.Concrete.Runtime.SpineConstructors</a> indices later value</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.of_constructors" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.of_constructors"><code>CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.of_constructors</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean#L89-L100">Source ↗</a></h2><div class="lean-doc"><p><code>LiveSpines</code> holds at every state that keeps every constructor object of the heap as it was and
+the values of the locals.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.of_constructors
+  {spines : List (Lean.FVarId × List Nat)} {owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> : List Lean.FVarId}
+  {state later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (kept :
+    ∀ (address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (object : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>),
+      state.heap address = Option.some object →
+        (∃ objectFields usizeFields scalarBytes,
+            object.payload =
+              <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields
+                scalarBytes) →
+          later.heap address = Option.some object)
+  (same : ∀ (x : Lean.FVarId), later.read x = state.read x)
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines">CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines</a> spines owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> state) :
+  <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines">CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines</a> spines owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.write" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.write"><code>CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.write</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean#L102-L109">Source ↗</a></h2><div class="lean-doc"><p>The write of a local whose name is none of those of <code>spines</code> keeps <code>LiveSpines</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.write
+  {spines : List (Lean.FVarId × List Nat)} {owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> : List Lean.FVarId}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {fvarId : Lean.FVarId}
+  {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (outside :
+    ∀ (x : Lean.FVarId) (indices : List Nat),
+      (x, indices) ∈ spines → x.name ≠ fvarId.name)
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines">CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines</a> spines owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> state) :
+  <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines">CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines</a> spines owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a>
+    (state.write fvarId value)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.projection" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.projection"><code>CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.projection</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean#L111-L124">Source ↗</a></h2><div class="lean-doc"><p>**The projection of a recursive field.** The write of the object field that a projection reads
+at <code>index</code> from the value of a live local <code>objectId</code>, to a new borrowed local <code>fvarId</code> that has in
+<code>spines</code> only lists of positions that <code>objectId</code> also has there and that contain <code>index</code>
+(<code>passes</code>), keeps <code>LiveSpines</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.projection
+  {spines : List (Lean.FVarId × List Nat)} {owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> : List Lean.FVarId}
+  {index : Nat} {objectId fvarId : Lean.FVarId} {state later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {value result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines">CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines</a> spines owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> state)
+  (source : objectId ∈ owned ∨ objectId ∈ <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a>)
+  (read : state.read objectId = Option.some value)
+  (projection : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.ObjectProjection">CertiLean.Runtime.ObjectProjection</a> index value state later result)
+  (passes :
+    ∀ (indices : List Nat),
+      (fvarId, indices) ∈ spines → (objectId, indices) ∈ spines ∧ index ∈ indices) :
+  <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines">CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines</a> spines owned (fvarId :: <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a>)
+    (later.write fvarId result)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.increment" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.increment"><code>CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.increment</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean#L126-L134">Source ↗</a></h2><div class="lean-doc"><p>A nonpersistent increment of a live local keeps <code>LiveSpines</code> at the new owned copies.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.increment
+  {spines : List (Lean.FVarId × List Nat)} {owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> : List Lean.FVarId}
+  {objectId : Lean.FVarId} {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {count : Nat} {check : Bool}
+  {state later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (source : objectId ∈ owned ∨ objectId ∈ <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a>)
+  (step : <a href="api-CertiLean.Runtime.RefCount.html#d-CertiLean.Runtime.Increment">CertiLean.Runtime.Increment</a> value count check Bool.false state later)
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines">CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines</a> spines owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> state) :
+  <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines">CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines</a> spines
+    (List.replicate count objectId ++ owned) <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.release" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.release"><code>CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.release</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean#L136-L147">Source ↗</a></h2><div class="lean-doc"><p>**The release of an owned local.** A synchronous release of the value of an owned local
+<code>objectId</code> of <code>OwnedLocalsReady</code> locals keeps <code>LiveSpines</code> at the other owned locals
+(<code>SpineConstructors.release</code>); the released local need not have a spine any more.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.release
+  {spines : List (Lean.FVarId × List Nat)} {closures : Bool}
+  {owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> : List Lean.FVarId} {objectId : Lean.FVarId}
+  {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {rest : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (ready : <a href="api-CertiLean.Runtime.RefCount.ReleaseReady.html#d-CertiLean.Runtime.OwnedLocalsReady">CertiLean.Runtime.OwnedLocalsReady</a> owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> state closures)
+  (member : objectId ∈ owned) (read : state.read objectId = Option.some value)
+  (release : <a href="api-CertiLean.Runtime.Release.html#d-CertiLean.Runtime.SynchronousRelease">CertiLean.Runtime.SynchronousRelease</a> [value] state rest later)
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines">CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines</a> spines owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> state) :
+  <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines">CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines</a> spines (owned.erase objectId) []
+    later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean#L149-L161">Source ↗</a></h2><div class="lean-doc"><p><code>spinesPassed spines&#x27; spines live parameters arguments</code>: every argument paired with a parameter
+that has positions <code>indices</code> in <code>spines&#x27;</code> is a local of <code>live</code> with <code>indices</code> in <code>spines</code>. It checks
+the arguments of a call against the spine locals of the callee.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed
+  (spines&#x27; spines : List (Lean.FVarId × List Nat)) (live : List Lean.FVarId) :
+  List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure) →
+    List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) → Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed_sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed_sound"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed_sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean#L163-L187">Source ↗</a></h2><div class="lean-doc"><p>Arguments that pass <code>spinesPassed spines&#x27; spines live</code> are, at each parameter with positions
+<code>indices</code> in <code>spines&#x27;</code>, locals of <code>live</code> with <code>indices</code> in <code>spines</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed_sound
+  {spines&#x27; spines : List (Lean.FVarId × List Nat)} {live : List Lean.FVarId}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)} :
+  <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed">CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed</a> spines&#x27; spines live parameters
+        arguments =
+      Bool.true →
+    ∀ (parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)
+      (argument : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure),
+      (parameter, argument) ∈ parameters.zip arguments →
+        ∀ (indices : List Nat),
+          (parameter.fvarId, indices) ∈ spines&#x27; →
+            ∃ x,
+              argument = Lean.Compiler.LCNF.Arg.fvar x ∧ (x, indices) ∈ spines ∧ x ∈ live</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ParameterPaths.of_spinesPassed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ParameterPaths.of_spinesPassed"><code>CertiLean.CompCert.V318.Concrete.Runtime.ParameterPaths.of_spinesPassed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean#L189-L203">Source ↗</a></h2><div class="lean-doc"><p>**The arguments of a call, by the check.** In a state with <code>LivePaths wide spines owned borrowed</code>,
+the values of arguments that pass <code>spinesPassed spines&#x27; spines (owned ++ borrowed)</code> have
+<code>ParameterPaths wide spines&#x27;</code> (<code>ParameterPaths.of_livePaths</code>, <code>spinesPassed_sound</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ParameterPaths.of_spinesPassed {wide : Bool}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {spines spines&#x27; : List (Lean.FVarId × List Nat)} {owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> : List Lean.FVarId}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {values : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Closure.PathLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LivePaths">CertiLean.CompCert.V318.Concrete.Runtime.LivePaths</a> wide spines owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> state)
+  (evaluated :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) state arguments values)
+  (checked :
+    <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed">CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed</a> spines&#x27; spines
+        (owned ++ <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a>) parameters arguments =
+      Bool.true) :
+  <a href="api-CertiLean.Simulation.Concrete.Closure.PathLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ParameterPaths">CertiLean.CompCert.V318.Concrete.Runtime.ParameterPaths</a> wide spines&#x27; state parameters
+    values</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersSpines.of_spinesPassed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersSpines.of_spinesPassed"><code>CertiLean.CompCert.V318.Concrete.Runtime.ParametersSpines.of_spinesPassed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean#L205-L216">Source ↗</a></h2><div class="lean-doc"><p>**The arguments of a call, by the check.** In a state with <code>LiveSpines spines owned borrowed</code>,
+the values of arguments that pass <code>spinesPassed spines&#x27; spines (owned ++ borrowed)</code> have
+<code>ParametersSpines spines&#x27;</code> (<code>ParameterPaths.of_spinesPassed</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ParametersSpines.of_spinesPassed
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {spines spines&#x27; : List (Lean.FVarId × List Nat)} {owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> : List Lean.FVarId}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {values : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (holds :
+    <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines">CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines</a> spines owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> state)
+  (evaluated :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) state arguments values)
+  (checked :
+    <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed">CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed</a> spines&#x27; spines
+        (owned ++ <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a>) parameters arguments =
+      Bool.true) :
+  <a href="api-CertiLean.Simulation.Concrete.Closure.SpineEntry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersSpines">CertiLean.CompCert.V318.Concrete.Runtime.ParametersSpines</a> spines&#x27; state parameters
+    values</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.spinesProjected" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesProjected"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesProjected</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean#L218-L224">Source ↗</a></h2><div class="lean-doc"><p><code>spinesProjected spines fvarId objectId index</code>: every list of positions that <code>fvarId</code> has in
+<code>spines</code> is one that <code>objectId</code> also has there and contains <code>index</code>. It checks the premise <code>passes</code>
+of <code>LiveSpines.projection</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesProjected
+  (spines : List (Lean.FVarId × List Nat)) (fvarId objectId : Lean.FVarId) (index : Nat) :
+  Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.spinesProjected_sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesProjected_sound"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesProjected_sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean#L226-L234">Source ↗</a></h2><div class="lean-doc"><p>A projection that passes <code>spinesProjected</code> has the premise <code>passes</code> of
+<code>LiveSpines.projection</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesProjected_sound
+  {spines : List (Lean.FVarId × List Nat)} {fvarId objectId : Lean.FVarId} {index : Nat}
+  (checked :
+    <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesProjected">CertiLean.CompCert.V318.Concrete.Runtime.spinesProjected</a> spines fvarId objectId
+        index =
+      Bool.true)
+  (indices : List Nat) :
+  (fvarId, indices) ∈ spines → (objectId, indices) ∈ spines ∧ index ∈ indices</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersSpines.keptSpines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersSpines.keptSpines"><code>CertiLean.CompCert.V318.Concrete.Runtime.ParametersSpines.keptSpines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean#L236-L272">Source ↗</a></h2><div class="lean-doc"><p>**The selected arguments of a call.** Of arguments with <code>ParametersSpines spines</code>, as many as
+the parameters, every value that <code>keptArguments select</code> keeps, at parameters that <code>select</code> takes
+only among those with positions in <code>spines</code> (<code>selected</code>), is a spine value. So such values are
+constructor values and tagged scalars below <code>2^32</code> or heap values (<code>SpineConstructors.objectTag</code>,
+<code>SpineConstructors.caseTagBounded</code>), as the entry of a closure call asks of its tagged and kinded
+arguments.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ParametersSpines.keptSpines
+  {spines : List (Lean.FVarId × List Nat)} {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {select : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure → Bool}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} :
+  <a href="api-CertiLean.Simulation.Concrete.Closure.SpineEntry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersSpines">CertiLean.CompCert.V318.Concrete.Runtime.ParametersSpines</a> spines state parameters
+      arguments →
+    parameters.length = arguments.length →
+      (∀ (parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure),
+          parameter ∈ parameters →
+            select parameter = Bool.true →
+              ∃ indices, (parameter.fvarId, indices) ∈ spines) →
+        ∀ (value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+          value ∈
+              <a href="api-CertiLean.Simulation.Concrete.Closure.OwnedBody.html#d-CertiLean.CompCert.V318.Concrete.Runtime.keptArguments">CertiLean.CompCert.V318.Concrete.Runtime.keptArguments</a> select parameters
+                arguments →
+            ∃ indices,
+              <a href="api-CertiLean.Simulation.Concrete.Closure.Spine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SpineConstructors">CertiLean.CompCert.V318.Concrete.Runtime.SpineConstructors</a> indices state
+                value</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.spinesCovered" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesCovered"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesCovered</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean#L274-L279">Source ↗</a></h2><div class="lean-doc"><p><code>spinesCovered spines select parameters</code>: every parameter that <code>select</code> chooses is a local of
+<code>spines</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesCovered
+  (spines : List (Lean.FVarId × List Nat))
+  (select : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure → Bool)
+  (parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) : Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.spinesCovered_sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesCovered_sound"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesCovered_sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean#L281-L293">Source ↗</a></h2><div class="lean-doc"><p>A passed <code>spinesCovered</code> check gives the premise of <code>ParametersSpines.keptSpines</code> on the
+chosen parameters.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesCovered_sound
+  {spines : List (Lean.FVarId × List Nat)}
+  {select : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure → Bool}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  (checked :
+    <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesCovered">CertiLean.CompCert.V318.Concrete.Runtime.spinesCovered</a> spines select parameters =
+      Bool.true)
+  (parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure) :
+  parameter ∈ parameters →
+    select parameter = Bool.true → ∃ indices, (parameter.fvarId, indices) ∈ spines</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.of_enter" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.of_enter"><code>CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.of_enter</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean#L295-L307">Source ↗</a></h2><div class="lean-doc"><p>**The entry of a call in a fresh frame.** Binding parameters with distinct names to arguments
+with <code>ParametersSpines spines</code> in <code>state</code>, in the fresh frame <code>Source.Model.enter state</code>, gives
+<code>LiveSpines spines</code> at the entry, at every list of owned and borrowed locals.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines.of_enter
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} {spines : List (Lean.FVarId × List Nat)}
+  {owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> : List Lean.FVarId}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state entryState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (nodup : (List.map (fun parameter =&gt; parameter.fvarId.name) parameters).Nodup)
+  (spined :
+    <a href="api-CertiLean.Simulation.Concrete.Closure.SpineEntry.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersSpines">CertiLean.CompCert.V318.Concrete.Runtime.ParametersSpines</a> spines state parameters
+      arguments)
+  (bound :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) parameters arguments
+        (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+      Option.some entryState) :
+  <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines">CertiLean.CompCert.V318.Concrete.Runtime.LiveSpines</a> spines owned <a href="api-CertiLeanAsm.Witness.Native.html#d-borrowed">borrowed</a> entryState</code></pre></article><details class="api-generated"><summary>Generated declarations <code>5</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed.eq_def"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed.eq_def
+  (spines&#x27; spines : List (Lean.FVarId × List Nat)) (live : List Lean.FVarId)
+  (x✝ : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (x✝¹ : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) :
+  <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed">CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed</a> spines&#x27; spines live x✝ x✝¹ =
+    match x✝, x✝¹ with
+    | parameter :: parameters, argument :: arguments =&gt;
+      (spines&#x27;.all fun entry =&gt;
+          entry.fst != parameter.fvarId ||
+            match argument with
+            | Lean.Compiler.LCNF.Arg.fvar x =&gt;
+              live.contains x &amp;&amp; spines.contains (x, entry.snd)
+            | x =&gt; Bool.false) &amp;&amp;
+        <a href="api-CertiLean.Simulation.Concrete.Closure.SpineLive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed">CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed</a> spines&#x27; spines live
+          parameters arguments
+    | x, x_1 =&gt; Bool.true</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed.match_1.congr_eq_1.{u_1}
+  (motive : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (argument✝ : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)
+  (h_1 : (x : Lean.FVarId) → motive (Lean.Compiler.LCNF.Arg.fvar x))
+  (h_2 : (x : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (x : Lean.FVarId) (heq_1 : argument✝ = Lean.Compiler.LCNF.Arg.fvar x) :
+  (match argument✝ with
+    | Lean.Compiler.LCNF.Arg.fvar x =&gt; h_1 x
+    | x =&gt; h_2 x) ≍
+    h_1 x</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed.match_1.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (argument✝ : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)
+  (h_1 : (x : Lean.FVarId) → motive (Lean.Compiler.LCNF.Arg.fvar x))
+  (h_2 : (x : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (x✝ : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : argument✝ = x✝) :
+  (∀ (x : Lean.FVarId), x✝ = Lean.Compiler.LCNF.Arg.fvar x → False) →
+    (match argument✝ with
+      | Lean.Compiler.LCNF.Arg.fvar x =&gt; h_1 x
+      | x =&gt; h_2 x) ≍
+      h_2 x✝</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed.match_4.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed.match_4.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed.match_4.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed.match_4.congr_eq_1.{u_1}
+  (motive :
+    List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure) →
+      List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) → Sort u_1)
+  (x✝ : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (x✝¹ : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (h_1 :
+    (parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure) →
+      (parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) →
+        (argument : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+          (arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+            motive (parameter :: parameters) (argument :: arguments))
+  (h_2 :
+    (x : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) →
+      (x_1 : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive x x_1)
+  (parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)
+  (parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (argument : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)
+  (arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = parameter :: parameters) (heq_2 : x✝¹ = argument :: arguments) :
+  (match x✝, x✝¹ with
+    | parameter :: parameters, argument :: arguments =&gt;
+      h_1 parameter parameters argument arguments
+    | x, x_1 =&gt; h_2 x x_1) ≍
+    h_1 parameter parameters argument arguments</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed.match_4.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed.match_4.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed.match_4.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Closure/SpineLive.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.spinesPassed.match_4.congr_eq_2.{u_1}
+  (motive :
+    List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure) →
+      List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) → Sort u_1)
+  (x✝ : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (x✝¹ : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (h_1 :
+    (parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure) →
+      (parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) →
+        (argument : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+          (arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+            motive (parameter :: parameters) (argument :: arguments))
+  (h_2 :
+    (x : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) →
+      (x_1 : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive x x_1)
+  (x✝² : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+  (x✝³ : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = x✝²) (heq_2 : x✝¹ = x✝³) :
+  (∀ (parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)
+      (parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure))
+      (argument : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)
+      (arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)),
+      x✝² = parameter :: parameters → x✝³ = argument :: arguments → False) →
+    (match x✝, x✝¹ with
+      | parameter :: parameters, argument :: arguments =&gt;
+        h_1 parameter parameters argument arguments
+      | x, x_1 =&gt; h_2 x x_1) ≍
+      h_2 x✝² x✝³</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Let.BoxLowering · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Let.BoxLowering · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Let.BoxLowering</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Let.BoxLowering</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Lowering of boxing lets</h3><p>The deterministic lowering of scalar box and unbox lets, after <code>SimplLocals</code> and at
+Clight1.</p></div><div class="lean-doc"><h3>Deterministic lowering of scalar box and unbox lets</h3><p>This module proves the compiler-only boundary for explicit scalar boxing and
+unboxing. Each certificate fixes:</p><p>* the exact local expression emitted for the captured source variable;
+* the helper name and prototype selected by the finite scalar type table;
+* the singleton Surface-C assignment emitted by <code>Direct.emitLet</code>;
+* the exact Clight call temporary and destination assignment.</p><p>Runtime evaluation of the selected helper is not part of this module. In
+particular, generic <code>UInt8</code> and <code>UInt16</code> unboxing retains the
+declared <code>size_t</code> result here; the narrowing destination conversion belongs to
+the target execution proof.</p></div><div class="lean-doc"><h3>Clight1 lowering of scalar-boxing lets</h3><p>This module reconnects the <code>Direct.emitLet</code> result to the exact
+source-stage scalar-boxing designator. The generated statement shape is
+shared with the later Clight view, while the selected internal <code>lean_box</code>
+member is the memory-bound Clight1 function.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="api-CertiLean.Simulation.Locals.Declared.html"><code>CertiLean.Simulation.Locals.Declared</code></a></li><li><a href="api-CertiLean.ToClight.Call.Box.html"><code>CertiLean.ToClight.Call.Box</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>3</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Data.Unbox.html"><code>CertiLean.Simulation.Concrete.Data.Unbox</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Let.BoxCall.html"><code>CertiLean.Simulation.Concrete.Let.BoxCall</code></a></li><li><a href="api-CertiLean.Simulation.Let.IsSharedLowering.html"><code>CertiLean.Simulation.Let.IsSharedLowering</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument">EmitC.Simulation.ScalarBoxingArgument</a></li><li><a href="#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.mk">EmitC.Simulation.ScalarBoxingArgument.mk</a></li><li><a href="#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.sourceName">EmitC.Simulation.ScalarBoxingArgument.sourceName</a></li><li><a href="#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.sourceSurfaceType">EmitC.Simulation.ScalarBoxingArgument.sourceSurfaceType</a></li><li><a href="#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.generatedLocal">EmitC.Simulation.ScalarBoxingArgument.generatedLocal</a></li><li><a href="#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.localEmission">EmitC.Simulation.ScalarBoxingArgument.localEmission</a></li><li><a href="#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.lowerExpression">EmitC.Simulation.ScalarBoxingArgument.lowerExpression</a></li><li><a href="#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.lowerSingleton">EmitC.Simulation.ScalarBoxingArgument.lowerSingleton</a></li><li><a href="#d-CertiLean.EmitC.Simulation.scalarBoxingSurfaceStatement">EmitC.Simulation.scalarBoxingSurfaceStatement</a></li><li><a href="#d-CertiLean.EmitC.Simulation.scalarBoxingClightStatement">EmitC.Simulation.scalarBoxingClightStatement</a></li><li><a href="#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering">EmitC.Clight1.Simulation.BoxLetLowering</a></li><li><a href="#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.mk">EmitC.Clight1.Simulation.BoxLetLowering.mk</a></li><li><a href="#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.prefixEmission">EmitC.Clight1.Simulation.BoxLetLowering.prefixEmission</a></li><li><a href="#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.statementLowering">EmitC.Clight1.Simulation.BoxLetLowering.statementLowering</a></li><li><a href="#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.ofEmission">EmitC.Clight1.Simulation.BoxLetLowering.ofEmission</a></li><li><a href="#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.prefixLowering">EmitC.Clight1.Simulation.BoxLetLowering.prefixLowering</a></li></ul></details></div>
+<article id="d-CertiLean.EmitC.Simulation.ScalarBoxingArgument" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean#L44-L61">Source ↗</a></h2><div class="lean-doc"><p>The exact generated local expression emitted for one captured box or unbox
+argument.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument
+  (directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>)
+  (loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>) (fvarId : Lean.FVarId) : Type</code></pre></article><article id="d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.mk"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean#L48">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.mk
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>} {fvarId : Lean.FVarId}
+  (sourceName : String) (sourceSurfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>)
+  (generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      loweringState sourceSurfaceType sourceName)
+  (localEmission :
+    directContext.local fvarId =
+      Except.ok (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> sourceName sourceSurfaceType)) :
+  <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument">CertiLean.EmitC.Simulation.ScalarBoxingArgument</a> directContext clightContext
+    loweringState fvarId</code></pre></article><article id="d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.sourceName" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.sourceName"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.sourceName</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean#L53">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.sourceName
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>} {fvarId : Lean.FVarId}
+  (self :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument">CertiLean.EmitC.Simulation.ScalarBoxingArgument</a> directContext clightContext
+      loweringState fvarId) :
+  String</code></pre></article><article id="d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.sourceSurfaceType" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.sourceSurfaceType"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.sourceSurfaceType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean#L54">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.sourceSurfaceType
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>} {fvarId : Lean.FVarId}
+  (self :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument">CertiLean.EmitC.Simulation.ScalarBoxingArgument</a> directContext clightContext
+      loweringState fvarId) :
+  <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a></code></pre></article><article id="d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.generatedLocal" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.generatedLocal"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.generatedLocal</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean#L55">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.generatedLocal
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>} {fvarId : Lean.FVarId}
+  (self :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument">CertiLean.EmitC.Simulation.ScalarBoxingArgument</a> directContext clightContext
+      loweringState fvarId) :
+  <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+    loweringState self.sourceSurfaceType self.sourceName</code></pre></article><article id="d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.localEmission" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.localEmission"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.localEmission</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean#L59">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.localEmission
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>} {fvarId : Lean.FVarId}
+  (self :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument">CertiLean.EmitC.Simulation.ScalarBoxingArgument</a> directContext clightContext
+      loweringState fvarId) :
+  directContext.local fvarId =
+    Except.ok (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> self.sourceName self.sourceSurfaceType)</code></pre></article><article id="d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.lowerExpression" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.lowerExpression"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.lowerExpression</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean#L65-L85">Source ↗</a></h2><div class="lean-doc"><p>Checked setup-free lowering of the exact captured local expression.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.lowerExpression
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>} {fvarId : Lean.FVarId}
+  (argument :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument">CertiLean.EmitC.Simulation.ScalarBoxingArgument</a> directContext clightContext
+      loweringState fvarId) :
+  StateT.run
+      (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.lowerExpr">CertiLean.EmitC.ToClight.lowerExpr</a> clightContext
+        (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> argument.sourceName
+          argument.sourceSurfaceType))
+      loweringState =
+    Except.ok
+      ({ setup := [],
+          value :=
+            <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.decayArray">CertiLean.EmitC.ToClight.decayArray</a>
+              (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.localExpr">CertiLean.EmitC.ToClight.localExpr</a> argument.generatedLocal.binding) },
+        loweringState)</code></pre></article><article id="d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.lowerSingleton" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.lowerSingleton"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.lowerSingleton</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean#L87-L108">Source ↗</a></h2><div class="lean-doc"><p>Checked setup-free lowering of the singleton captured argument list.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.lowerSingleton
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>} {fvarId : Lean.FVarId}
+  (argument :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument">CertiLean.EmitC.Simulation.ScalarBoxingArgument</a> directContext clightContext
+      loweringState fvarId) :
+  StateT.run
+      (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.lowerExprList">CertiLean.EmitC.ToClight.lowerExprList</a> clightContext
+        [<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> argument.sourceName
+            argument.sourceSurfaceType])
+      loweringState =
+    Except.ok
+      (([],
+          [<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.decayArray">CertiLean.EmitC.ToClight.decayArray</a>
+              (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.localExpr">CertiLean.EmitC.ToClight.localExpr</a> argument.generatedLocal.binding)]),
+        loweringState)</code></pre></article><article id="d-CertiLean.EmitC.Simulation.scalarBoxingSurfaceStatement" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.scalarBoxingSurfaceStatement"><code>CertiLean.EmitC.Simulation.scalarBoxingSurfaceStatement</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean#L112-L126">Source ↗</a></h2><div class="lean-doc"><p>Shared Surface-C shape of a nonvoid helper call assigned to a let local.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.scalarBoxingSurfaceStatement
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  (destination :
+    <a href="api-CertiLean.Simulation.Locals.Declared.html#d-CertiLean.EmitC.Simulation.LetLocal">CertiLean.EmitC.Simulation.LetLocal</a> directContext clightContext loweringState
+      declaration)
+  (function argument : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>)
+  (resultType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>) : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a></code></pre></article><article id="d-CertiLean.EmitC.Simulation.scalarBoxingClightStatement" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.scalarBoxingClightStatement"><code>CertiLean.EmitC.Simulation.scalarBoxingClightStatement</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean#L128-L147">Source ↗</a></h2><div class="lean-doc"><p>Shared Clight shape of the corresponding call and destination assignment.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.scalarBoxingClightStatement
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  (destination :
+    <a href="api-CertiLean.Simulation.Locals.Declared.html#d-CertiLean.EmitC.Simulation.LetLocal">CertiLean.EmitC.Simulation.LetLocal</a> directContext clightContext loweringState
+      declaration)
+  (function argument : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>)
+  (resultType : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (fresh :
+    <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.FreshTemporaryCertificate">CertiLean.EmitC.ToClight.FreshTemporaryCertificate</a> clightContext loweringState
+      resultType) :
+  <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a></code></pre></article><article id="d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering"><code>CertiLean.EmitC.Clight1.Simulation.BoxLetLowering</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean#L168-L215">Source ↗</a></h2><div class="lean-doc"><p>Compiler certificate for one source-stage scalar-box assignment.</p></div><pre class="type"><code>CertiLean.EmitC.Clight1.Simulation.BoxLetLowering
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {fvarId : Lean.FVarId} (type : <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.ScalarBoxingType">CertiLean.EmitC.Correspondence.ScalarBoxingType</a>)
+  (header :
+    <a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate">CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate</a> clightContext
+      runtimeHeader type)
+  (destination :
+    <a href="api-CertiLean.Simulation.Locals.Declared.html#d-CertiLean.EmitC.Simulation.LetLocal">CertiLean.EmitC.Simulation.LetLocal</a> directContext clightContext loweringState
+      declaration)
+  (argument :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument">CertiLean.EmitC.Simulation.ScalarBoxingArgument</a> directContext clightContext
+      loweringState fvarId)
+  (fresh :
+    <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.FreshTemporaryCertificate">CertiLean.EmitC.ToClight.FreshTemporaryCertificate</a> clightContext loweringState
+      (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxClightResult">CertiLean.EmitC.ScalarBoxing.boxClightResult</a> clightContext type)) :
+  Type</code></pre></article><article id="d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.mk"><code>CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean#L169">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.mk
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {fvarId : Lean.FVarId} {type : <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.ScalarBoxingType">CertiLean.EmitC.Correspondence.ScalarBoxingType</a>}
+  {header :
+    <a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate">CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate</a> clightContext
+      runtimeHeader type}
+  {destination :
+    <a href="api-CertiLean.Simulation.Locals.Declared.html#d-CertiLean.EmitC.Simulation.LetLocal">CertiLean.EmitC.Simulation.LetLocal</a> directContext clightContext loweringState
+      declaration}
+  {argument :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument">CertiLean.EmitC.Simulation.ScalarBoxingArgument</a> directContext clightContext
+      loweringState fvarId}
+  {fresh :
+    <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.FreshTemporaryCertificate">CertiLean.EmitC.ToClight.FreshTemporaryCertificate</a> clightContext loweringState
+      (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxClightResult">CertiLean.EmitC.ScalarBoxing.boxClightResult</a> clightContext type)}
+  (prefixEmission :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitLet">CertiLean.EmitC.Direct.emitLet</a> directContext declaration =
+      Except.ok
+        [<a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.scalarBoxingSurfaceStatement">CertiLean.EmitC.Simulation.scalarBoxingSurfaceStatement</a> destination
+            (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.runtimeFunctionWithPrototype">CertiLean.EmitC.Direct.runtimeFunctionWithPrototype</a> type.boxOperation
+              (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxSurfaceResult">CertiLean.EmitC.ScalarBoxing.boxSurfaceResult</a> type)
+              (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxSurfaceParameters">CertiLean.EmitC.ScalarBoxing.boxSurfaceParameters</a> type))
+            (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> argument.sourceName
+              argument.sourceSurfaceType)
+            (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxSurfaceResult">CertiLean.EmitC.ScalarBoxing.boxSurfaceResult</a> type)])
+  (statementLowering :
+    StateT.run
+        (<a href="api-CertiLean.ToClight.Expr.html#d-CertiLean.EmitC.ToClight.lowerStatement">CertiLean.EmitC.ToClight.lowerStatement</a> clightContext
+          (<a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.scalarBoxingSurfaceStatement">CertiLean.EmitC.Simulation.scalarBoxingSurfaceStatement</a> destination
+            (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.runtimeFunctionWithPrototype">CertiLean.EmitC.Direct.runtimeFunctionWithPrototype</a> type.boxOperation
+              (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxSurfaceResult">CertiLean.EmitC.ScalarBoxing.boxSurfaceResult</a> type)
+              (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxSurfaceParameters">CertiLean.EmitC.ScalarBoxing.boxSurfaceParameters</a> type))
+            (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> argument.sourceName
+              argument.sourceSurfaceType)
+            (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxSurfaceResult">CertiLean.EmitC.ScalarBoxing.boxSurfaceResult</a> type)))
+        loweringState =
+      Except.ok
+        (<a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.scalarBoxingClightStatement">CertiLean.EmitC.Simulation.scalarBoxingClightStatement</a> destination
+            (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.Clight1.ScalarBoxing.boxFunctionExpression">CertiLean.EmitC.Clight1.ScalarBoxing.boxFunctionExpression</a> type header)
+            (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.decayArray">CertiLean.EmitC.ToClight.decayArray</a>
+              (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.localExpr">CertiLean.EmitC.ToClight.localExpr</a> argument.generatedLocal.binding))
+            (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxClightResult">CertiLean.EmitC.ScalarBoxing.boxClightResult</a> clightContext type) fresh,
+          fresh.finalState)) :
+  <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering">CertiLean.EmitC.Clight1.Simulation.BoxLetLowering</a> type header destination argument fresh</code></pre></article><article id="d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.prefixEmission" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.prefixEmission"><code>CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.prefixEmission</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean#L189">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.prefixEmission
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {fvarId : Lean.FVarId} {type : <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.ScalarBoxingType">CertiLean.EmitC.Correspondence.ScalarBoxingType</a>}
+  {header :
+    <a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate">CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate</a> clightContext
+      runtimeHeader type}
+  {destination :
+    <a href="api-CertiLean.Simulation.Locals.Declared.html#d-CertiLean.EmitC.Simulation.LetLocal">CertiLean.EmitC.Simulation.LetLocal</a> directContext clightContext loweringState
+      declaration}
+  {argument :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument">CertiLean.EmitC.Simulation.ScalarBoxingArgument</a> directContext clightContext
+      loweringState fvarId}
+  {fresh :
+    <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.FreshTemporaryCertificate">CertiLean.EmitC.ToClight.FreshTemporaryCertificate</a> clightContext loweringState
+      (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxClightResult">CertiLean.EmitC.ScalarBoxing.boxClightResult</a> clightContext type)}
+  (self :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering">CertiLean.EmitC.Clight1.Simulation.BoxLetLowering</a> type header destination argument
+      fresh) :
+  <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitLet">CertiLean.EmitC.Direct.emitLet</a> directContext declaration =
+    Except.ok
+      [<a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.scalarBoxingSurfaceStatement">CertiLean.EmitC.Simulation.scalarBoxingSurfaceStatement</a> destination
+          (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.runtimeFunctionWithPrototype">CertiLean.EmitC.Direct.runtimeFunctionWithPrototype</a> type.boxOperation
+            (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxSurfaceResult">CertiLean.EmitC.ScalarBoxing.boxSurfaceResult</a> type)
+            (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxSurfaceParameters">CertiLean.EmitC.ScalarBoxing.boxSurfaceParameters</a> type))
+          (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> argument.sourceName
+            argument.sourceSurfaceType)
+          (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxSurfaceResult">CertiLean.EmitC.ScalarBoxing.boxSurfaceResult</a> type)]</code></pre></article><article id="d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.statementLowering" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.statementLowering"><code>CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.statementLowering</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean#L199">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.statementLowering
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {fvarId : Lean.FVarId} {type : <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.ScalarBoxingType">CertiLean.EmitC.Correspondence.ScalarBoxingType</a>}
+  {header :
+    <a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate">CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate</a> clightContext
+      runtimeHeader type}
+  {destination :
+    <a href="api-CertiLean.Simulation.Locals.Declared.html#d-CertiLean.EmitC.Simulation.LetLocal">CertiLean.EmitC.Simulation.LetLocal</a> directContext clightContext loweringState
+      declaration}
+  {argument :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument">CertiLean.EmitC.Simulation.ScalarBoxingArgument</a> directContext clightContext
+      loweringState fvarId}
+  {fresh :
+    <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.FreshTemporaryCertificate">CertiLean.EmitC.ToClight.FreshTemporaryCertificate</a> clightContext loweringState
+      (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxClightResult">CertiLean.EmitC.ScalarBoxing.boxClightResult</a> clightContext type)}
+  (self :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering">CertiLean.EmitC.Clight1.Simulation.BoxLetLowering</a> type header destination argument
+      fresh) :
+  StateT.run
+      (<a href="api-CertiLean.ToClight.Expr.html#d-CertiLean.EmitC.ToClight.lowerStatement">CertiLean.EmitC.ToClight.lowerStatement</a> clightContext
+        (<a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.scalarBoxingSurfaceStatement">CertiLean.EmitC.Simulation.scalarBoxingSurfaceStatement</a> destination
+          (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.runtimeFunctionWithPrototype">CertiLean.EmitC.Direct.runtimeFunctionWithPrototype</a> type.boxOperation
+            (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxSurfaceResult">CertiLean.EmitC.ScalarBoxing.boxSurfaceResult</a> type)
+            (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxSurfaceParameters">CertiLean.EmitC.ScalarBoxing.boxSurfaceParameters</a> type))
+          (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> argument.sourceName
+            argument.sourceSurfaceType)
+          (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxSurfaceResult">CertiLean.EmitC.ScalarBoxing.boxSurfaceResult</a> type)))
+      loweringState =
+    Except.ok
+      (<a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.scalarBoxingClightStatement">CertiLean.EmitC.Simulation.scalarBoxingClightStatement</a> destination
+          (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.Clight1.ScalarBoxing.boxFunctionExpression">CertiLean.EmitC.Clight1.ScalarBoxing.boxFunctionExpression</a> type header)
+          (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.decayArray">CertiLean.EmitC.ToClight.decayArray</a>
+            (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.localExpr">CertiLean.EmitC.ToClight.localExpr</a> argument.generatedLocal.binding))
+          (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxClightResult">CertiLean.EmitC.ScalarBoxing.boxClightResult</a> clightContext type) fresh,
+        fresh.finalState)</code></pre></article><article id="d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.ofEmission" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.ofEmission"><code>CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.ofEmission</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean#L219-L333">Source ↗</a></h2><div class="lean-doc"><p>Recover the exact source-stage box assignment and checked Clight1 lowering
+from the real emitter.</p></div><pre class="type"><code>CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.ofEmission
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {fvarId : Lean.FVarId} (type : <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.ScalarBoxingType">CertiLean.EmitC.Correspondence.ScalarBoxingType</a>)
+  (header :
+    <a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate">CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate</a> clightContext
+      runtimeHeader type)
+  (destination :
+    <a href="api-CertiLean.Simulation.Locals.Declared.html#d-CertiLean.EmitC.Simulation.LetLocal">CertiLean.EmitC.Simulation.LetLocal</a> directContext clightContext loweringState
+      declaration)
+  (argument :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument">CertiLean.EmitC.Simulation.ScalarBoxingArgument</a> directContext clightContext
+      loweringState fvarId)
+  (valueShape :
+    declaration.value =
+      Lean.Compiler.LCNF.LetValue.box type.expr fvarId
+        CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.ofEmission._proof_1)
+  {surfacePrefix : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (emission :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitLet">CertiLean.EmitC.Direct.emitLet</a> directContext declaration = Except.ok surfacePrefix)
+  (fresh :
+    <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.FreshTemporaryCertificate">CertiLean.EmitC.ToClight.FreshTemporaryCertificate</a> clightContext loweringState
+      (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxClightResult">CertiLean.EmitC.ScalarBoxing.boxClightResult</a> clightContext type)) :
+  Nonempty
+    (<a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering">CertiLean.EmitC.Clight1.Simulation.BoxLetLowering</a> type header destination argument
+      fresh)</code></pre></article><article id="d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.prefixLowering" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.prefixLowering"><code>CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.prefixLowering</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean#L335-L374">Source ↗</a></h2><div class="lean-doc"><p>Lift the exact source-stage assignment lowering to its singleton prefix.</p></div><pre class="type"><code>CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.prefixLowering
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {fvarId : Lean.FVarId} {type : <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.ScalarBoxingType">CertiLean.EmitC.Correspondence.ScalarBoxingType</a>}
+  {header :
+    <a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate">CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate</a> clightContext
+      runtimeHeader type}
+  {destination :
+    <a href="api-CertiLean.Simulation.Locals.Declared.html#d-CertiLean.EmitC.Simulation.LetLocal">CertiLean.EmitC.Simulation.LetLocal</a> directContext clightContext loweringState
+      declaration}
+  {argument :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument">CertiLean.EmitC.Simulation.ScalarBoxingArgument</a> directContext clightContext
+      loweringState fvarId}
+  {fresh :
+    <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.FreshTemporaryCertificate">CertiLean.EmitC.ToClight.FreshTemporaryCertificate</a> clightContext loweringState
+      (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxClightResult">CertiLean.EmitC.ScalarBoxing.boxClightResult</a> clightContext type)}
+  (certificate :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering">CertiLean.EmitC.Clight1.Simulation.BoxLetLowering</a> type header destination argument
+      fresh) :
+  StateT.run
+      (<a href="api-CertiLean.ToClight.Expr.html#d-CertiLean.EmitC.ToClight.lowerStatements">CertiLean.EmitC.ToClight.lowerStatements</a> clightContext
+        [<a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.scalarBoxingSurfaceStatement">CertiLean.EmitC.Simulation.scalarBoxingSurfaceStatement</a> destination
+            (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.runtimeFunctionWithPrototype">CertiLean.EmitC.Direct.runtimeFunctionWithPrototype</a> type.boxOperation
+              (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxSurfaceResult">CertiLean.EmitC.ScalarBoxing.boxSurfaceResult</a> type)
+              (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxSurfaceParameters">CertiLean.EmitC.ScalarBoxing.boxSurfaceParameters</a> type))
+            (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> argument.sourceName
+              argument.sourceSurfaceType)
+            (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxSurfaceResult">CertiLean.EmitC.ScalarBoxing.boxSurfaceResult</a> type)])
+      loweringState =
+    Except.ok
+      ([<a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.scalarBoxingClightStatement">CertiLean.EmitC.Simulation.scalarBoxingClightStatement</a> destination
+            (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.Clight1.ScalarBoxing.boxFunctionExpression">CertiLean.EmitC.Clight1.ScalarBoxing.boxFunctionExpression</a> type header)
+            (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.decayArray">CertiLean.EmitC.ToClight.decayArray</a>
+              (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.localExpr">CertiLean.EmitC.ToClight.localExpr</a> argument.generatedLocal.binding))
+            (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxClightResult">CertiLean.EmitC.ScalarBoxing.boxClightResult</a> clightContext type) fresh],
+        fresh.finalState)</code></pre></article><details class="api-generated"><summary>Generated declarations <code>8</code></summary><article id="d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.ctorIdx"><code>CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.ctorIdx
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {fvarId : Lean.FVarId} {type : <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.ScalarBoxingType">CertiLean.EmitC.Correspondence.ScalarBoxingType</a>}
+  {header :
+    <a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate">CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate</a> clightContext
+      runtimeHeader type}
+  {destination :
+    <a href="api-CertiLean.Simulation.Locals.Declared.html#d-CertiLean.EmitC.Simulation.LetLocal">CertiLean.EmitC.Simulation.LetLocal</a> directContext clightContext loweringState
+      declaration}
+  {argument :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument">CertiLean.EmitC.Simulation.ScalarBoxingArgument</a> directContext clightContext
+      loweringState fvarId}
+  {fresh :
+    <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.FreshTemporaryCertificate">CertiLean.EmitC.ToClight.FreshTemporaryCertificate</a> clightContext loweringState
+      (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxClightResult">CertiLean.EmitC.ScalarBoxing.boxClightResult</a> clightContext type)} :
+  <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering">CertiLean.EmitC.Clight1.Simulation.BoxLetLowering</a> type header destination argument
+      fresh →
+    Nat</code></pre></article><article id="d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.mk.sizeOf_spec"><code>CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.mk.sizeOf_spec
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {fvarId : Lean.FVarId} {type : <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.ScalarBoxingType">CertiLean.EmitC.Correspondence.ScalarBoxingType</a>}
+  {header :
+    <a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate">CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate</a> clightContext
+      runtimeHeader type}
+  {destination :
+    <a href="api-CertiLean.Simulation.Locals.Declared.html#d-CertiLean.EmitC.Simulation.LetLocal">CertiLean.EmitC.Simulation.LetLocal</a> directContext clightContext loweringState
+      declaration}
+  {argument :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument">CertiLean.EmitC.Simulation.ScalarBoxingArgument</a> directContext clightContext
+      loweringState fvarId}
+  {fresh :
+    <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.FreshTemporaryCertificate">CertiLean.EmitC.ToClight.FreshTemporaryCertificate</a> clightContext loweringState
+      (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxClightResult">CertiLean.EmitC.ScalarBoxing.boxClightResult</a> clightContext type)}
+  (prefixEmission :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitLet">CertiLean.EmitC.Direct.emitLet</a> directContext declaration =
+      Except.ok
+        [<a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.scalarBoxingSurfaceStatement">CertiLean.EmitC.Simulation.scalarBoxingSurfaceStatement</a> destination
+            (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.runtimeFunctionWithPrototype">CertiLean.EmitC.Direct.runtimeFunctionWithPrototype</a> type.boxOperation
+              (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxSurfaceResult">CertiLean.EmitC.ScalarBoxing.boxSurfaceResult</a> type)
+              (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxSurfaceParameters">CertiLean.EmitC.ScalarBoxing.boxSurfaceParameters</a> type))
+            (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> argument.sourceName
+              argument.sourceSurfaceType)
+            (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxSurfaceResult">CertiLean.EmitC.ScalarBoxing.boxSurfaceResult</a> type)])
+  (statementLowering :
+    StateT.run
+        (<a href="api-CertiLean.ToClight.Expr.html#d-CertiLean.EmitC.ToClight.lowerStatement">CertiLean.EmitC.ToClight.lowerStatement</a> clightContext
+          (<a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.scalarBoxingSurfaceStatement">CertiLean.EmitC.Simulation.scalarBoxingSurfaceStatement</a> destination
+            (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.runtimeFunctionWithPrototype">CertiLean.EmitC.Direct.runtimeFunctionWithPrototype</a> type.boxOperation
+              (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxSurfaceResult">CertiLean.EmitC.ScalarBoxing.boxSurfaceResult</a> type)
+              (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxSurfaceParameters">CertiLean.EmitC.ScalarBoxing.boxSurfaceParameters</a> type))
+            (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> argument.sourceName
+              argument.sourceSurfaceType)
+            (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxSurfaceResult">CertiLean.EmitC.ScalarBoxing.boxSurfaceResult</a> type)))
+        loweringState =
+      Except.ok
+        (<a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.scalarBoxingClightStatement">CertiLean.EmitC.Simulation.scalarBoxingClightStatement</a> destination
+            (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.Clight1.ScalarBoxing.boxFunctionExpression">CertiLean.EmitC.Clight1.ScalarBoxing.boxFunctionExpression</a> type header)
+            (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.decayArray">CertiLean.EmitC.ToClight.decayArray</a>
+              (<a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.localExpr">CertiLean.EmitC.ToClight.localExpr</a> argument.generatedLocal.binding))
+            (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxClightResult">CertiLean.EmitC.ScalarBoxing.boxClightResult</a> clightContext type) fresh,
+          fresh.finalState)) :
+  SizeOf.sizeOf
+      { prefixEmission := prefixEmission, statementLowering := statementLowering } =
+    1 + SizeOf.sizeOf prefixEmission + SizeOf.sizeOf statementLowering</code></pre></article><article id="d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.noConfusionType"><code>CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Clight1.Simulation.BoxLetLowering.noConfusionType.{u} (P : Sort u)
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {fvarId : Lean.FVarId} {type : <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.ScalarBoxingType">CertiLean.EmitC.Correspondence.ScalarBoxingType</a>}
+  {header :
+    <a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate">CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate</a> clightContext
+      runtimeHeader type}
+  {destination :
+    <a href="api-CertiLean.Simulation.Locals.Declared.html#d-CertiLean.EmitC.Simulation.LetLocal">CertiLean.EmitC.Simulation.LetLocal</a> directContext clightContext loweringState
+      declaration}
+  {argument :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument">CertiLean.EmitC.Simulation.ScalarBoxingArgument</a> directContext clightContext
+      loweringState fvarId}
+  {fresh :
+    <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.FreshTemporaryCertificate">CertiLean.EmitC.ToClight.FreshTemporaryCertificate</a> clightContext loweringState
+      (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxClightResult">CertiLean.EmitC.ScalarBoxing.boxClightResult</a> clightContext type)}
+  (t :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering">CertiLean.EmitC.Clight1.Simulation.BoxLetLowering</a> type header destination argument
+      fresh)
+  {runtimeHeader&#x27; : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {directContext&#x27; : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext&#x27; : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState&#x27; : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {declaration&#x27; : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {fvarId&#x27; : Lean.FVarId} {type&#x27; : <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.ScalarBoxingType">CertiLean.EmitC.Correspondence.ScalarBoxingType</a>}
+  {header&#x27; :
+    <a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate">CertiLean.EmitC.Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate</a> clightContext&#x27;
+      runtimeHeader&#x27; type&#x27;}
+  {destination&#x27; :
+    <a href="api-CertiLean.Simulation.Locals.Declared.html#d-CertiLean.EmitC.Simulation.LetLocal">CertiLean.EmitC.Simulation.LetLocal</a> directContext&#x27; clightContext&#x27; loweringState&#x27;
+      declaration&#x27;}
+  {argument&#x27; :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument">CertiLean.EmitC.Simulation.ScalarBoxingArgument</a> directContext&#x27; clightContext&#x27;
+      loweringState&#x27; fvarId&#x27;}
+  {fresh&#x27; :
+    <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.FreshTemporaryCertificate">CertiLean.EmitC.ToClight.FreshTemporaryCertificate</a> clightContext&#x27; loweringState&#x27;
+      (<a href="api-CertiLean.ToClight.Call.Box.html#d-CertiLean.EmitC.ScalarBoxing.boxClightResult">CertiLean.EmitC.ScalarBoxing.boxClightResult</a> clightContext&#x27; type&#x27;)}
+  (t&#x27; :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Clight1.Simulation.BoxLetLowering">CertiLean.EmitC.Clight1.Simulation.BoxLetLowering</a> type&#x27; header&#x27; destination&#x27; argument&#x27;
+      fresh&#x27;) :
+  Sort u</code></pre></article><article id="d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.ctorIdx"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.ctorIdx
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>} {fvarId : Lean.FVarId} :
+  <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument">CertiLean.EmitC.Simulation.ScalarBoxingArgument</a> directContext clightContext
+      loweringState fvarId →
+    Nat</code></pre></article><article id="d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.mk.inj"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.mk.inj
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>} {fvarId : Lean.FVarId}
+  {sourceName : String} {sourceSurfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      loweringState sourceSurfaceType sourceName}
+  {localEmission :
+    directContext.local fvarId =
+      Except.ok (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> sourceName sourceSurfaceType)}
+  {sourceName✝ : String} {sourceSurfaceType✝ : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>}
+  {generatedLocal✝ :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      loweringState sourceSurfaceType✝ sourceName✝}
+  {localEmission✝ :
+    directContext.local fvarId =
+      Except.ok (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> sourceName✝ sourceSurfaceType✝)} :
+  { sourceName := sourceName, sourceSurfaceType := sourceSurfaceType,
+        generatedLocal := generatedLocal, localEmission := localEmission } =
+      { sourceName := sourceName✝, sourceSurfaceType := sourceSurfaceType✝,
+        generatedLocal := generatedLocal✝, localEmission := localEmission✝ } →
+    sourceName = sourceName✝ ∧
+      sourceSurfaceType = sourceSurfaceType✝ ∧ generatedLocal ≍ generatedLocal✝</code></pre></article><article id="d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.mk.injEq"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.mk.injEq
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>} {fvarId : Lean.FVarId}
+  (sourceName : String) (sourceSurfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>)
+  (generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      loweringState sourceSurfaceType sourceName)
+  (localEmission :
+    directContext.local fvarId =
+      Except.ok (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> sourceName sourceSurfaceType))
+  (sourceName✝ : String) (sourceSurfaceType✝ : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>)
+  (generatedLocal✝ :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      loweringState sourceSurfaceType✝ sourceName✝)
+  (localEmission✝ :
+    directContext.local fvarId =
+      Except.ok (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> sourceName✝ sourceSurfaceType✝)) :
+  ({ sourceName := sourceName, sourceSurfaceType := sourceSurfaceType,
+        generatedLocal := generatedLocal, localEmission := localEmission } =
+      { sourceName := sourceName✝, sourceSurfaceType := sourceSurfaceType✝,
+        generatedLocal := generatedLocal✝, localEmission := localEmission✝ }) =
+    (sourceName = sourceName✝ ∧
+      sourceSurfaceType = sourceSurfaceType✝ ∧ generatedLocal ≍ generatedLocal✝)</code></pre></article><article id="d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.mk.sizeOf_spec"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.mk.sizeOf_spec
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>} {fvarId : Lean.FVarId}
+  (sourceName : String) (sourceSurfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>)
+  (generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      loweringState sourceSurfaceType sourceName)
+  (localEmission :
+    directContext.local fvarId =
+      Except.ok (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> sourceName sourceSurfaceType)) :
+  SizeOf.sizeOf
+      { sourceName := sourceName, sourceSurfaceType := sourceSurfaceType,
+        generatedLocal := generatedLocal, localEmission := localEmission } =
+    1 + SizeOf.sizeOf sourceName + SizeOf.sizeOf sourceSurfaceType +
+        SizeOf.sizeOf generatedLocal +
+      SizeOf.sizeOf localEmission</code></pre></article><article id="d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument.noConfusionType"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Let/BoxLowering.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.ScalarBoxingArgument.noConfusionType.{u} (P : Sort u)
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>} {fvarId : Lean.FVarId}
+  (t :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument">CertiLean.EmitC.Simulation.ScalarBoxingArgument</a> directContext clightContext
+      loweringState fvarId)
+  {directContext&#x27; : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext&#x27; : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState&#x27; : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>} {fvarId&#x27; : Lean.FVarId}
+  (t&#x27; :
+    <a href="api-CertiLean.Simulation.Let.BoxLowering.html#d-CertiLean.EmitC.Simulation.ScalarBoxingArgument">CertiLean.EmitC.Simulation.ScalarBoxingArgument</a> directContext&#x27; clightContext&#x27;
+      loweringState&#x27; fvarId&#x27;) :
+  Sort u</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

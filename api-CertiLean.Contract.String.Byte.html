@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.String.Byte · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.String.Byte · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.String.Byte</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.String.Byte</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The contracts of the string reads at a byte position</h3><p>Four inline functions of <code>lean.h</code> read a string at a byte position without a bounds check.
+<code>String.getUTF8Byte</code> is the extern <code>lean_string_get_byte_fast</code> (lean.h:1534), which returns
+<code>lean_string_cstr(s)[lean_unbox(i)]</code>, the byte at the unboxed index of the string&#x27;s data.
+<code>String.decodeChar</code> is the extern <code>lean_string_utf8_get_fast</code> (lean.h:1527), which returns that
+byte when it is below <code>0x80</code> and otherwise the result of <code>lean_string_utf8_get_fast_cold</code>,
+compiled C++ of the runtime that decodes the UTF-8 sequence starting there; <code>String.Pos.Raw.get&#x27;</code>
+is the same extern. <code>String.Pos.next</code> is
+the extern <code>lean_string_utf8_next_fast</code> (lean.h:1545), which returns <code>lean_box(i + 1)</code> when the
+byte at <code>i</code> is below <code>0x80</code> and otherwise the result of <code>lean_string_utf8_next_fast_cold</code>,
+compiled C++ of the runtime that adds the length of the UTF-8 sequence that the leading byte
+announces. <code>String.Pos.Raw.atEnd</code> is the extern <code>lean_string_utf8_at_end</code> (lean.h:1555), which
+returns whether the position is not a scalar or its unboxed value is at least
+<code>lean_string_size(s) - 1</code>, the UTF-8 size. This module states all four as one family of
+contracts, in the style of <code>Contract.Entry</code>:</p><p>* <code>StringRead read</code>: on a string object (<code>Source.Claim.stringObjectRep</code>) of a string <code>text</code> and the
+  scalar object <code>lean_box(n)</code> of a position <code>n &lt; 2 ^ 63</code> where <code>read text n</code> is defined, the call
+  returns <code>read text n</code> and leaves the memory unchanged.
+* <code>stringReadEntry symbol resultType read</code>: the entry
+  <code>resultType symbol(lean_object *, lean_object *)</code> with that rule (the rule reads no MPZ object,
+  so it ignores the ghost).
+* <code>StringRead.result_eq</code>, <code>StringRead.det</code>, <code>StringRead.memory_eq</code>: the result of every rule of
+  the family is the reading of the string of the object at the position, so the rule is
+  deterministic; it has no memory effect.
+* <code>stringTextModel</code>, <code>stringTextModel_of_holds</code>: the string of a string object as an
+  implementation reads it, the size word and the data bytes of the object decoded as UTF-8
+  (<code>String.fromUTF8?</code>), which is the string of every string object.
+* <code>stringReadModel read</code>, <code>stringRead_model</code>: an implementation that meets every rule of the
+  family, which applies <code>read</code> to the string of the object (<code>stringTextModel</code>) at the unboxed
+  position.
+* <code>stringByteRead</code>, <code>stringGetByteEntry</code>: the member of <code>lean_string_get_byte_fast</code>, the byte
+  <code>text.getUTF8Byte ⟨n⟩ _</code> as a <code>uint8_t</code> at a position before the end
+  (<code>stringByteRead_of_lt</code>).
+* <code>stringCharRead</code>, <code>stringDecodeCharEntry</code>: the member of <code>lean_string_utf8_get_fast</code>, the code
+  point of <code>text.decodeChar n _</code> as a <code>uint32_t</code> at a position where <code>ByteArray.utf8DecodeChar?</code>
+  decodes a character (<code>stringCharRead_of_isSome</code>), and at a valid raw position <code>n</code> before the end
+  the code point of <code>String.Pos.Raw.get&#x27; text ⟨n⟩ _</code> (<code>stringCharRead_of_get&#x27;</code>, through
+  <code>decode_offset</code>: <code>ByteArray.utf8DecodeChar?</code> at the byte index of a position other than the end
+  decodes the character <code>String.Pos.get</code> there, and <code>raw_ne_endPos</code>).
+* <code>stringNextFastRead</code>, <code>stringNextFastEntry</code>: the member of <code>lean_string_utf8_next_fast</code>, the
+  scalar object of <code>n</code> plus the UTF-8 size of the character that <code>ByteArray.utf8DecodeChar?</code>
+  decodes at <code>n</code>, when it is below <code>2 ^ 63</code>; at the byte index of a position <code>pos</code> other than the
+  end this is the byte index of <code>pos.next _</code> (<code>stringNextFastRead_of_next</code>), and at a valid raw
+  position <code>n</code> before the end that of <code>String.Pos.Raw.next&#x27; text ⟨n⟩ _</code>
+  (<code>stringNextFastRead_of_next&#x27;</code>, through <code>rawGet_offset</code>: <code>String.Pos.Raw.get</code> at the byte index
+  of a position other than the end is the character <code>String.Pos.get</code> there).
+* <code>stringAtEndRead</code>, <code>stringAtEndEntry</code>: the member of <code>lean_string_utf8_at_end</code>, the <code>Bool</code>
+  <code>String.Pos.Raw.atEnd text ⟨n⟩</code> as a <code>uint8_t</code> at every position.</p><p>The member of <code>lean_string_utf8_get</code> (<code>String.Pos.Raw.get</code>) is <code>stringUtf8GetRead</code>
+(<code>Contract.String.Get</code>); those of <code>lean_string_utf8_next</code> and <code>lean_string_utf8_prev</code>
+(<code>String.Pos.Raw.next</code>, <code>String.Pos.Raw.prev</code>) are <code>stringPositionRead op</code>
+(<code>Contract.String.Position</code>).</p><h3>Not covered</h3><p>The positions where <code>read</code> is undefined are outside the contracts: the rule admits no call
+there. For <code>lean_string_get_byte_fast</code> these are the positions at or past the end (the C code
+reads the terminator or past the object there; <code>String.getUTF8Byte</code> takes a proof that the
+position is before the end, so no compiled call reaches them); for <code>lean_string_utf8_get_fast</code>,
+the positions where no character is decoded (<code>String.decodeChar</code> takes a proof that one is;
+<code>String.Pos.Raw.get&#x27;</code> takes only a proof that the position is not the end, so its call step asks
+for a valid position: a position inside a character has no step);
+for <code>lean_string_utf8_next_fast</code>, the same positions (the end and the positions inside a
+character: <code>String.Pos.next</code> takes a position and a proof that it is not the end) and the
+results of <code>2 ^ 63</code> or more. A position that is not a scalar object (a <code>Nat</code> of <code>2 ^ 63</code> or
+more) is outside all four, also for <code>lean_string_utf8_at_end</code>, which returns 1 there.</p></div><div class="lean-doc"><p>The contract rows of <code>lean_string_get_byte_fast</code>, <code>lean_string_utf8_get_fast</code>,
+<code>lean_string_utf8_next_fast</code> and <code>lean_string_utf8_at_end</code>: the entries <code>stringGetByteEntry</code>,
+<code>stringDecodeCharEntry</code>, <code>stringNextFastEntry</code> and <code>stringAtEndEntry</code>, met by <code>stringReadModel</code>
+(<code>stringRead_model</code>), for <code>String.getUTF8Byte</code> with <code>String.Internal.getUTF8Byte</code>,
+<code>String.decodeChar</code> with <code>String.Pos.Raw.get&#x27;</code>, <code>String.Pos.next</code> with <code>String.Pos.Raw.next&#x27;</code> and
+<code>String.Pos.Raw.atEnd</code> with <code>String.Internal.atEnd</code> (one C function for each pair).</p></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="api-CertiLean.Simulation.Claim.Fresh.html"><code>CertiLean.Simulation.Claim.Fresh</code></a></li><li><a href="api-CertiLean.Simulation.Contract.html"><code>CertiLean.Simulation.Contract</code></a></li><li><a href="api-CertiLean.Simulation.Contract.Row.html"><code>CertiLean.Simulation.Contract.Row</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>10</code></summary><ul><li><a href="api-CertiLean.Contract.Certify.StringCall.html"><code>CertiLean.Contract.Certify.StringCall</code></a></li><li><a href="api-CertiLean.Contract.ColdTests.html"><code>CertiLean.Contract.ColdTests</code></a></li><li><a href="api-CertiLean.Contract.IP.Input.html"><code>CertiLean.Contract.IP.Input</code></a></li><li><a href="api-CertiLean.Contract.Registry.html"><code>CertiLean.Contract.Registry</code></a></li><li><a href="api-CertiLean.Contract.String.Cold.html"><code>CertiLean.Contract.String.Cold</code></a></li><li><a href="api-CertiLean.Contract.String.Get.html"><code>CertiLean.Contract.String.Get</code></a></li><li><a href="api-CertiLean.Contract.String.Memcmp.html"><code>CertiLean.Contract.String.Memcmp</code></a></li><li><a href="api-CertiLean.Contract.String.Position.html"><code>CertiLean.Contract.String.Position</code></a></li><li><a href="api-CertiLean.Contract.String.Set.html"><code>CertiLean.Contract.String.Set</code></a></li><li><a href="api-CertiLean.EndToEnd.ReplayLiteral.html"><code>CertiLean.EndToEnd.ReplayLiteral</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead">CompCert.V318.Concrete.Runtime.Contract.StringRead</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadEntry">CompCert.V318.Concrete.Runtime.Contract.stringReadEntry</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringByteRead">CompCert.V318.Concrete.Runtime.Contract.stringByteRead</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringCharRead">CompCert.V318.Concrete.Runtime.Contract.stringCharRead</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringGetByteEntry">CompCert.V318.Concrete.Runtime.Contract.stringGetByteEntry</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringDecodeCharEntry">CompCert.V318.Concrete.Runtime.Contract.stringDecodeCharEntry</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringByteRead_of_lt">CompCert.V318.Concrete.Runtime.Contract.stringByteRead_of_lt</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringCharRead_of_isSome">CompCert.V318.Concrete.Runtime.Contract.stringCharRead_of_isSome</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead">CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringAtEndRead">CompCert.V318.Concrete.Runtime.Contract.stringAtEndRead</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastEntry">CompCert.V318.Concrete.Runtime.Contract.stringNextFastEntry</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringAtEndEntry">CompCert.V318.Concrete.Runtime.Contract.stringAtEndEntry</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.decode_offset">CompCert.V318.Concrete.Runtime.Contract.decode_offset</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead_of_next">CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead_of_next</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.utf8GetAux_append_cons">CompCert.V318.Concrete.Runtime.Contract.utf8GetAux_append_cons</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.rawGet_offset">CompCert.V318.Concrete.Runtime.Contract.rawGet_offset</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.raw_ne_endPos">CompCert.V318.Concrete.Runtime.Contract.raw_ne_endPos</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead_of_next%27">CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead_of_next&#x27;</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringCharRead_of_get%27">CompCert.V318.Concrete.Runtime.Contract.stringCharRead_of_get&#x27;</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead.result_eq">CompCert.V318.Concrete.Runtime.Contract.StringRead.result_eq</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead.memory_eq">CompCert.V318.Concrete.Runtime.Contract.StringRead.memory_eq</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead.det">CompCert.V318.Concrete.Runtime.Contract.StringRead.det</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel">CompCert.V318.Concrete.Runtime.Contract.stringTextModel</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel_of_holds">CompCert.V318.Concrete.Runtime.Contract.stringTextModel_of_holds</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadModel">CompCert.V318.Concrete.Runtime.Contract.stringReadModel</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringRead_model">CompCert.V318.Concrete.Runtime.Contract.stringRead_model</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L94-L104">Source ↗</a></h2><div class="lean-doc"><p>The calls of a C function <code>T f(b_lean_obj_arg s, b_lean_obj_arg i)</code> that reads a string at a
+byte position, with the reading <code>read</code>, that the contract admits: the first argument is a string
+object of <code>text</code> (<code>stringObjectRep</code>), the second the scalar object <code>lean_box(n)</code> of a position
+<code>n &lt; 2 ^ 63</code>, and <code>read text n</code> is the result. The memory is unchanged.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead
+  (read : String → Nat → Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (arguments : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (result : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (finalMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadEntry" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadEntry"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadEntry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L106-L115">Source ↗</a></h2><div class="lean-doc"><p>The registry entry of <code>resultType symbol(lean_object *, lean_object *)</code>, with the rule
+<code>StringRead read</code> at every ghost.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadEntry (symbol : String)
+  (resultType : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (read : String → Nat → Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringByteRead" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringByteRead"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringByteRead</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L117-L122">Source ↗</a></h2><div class="lean-doc"><p>The reading of <code>lean_string_get_byte_fast</code>: the byte <code>text.getUTF8Byte ⟨n⟩ _</code> as an <code>int</code>
+at a position before the end, nothing elsewhere.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringByteRead (text : String)
+  (n : Nat) : Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringCharRead" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringCharRead"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringCharRead</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L124-L127">Source ↗</a></h2><div class="lean-doc"><p>The reading of <code>lean_string_utf8_get_fast</code>: the code point of the character that
+<code>ByteArray.utf8DecodeChar?</code> decodes at the position, nothing where it decodes none.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringCharRead (text : String)
+  (n : Nat) : Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringGetByteEntry" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringGetByteEntry"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringGetByteEntry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L129-L131">Source ↗</a></h2><div class="lean-doc"><p>The registry entry of <code>lean_string_get_byte_fast</code>, the C function of <code>String.getUTF8Byte</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringGetByteEntry :
+  <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringDecodeCharEntry" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringDecodeCharEntry"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringDecodeCharEntry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L133-L135">Source ↗</a></h2><div class="lean-doc"><p>The registry entry of <code>lean_string_utf8_get_fast</code>, the C function of <code>String.decodeChar</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringDecodeCharEntry :
+  <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringByteRead_of_lt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringByteRead_of_lt"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringByteRead_of_lt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L137-L142">Source ↗</a></h2><div class="lean-doc"><p>At a position before the end, the reading of <code>lean_string_get_byte_fast</code> is the byte
+<code>text.getUTF8Byte ⟨n⟩ before</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringByteRead_of_lt {text : String}
+  {n : Nat} (before : { byteIdx := n } &lt; text.rawEndPos) :
+  <a href="api-CertiLean.Contract.String.Byte.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringByteRead">CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringByteRead</a> text n =
+    Option.some
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a>
+        (text.getUTF8Byte { byteIdx := n } before).toUInt32)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringCharRead_of_isSome" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringCharRead_of_isSome"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringCharRead_of_isSome</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L144-L149">Source ↗</a></h2><div class="lean-doc"><p>At a position where a character is decoded, the reading of <code>lean_string_utf8_get_fast</code> is the
+code point of <code>text.decodeChar n valid</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringCharRead_of_isSome {text : String}
+  {n : Nat} (valid : (text.toByteArray.utf8DecodeChar? n).isSome = Bool.true) :
+  <a href="api-CertiLean.Contract.String.Byte.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringCharRead">CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringCharRead</a> text n =
+    Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> (text.decodeChar n valid).val)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L151-L157">Source ↗</a></h2><div class="lean-doc"><p>The reading of <code>lean_string_utf8_next_fast</code>: the scalar object of <code>n</code> plus the UTF-8 size of
+the character that <code>ByteArray.utf8DecodeChar?</code> decodes at <code>n</code>, when that is below <code>2 ^ 63</code>;
+nothing where it decodes none or the sum is larger.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead (text : String)
+  (n : Nat) : Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringAtEndRead" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringAtEndRead"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringAtEndRead</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L159-L162">Source ↗</a></h2><div class="lean-doc"><p>The reading of <code>lean_string_utf8_at_end</code>: the <code>Bool</code> <code>String.Pos.Raw.atEnd text ⟨n⟩</code> as an
+<code>int</code>, at every position.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringAtEndRead (text : String)
+  (n : Nat) : Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastEntry" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastEntry"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastEntry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L164-L167">Source ↗</a></h2><div class="lean-doc"><p>The registry entry of <code>lean_string_utf8_next_fast</code>, the C function of <code>String.Pos.next</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastEntry :
+  <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringAtEndEntry" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringAtEndEntry"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringAtEndEntry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L169-L171">Source ↗</a></h2><div class="lean-doc"><p>The registry entry of <code>lean_string_utf8_at_end</code>, the C function of <code>String.Pos.Raw.atEnd</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringAtEndEntry :
+  <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.decode_offset" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.decode_offset"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.decode_offset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L173-L183">Source ↗</a></h2><div class="lean-doc"><p>At the byte index of a position <code>pos</code> other than the end, <code>ByteArray.utf8DecodeChar?</code>
+decodes the character <code>pos.get ne</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.decode_offset {text : String}
+  (pos : text.Pos) (ne : pos ≠ text.endPos) :
+  text.toByteArray.utf8DecodeChar? pos.offset.byteIdx = Option.some (pos.get ne)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead_of_next" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead_of_next"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead_of_next</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L185-L194">Source ↗</a></h2><div class="lean-doc"><p>At the byte index of a position <code>pos</code> other than the end whose next position is below
+<code>2 ^ 63</code>, the reading of <code>lean_string_utf8_next_fast</code> is the scalar object of the byte index of
+<code>pos.next ne</code>: the character decoded there is <code>pos.get ne</code> (<code>decode_offset</code>), whose UTF-8 size is
+the step (<code>String.Pos.byteIdx_offset_next</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead_of_next
+  {text : String} (pos : text.Pos) (ne : pos ≠ text.endPos)
+  (fits : (pos.next ne).offset.byteIdx &lt; <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a>) :
+  <a href="api-CertiLean.Contract.String.Byte.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead">CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead</a> text
+      pos.offset.byteIdx =
+    Option.some
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+        (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a>
+          (pos.next ne).offset.byteIdx))</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.utf8GetAux_append_cons" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.utf8GetAux_append_cons"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.utf8GetAux_append_cons</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L196-L215">Source ↗</a></h2><div class="lean-doc"><p><code>String.Pos.Raw.utf8GetAux</code>, which walks the characters of a list from the byte index <code>i</code>,
+returns the character <code>c</code> after the characters <code>l₁</code> at the byte index <code>i</code> plus their UTF-8
+size.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.utf8GetAux_append_cons
+  (l₁ l₂ : List Char) (c : Char) (i : String.Pos.Raw) :
+  String.Pos.Raw.utf8GetAux (l₁ ++ c :: l₂) i
+      { byteIdx := i.byteIdx + (String.ofList l₁).utf8ByteSize } =
+    c</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.rawGet_offset" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.rawGet_offset"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.rawGet_offset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L217-L230">Source ↗</a></h2><div class="lean-doc"><p>At the byte index of a position <code>pos</code> other than the end, <code>String.Pos.Raw.get</code> is the
+character <code>pos.get ne</code>: the string splits there into the characters before <code>pos</code>, that
+character and the rest (<code>String.Pos.splits_next_right</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.rawGet_offset {text : String}
+  (pos : text.Pos) (ne : pos ≠ text.endPos) :
+  String.Pos.Raw.get text pos.offset = pos.get ne</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.raw_ne_endPos" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.raw_ne_endPos"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.raw_ne_endPos</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L232-L238">Source ↗</a></h2><div class="lean-doc"><p>The position of a valid byte index <code>n</code> of <code>text</code> before its end is not the end position.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.raw_ne_endPos {text : String} {n : Nat}
+  (valid : String.Pos.Raw.IsValid text { byteIdx := n })
+  (ne : ¬String.Pos.Raw.atEnd text { byteIdx := n } = Bool.true) :
+  { offset := { byteIdx := n }, isValid := valid } ≠ text.endPos</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead_of_next&#x27;" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead_of_next%27"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead_of_next&#x27;</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L240-L254">Source ↗</a></h2><div class="lean-doc"><p>At a valid byte index <code>n</code> of <code>text</code> before its end whose next position
+<code>String.Pos.Raw.next&#x27; text ⟨n⟩ ne</code> is below <code>2 ^ 63</code>, the reading of <code>lean_string_utf8_next_fast</code>
+is the scalar object of the byte index of that position: it is the next position of the position
+of <code>n</code> (<code>raw_ne_endPos</code>, <code>rawGet_offset</code>, <code>stringNextFastRead_of_next</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead_of_next&#x27;
+  {text : String} {n : Nat} (valid : String.Pos.Raw.IsValid text { byteIdx := n })
+  (ne : ¬String.Pos.Raw.atEnd text { byteIdx := n } = Bool.true)
+  (fits :
+    (String.Pos.Raw.next&#x27; text { byteIdx := n } ne).byteIdx &lt;
+      <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a>) :
+  <a href="api-CertiLean.Contract.String.Byte.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead">CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringNextFastRead</a> text n =
+    Option.some
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+        (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a>
+          (String.Pos.Raw.next&#x27; text { byteIdx := n } ne).byteIdx))</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringCharRead_of_get&#x27;" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringCharRead_of_get%27"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringCharRead_of_get&#x27;</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L256-L265">Source ↗</a></h2><div class="lean-doc"><p>At a valid byte index <code>n</code> of <code>text</code> before its end, the reading of <code>lean_string_utf8_get_fast</code>
+is the code point of <code>String.Pos.Raw.get&#x27; text ⟨n⟩ ne</code>: the character decoded there is that of the
+position of <code>n</code> (<code>decode_offset</code>), which <code>String.Pos.Raw.get</code> returns there (<code>rawGet_offset</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringCharRead_of_get&#x27; {text : String}
+  {n : Nat} (valid : String.Pos.Raw.IsValid text { byteIdx := n })
+  (ne : ¬String.Pos.Raw.atEnd text { byteIdx := n } = Bool.true) :
+  <a href="api-CertiLean.Contract.String.Byte.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringCharRead">CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringCharRead</a> text n =
+    Option.some
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a>
+        (String.Pos.Raw.get&#x27; text { byteIdx := n } ne).val)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead.result_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead.result_eq"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead.result_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L272-L282">Source ↗</a></h2><div class="lean-doc"><p>The result is the reading of the string of the object at the position of the scalar object
+(a string object determines its string, <code>stringObjectRep.functional</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead.result_eq
+  {read : String → Nat → Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {memory finalMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {result x : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} {text : String} {n : Nat}
+  (call :
+    <a href="api-CertiLean.Contract.String.Byte.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead">CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead</a> read
+      [x,
+        <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+          (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> n)]
+      memory result finalMemory)
+  (holds : CertiLean.Source.Claim.stringObjectRep.holds memory text x)
+  (small : n &lt; <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a>) : read text n = Option.some result</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead.memory_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead.memory_eq"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead.memory_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L284-L288">Source ↗</a></h2><div class="lean-doc"><p>The rule has no memory effect.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead.memory_eq
+  {read : String → Nat → Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {arguments : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {memory finalMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {result : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (call :
+    <a href="api-CertiLean.Contract.String.Byte.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead">CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead</a> read arguments memory
+      result finalMemory) :
+  finalMemory = memory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead.det" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead.det"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead.det</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L290-L297">Source ↗</a></h2><div class="lean-doc"><p>The rule is deterministic: the arguments and the memory fix the result (<code>result_eq</code>) and the
+final memory (<code>memory_eq</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead.det
+  {read : String → Nat → Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {arguments : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {memory finalMemory finalMemory&#x27; : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {result result&#x27; : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (call :
+    <a href="api-CertiLean.Contract.String.Byte.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead">CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead</a> read arguments memory
+      result finalMemory)
+  (call&#x27; :
+    <a href="api-CertiLean.Contract.String.Byte.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead">CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead</a> read arguments memory
+      result&#x27; finalMemory&#x27;) :
+  result = result&#x27; ∧ finalMemory = finalMemory&#x27;</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L301-L313">Source ↗</a></h2><div class="lean-doc"><p>The string of the string object at <code>block</code> as a model implementation reads it: the size word
+<code>m_size</code> at offset 8 of the block and the <code>m_size - 1</code> data bytes from offset <code>stringDataOffset</code>,
+decoded as UTF-8 (<code>String.fromUTF8?</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>) : Option String</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel_of_holds" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel_of_holds"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel_of_holds</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L315-L330">Source ↗</a></h2><div class="lean-doc"><p>On a string object of <code>text</code> (<code>stringObjectRep</code>), <code>stringTextModel</code> reads <code>text</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel_of_holds
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {text : String}
+  (holds :
+    CertiLean.Source.Claim.stringObjectRep.holds memory text
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+        <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)) :
+  <a href="api-CertiLean.Contract.String.Byte.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel">CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel</a> memory block =
+    Option.some text</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadModel" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadModel"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadModel</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L332-L341">Source ↗</a></h2><div class="lean-doc"><p>A model implementation of a reading <code>read</code> of strings. On a pointer and a word it reads the string
+of the object (<code>stringTextModel</code>) and returns <code>read</code> of that string at the unboxed word
+(<code>lean_unbox</code>, the word divided by 2).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadModel
+  (read : String → Nat → Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> →
+    Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringRead_model" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringRead_model"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringRead_model</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean#L343-L361">Source ↗</a></h2><div class="lean-doc"><p>**NON-VACUITY of <code>StringRead</code>.** On every string object and every scalar position where
+<code>read</code> is defined, the model implementation <code>stringReadModel read</code> returns a result, and the rule
+admits that result with the memory unchanged (instances: <code>stringByteRead_of_lt</code>,
+<code>stringCharRead_of_isSome</code>, <code>stringNextFastRead_of_next</code>, <code>stringNextFastRead_of_next&#x27;</code>,
+<code>stringAtEndRead</code>,
+<code>stringUtf8GetRead_of_position</code>, <code>stringPositionRead_of_position</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringRead_model
+  (read : String → Nat → Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {x : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} {text : String} {n : Nat}
+  {result : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (holds : CertiLean.Source.Claim.stringObjectRep.holds memory text x)
+  (small : n &lt; <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a>) (reads : read text n = Option.some result) :
+  ∃ result,
+    <a href="api-CertiLean.Contract.String.Byte.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadModel">CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadModel</a> read memory
+          [x,
+            <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+              (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> n)] =
+        Option.some result ∧
+      <a href="api-CertiLean.Contract.String.Byte.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead">CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead</a> read
+        [x,
+          <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+            (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> n)]
+        memory result memory</code></pre></article><details class="api-generated"><summary>Generated declarations <code>11</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadModel.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadModel.eq_def"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadModel.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadModel.eq_def
+  (read : String → Nat → Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (x✝ : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  <a href="api-CertiLean.Contract.String.Byte.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadModel">CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadModel</a> read memory x✝ =
+    match x✝ with
+    |
+    [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block offset,
+        <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> position] =&gt;
+      (<a href="api-CertiLean.Contract.String.Byte.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel">CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel</a> memory
+            block).bind
+        fun text =&gt; read text (position.toNat / 2)
+    | x =&gt; Option.none</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadModel.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadModel.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadModel.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadModel.match_1.congr_eq_1.{u_1}
+  (motive : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Sort u_1)
+  (x✝ : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (h_1 :
+    (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>) →
+      (offset : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>) →
+        (position : UInt64) →
+          motive
+            [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block offset,
+              <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> position])
+  (h_2 : (x : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) → motive x)
+  (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>)
+  (offset✝ : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>) (position : UInt64)
+  (heq_1 :
+    x✝ =
+      [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block offset✝,
+        <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> position]) :
+  (match x✝ with
+    |
+    [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block offset,
+        <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> position] =&gt;
+      h_1 block offset position
+    | x =&gt; h_2 x) ≍
+    h_1 block offset✝ position</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadModel.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadModel.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadModel.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringReadModel.match_1.congr_eq_2.{u_1}
+  (motive : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Sort u_1)
+  (x✝ : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (h_1 :
+    (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>) →
+      (offset : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>) →
+        (position : UInt64) →
+          motive
+            [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block offset,
+              <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> position])
+  (h_2 : (x : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) → motive x)
+  (x✝¹ : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) (heq_1 : x✝ = x✝¹) :
+  (∀ (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>)
+      (offset : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>) (position : UInt64),
+      x✝¹ =
+          [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block offset,
+            <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> position] →
+        False) →
+    (match x✝ with
+      |
+      [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block offset,
+          <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> position] =&gt;
+        h_1 block offset position
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_1.congr_eq_1.{u_1}
+  (motive : Option (List UInt8) → Sort u_1) (x✝ : Option (List UInt8))
+  (h_1 : (bytes : List UInt8) → motive (Option.some bytes))
+  (h_2 : Unit → motive Option.none) (bytes : List UInt8)
+  (heq_1 : x✝ = Option.some bytes) :
+  (match x✝ with
+    | Option.some bytes =&gt; h_1 bytes
+    | Option.none =&gt; h_2 ()) ≍
+    h_1 bytes</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_1.congr_eq_2.{u_1}
+  (motive : Option (List UInt8) → Sort u_1) (x✝ : Option (List UInt8))
+  (h_1 : (bytes : List UInt8) → motive (Option.some bytes))
+  (h_2 : Unit → motive Option.none) (heq_1 : x✝ = Option.none) :
+  (match x✝ with
+    | Option.some bytes =&gt; h_1 bytes
+    | Option.none =&gt; h_2 ()) ≍
+    h_2 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_3.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_3.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_3.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_3.congr_eq_1.{u_1}
+  (motive : Option (List <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.MemValue">CertiLean.CompCert.V318.Concrete.Memory.MemValue</a>) → Sort u_1)
+  (x✝ : Option (List <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.MemValue">CertiLean.CompCert.V318.Concrete.Memory.MemValue</a>))
+  (h_1 :
+    (cells : List <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.MemValue">CertiLean.CompCert.V318.Concrete.Memory.MemValue</a>) →
+      motive (Option.some cells))
+  (h_2 : Unit → motive Option.none)
+  (cells : List <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.MemValue">CertiLean.CompCert.V318.Concrete.Memory.MemValue</a>)
+  (heq_1 : x✝ = Option.some cells) :
+  (match x✝ with
+    | Option.some cells =&gt; h_1 cells
+    | Option.none =&gt; h_2 ()) ≍
+    h_1 cells</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_3.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_3.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_3.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_3.congr_eq_2.{u_1}
+  (motive : Option (List <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.MemValue">CertiLean.CompCert.V318.Concrete.Memory.MemValue</a>) → Sort u_1)
+  (x✝ : Option (List <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.MemValue">CertiLean.CompCert.V318.Concrete.Memory.MemValue</a>))
+  (h_1 :
+    (cells : List <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.MemValue">CertiLean.CompCert.V318.Concrete.Memory.MemValue</a>) →
+      motive (Option.some cells))
+  (h_2 : Unit → motive Option.none) (heq_1 : x✝ = Option.none) :
+  (match x✝ with
+    | Option.some cells =&gt; h_1 cells
+    | Option.none =&gt; h_2 ()) ≍
+    h_2 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_5.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_5.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_5.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_5.congr_eq_1.{u_1}
+  (motive : Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Sort u_1)
+  (x✝ : Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (h_1 :
+    (size : UInt64) →
+      motive (Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> size)))
+  (h_2 : (x : Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) → motive x) (size : UInt64)
+  (heq_1 : x✝ = Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> size)) :
+  (match x✝ with
+    | Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> size) =&gt; h_1 size
+    | x =&gt; h_2 x) ≍
+    h_1 size</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_5.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_5.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_5.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.stringTextModel.match_5.congr_eq_2.{u_1}
+  (motive : Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Sort u_1)
+  (x✝ : Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (h_1 :
+    (size : UInt64) →
+      motive (Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> size)))
+  (h_2 : (x : Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) → motive x)
+  (x✝¹ : Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) (heq_1 : x✝ = x✝¹) :
+  (∀ (size : UInt64),
+      x✝¹ = Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> size) → False) →
+    (match x✝ with
+      | Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> size) =&gt; h_1 size
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article><article id="d-String.Pos.Raw.utf8GetAux.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-String.Pos.Raw.utf8GetAux.eq_def"><code>String.Pos.Raw.utf8GetAux.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean">File ↗</a></h2><pre class="type"><code>String.Pos.Raw.utf8GetAux.eq_def (x✝ : List Char) (x✝¹ x✝² : String.Pos.Raw) :
+  String.Pos.Raw.utf8GetAux x✝ x✝¹ x✝² =
+    match x✝, x✝¹, x✝² with
+    | [], x, x_1 =&gt; Inhabited.default
+    | c :: cs, i, p =&gt; if i = p then c else String.Pos.Raw.utf8GetAux cs (i + c) p</code></pre></article><article id="d-String.fromUTF8.congr_simp" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-String.fromUTF8.congr_simp"><code>String.fromUTF8.congr_simp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/String/Byte.lean">File ↗</a></h2><pre class="type"><code>String.fromUTF8.congr_simp (a a✝ : ByteArray) (e_a : a = a✝) (h : a.IsValidUTF8) :
+  String.fromUTF8 a h = String.fromUTF8 a✝ ⋯</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

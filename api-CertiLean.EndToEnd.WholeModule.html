@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.WholeModule · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.WholeModule · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.WholeModule</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.WholeModule</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The C file of a certificate in the C file of its module</h3><p>A certificate is about the C file that Lean&#x27;s emitter writes for one function and what it needs. The
+C file that Lean writes for the module has the same functions under other local names, because Lean
+numbers the local variables over all functions of a file. This module shows that the second file
+contains the first one up to these names, and so does every program that contains the second file.</p><p>* <code>Closing.Input.HasEntry whole entry</code>: the C file of <code>whole</code> has the entry <code>entry</code> of another C file
+  up to local names, or a definition that resolves it.
+* <code>Closing.Input.containsUpToLocals_of_hasEntry</code>: **a program that contains the C file of <code>whole</code>
+  contains every C file whose own definitions this file has**, when the program defines no name of the
+  form of a local variable (<code>Clight.Ident.isLocal</code>).
+* <code>Closing.Input.noLocalNames_of_names</code>: the C file of an input meets this condition when no source name of
+  its own definitions starts with <code>v_</code>.
+* <code>Closing.Input.FunctionIn whole name</code>: a function of the C file of <code>whole</code> with its names as
+  arguments. It serves every C file with this function (<code>FunctionIn.hasEntry</code>). The conditions on names
+  (<code>FunctionIn.check</code>) are evaluated once for all functions of a module (<code>FunctionsIn.check</code>).</p></div><div class="lean-doc"><h3>Names of C sources</h3></div><div class="lean-doc"><h3>Functions with their names as arguments</h3></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Config.html"><code>CertiLean.EndToEnd.Config</code></a></li><li><a href="api-CertiLean.EndToEnd.LocalNames.html"><code>CertiLean.EndToEnd.LocalNames</code></a></li><li><a href="api-CertiLean.EndToEnd.Union.html"><code>CertiLean.EndToEnd.Union</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.Tactic.Certify.WholeModule.html"><code>CertiLean.Tactic.Certify.WholeModule</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.Closing.Input.own_mem">EndToEnd.Closing.Input.own_mem</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.linksCheck_renameLocals">EndToEnd.Closing.Input.linksCheck_renameLocals</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.HasEntry">EndToEnd.Closing.Input.HasEntry</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.HasEntry.same">EndToEnd.Closing.Input.HasEntry.same</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.HasEntry.resolved">EndToEnd.Closing.Input.HasEntry.resolved</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.hasEntry_nil">EndToEnd.Closing.Input.hasEntry_nil</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.hasEntry_cons">EndToEnd.Closing.Input.hasEntry_cons</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.NoLocalNames">EndToEnd.Closing.Input.NoLocalNames</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.containsUpToLocals_of_hasEntry">EndToEnd.Closing.Input.containsUpToLocals_of_hasEntry</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.isLocal_of_sharedName">EndToEnd.Closing.Input.isLocal_of_sharedName</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.sourceNames">EndToEnd.Closing.Input.sourceNames</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.noLocalNames_of_names">EndToEnd.Closing.Input.noLocalNames_of_names</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.distinctLocals">EndToEnd.Closing.Input.distinctLocals</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.distinctLocals_iff">EndToEnd.Closing.Input.distinctLocals_iff</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn">EndToEnd.Closing.Input.FunctionIn</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn.mk">EndToEnd.Closing.Input.FunctionIn.mk</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn.template">EndToEnd.Closing.Input.FunctionIn.template</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn.locals">EndToEnd.Closing.Input.FunctionIn.locals</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn.others">EndToEnd.Closing.Input.FunctionIn.others</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn.temporaries">EndToEnd.Closing.Input.FunctionIn.temporaries</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn.member">EndToEnd.Closing.Input.FunctionIn.member</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn.check">EndToEnd.Closing.Input.FunctionIn.check</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.FunctionsIn">EndToEnd.Closing.Input.FunctionsIn</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.FunctionsIn.check">EndToEnd.Closing.Input.FunctionsIn.check</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.FunctionsIn.check_at">EndToEnd.Closing.Input.FunctionsIn.check_at</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn.hasEntry">EndToEnd.Closing.Input.FunctionIn.hasEntry</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.Closing.Input.own_mem" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.own_mem"><code>CertiLean.EndToEnd.Closing.Input.own_mem</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L43-L51">Source ↗</a></h2><div class="lean-doc"><p>The own definitions of an input with the inline-closure header are definitions of its C file.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.own_mem {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  (inline : input.inlineClosure = Bool.true)
+  {entry : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>}
+  (member : entry ∈ input.ownDefinitions) : entry ∈ input.file.definitions</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.linksCheck_renameLocals" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.linksCheck_renameLocals"><code>CertiLean.EndToEnd.Closing.Input.linksCheck_renameLocals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L53-L78">Source ↗</a></h2><div class="lean-doc"><p>Whether a definition resolves another one does not depend on its local names.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.linksCheck_renameLocals
+  {<a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> : <a href="api-CertiLean.CompCert.V318.Rename.html#d-CertiLean.CompCert.V318.Clight.Renaming">CertiLean.CompCert.V318.Clight.Renaming</a>} (builtin : names.FixesBuiltin)
+  (declaration definition : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>) :
+  <a href="api-CertiLean.EndToEnd.Union.html#d-CertiLean.CompCert.V318.Clight.GlobDef.linksCheck">CertiLean.CompCert.V318.Clight.GlobDef.linksCheck</a>
+      <a href="api-CertiLean.Program.ModuleInitializer.html#d-CertiLean.EmitC.Program.isModuleInitializer">CertiLean.EmitC.Program.isModuleInitializer</a> declaration
+      (<a href="api-CertiLean.CompCert.V318.Rename.html#d-CertiLean.CompCert.V318.Clight.GlobDef.renameLocals">CertiLean.CompCert.V318.Clight.GlobDef.renameLocals</a> <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> definition) =
+    <a href="api-CertiLean.EndToEnd.Union.html#d-CertiLean.CompCert.V318.Clight.GlobDef.linksCheck">CertiLean.CompCert.V318.Clight.GlobDef.linksCheck</a>
+      <a href="api-CertiLean.Program.ModuleInitializer.html#d-CertiLean.EmitC.Program.isModuleInitializer">CertiLean.EmitC.Program.isModuleInitializer</a> declaration definition</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.HasEntry" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.HasEntry"><code>CertiLean.EndToEnd.Closing.Input.HasEntry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L80-L89">Source ↗</a></h2><div class="lean-doc"><p>**The C file of <code>whole</code> has the entry <code>entry</code> of another C file up to local names**: at its name it
+has a definition that is the entry after a renaming that moves only names of the form of a local
+variable, or one that resolves the entry (<code>Clight.GlobDef.linksCheck</code>) where no runtime function may
+have the name (<code>runtimeName</code>). A definition at a name of the header or of a helper of CompCert
+(<code>sharedName</code>) is the entry as it is.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.HasEntry (whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (entry :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>) :
+  Prop</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.HasEntry.same" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.HasEntry.same"><code>CertiLean.EndToEnd.Closing.Input.HasEntry.same</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L91-L94">Source ↗</a></h2><div class="lean-doc"><p>An entry of the C file itself.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.HasEntry.same {whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {entry : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>}
+  (member : entry ∈ whole.ownDefinitions) : whole.HasEntry entry</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.HasEntry.resolved" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.HasEntry.resolved"><code>CertiLean.EndToEnd.Closing.Input.HasEntry.resolved</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L96-L101">Source ↗</a></h2><div class="lean-doc"><p>An entry that a definition of the C file resolves.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.HasEntry.resolved
+  {whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {entry : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>}
+  {definition : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>}
+  (member : (entry.fst, definition) ∈ whole.ownDefinitions)
+  (links :
+    <a href="api-CertiLean.EndToEnd.Union.html#d-CertiLean.CompCert.V318.Clight.GlobDef.linksCheck">CertiLean.CompCert.V318.Clight.GlobDef.linksCheck</a>
+        <a href="api-CertiLean.Program.ModuleInitializer.html#d-CertiLean.EmitC.Program.isModuleInitializer">CertiLean.EmitC.Program.isModuleInitializer</a> entry.snd definition =
+      Bool.true)
+  (unnamed : <a href="api-CertiLean.EndToEnd.Union.html#d-CertiLean.EndToEnd.runtimeName">CertiLean.EndToEnd.runtimeName</a> entry = Bool.false) : whole.HasEntry entry</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.hasEntry_nil" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.hasEntry_nil"><code>CertiLean.EndToEnd.Closing.Input.hasEntry_nil</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L103-L105">Source ↗</a></h2><div class="lean-doc"><p>The C file has every entry of the empty list.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.hasEntry_nil {whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  (entry :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>) :
+  entry ∈ [] → whole.HasEntry entry</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.hasEntry_cons" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.hasEntry_cons"><code>CertiLean.EndToEnd.Closing.Input.hasEntry_cons</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L107-L111">Source ↗</a></h2><div class="lean-doc"><p>The C file has every entry of a list when it has the first one and all later ones.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.hasEntry_cons {whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {entry : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>}
+  {rest :
+    List (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>)}
+  (first : whole.HasEntry entry)
+  (later :
+    ∀
+      (other :
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>),
+      other ∈ rest → whole.HasEntry other)
+  (other :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>) :
+  other ∈ entry :: rest → whole.HasEntry other</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.NoLocalNames" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.NoLocalNames"><code>CertiLean.EndToEnd.Closing.Input.NoLocalNames</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L113-L117">Source ↗</a></h2><div class="lean-doc"><p>**The program defines no name of the form of a local variable** (<code>Clight.Ident.isLocal</code>). Lean
+mangles the names of functions and constants with other prefixes, so this can fail only for a name
+given by <code>@[export]</code> or <code>@[extern]</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.NoLocalNames
+  (program : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.containsUpToLocals_of_hasEntry" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.containsUpToLocals_of_hasEntry"><code>CertiLean.EndToEnd.Closing.Input.containsUpToLocals_of_hasEntry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L119-L207">Source ↗</a></h2><div class="lean-doc"><p>**A program that contains the C file of <code>whole</code> contains the C file of <code>part</code> up to local names**
+when the first file has every own definition of the second one (<code>HasEntry</code>) and the program defines no
+name of the form of a local variable.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.containsUpToLocals_of_hasEntry
+  {whole part : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (left : whole.inlineClosure = Bool.true)
+  (right : part.inlineClosure = Bool.true)
+  (entries :
+    ∀
+      (entry :
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>),
+      entry ∈ part.ownDefinitions → whole.HasEntry entry)
+  {program : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>}
+  (contains : program.Contains whole.file)
+  (apart : <a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.NoLocalNames">CertiLean.EndToEnd.Closing.Input.NoLocalNames</a> program) :
+  program.ContainsUpToLocals part.file</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.isLocal_of_sharedName" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.isLocal_of_sharedName"><code>CertiLean.EndToEnd.Closing.Input.isLocal_of_sharedName</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L209-L225">Source ↗</a></h2><div class="lean-doc"><p>The name of a function of the header or of a helper of CompCert has not the form of a local variable.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.isLocal_of_sharedName
+  {name : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (shared : <a href="api-CertiLean.EndToEnd.Union.html#d-CertiLean.EndToEnd.sharedName">CertiLean.EndToEnd.sharedName</a> name = Bool.true) : name.isLocal = Bool.false</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.sourceNames" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.sourceNames"><code>CertiLean.EndToEnd.Closing.Input.sourceNames</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L229-L231">Source ↗</a></h2><div class="lean-doc"><p>The identifiers of source names.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.sourceNames (<a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> : List String) :
+  List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.noLocalNames_of_names" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.noLocalNames_of_names"><code>CertiLean.EndToEnd.Closing.Input.noLocalNames_of_names</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L233-L244">Source ↗</a></h2><div class="lean-doc"><p>**The C file of an input defines no name of the form of a local variable** when none of its own
+definitions has one: their names are the identifiers of the source names <a href="api-CertiLeanAsm.Witness.Native.html#d-names"><code>names</code></a>, and none of these
+starts with <code>v_</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.noLocalNames_of_names
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (inline : input.inlineClosure = Bool.true)
+  {<a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> : List String}
+  (same :
+    List.map Prod.fst input.ownDefinitions =
+      <a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.sourceNames">CertiLean.EndToEnd.Closing.Input.sourceNames</a> <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a>)
+  (apart :
+    (names.all fun name =&gt; !<a href="api-CertiLean.Base.Utf8.html#d-CertiLean.EmitC.Utf8.startsWith">CertiLean.EmitC.Utf8.startsWith</a> name &quot;v_&quot;) = Bool.true) :
+  <a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.NoLocalNames">CertiLean.EndToEnd.Closing.Input.NoLocalNames</a> input.file</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.distinctLocals" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.distinctLocals"><code>CertiLean.EndToEnd.Closing.Input.distinctLocals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L248-L250">Source ↗</a></h2><div class="lean-doc"><p>Whether the source names are distinct and all start with <code>v_</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.distinctLocals (<a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> : List String) : Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.distinctLocals_iff" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.distinctLocals_iff"><code>CertiLean.EndToEnd.Closing.Input.distinctLocals_iff</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L252-L258">Source ↗</a></h2><div class="lean-doc"><p>The conditions of <code>distinctLocals</code> on the identifiers.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.distinctLocals_iff {<a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> : List String} :
+  <a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.distinctLocals">CertiLean.EndToEnd.Closing.Input.distinctLocals</a> <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> = Bool.true ↔
+    (<a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.sourceNames">CertiLean.EndToEnd.Closing.Input.sourceNames</a> <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a>).all
+          <a href="api-CertiLean.EndToEnd.LocalNames.html#d-CertiLean.CompCert.V318.Clight.Ident.isLocal">CertiLean.CompCert.V318.Clight.Ident.isLocal</a> =
+        Bool.true ∧
+      (<a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.sourceNames">CertiLean.EndToEnd.Closing.Input.sourceNames</a> <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a>).Nodup</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.FunctionIn" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L260-L271">Source ↗</a></h2><div class="lean-doc"><p>**A function of the C file of <code>whole</code> with its names as arguments**: the function <code>template</code> at the
+names of its local variables <code>locals</code>, the other source names <code>others</code> and the temporaries
+<code>temporaries</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn (whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (name : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) : Type</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.FunctionIn.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn.mk"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L263">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.mk {whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {name : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (template : <a href="api-CertiLean.EndToEnd.LocalNames.html#d-CertiLean.CompCert.V318.Clight.Function.Template">CertiLean.CompCert.V318.Clight.Function.Template</a>)
+  (locals others : List String) (temporaries : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (member :
+    (name,
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+            (template.apply
+              (<a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.sourceNames">CertiLean.EndToEnd.Closing.Input.sourceNames</a> locals ++
+                (<a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.sourceNames">CertiLean.EndToEnd.Closing.Input.sourceNames</a> others ++ temporaries))))) ∈
+      whole.ownDefinitions) :
+  whole.FunctionIn name</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.FunctionIn.template" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn.template"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.template</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L264">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.template
+  {whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {name : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (self : whole.FunctionIn name) : <a href="api-CertiLean.EndToEnd.LocalNames.html#d-CertiLean.CompCert.V318.Clight.Function.Template">CertiLean.CompCert.V318.Clight.Function.Template</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.FunctionIn.locals" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn.locals"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.locals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L265">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.locals
+  {whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {name : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (self : whole.FunctionIn name) : List String</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.FunctionIn.others" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn.others"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.others</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L266">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.others
+  {whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {name : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (self : whole.FunctionIn name) : List String</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.FunctionIn.temporaries" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn.temporaries"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.temporaries</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L267">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.temporaries
+  {whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {name : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (self : whole.FunctionIn name) : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.FunctionIn.member" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn.member"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.member</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L268">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.member
+  {whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {name : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (self : whole.FunctionIn name) :
+  (name,
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+          (self.template.apply
+            (<a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.sourceNames">CertiLean.EndToEnd.Closing.Input.sourceNames</a> self.locals ++
+              (<a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.sourceNames">CertiLean.EndToEnd.Closing.Input.sourceNames</a> self.others ++
+                self.temporaries))))) ∈
+    whole.ownDefinitions</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.FunctionIn.check" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn.check"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L273-L279">Source ↗</a></h2><div class="lean-doc"><p>The names <code>locals</code> of the function are distinct and start with <code>v_</code>, its other names have another form, and no
+function of the header and no helper of CompCert has the name of the function.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.check
+  {whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {name : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (function : whole.FunctionIn name) : Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.FunctionsIn" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.FunctionsIn"><code>CertiLean.EndToEnd.Closing.Input.FunctionsIn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L281-L282">Source ↗</a></h2><div class="lean-doc"><p>Functions of a C file with their names.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.FunctionsIn (whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  Type</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.FunctionsIn.check" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.FunctionsIn.check"><code>CertiLean.EndToEnd.Closing.Input.FunctionsIn.check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L284-L287">Source ↗</a></h2><div class="lean-doc"><p><code>FunctionIn.check</code> for each function of the list. One kernel evaluation reads each name and the header
+once for all of them.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.FunctionsIn.check
+  {whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (functions : whole.FunctionsIn) : Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.FunctionsIn.check_at" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.FunctionsIn.check_at"><code>CertiLean.EndToEnd.Closing.Input.FunctionsIn.check_at</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L289-L294">Source ↗</a></h2><div class="lean-doc"><p>The check of a function of the list, at its position.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.FunctionsIn.check_at
+  {whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {functions : whole.FunctionsIn}
+  (checked : functions.check = Bool.true) {name : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {function : whole.FunctionIn name} {position : Nat}
+  (found : functions[position]? = Option.some ⟨name, function⟩) :
+  function.check = Bool.true</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.FunctionIn.hasEntry" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn.hasEntry"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.hasEntry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean#L296-L315">Source ↗</a></h2><div class="lean-doc"><p>**The C file has the function with any other distinct names of local variables.**</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.hasEntry
+  {whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {name : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (function : whole.FunctionIn name) (checked : function.check = Bool.true)
+  {<a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> : List String}
+  (distinct : <a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.distinctLocals">CertiLean.EndToEnd.Closing.Input.distinctLocals</a> <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> = Bool.true)
+  (length : function.locals.length = names.length) :
+  whole.HasEntry
+    (name,
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+          (function.template.apply
+            (<a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.sourceNames">CertiLean.EndToEnd.Closing.Input.sourceNames</a> <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> ++
+              (<a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.sourceNames">CertiLean.EndToEnd.Closing.Input.sourceNames</a> function.others ++
+                function.temporaries)))))</code></pre></article><details class="api-generated"><summary>Generated declarations <code>9</code></summary><article id="d-CertiLean.CompCert.V318.Clight.GlobDef.linksCheck.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Clight.GlobDef.linksCheck.eq_def"><code>CertiLean.CompCert.V318.Clight.GlobDef.linksCheck.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Clight.GlobDef.linksCheck.eq_def
+  (own : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a> → Bool)
+  (declaration definition : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>) :
+  <a href="api-CertiLean.EndToEnd.Union.html#d-CertiLean.CompCert.V318.Clight.GlobDef.linksCheck">CertiLean.CompCert.V318.Clight.GlobDef.linksCheck</a> own declaration definition =
+    match declaration, definition with
+    |
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction.external">CertiLean.CompCert.V318.Clight.ExternalFunction.external</a> name signature)
+          arguments result convention),
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> target) =&gt;
+      arguments.isEqv (List.map Prod.snd target.parameters)
+            <a href="api-CertiLean.CompCert.V318.TypeEq.html#d-CertiLean.Source.Claim.typeBeq">CertiLean.Source.Claim.typeBeq</a> &amp;&amp;
+          <a href="api-CertiLean.CompCert.V318.TypeEq.html#d-CertiLean.Source.Claim.typeBeq">CertiLean.Source.Claim.typeBeq</a> result target.returnType &amp;&amp;
+        Decidable.decide (convention = target.callingConvention)
+    |
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> target),
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> other) =&gt;
+      own target &amp;&amp; own other &amp;&amp;
+        ((List.map Prod.snd other.parameters).isEqv (List.map Prod.snd target.parameters)
+              <a href="api-CertiLean.CompCert.V318.TypeEq.html#d-CertiLean.Source.Claim.typeBeq">CertiLean.Source.Claim.typeBeq</a> &amp;&amp;
+            <a href="api-CertiLean.CompCert.V318.TypeEq.html#d-CertiLean.Source.Claim.typeBeq">CertiLean.Source.Claim.typeBeq</a> other.returnType target.returnType &amp;&amp;
+          Decidable.decide (other.callingConvention = target.callingConvention))
+    | <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.variable">CertiLean.CompCert.V318.Clight.GlobDef.variable</a> declared,
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.variable">CertiLean.CompCert.V318.Clight.GlobDef.variable</a> resolved =&gt;
+      declared.initializers.isEmpty &amp;&amp;
+            <a href="api-CertiLean.CompCert.V318.TypeEq.html#d-CertiLean.Source.Claim.typeBeq">CertiLean.Source.Claim.typeBeq</a> resolved.info declared.info &amp;&amp;
+          resolved.readonly == declared.readonly &amp;&amp;
+        resolved.volatile == declared.volatile
+    | x, x_1 =&gt; Bool.false</code></pre></article><article id="d-CertiLean.CompCert.V318.Clight.GlobDef.linksCheck.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Clight.GlobDef.linksCheck.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Clight.GlobDef.linksCheck.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Clight.GlobDef.linksCheck.match_1.congr_eq_1.{u_1}
+  (motive :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a> → Sort u_1)
+  (declaration✝ definition✝ : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>)
+  (h_1 :
+    (name : String) →
+      (signature : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signature">CertiLean.CompCert.V318.Clight.Signature</a>) →
+        (arguments : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+          (result : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+            (convention : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>) →
+              (target : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>) →
+                motive
+                  (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+                    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a>
+                      (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction.external">CertiLean.CompCert.V318.Clight.ExternalFunction.external</a> name
+                        signature)
+                      arguments result convention))
+                  (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+                    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> target)))
+  (h_2 :
+    (target other : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>) →
+      motive
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> target))
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> other)))
+  (h_3 :
+    (declared resolved :
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobVar">CertiLean.CompCert.V318.Clight.GlobVar</a> <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      motive (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.variable">CertiLean.CompCert.V318.Clight.GlobDef.variable</a> declared)
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.variable">CertiLean.CompCert.V318.Clight.GlobDef.variable</a> resolved))
+  (h_4 : (x x_1 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>) → motive x x_1) (name✝ : String)
+  (signature✝ : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signature">CertiLean.CompCert.V318.Clight.Signature</a>)
+  (arguments : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (result : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (convention : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>)
+  (target : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (heq_1 :
+    declaration✝ =
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction.external">CertiLean.CompCert.V318.Clight.ExternalFunction.external</a> name✝ signature✝)
+          arguments result convention))
+  (heq_2 :
+    definition✝ =
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> target)) :
+  (match declaration✝, definition✝ with
+    |
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction.external">CertiLean.CompCert.V318.Clight.ExternalFunction.external</a> name signature)
+          arguments result convention),
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> target) =&gt;
+      h_1 name signature arguments result convention target
+    |
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> target),
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> other) =&gt;
+      h_2 target other
+    | <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.variable">CertiLean.CompCert.V318.Clight.GlobDef.variable</a> declared,
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.variable">CertiLean.CompCert.V318.Clight.GlobDef.variable</a> resolved =&gt; h_3 declared resolved
+    | x, x_1 =&gt; h_4 x x_1) ≍
+    h_1 name✝ signature✝ arguments result convention target</code></pre></article><article id="d-CertiLean.CompCert.V318.Clight.GlobDef.linksCheck.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Clight.GlobDef.linksCheck.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Clight.GlobDef.linksCheck.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Clight.GlobDef.linksCheck.match_1.congr_eq_2.{u_1}
+  (motive :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a> → Sort u_1)
+  (declaration✝ definition✝ : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>)
+  (h_1 :
+    (name : String) →
+      (signature : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signature">CertiLean.CompCert.V318.Clight.Signature</a>) →
+        (arguments : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+          (result : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+            (convention : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>) →
+              (target : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>) →
+                motive
+                  (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+                    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a>
+                      (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction.external">CertiLean.CompCert.V318.Clight.ExternalFunction.external</a> name
+                        signature)
+                      arguments result convention))
+                  (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+                    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> target)))
+  (h_2 :
+    (target other : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>) →
+      motive
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> target))
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> other)))
+  (h_3 :
+    (declared resolved :
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobVar">CertiLean.CompCert.V318.Clight.GlobVar</a> <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      motive (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.variable">CertiLean.CompCert.V318.Clight.GlobDef.variable</a> declared)
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.variable">CertiLean.CompCert.V318.Clight.GlobDef.variable</a> resolved))
+  (h_4 : (x x_1 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>) → motive x x_1)
+  (target other : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (heq_1 :
+    declaration✝ =
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> target))
+  (heq_2 :
+    definition✝ =
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> other)) :
+  (match declaration✝, definition✝ with
+    |
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction.external">CertiLean.CompCert.V318.Clight.ExternalFunction.external</a> name signature)
+          arguments result convention),
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> target) =&gt;
+      h_1 name signature arguments result convention target
+    |
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> target),
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> other) =&gt;
+      h_2 target other
+    | <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.variable">CertiLean.CompCert.V318.Clight.GlobDef.variable</a> declared,
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.variable">CertiLean.CompCert.V318.Clight.GlobDef.variable</a> resolved =&gt; h_3 declared resolved
+    | x, x_1 =&gt; h_4 x x_1) ≍
+    h_2 target other</code></pre></article><article id="d-CertiLean.CompCert.V318.Clight.GlobDef.linksCheck.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Clight.GlobDef.linksCheck.match_1.congr_eq_3"><code>CertiLean.CompCert.V318.Clight.GlobDef.linksCheck.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Clight.GlobDef.linksCheck.match_1.congr_eq_3.{u_1}
+  (motive :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a> → Sort u_1)
+  (declaration✝ definition✝ : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>)
+  (h_1 :
+    (name : String) →
+      (signature : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signature">CertiLean.CompCert.V318.Clight.Signature</a>) →
+        (arguments : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+          (result : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+            (convention : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CallingConvention">CertiLean.CompCert.V318.Clight.CallingConvention</a>) →
+              (target : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>) →
+                motive
+                  (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+                    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a>
+                      (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction.external">CertiLean.CompCert.V318.Clight.ExternalFunction.external</a> name
+                        signature)
+                      arguments result convention))
+                  (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+                    (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> target)))
+  (h_2 :
+    (target other : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>) →
+      motive
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> target))
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> other)))
+  (h_3 :
+    (declared resolved :
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobVar">CertiLean.CompCert.V318.Clight.GlobVar</a> <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>) →
+      motive (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.variable">CertiLean.CompCert.V318.Clight.GlobDef.variable</a> declared)
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.variable">CertiLean.CompCert.V318.Clight.GlobDef.variable</a> resolved))
+  (h_4 : (x x_1 : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>) → motive x x_1)
+  (declared resolved :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobVar">CertiLean.CompCert.V318.Clight.GlobVar</a> <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (heq_1 : declaration✝ = <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.variable">CertiLean.CompCert.V318.Clight.GlobDef.variable</a> declared)
+  (heq_2 : definition✝ = <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.variable">CertiLean.CompCert.V318.Clight.GlobDef.variable</a> resolved) :
+  (match declaration✝, definition✝ with
+    |
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction.external">CertiLean.CompCert.V318.Clight.ExternalFunction.external</a> name signature)
+          arguments result convention),
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> target) =&gt;
+      h_1 name signature arguments result convention target
+    |
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> target),
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> other) =&gt;
+      h_2 target other
+    | <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.variable">CertiLean.CompCert.V318.Clight.GlobDef.variable</a> declared,
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.variable">CertiLean.CompCert.V318.Clight.GlobDef.variable</a> resolved =&gt; h_3 declared resolved
+    | x, x_1 =&gt; h_4 x x_1) ≍
+    h_3 declared resolved</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.FunctionIn.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn.ctorIdx"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.ctorIdx
+  {whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {name : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>} : whole.FunctionIn name → Nat</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.FunctionIn.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn.mk.inj"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.mk.inj
+  {whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {name : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {template : <a href="api-CertiLean.EndToEnd.LocalNames.html#d-CertiLean.CompCert.V318.Clight.Function.Template">CertiLean.CompCert.V318.Clight.Function.Template</a>}
+  {locals others : List String} {temporaries : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {member :
+    (name,
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+            (template.apply
+              (<a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.sourceNames">CertiLean.EndToEnd.Closing.Input.sourceNames</a> locals ++
+                (<a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.sourceNames">CertiLean.EndToEnd.Closing.Input.sourceNames</a> others ++ temporaries))))) ∈
+      whole.ownDefinitions}
+  {template✝ : <a href="api-CertiLean.EndToEnd.LocalNames.html#d-CertiLean.CompCert.V318.Clight.Function.Template">CertiLean.CompCert.V318.Clight.Function.Template</a>}
+  {locals✝ others✝ : List String}
+  {temporaries✝ : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {member✝ :
+    (name,
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+            (template✝.apply
+              (<a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.sourceNames">CertiLean.EndToEnd.Closing.Input.sourceNames</a> locals✝ ++
+                (<a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.sourceNames">CertiLean.EndToEnd.Closing.Input.sourceNames</a> others✝ ++
+                  temporaries✝))))) ∈
+      whole.ownDefinitions} :
+  { template := template, locals := locals, others := others, temporaries := temporaries,
+        member := member } =
+      { template := template✝, locals := locals✝, others := others✝,
+        temporaries := temporaries✝, member := member✝ } →
+    template = template✝ ∧
+      locals = locals✝ ∧ others = others✝ ∧ temporaries = temporaries✝</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.FunctionIn.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn.mk.injEq"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.mk.injEq
+  {whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {name : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (template : <a href="api-CertiLean.EndToEnd.LocalNames.html#d-CertiLean.CompCert.V318.Clight.Function.Template">CertiLean.CompCert.V318.Clight.Function.Template</a>)
+  (locals others : List String) (temporaries : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (member :
+    (name,
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+            (template.apply
+              (<a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.sourceNames">CertiLean.EndToEnd.Closing.Input.sourceNames</a> locals ++
+                (<a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.sourceNames">CertiLean.EndToEnd.Closing.Input.sourceNames</a> others ++ temporaries))))) ∈
+      whole.ownDefinitions)
+  (template✝ : <a href="api-CertiLean.EndToEnd.LocalNames.html#d-CertiLean.CompCert.V318.Clight.Function.Template">CertiLean.CompCert.V318.Clight.Function.Template</a>)
+  (locals✝ others✝ : List String)
+  (temporaries✝ : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (member✝ :
+    (name,
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+            (template✝.apply
+              (<a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.sourceNames">CertiLean.EndToEnd.Closing.Input.sourceNames</a> locals✝ ++
+                (<a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.sourceNames">CertiLean.EndToEnd.Closing.Input.sourceNames</a> others✝ ++
+                  temporaries✝))))) ∈
+      whole.ownDefinitions) :
+  ({ template := template, locals := locals, others := others, temporaries := temporaries,
+        member := member } =
+      { template := template✝, locals := locals✝, others := others✝,
+        temporaries := temporaries✝, member := member✝ }) =
+    (template = template✝ ∧
+      locals = locals✝ ∧ others = others✝ ∧ temporaries = temporaries✝)</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.FunctionIn.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn.mk.sizeOf_spec"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.mk.sizeOf_spec
+  {whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {name : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (template : <a href="api-CertiLean.EndToEnd.LocalNames.html#d-CertiLean.CompCert.V318.Clight.Function.Template">CertiLean.CompCert.V318.Clight.Function.Template</a>)
+  (locals others : List String) (temporaries : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (member :
+    (name,
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+            (template.apply
+              (<a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.sourceNames">CertiLean.EndToEnd.Closing.Input.sourceNames</a> locals ++
+                (<a href="api-CertiLean.EndToEnd.WholeModule.html#d-CertiLean.EndToEnd.Closing.Input.sourceNames">CertiLean.EndToEnd.Closing.Input.sourceNames</a> others ++ temporaries))))) ∈
+      whole.ownDefinitions) :
+  SizeOf.sizeOf
+      { template := template, locals := locals, others := others,
+        temporaries := temporaries, member := member } =
+    1 + SizeOf.sizeOf template + SizeOf.sizeOf locals + SizeOf.sizeOf others +
+        SizeOf.sizeOf temporaries +
+      SizeOf.sizeOf member</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.FunctionIn.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.FunctionIn.noConfusionType"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/WholeModule.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.FunctionIn.noConfusionType.{u} (P : Sort u)
+  {whole : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {name : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (t : whole.FunctionIn name) {whole&#x27; : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {name&#x27; : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>} (t&#x27; : whole&#x27;.FunctionIn name&#x27;) : Sort u</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

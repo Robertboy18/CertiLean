@@ -1,0 +1,1851 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EmitC.Text.Let · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EmitC.Text.Let · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.EmitC">CertiLean.EmitC</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EmitC.Text.Let</code></h1>
+<div class="api-import"><code>import CertiLean.EmitC.Text.Let</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Emitted C text of impure let declarations</h3><p>The C text that the transparent emitter writes for each impure let value, given as plain
+string functions over <code>Direct.Context</code> and proved equal to the rendered
+<code>Surface.Statement</code> output. Full applications (<code>fullApplication?</code>) cover
+standard extern calls, inline extern patterns, argument-free function references and
+ordinary calls. Partial applications (<code>partialApplication?</code>) allocate a
+closure with <code>lean_alloc_closure</code> and fill it with <code>lean_closure_set</code>. Closure
+applications (<code>closureApplication?</code>) use the numbered <code>lean_apply</code> helpers up
+to the context&#x27;s argument limit and otherwise pass an <code>_aargs</code> array to <code>lean_apply_m</code>.
+Further render theorems handle object, machine-word and scalar projections, boxing,
+unboxing, <code>isShared</code> and erased values.</p><p><code>let?</code> combines these cases with the constructor, reset, reuse and literal
+text into the complete string for one let declaration, and <code>emitLet_text</code> proves
+that every successful <code>Direct.emitLet</code> renders exactly that string.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="api-CertiLean.EmitC.Surface.html"><code>CertiLean.EmitC.Surface</code></a></li><li><a href="api-CertiLean.EmitC.Text.Basic.html"><code>CertiLean.EmitC.Text.Basic</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.EmitC.Text.Block.html"><code>CertiLean.EmitC.Text.Block</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.fullApplication">EmitC.ConstructorCorrespondence.fullApplication</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.fullApplication%3F">EmitC.ConstructorCorrespondence.fullApplication?</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_standardExtern_render">EmitC.ConstructorCorrespondence.emitFullApplication_standardExtern_render</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_inlineExtern_render">EmitC.ConstructorCorrespondence.emitFullApplication_inlineExtern_render</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_ordinary_empty_render">EmitC.ConstructorCorrespondence.emitFullApplication_ordinary_empty_render</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_ordinary_call_render">EmitC.ConstructorCorrespondence.emitFullApplication_ordinary_call_render</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_text">EmitC.ConstructorCorrespondence.emitFullApplication_text</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_fullApplication_render">EmitC.ConstructorCorrespondence.emitLet_fullApplication_render</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_partialApplication_render">EmitC.ConstructorCorrespondence.emitLet_partialApplication_render</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitClosureSetEntry">EmitC.ConstructorCorrespondence.emitClosureSetEntry</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.closureSetEntries">EmitC.ConstructorCorrespondence.closureSetEntries</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.closureSetStatements">EmitC.ConstructorCorrespondence.closureSetStatements</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.closureSetEntries_render">EmitC.ConstructorCorrespondence.closureSetEntries_render</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.partialApplication">EmitC.ConstructorCorrespondence.partialApplication</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.partialApplication%3F">EmitC.ConstructorCorrespondence.partialApplication?</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitPartialApplication_render">EmitC.ConstructorCorrespondence.emitPartialApplication_render</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitPartialApplication_text">EmitC.ConstructorCorrespondence.emitPartialApplication_text</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.closureApplicationSmall">EmitC.ConstructorCorrespondence.closureApplicationSmall</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.closureArgumentArray">EmitC.ConstructorCorrespondence.closureArgumentArray</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.closureArgumentArray_render">EmitC.ConstructorCorrespondence.closureArgumentArray_render</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.closureApplicationLarge">EmitC.ConstructorCorrespondence.closureApplicationLarge</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.closureApplication%3F">EmitC.ConstructorCorrespondence.closureApplication?</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitClosureApplication_small_render">EmitC.ConstructorCorrespondence.emitClosureApplication_small_render</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitClosureApplication_large_render">EmitC.ConstructorCorrespondence.emitClosureApplication_large_render</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitClosureApplication_text">EmitC.ConstructorCorrespondence.emitClosureApplication_text</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_closureApplication_render">EmitC.ConstructorCorrespondence.emitLet_closureApplication_render</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_oproj_render">EmitC.ConstructorCorrespondence.emitLet_oproj_render</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_uproj_render">EmitC.ConstructorCorrespondence.emitLet_uproj_render</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_sproj_render">EmitC.ConstructorCorrespondence.emitLet_sproj_render</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_box_render">EmitC.ConstructorCorrespondence.emitLet_box_render</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_unbox_render">EmitC.ConstructorCorrespondence.emitLet_unbox_render</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_isShared_render">EmitC.ConstructorCorrespondence.emitLet_isShared_render</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_erased_render">EmitC.ConstructorCorrespondence.emitLet_erased_render</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.let%3F">EmitC.ConstructorCorrespondence.let?</a></li><li><a href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_text">EmitC.ConstructorCorrespondence.emitLet_text</a></li></ul></details></div>
+<article id="d-CertiLean.EmitC.ConstructorCorrespondence.fullApplication" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.fullApplication"><code>CertiLean.EmitC.ConstructorCorrespondence.fullApplication</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L40-L46">Source ↗</a></h2><div class="lean-doc"><p>The C text assigning to the binder of <code>declaration</code> the call of <code>function</code> on the rendered <code>arguments</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.fullApplication
+  (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (function : String) (arguments : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>) : String</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.fullApplication?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.fullApplication%3F"><code>CertiLean.EmitC.ConstructorCorrespondence.fullApplication?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L48-L94">Source ↗</a></h2><div class="lean-doc"><p>The C text of the let <code>declaration</code> fully applying <code>functionName</code> to <code>arguments</code>: a call of the C name on the
+arguments of non-<code>void</code>, non-erased parameters for a standard extern, the expanded pattern for an inline extern, and for
+an ordinary function its <code>functionReference</code>, called on the arguments of non-<code>void</code> parameters when there are any.
+<code>none</code> if the argument and parameter counts differ or a step fails.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.fullApplication?
+  (context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (functionName : Lean.Name)
+  (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) :
+  Option String</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_standardExtern_render" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_standardExtern_render"><code>CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_standardExtern_render</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L96-L145">Source ↗</a></h2><div class="lean-doc"><p>For a standard extern <code>cName</code> with matching arity, non-<code>void</code> non-erased arguments <code>filtered</code> and successful result
+type and assignment, the statements of <code>Direct.emitFullApplication</code> render as
+<code>fullApplication declaration cName filtered</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_standardExtern_render
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {functionName : Lean.Name}
+  {arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {info : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.FunctionInfo">CertiLean.EmitC.Direct.FunctionInfo</a>} {cName : String}
+  {surfaceArguments filtered : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>}
+  {resultType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>}
+  {statement : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  {statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hinfo : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.requireFunction">CertiLean.EmitC.Direct.requireFunction</a> context functionName = Except.ok info)
+  (harguments :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.emitArgs">CertiLean.EmitC.Direct.emitArgs</a> context arguments = Except.ok surfaceArguments)
+  (harity : info.signature.params.toList.length = surfaceArguments.length)
+  (hmode : info.callMode = <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.standardExtern">CertiLean.EmitC.Direct.CallMode.standardExtern</a> cName)
+  (hfiltered :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.filterArguments">CertiLean.EmitC.Direct.filterArguments</a>
+        (fun parameter =&gt; parameter.type.isVoid || parameter.type.isErased)
+        info.signature.params.toList surfaceArguments =
+      Except.ok filtered)
+  (hresult : info.resultType = Except.ok resultType)
+  (hassignment :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.assignment">CertiLean.EmitC.Direct.assignment</a> declaration
+        (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.externCall">CertiLean.EmitC.Direct.externCall</a> cName resultType filtered) =
+      Except.ok statement)
+  (hemitted :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitFullApplication">CertiLean.EmitC.Direct.emitFullApplication</a> context declaration functionName
+        arguments =
+      Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements =
+    <a href="api-CertiLean.EmitC.Text.Let.html#d-CertiLean.EmitC.ConstructorCorrespondence.fullApplication">CertiLean.EmitC.ConstructorCorrespondence.fullApplication</a> declaration cName filtered</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_inlineExtern_render" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_inlineExtern_render"><code>CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_inlineExtern_render</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L147-L193">Source ↗</a></h2><div class="lean-doc"><p>For an inline extern <code>pattern</code> with matching arity and an accepted inline expansion, the statements of
+<code>Direct.emitFullApplication</code> render as the assignment of <code>pattern</code> expanded on the rendered arguments.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_inlineExtern_render
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {functionName : Lean.Name}
+  {arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {info : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.FunctionInfo">CertiLean.EmitC.Direct.FunctionInfo</a>} {pattern : String}
+  {surfaceArguments : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>}
+  {certificate :
+    <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.InlineExpansion">CertiLean.EmitC.Surface.InlineExpansion</a>
+      (Lean.expandExternPattern pattern
+        (List.map <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.render">CertiLean.EmitC.Surface.Expr.render</a> surfaceArguments))}
+  {statement : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  {statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hinfo : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.requireFunction">CertiLean.EmitC.Direct.requireFunction</a> context functionName = Except.ok info)
+  (harguments :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.emitArgs">CertiLean.EmitC.Direct.emitArgs</a> context arguments = Except.ok surfaceArguments)
+  (harity : info.signature.params.toList.length = surfaceArguments.length)
+  (hmode : info.callMode = <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.inlineExtern">CertiLean.EmitC.Direct.CallMode.inlineExtern</a> pattern)
+  (hexpansion :
+    context.inlineExpansion functionName pattern surfaceArguments =
+      Option.some certificate)
+  (hassignment :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.assignment">CertiLean.EmitC.Direct.assignment</a> declaration certificate.expression =
+      Except.ok statement)
+  (hemitted :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitFullApplication">CertiLean.EmitC.Direct.emitFullApplication</a> context declaration functionName
+        arguments =
+      Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements =
+    <a href="api-CertiLean.EmitC.Text.Basic.html#d-CertiLean.EmitC.ConstructorCorrespondence.assignment">CertiLean.EmitC.ConstructorCorrespondence.assignment</a> declaration
+      (Lean.expandExternPattern pattern
+        (List.map <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.render">CertiLean.EmitC.Surface.Expr.render</a> surfaceArguments))</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_ordinary_empty_render" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_ordinary_empty_render"><code>CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_ordinary_empty_render</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L195-L239">Source ↗</a></h2><div class="lean-doc"><p>For an ordinary function applied to no arguments, <code>functionReference</code> gives the rendered emitted <code>reference</code>, and
+the statements of <code>Direct.emitFullApplication</code> render as the assignment of that reference.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_ordinary_empty_render
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {functionName : Lean.Name}
+  {arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {info : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.FunctionInfo">CertiLean.EmitC.Direct.FunctionInfo</a>}
+  {surfaceArguments : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>}
+  {reference : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>}
+  {statement : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  {statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hinfo : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.requireFunction">CertiLean.EmitC.Direct.requireFunction</a> context functionName = Except.ok info)
+  (harguments :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.emitArgs">CertiLean.EmitC.Direct.emitArgs</a> context arguments = Except.ok surfaceArguments)
+  (harity : info.signature.params.toList.length = surfaceArguments.length)
+  (hmode : info.callMode = <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.ordinary">CertiLean.EmitC.Direct.CallMode.ordinary</a>)
+  (hreference :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.leanFunctionReference">CertiLean.EmitC.Direct.leanFunctionReference</a> info declaration.type =
+      Except.ok reference)
+  (hempty : surfaceArguments.isEmpty = Bool.true)
+  (hassignment :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.assignment">CertiLean.EmitC.Direct.assignment</a> declaration reference = Except.ok statement)
+  (hemitted :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitFullApplication">CertiLean.EmitC.Direct.emitFullApplication</a> context declaration functionName
+        arguments =
+      Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Text.Basic.html#d-CertiLean.EmitC.ConstructorCorrespondence.functionReference">CertiLean.EmitC.ConstructorCorrespondence.functionReference</a> info declaration.type =
+      Option.some reference.render ∧
+    <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements =
+      <a href="api-CertiLean.EmitC.Text.Basic.html#d-CertiLean.EmitC.ConstructorCorrespondence.assignment">CertiLean.EmitC.ConstructorCorrespondence.assignment</a> declaration reference.render</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_ordinary_call_render" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_ordinary_call_render"><code>CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_ordinary_call_render</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L241-L298">Source ↗</a></h2><div class="lean-doc"><p>For an ordinary function applied to nonempty arguments, <code>functionReference</code> gives the rendered emitted <code>reference</code>,
+and the statements of <code>Direct.emitFullApplication</code> render as <code>fullApplication</code> of it on the non-<code>void</code> arguments
+<code>filtered</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_ordinary_call_render
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {functionName : Lean.Name}
+  {arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {info : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.FunctionInfo">CertiLean.EmitC.Direct.FunctionInfo</a>}
+  {surfaceArguments filtered : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>}
+  {reference : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>} {resultType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>}
+  {statement : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  {statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hinfo : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.requireFunction">CertiLean.EmitC.Direct.requireFunction</a> context functionName = Except.ok info)
+  (harguments :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.emitArgs">CertiLean.EmitC.Direct.emitArgs</a> context arguments = Except.ok surfaceArguments)
+  (harity : info.signature.params.toList.length = surfaceArguments.length)
+  (hmode : info.callMode = <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.ordinary">CertiLean.EmitC.Direct.CallMode.ordinary</a>)
+  (hreference :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.leanFunctionReference">CertiLean.EmitC.Direct.leanFunctionReference</a> info declaration.type =
+      Except.ok reference)
+  (hnonempty : surfaceArguments.isEmpty = Bool.false)
+  (hfiltered :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.filterArguments">CertiLean.EmitC.Direct.filterArguments</a> (fun parameter =&gt; parameter.type.isVoid)
+        info.signature.params.toList surfaceArguments =
+      Except.ok filtered)
+  (hresult : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.ofImpureType">CertiLean.EmitC.Direct.ofImpureType</a> declaration.type = Except.ok resultType)
+  (hassignment :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.assignment">CertiLean.EmitC.Direct.assignment</a> declaration (reference.call filtered resultType) =
+      Except.ok statement)
+  (hemitted :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitFullApplication">CertiLean.EmitC.Direct.emitFullApplication</a> context declaration functionName
+        arguments =
+      Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Text.Basic.html#d-CertiLean.EmitC.ConstructorCorrespondence.functionReference">CertiLean.EmitC.ConstructorCorrespondence.functionReference</a> info declaration.type =
+      Option.some reference.render ∧
+    <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements =
+      <a href="api-CertiLean.EmitC.Text.Let.html#d-CertiLean.EmitC.ConstructorCorrespondence.fullApplication">CertiLean.EmitC.ConstructorCorrespondence.fullApplication</a> declaration
+        reference.render filtered</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_text" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_text"><code>CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_text</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L300-L382">Source ↗</a></h2><div class="lean-doc"><p>If <code>Direct.emitFullApplication</code> succeeds with <code>statements</code>, then <code>fullApplication?</code> on the same arguments is the
+rendering of <code>statements</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitFullApplication_text
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {functionName : Lean.Name}
+  {arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hemitted :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitFullApplication">CertiLean.EmitC.Direct.emitFullApplication</a> context declaration functionName
+        arguments =
+      Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Text.Let.html#d-CertiLean.EmitC.ConstructorCorrespondence.fullApplication%3F">CertiLean.EmitC.ConstructorCorrespondence.fullApplication?</a> context declaration
+      functionName arguments =
+    Option.some (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements)</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_fullApplication_render" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_fullApplication_render"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_fullApplication_render</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L390-L403">Source ↗</a></h2><div class="lean-doc"><p>For a let with value <code>.fap functionName arguments</code> and a Surface-C type, the statements of <code>Direct.emitLet</code> render
+as those of <code>Direct.emitFullApplication</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_fullApplication_render
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {functionName : Lean.Name}
+  {arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {targetType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>}
+  {applicationStatements statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hvalue :
+    declaration.value =
+      Lean.Compiler.LCNF.LetValue.fap functionName arguments
+        CertiLean.EmitC.ConstructorCorrespondence.emitLet_fullApplication_render._proof_1)
+  (htype : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.ofImpureType">CertiLean.EmitC.Direct.ofImpureType</a> declaration.type = Except.ok targetType)
+  (happlication :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitFullApplication">CertiLean.EmitC.Direct.emitFullApplication</a> context declaration functionName
+        arguments =
+      Except.ok applicationStatements)
+  (hemitted : <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitLet">CertiLean.EmitC.Direct.emitLet</a> context declaration = Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements =
+    <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> applicationStatements</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_partialApplication_render" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_partialApplication_render"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_partialApplication_render</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L405-L418">Source ↗</a></h2><div class="lean-doc"><p>For a let with value <code>.pap functionName arguments</code> and a Surface-C type, the statements of <code>Direct.emitLet</code> render
+as those of <code>Direct.emitPartialApplication</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_partialApplication_render
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {functionName : Lean.Name}
+  {arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {targetType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>}
+  {applicationStatements statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hvalue :
+    declaration.value =
+      Lean.Compiler.LCNF.LetValue.pap functionName arguments
+        CertiLean.EmitC.ConstructorCorrespondence.emitLet_fullApplication_render._proof_1)
+  (htype : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.ofImpureType">CertiLean.EmitC.Direct.ofImpureType</a> declaration.type = Except.ok targetType)
+  (happlication :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitPartialApplication">CertiLean.EmitC.Direct.emitPartialApplication</a> context declaration functionName
+        arguments =
+      Except.ok applicationStatements)
+  (hemitted : <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitLet">CertiLean.EmitC.Direct.emitLet</a> context declaration = Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements =
+    <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> applicationStatements</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitClosureSetEntry" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitClosureSetEntry"><code>CertiLean.EmitC.ConstructorCorrespondence.emitClosureSetEntry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L422-L431">Source ↗</a></h2><div class="lean-doc"><p>The statement calling <code>lean_closure_set</code> on the closure <code>target</code>, the literal index <code>entry.2</code> and the argument
+<code>entry.1</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitClosureSetEntry
+  (context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) (target : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>)
+  (entry : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a> × Nat) :
+  Except <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a></code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.closureSetEntries" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.closureSetEntries"><code>CertiLean.EmitC.ConstructorCorrespondence.closureSetEntries</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L433-L442">Source ↗</a></h2><div class="lean-doc"><p>The C text of one <code>lean_closure_set(target, i, a);</code> line for each rendered argument <code>a</code> with index <code>i</code> in the
+list.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.closureSetEntries (target : String) :
+  List (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a> × Nat) → String</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.closureSetStatements" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.closureSetStatements"><code>CertiLean.EmitC.ConstructorCorrespondence.closureSetStatements</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L444-L447">Source ↗</a></h2><div class="lean-doc"><p>The C text storing <code>arguments</code> into the closure <code>target</code> at indices 0, 1, ..., by <code>closureSetEntries</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.closureSetStatements (target : String)
+  (arguments : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>) : String</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.closureSetEntries_render" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.closureSetEntries_render"><code>CertiLean.EmitC.ConstructorCorrespondence.closureSetEntries_render</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L449-L461">Source ↗</a></h2><div class="lean-doc"><p>If <code>emitClosureSetEntry context target</code> succeeds on all of <code>entries</code> with <code>statements</code>, then <code>statements</code> render as
+<code>closureSetEntries target.render entries</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.closureSetEntries_render
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>} {target : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>}
+  {entries : List (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a> × Nat)}
+  {statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hemitted :
+    List.mapM
+        (<a href="api-CertiLean.EmitC.Text.Let.html#d-CertiLean.EmitC.ConstructorCorrespondence.emitClosureSetEntry">CertiLean.EmitC.ConstructorCorrespondence.emitClosureSetEntry</a> context target)
+        entries =
+      Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements =
+    <a href="api-CertiLean.EmitC.Text.Let.html#d-CertiLean.EmitC.ConstructorCorrespondence.closureSetEntries">CertiLean.EmitC.ConstructorCorrespondence.closureSetEntries</a> target.render entries</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.partialApplication" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.partialApplication"><code>CertiLean.EmitC.ConstructorCorrespondence.partialApplication</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L463-L478">Source ↗</a></h2><div class="lean-doc"><p>The C text of a partial application: the assignment to the binder of <code>declaration</code> of a <code>lean_alloc_closure</code> call on
+<code>info.cName</code> (cast to <code>void*</code>), its parameter count and the number of <code>arguments</code>, then the <code>closureSetStatements</code>
+storing <code>surfaceArguments</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.partialApplication
+  (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (info : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.FunctionInfo">CertiLean.EmitC.Direct.FunctionInfo</a>)
+  (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (surfaceArguments : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>) : String</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.partialApplication?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.partialApplication%3F"><code>CertiLean.EmitC.ConstructorCorrespondence.partialApplication?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L480-L492">Source ↗</a></h2><div class="lean-doc"><p>The <code>partialApplication</code> text of the let <code>declaration</code> partially applying <code>functionName</code> to <code>arguments</code>; <code>none</code> if
+the function lookup or an argument fails.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.partialApplication?
+  (context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (functionName : Lean.Name)
+  (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) :
+  Option String</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitPartialApplication_render" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitPartialApplication_render"><code>CertiLean.EmitC.ConstructorCorrespondence.emitPartialApplication_render</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L494-L575">Source ↗</a></h2><div class="lean-doc"><p>Given successful steps of <code>Direct.emitPartialApplication</code> (function, arguments, counts, type, closure setters and
+allocation), its statements render as <code>partialApplication declaration info arguments surfaceArguments</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitPartialApplication_render
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {functionName : Lean.Name}
+  {arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {info : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.FunctionInfo">CertiLean.EmitC.Direct.FunctionInfo</a>}
+  {surfaceArguments : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>}
+  {function parameterCount argumentCount : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>}
+  {targetType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>}
+  {allocationStatement : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  {setters statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hinfo : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.requireFunction">CertiLean.EmitC.Direct.requireFunction</a> context functionName = Except.ok info)
+  (harguments :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.emitArgs">CertiLean.EmitC.Direct.emitArgs</a> context arguments = Except.ok surfaceArguments)
+  (hfunction : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.functionGlobal">CertiLean.EmitC.Direct.functionGlobal</a> info = Except.ok function)
+  (hparameterCount :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.natLiteral">CertiLean.EmitC.Direct.natLiteral</a> context info.signature.params.size =
+      Except.ok parameterCount)
+  (hargumentCount :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.natLiteral">CertiLean.EmitC.Direct.natLiteral</a> context arguments.size = Except.ok argumentCount)
+  (htype : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.ofImpureType">CertiLean.EmitC.Direct.ofImpureType</a> declaration.type = Except.ok targetType)
+  (hsetters :
+    List.mapM
+        (fun entry =&gt; do
+          let __do_lift ← <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.natLiteral">CertiLean.EmitC.Direct.natLiteral</a> context entry.snd
+          Pure.pure
+              (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.expression">CertiLean.EmitC.Surface.Statement.expression</a>
+                (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.runtimeCallWithPrototype">CertiLean.EmitC.Direct.runtimeCallWithPrototype</a> &quot;lean_closure_set&quot;
+                  <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType.void">CertiLean.EmitC.Surface.CType.void</a>
+                  <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.objectSetParameterTypes">CertiLean.EmitC.Direct.objectSetParameterTypes</a>
+                  [<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a>
+                      (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.binderName">CertiLean.EmitC.Direct.binderName</a> declaration.binderName)
+                      targetType,
+                    __do_lift, entry.fst])))
+        surfaceArguments.zipIdx =
+      Except.ok setters)
+  (hassignment :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.assignment">CertiLean.EmitC.Direct.assignment</a> declaration
+        (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.runtimeCallWithPrototype">CertiLean.EmitC.Direct.runtimeCallWithPrototype</a> &quot;lean_alloc_closure&quot;
+          <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType.leanObjectPointer">CertiLean.EmitC.Surface.CType.leanObjectPointer</a>
+          <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.allocClosureParameterTypes">CertiLean.EmitC.Direct.allocClosureParameterTypes</a>
+          [<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.cast">CertiLean.EmitC.Surface.Expr.cast</a> <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType.voidPointer">CertiLean.EmitC.Surface.CType.voidPointer</a>
+              function.parenthesized,
+            parameterCount, argumentCount]) =
+      Except.ok allocationStatement)
+  (hemitted :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitPartialApplication">CertiLean.EmitC.Direct.emitPartialApplication</a> context declaration functionName
+        arguments =
+      Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements =
+    <a href="api-CertiLean.EmitC.Text.Let.html#d-CertiLean.EmitC.ConstructorCorrespondence.partialApplication">CertiLean.EmitC.ConstructorCorrespondence.partialApplication</a> declaration info
+      arguments surfaceArguments</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitPartialApplication_text" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitPartialApplication_text"><code>CertiLean.EmitC.ConstructorCorrespondence.emitPartialApplication_text</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L577-L598">Source ↗</a></h2><div class="lean-doc"><p>If <code>Direct.emitPartialApplication</code> succeeds with <code>statements</code>, then <code>partialApplication?</code> on the same arguments is
+the rendering of <code>statements</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitPartialApplication_text
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {functionName : Lean.Name}
+  {arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hemitted :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitPartialApplication">CertiLean.EmitC.Direct.emitPartialApplication</a> context declaration functionName
+        arguments =
+      Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Text.Let.html#d-CertiLean.EmitC.ConstructorCorrespondence.partialApplication%3F">CertiLean.EmitC.ConstructorCorrespondence.partialApplication?</a> context declaration
+      functionName arguments =
+    Option.some (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements)</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.closureApplicationSmall" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.closureApplicationSmall"><code>CertiLean.EmitC.ConstructorCorrespondence.closureApplicationSmall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L600-L610">Source ↗</a></h2><div class="lean-doc"><p>The C text assigning to the binder of <code>declaration</code> the call <code>lean_apply_n</code> on <code>function</code> and the rendered
+<code>surfaceArguments</code>, where <code>n</code> is the size of <code>arguments</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.closureApplicationSmall
+  (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (function : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>)
+  (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (surfaceArguments : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>) : String</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.closureArgumentArray" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.closureArgumentArray"><code>CertiLean.EmitC.ConstructorCorrespondence.closureArgumentArray</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L612-L620">Source ↗</a></h2><div class="lean-doc"><p>The C text <code>lean_object* _aargs[] = {...};</code> declaring the array of the rendered <code>surfaceArguments</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.closureArgumentArray
+  (surfaceArguments : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>) : String</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.closureArgumentArray_render" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.closureArgumentArray_render"><code>CertiLean.EmitC.ConstructorCorrespondence.closureArgumentArray_render</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L622-L638">Source ↗</a></h2><div class="lean-doc"><p>The automatic declaration of the <code>lean_object *</code> array <code>_aargs</code> initialized with <code>surfaceArguments</code> renders as
+<code>closureArgumentArray surfaceArguments</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.closureArgumentArray_render
+  (surfaceArguments : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>) :
+  (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.declare">CertiLean.EmitC.Surface.Statement.declare</a>
+        <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.automatic">CertiLean.EmitC.Surface.StorageClass.automatic</a>
+        (CertiLean.EmitC.Surface.CType.leanObjectPointer.array Option.none) &quot;_aargs&quot;
+        (Option.some
+          (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Initializer.list">CertiLean.EmitC.Surface.Initializer.list</a>
+            (List.map <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Initializer.expression">CertiLean.EmitC.Surface.Initializer.expression</a>
+              surfaceArguments)))).render =
+    <a href="api-CertiLean.EmitC.Text.Let.html#d-CertiLean.EmitC.ConstructorCorrespondence.closureArgumentArray">CertiLean.EmitC.ConstructorCorrespondence.closureArgumentArray</a> surfaceArguments</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.closureApplicationLarge" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.closureApplicationLarge"><code>CertiLean.EmitC.ConstructorCorrespondence.closureApplicationLarge</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L640-L651">Source ↗</a></h2><div class="lean-doc"><p>The C text of a block declaring the <code>closureArgumentArray</code> of <code>surfaceArguments</code> and assigning to the binder of
+<code>declaration</code> the call <code>lean_apply_m(function, n, _aargs)</code>, where <code>n</code> is the size of <code>arguments</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.closureApplicationLarge
+  (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (function : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>)
+  (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (surfaceArguments : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>) : String</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.closureApplication?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.closureApplication%3F"><code>CertiLean.EmitC.ConstructorCorrespondence.closureApplication?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L653-L672">Source ↗</a></h2><div class="lean-doc"><p>The C text of the let <code>declaration</code> applying the closure <code>functionId</code> to <code>arguments</code>: <code>closureApplicationLarge</code> for
+more than <code>context.closureMaxArgs</code> arguments, else <code>closureApplicationSmall</code>; <code>none</code> for no arguments or if a lookup
+fails.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.closureApplication?
+  (context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (functionId : Lean.FVarId)
+  (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) :
+  Option String</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitClosureApplication_small_render" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitClosureApplication_small_render"><code>CertiLean.EmitC.ConstructorCorrespondence.emitClosureApplication_small_render</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L674-L714">Source ↗</a></h2><div class="lean-doc"><p>For nonempty <code>arguments</code> of size at most <code>context.closureMaxArgs</code> and successful emission steps, the statements of
+<code>Direct.emitClosureApplication</code> render as <code>closureApplicationSmall declaration function arguments surfaceArguments</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitClosureApplication_small_render
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {functionId : Lean.FVarId}
+  {arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {function : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>}
+  {surfaceArguments : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>}
+  {resultType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>}
+  {statement : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  {statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hnonempty : arguments.isEmpty = Bool.false)
+  (hfunction : context.local functionId = Except.ok function)
+  (harguments :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.emitArgs">CertiLean.EmitC.Direct.emitArgs</a> context arguments = Except.ok surfaceArguments)
+  (hresult : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.ofImpureType">CertiLean.EmitC.Direct.ofImpureType</a> declaration.type = Except.ok resultType)
+  (hsmall : ¬arguments.size &gt; context.closureMaxArgs)
+  (hassignment :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.assignment">CertiLean.EmitC.Direct.assignment</a> declaration
+        (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.runtimeCall">CertiLean.EmitC.Direct.runtimeCall</a>
+          (&quot;lean_apply_&quot; ++ ToString.toString arguments.size) resultType
+          (function :: surfaceArguments)) =
+      Except.ok statement)
+  (hemitted :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitClosureApplication">CertiLean.EmitC.Direct.emitClosureApplication</a> context declaration functionId
+        arguments =
+      Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements =
+    <a href="api-CertiLean.EmitC.Text.Let.html#d-CertiLean.EmitC.ConstructorCorrespondence.closureApplicationSmall">CertiLean.EmitC.ConstructorCorrespondence.closureApplicationSmall</a> declaration function
+      arguments surfaceArguments</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitClosureApplication_large_render" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitClosureApplication_large_render"><code>CertiLean.EmitC.ConstructorCorrespondence.emitClosureApplication_large_render</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L716-L795">Source ↗</a></h2><div class="lean-doc"><p>For nonempty <code>arguments</code> of size above <code>context.closureMaxArgs</code> and successful emission steps, the statements of
+<code>Direct.emitClosureApplication</code> render as <code>closureApplicationLarge declaration function arguments surfaceArguments</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitClosureApplication_large_render
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {functionId : Lean.FVarId}
+  {arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {function : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>}
+  {surfaceArguments : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>}
+  {resultType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>}
+  {argumentCount : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>}
+  {assignmentStatement : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  {statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hnonempty : arguments.isEmpty = Bool.false)
+  (hfunction : context.local functionId = Except.ok function)
+  (harguments :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.emitArgs">CertiLean.EmitC.Direct.emitArgs</a> context arguments = Except.ok surfaceArguments)
+  (hresult : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.ofImpureType">CertiLean.EmitC.Direct.ofImpureType</a> declaration.type = Except.ok resultType)
+  (hlarge : arguments.size &gt; context.closureMaxArgs)
+  (hargumentCount :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.natLiteral">CertiLean.EmitC.Direct.natLiteral</a> context arguments.size = Except.ok argumentCount)
+  (hassignment :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.assignment">CertiLean.EmitC.Direct.assignment</a> declaration
+        (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.runtimeCallWithPrototype">CertiLean.EmitC.Direct.runtimeCallWithPrototype</a> &quot;lean_apply_m&quot; resultType
+          <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.closureApplicationManyParameterTypes">CertiLean.EmitC.Direct.closureApplicationManyParameterTypes</a>
+          [function, argumentCount,
+            <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> &quot;_aargs&quot;
+              (CertiLean.EmitC.Surface.CType.leanObjectPointer.array Option.none)]) =
+      Except.ok assignmentStatement)
+  (hemitted :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitClosureApplication">CertiLean.EmitC.Direct.emitClosureApplication</a> context declaration functionId
+        arguments =
+      Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements =
+    <a href="api-CertiLean.EmitC.Text.Let.html#d-CertiLean.EmitC.ConstructorCorrespondence.closureApplicationLarge">CertiLean.EmitC.ConstructorCorrespondence.closureApplicationLarge</a> declaration function
+      arguments surfaceArguments</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitClosureApplication_text" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitClosureApplication_text"><code>CertiLean.EmitC.ConstructorCorrespondence.emitClosureApplication_text</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L797-L829">Source ↗</a></h2><div class="lean-doc"><p>If <code>Direct.emitClosureApplication</code> succeeds with <code>statements</code>, then <code>closureApplication?</code> on the same arguments is
+the rendering of <code>statements</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitClosureApplication_text
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {functionId : Lean.FVarId}
+  {arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hemitted :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitClosureApplication">CertiLean.EmitC.Direct.emitClosureApplication</a> context declaration functionId
+        arguments =
+      Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Text.Let.html#d-CertiLean.EmitC.ConstructorCorrespondence.closureApplication%3F">CertiLean.EmitC.ConstructorCorrespondence.closureApplication?</a> context declaration
+      functionId arguments =
+    Option.some (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements)</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_closureApplication_render" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_closureApplication_render"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_closureApplication_render</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L831-L854">Source ↗</a></h2><div class="lean-doc"><p>For a let with value <code>.fvar functionId arguments</code> and a Surface-C type, the statements of <code>Direct.emitLet</code> render as
+those of <code>Direct.emitClosureApplication</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_closureApplication_render
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {functionId : Lean.FVarId}
+  {arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {targetType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>}
+  {applicationStatements statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hvalue : declaration.value = Lean.Compiler.LCNF.LetValue.fvar functionId arguments)
+  (htype : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.ofImpureType">CertiLean.EmitC.Direct.ofImpureType</a> declaration.type = Except.ok targetType)
+  (happlication :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitClosureApplication">CertiLean.EmitC.Direct.emitClosureApplication</a> context declaration functionId
+        arguments =
+      Except.ok applicationStatements)
+  (hemitted : <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitLet">CertiLean.EmitC.Direct.emitLet</a> context declaration = Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements =
+    <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> applicationStatements</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_oproj_render" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_oproj_render"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_oproj_render</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L876-L909">Source ↗</a></h2><div class="lean-doc"><p>For a let with value <code>.oproj index fvarId</code> and successful emission steps, the statements of <code>Direct.emitLet</code> render
+as the assignment of <code>lean_ctor_get</code> on the rendered object and <code>index</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_oproj_render
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {index : Nat} {fvarId : Lean.FVarId} {targetType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>}
+  {object indexExpression : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>}
+  {statement : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  {statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hvalue :
+    declaration.value =
+      Lean.Compiler.LCNF.LetValue.oproj index fvarId
+        CertiLean.EmitC.ConstructorCorrespondence.emitLet_fullApplication_render._proof_1)
+  (htype : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.ofImpureType">CertiLean.EmitC.Direct.ofImpureType</a> declaration.type = Except.ok targetType)
+  (hobject : context.local fvarId = Except.ok object)
+  (hindex : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.natLiteral">CertiLean.EmitC.Direct.natLiteral</a> context index = Except.ok indexExpression)
+  (hassignment :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.assignment">CertiLean.EmitC.Direct.assignment</a> declaration
+        (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.runtimeCallWithPrototype">CertiLean.EmitC.Direct.runtimeCallWithPrototype</a> &quot;lean_ctor_get&quot;
+          <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType.leanObjectPointer">CertiLean.EmitC.Surface.CType.leanObjectPointer</a>
+          <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.objectIndexParameterTypes">CertiLean.EmitC.Direct.objectIndexParameterTypes</a> [object, indexExpression]) =
+      Except.ok statement)
+  (hemitted : <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitLet">CertiLean.EmitC.Direct.emitLet</a> context declaration = Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements =
+    <a href="api-CertiLean.EmitC.Text.Basic.html#d-CertiLean.EmitC.ConstructorCorrespondence.assignment">CertiLean.EmitC.ConstructorCorrespondence.assignment</a> declaration
+      (<a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.call">CertiLean.EmitC.Correspondence.call</a> &quot;lean_ctor_get&quot;
+        [object.render, ToString.toString index])</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_uproj_render" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_uproj_render"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_uproj_render</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L911-L944">Source ↗</a></h2><div class="lean-doc"><p>For a let with value <code>.uproj index fvarId</code> and successful emission steps, the statements of <code>Direct.emitLet</code> render
+as the assignment of <code>lean_ctor_get_usize</code> on the rendered object and <code>index</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_uproj_render
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {index : Nat} {fvarId : Lean.FVarId} {targetType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>}
+  {object indexExpression : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>}
+  {statement : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  {statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hvalue :
+    declaration.value =
+      Lean.Compiler.LCNF.LetValue.uproj index fvarId
+        CertiLean.EmitC.ConstructorCorrespondence.emitLet_fullApplication_render._proof_1)
+  (htype : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.ofImpureType">CertiLean.EmitC.Direct.ofImpureType</a> declaration.type = Except.ok targetType)
+  (hobject : context.local fvarId = Except.ok object)
+  (hindex : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.natLiteral">CertiLean.EmitC.Direct.natLiteral</a> context index = Except.ok indexExpression)
+  (hassignment :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.assignment">CertiLean.EmitC.Direct.assignment</a> declaration
+        (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.runtimeCallWithPrototype">CertiLean.EmitC.Direct.runtimeCallWithPrototype</a> &quot;lean_ctor_get_usize&quot;
+          <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType.size">CertiLean.EmitC.Surface.CType.size</a>
+          <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.objectIndexParameterTypes">CertiLean.EmitC.Direct.objectIndexParameterTypes</a> [object, indexExpression]) =
+      Except.ok statement)
+  (hemitted : <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitLet">CertiLean.EmitC.Direct.emitLet</a> context declaration = Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements =
+    <a href="api-CertiLean.EmitC.Text.Basic.html#d-CertiLean.EmitC.ConstructorCorrespondence.assignment">CertiLean.EmitC.ConstructorCorrespondence.assignment</a> declaration
+      (<a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.call">CertiLean.EmitC.Correspondence.call</a> &quot;lean_ctor_get_usize&quot;
+        [object.render, ToString.toString index])</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_sproj_render" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_sproj_render"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_sproj_render</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L946-L987">Source ↗</a></h2><div class="lean-doc"><p>For a let with value <code>.sproj wordIndex offset fvarId</code>, scalar projection <code>operation</code> and successful emission steps,
+the statements of <code>Direct.emitLet</code> render as the assignment of <code>operation</code> on the rendered object and
+<code>Correspondence.emittedOffsetExpression wordIndex offset</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_sproj_render
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {wordIndex offset : Nat} {fvarId : Lean.FVarId}
+  {targetType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>}
+  {object offsetExpression : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>} {operation : String}
+  {statement : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  {statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hvalue :
+    declaration.value =
+      Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId
+        CertiLean.EmitC.ConstructorCorrespondence.emitLet_fullApplication_render._proof_1)
+  (htype : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.ofImpureType">CertiLean.EmitC.Direct.ofImpureType</a> declaration.type = Except.ok targetType)
+  (hobject : context.local fvarId = Except.ok object)
+  (hoperation :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.scalarProjectionName%3F">CertiLean.EmitC.Direct.scalarProjectionName?</a> declaration.type = Option.some operation)
+  (hoffset :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.offsetExpression">CertiLean.EmitC.Direct.offsetExpression</a> context wordIndex offset =
+      Except.ok offsetExpression)
+  (hassignment :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.assignment">CertiLean.EmitC.Direct.assignment</a> declaration
+        (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.runtimeCallWithPrototype">CertiLean.EmitC.Direct.runtimeCallWithPrototype</a> operation targetType
+          <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.objectIndexParameterTypes">CertiLean.EmitC.Direct.objectIndexParameterTypes</a> [object, offsetExpression]) =
+      Except.ok statement)
+  (hemitted : <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitLet">CertiLean.EmitC.Direct.emitLet</a> context declaration = Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements =
+    <a href="api-CertiLean.EmitC.Text.Basic.html#d-CertiLean.EmitC.ConstructorCorrespondence.assignment">CertiLean.EmitC.ConstructorCorrespondence.assignment</a> declaration
+      (<a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.call">CertiLean.EmitC.Correspondence.call</a> operation
+        [object.render,
+          <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.emittedOffsetExpression">CertiLean.EmitC.Correspondence.emittedOffsetExpression</a> wordIndex offset])</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_box_render" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_box_render"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_box_render</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L989-L1019">Source ↗</a></h2><div class="lean-doc"><p>For a let with value <code>.box type fvarId</code> and successful emission steps, the statements of <code>Direct.emitLet</code> render as
+the assignment of <code>Direct.boxOperationName type</code> on the rendered value.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_box_render
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {type : Lean.Expr} {fvarId : Lean.FVarId} {targetType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>}
+  {value : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>} {statement : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  {statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hletValue :
+    declaration.value =
+      Lean.Compiler.LCNF.LetValue.box type fvarId
+        CertiLean.EmitC.ConstructorCorrespondence.emitLet_fullApplication_render._proof_1)
+  (htype : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.ofImpureType">CertiLean.EmitC.Direct.ofImpureType</a> declaration.type = Except.ok targetType)
+  (hlocal : context.local fvarId = Except.ok value)
+  (hassignment :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.assignment">CertiLean.EmitC.Direct.assignment</a> declaration
+        (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.runtimeCallWithPrototype">CertiLean.EmitC.Direct.runtimeCallWithPrototype</a>
+          (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.boxOperationName">CertiLean.EmitC.Direct.boxOperationName</a> type)
+          <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType.leanObjectPointer">CertiLean.EmitC.Surface.CType.leanObjectPointer</a>
+          (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.boxOperationParameterTypes">CertiLean.EmitC.Direct.boxOperationParameterTypes</a> type) [value]) =
+      Except.ok statement)
+  (hemitted : <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitLet">CertiLean.EmitC.Direct.emitLet</a> context declaration = Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements =
+    <a href="api-CertiLean.EmitC.Text.Basic.html#d-CertiLean.EmitC.ConstructorCorrespondence.assignment">CertiLean.EmitC.ConstructorCorrespondence.assignment</a> declaration
+      (<a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.call">CertiLean.EmitC.Correspondence.call</a> (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.boxOperationName">CertiLean.EmitC.Direct.boxOperationName</a> type)
+        [value.render])</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_unbox_render" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_unbox_render"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_unbox_render</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L1021-L1051">Source ↗</a></h2><div class="lean-doc"><p>For a let with value <code>.unbox fvarId</code> and successful emission steps, the statements of <code>Direct.emitLet</code> render as the
+assignment of <code>Direct.unboxOperationName declaration.type</code> on the rendered value.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_unbox_render
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {fvarId : Lean.FVarId} {targetType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>}
+  {value : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>} {statement : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  {statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hletValue :
+    declaration.value =
+      Lean.Compiler.LCNF.LetValue.unbox fvarId
+        CertiLean.EmitC.ConstructorCorrespondence.emitLet_fullApplication_render._proof_1)
+  (htype : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.ofImpureType">CertiLean.EmitC.Direct.ofImpureType</a> declaration.type = Except.ok targetType)
+  (hlocal : context.local fvarId = Except.ok value)
+  (hassignment :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.assignment">CertiLean.EmitC.Direct.assignment</a> declaration
+        (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.runtimeCallWithPrototype">CertiLean.EmitC.Direct.runtimeCallWithPrototype</a>
+          (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.unboxOperationName">CertiLean.EmitC.Direct.unboxOperationName</a> declaration.type)
+          (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.unboxOperationResultType">CertiLean.EmitC.Direct.unboxOperationResultType</a> declaration.type)
+          <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.objectParameterTypes">CertiLean.EmitC.Direct.objectParameterTypes</a> [value]) =
+      Except.ok statement)
+  (hemitted : <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitLet">CertiLean.EmitC.Direct.emitLet</a> context declaration = Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements =
+    <a href="api-CertiLean.EmitC.Text.Basic.html#d-CertiLean.EmitC.ConstructorCorrespondence.assignment">CertiLean.EmitC.ConstructorCorrespondence.assignment</a> declaration
+      (<a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.call">CertiLean.EmitC.Correspondence.call</a>
+        (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.unboxOperationName">CertiLean.EmitC.Direct.unboxOperationName</a> declaration.type) [value.render])</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_isShared_render" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_isShared_render"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_isShared_render</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L1053-L1083">Source ↗</a></h2><div class="lean-doc"><p>For a let with value <code>.isShared fvarId</code> and successful emission steps, the statements of <code>Direct.emitLet</code> render as
+the assignment of <code>!lean_is_exclusive(x)</code> for the rendered value <code>x</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_isShared_render
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {fvarId : Lean.FVarId} {targetType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>}
+  {value : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>} {statement : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  {statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hletValue :
+    declaration.value =
+      Lean.Compiler.LCNF.LetValue.isShared fvarId
+        CertiLean.EmitC.ConstructorCorrespondence.emitLet_fullApplication_render._proof_1)
+  (htype : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.ofImpureType">CertiLean.EmitC.Direct.ofImpureType</a> declaration.type = Except.ok targetType)
+  (hlocal : context.local fvarId = Except.ok value)
+  (hassignment :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.assignment">CertiLean.EmitC.Direct.assignment</a> declaration
+        (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.unary">CertiLean.EmitC.Surface.Expr.unary</a>
+          <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.logicalNot">CertiLean.EmitC.Surface.UnaryOperation.logicalNot</a>
+          (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.runtimeCallWithPrototype">CertiLean.EmitC.Direct.runtimeCallWithPrototype</a> &quot;lean_is_exclusive&quot;
+            <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType.bool">CertiLean.EmitC.Surface.CType.bool</a> <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.objectParameterTypes">CertiLean.EmitC.Direct.objectParameterTypes</a>
+            [value])
+          (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType.int">CertiLean.EmitC.Surface.CType.int</a>
+            <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.signed">CertiLean.CompCert.V318.Clight.Signedness.signed</a>)) =
+      Except.ok statement)
+  (hemitted : <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitLet">CertiLean.EmitC.Direct.emitLet</a> context declaration = Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements =
+    <a href="api-CertiLean.EmitC.Text.Basic.html#d-CertiLean.EmitC.ConstructorCorrespondence.assignment">CertiLean.EmitC.ConstructorCorrespondence.assignment</a> declaration
+      (&quot;!&quot; ++ <a href="api-CertiLean.EmitC.Types.html#d-CertiLean.EmitC.Correspondence.call">CertiLean.EmitC.Correspondence.call</a> &quot;lean_is_exclusive&quot; [value.render])</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_erased_render" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_erased_render"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_erased_render</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L1085-L1106">Source ↗</a></h2><div class="lean-doc"><p>For a let with value <code>.erased</code> and successful emission steps, the statements of <code>Direct.emitLet</code> render as the
+assignment of <code>zeroObject</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_erased_render
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {zero : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr">CertiLean.EmitC.Surface.Expr</a>} {statement : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  {statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hvalue : declaration.value = Lean.Compiler.LCNF.LetValue.erased)
+  {targetType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>}
+  (htype : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.ofImpureType">CertiLean.EmitC.Direct.ofImpureType</a> declaration.type = Except.ok targetType)
+  (hzero : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.zeroObject">CertiLean.EmitC.Direct.zeroObject</a> context = Except.ok zero)
+  (hassignment : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.assignment">CertiLean.EmitC.Direct.assignment</a> declaration zero = Except.ok statement)
+  (hemitted : <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitLet">CertiLean.EmitC.Direct.emitLet</a> context declaration = Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements =
+    <a href="api-CertiLean.EmitC.Text.Basic.html#d-CertiLean.EmitC.ConstructorCorrespondence.assignment">CertiLean.EmitC.ConstructorCorrespondence.assignment</a> declaration
+      <a href="api-CertiLean.EmitC.Text.Basic.html#d-CertiLean.EmitC.ConstructorCorrespondence.zeroObject">CertiLean.EmitC.ConstructorCorrespondence.zeroObject</a></code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.let?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.let%3F"><code>CertiLean.EmitC.ConstructorCorrespondence.let?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L1108-L1187">Source ↗</a></h2><div class="lean-doc"><p>The C text of the let <code>declaration</code>, by cases on its value (constructor, reset, reuse, projections, full, partial
+and closure applications, boxing, unboxing, <code>isShared</code>, literal, erased); <code>none</code> if its type has no Surface-C type or a
+step fails.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.let? (context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) :
+  Option String</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_text" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.emitLet_text"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_text</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean#L1189-L1301">Source ↗</a></h2><div class="lean-doc"><p>If <code>Direct.emitLet context declaration</code> succeeds with <code>statements</code>, then <code>let? context declaration</code> is the rendering
+of <code>statements</code>.</p></div><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.emitLet_text
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {statements : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  (hemitted : <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitLet">CertiLean.EmitC.Direct.emitLet</a> context declaration = Except.ok statements) :
+  <a href="api-CertiLean.EmitC.Text.Let.html#d-CertiLean.EmitC.ConstructorCorrespondence.let%3F">CertiLean.EmitC.ConstructorCorrespondence.let?</a> context declaration =
+    Option.some (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement.renderAll">CertiLean.EmitC.Surface.Statement.renderAll</a> statements)</code></pre></article><details class="api-generated"><summary>Generated declarations <code>31</code></summary><article id="d-CertiLean.EmitC.ConstructorCorrespondence.fullApplication?.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.fullApplication%3F.match_1.congr_eq_1"><code>CertiLean.EmitC.ConstructorCorrespondence.fullApplication?.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.fullApplication?.match_1.congr_eq_1.{u_1}
+  (surfaceArguments : List <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SExpr">CertiLean.EmitC.Direct.SExpr</a>) (pattern : String)
+  (motive :
+    Option
+        (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.InlineExpansion">CertiLean.EmitC.Surface.InlineExpansion</a>
+          (Lean.expandExternPattern pattern
+            (List.map <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.render">CertiLean.EmitC.Surface.Expr.render</a> surfaceArguments))) →
+      Sort u_1)
+  (x✝ :
+    Option
+      (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.InlineExpansion">CertiLean.EmitC.Surface.InlineExpansion</a>
+        (Lean.expandExternPattern pattern
+          (List.map <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.render">CertiLean.EmitC.Surface.Expr.render</a> surfaceArguments))))
+  (h_1 :
+    (val :
+        <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.InlineExpansion">CertiLean.EmitC.Surface.InlineExpansion</a>
+          (Lean.expandExternPattern pattern
+            (List.map <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.render">CertiLean.EmitC.Surface.Expr.render</a> surfaceArguments))) →
+      motive (Option.some val))
+  (h_2 :
+    (x :
+        Option
+          (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.InlineExpansion">CertiLean.EmitC.Surface.InlineExpansion</a>
+            (Lean.expandExternPattern pattern
+              (List.map <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.render">CertiLean.EmitC.Surface.Expr.render</a> surfaceArguments)))) →
+      motive x)
+  (val✝ :
+    <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.InlineExpansion">CertiLean.EmitC.Surface.InlineExpansion</a>
+      (Lean.expandExternPattern pattern
+        (List.map <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.render">CertiLean.EmitC.Surface.Expr.render</a> surfaceArguments)))
+  (heq_1 : x✝ = Option.some val✝) :
+  (match x✝ with
+    | Option.some val =&gt; h_1 val
+    | x =&gt; h_2 x) ≍
+    h_1 val✝</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.fullApplication?.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.fullApplication%3F.match_1.congr_eq_2"><code>CertiLean.EmitC.ConstructorCorrespondence.fullApplication?.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.fullApplication?.match_1.congr_eq_2.{u_1}
+  (surfaceArguments : List <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SExpr">CertiLean.EmitC.Direct.SExpr</a>) (pattern : String)
+  (motive :
+    Option
+        (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.InlineExpansion">CertiLean.EmitC.Surface.InlineExpansion</a>
+          (Lean.expandExternPattern pattern
+            (List.map <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.render">CertiLean.EmitC.Surface.Expr.render</a> surfaceArguments))) →
+      Sort u_1)
+  (x✝ :
+    Option
+      (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.InlineExpansion">CertiLean.EmitC.Surface.InlineExpansion</a>
+        (Lean.expandExternPattern pattern
+          (List.map <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.render">CertiLean.EmitC.Surface.Expr.render</a> surfaceArguments))))
+  (h_1 :
+    (val :
+        <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.InlineExpansion">CertiLean.EmitC.Surface.InlineExpansion</a>
+          (Lean.expandExternPattern pattern
+            (List.map <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.render">CertiLean.EmitC.Surface.Expr.render</a> surfaceArguments))) →
+      motive (Option.some val))
+  (h_2 :
+    (x :
+        Option
+          (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.InlineExpansion">CertiLean.EmitC.Surface.InlineExpansion</a>
+            (Lean.expandExternPattern pattern
+              (List.map <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.render">CertiLean.EmitC.Surface.Expr.render</a> surfaceArguments)))) →
+      motive x)
+  (x✝¹ :
+    Option
+      (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.InlineExpansion">CertiLean.EmitC.Surface.InlineExpansion</a>
+        (Lean.expandExternPattern pattern
+          (List.map <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.render">CertiLean.EmitC.Surface.Expr.render</a> surfaceArguments))))
+  (heq_1 : x✝ = x✝¹) :
+  (∀
+      (val :
+        <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.InlineExpansion">CertiLean.EmitC.Surface.InlineExpansion</a>
+          (Lean.expandExternPattern pattern
+            (List.map <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.render">CertiLean.EmitC.Surface.Expr.render</a> surfaceArguments))),
+      x✝¹ = Option.some val → False) →
+    (match x✝ with
+      | Option.some val =&gt; h_1 val
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.fullApplication?.match_4.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.fullApplication%3F.match_4.congr_eq_1"><code>CertiLean.EmitC.ConstructorCorrespondence.fullApplication?.match_4.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.fullApplication?.match_4.congr_eq_1.{u_1}
+  (motive : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode">CertiLean.EmitC.Direct.CallMode</a> → Sort u_1)
+  (x✝ : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode">CertiLean.EmitC.Direct.CallMode</a>)
+  (h_1 : (cName : String) → motive (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.standardExtern">CertiLean.EmitC.Direct.CallMode.standardExtern</a> cName))
+  (h_2 :
+    (pattern : String) → motive (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.inlineExtern">CertiLean.EmitC.Direct.CallMode.inlineExtern</a> pattern))
+  (h_3 : Unit → motive <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.ordinary">CertiLean.EmitC.Direct.CallMode.ordinary</a>) (cName : String)
+  (heq_1 : x✝ = <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.standardExtern">CertiLean.EmitC.Direct.CallMode.standardExtern</a> cName) :
+  (match x✝ with
+    | <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.standardExtern">CertiLean.EmitC.Direct.CallMode.standardExtern</a> cName =&gt; h_1 cName
+    | <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.inlineExtern">CertiLean.EmitC.Direct.CallMode.inlineExtern</a> pattern =&gt; h_2 pattern
+    | <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.ordinary">CertiLean.EmitC.Direct.CallMode.ordinary</a> =&gt; h_3 ()) ≍
+    h_1 cName</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.fullApplication?.match_4.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.fullApplication%3F.match_4.congr_eq_2"><code>CertiLean.EmitC.ConstructorCorrespondence.fullApplication?.match_4.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.fullApplication?.match_4.congr_eq_2.{u_1}
+  (motive : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode">CertiLean.EmitC.Direct.CallMode</a> → Sort u_1)
+  (x✝ : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode">CertiLean.EmitC.Direct.CallMode</a>)
+  (h_1 : (cName : String) → motive (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.standardExtern">CertiLean.EmitC.Direct.CallMode.standardExtern</a> cName))
+  (h_2 :
+    (pattern : String) → motive (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.inlineExtern">CertiLean.EmitC.Direct.CallMode.inlineExtern</a> pattern))
+  (h_3 : Unit → motive <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.ordinary">CertiLean.EmitC.Direct.CallMode.ordinary</a>) (pattern : String)
+  (heq_1 : x✝ = <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.inlineExtern">CertiLean.EmitC.Direct.CallMode.inlineExtern</a> pattern) :
+  (match x✝ with
+    | <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.standardExtern">CertiLean.EmitC.Direct.CallMode.standardExtern</a> cName =&gt; h_1 cName
+    | <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.inlineExtern">CertiLean.EmitC.Direct.CallMode.inlineExtern</a> pattern =&gt; h_2 pattern
+    | <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.ordinary">CertiLean.EmitC.Direct.CallMode.ordinary</a> =&gt; h_3 ()) ≍
+    h_2 pattern</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.fullApplication?.match_4.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.fullApplication%3F.match_4.congr_eq_3"><code>CertiLean.EmitC.ConstructorCorrespondence.fullApplication?.match_4.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.fullApplication?.match_4.congr_eq_3.{u_1}
+  (motive : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode">CertiLean.EmitC.Direct.CallMode</a> → Sort u_1)
+  (x✝ : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode">CertiLean.EmitC.Direct.CallMode</a>)
+  (h_1 : (cName : String) → motive (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.standardExtern">CertiLean.EmitC.Direct.CallMode.standardExtern</a> cName))
+  (h_2 :
+    (pattern : String) → motive (<a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.inlineExtern">CertiLean.EmitC.Direct.CallMode.inlineExtern</a> pattern))
+  (h_3 : Unit → motive <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.ordinary">CertiLean.EmitC.Direct.CallMode.ordinary</a>)
+  (heq_1 : x✝ = <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.ordinary">CertiLean.EmitC.Direct.CallMode.ordinary</a>) :
+  (match x✝ with
+    | <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.standardExtern">CertiLean.EmitC.Direct.CallMode.standardExtern</a> cName =&gt; h_1 cName
+    | <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.inlineExtern">CertiLean.EmitC.Direct.CallMode.inlineExtern</a> pattern =&gt; h_2 pattern
+    | <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.CallMode.ordinary">CertiLean.EmitC.Direct.CallMode.ordinary</a> =&gt; h_3 ()) ≍
+    h_3 ()</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.let%3F.match_1.congr_eq_1"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_1.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯))
+  (h_2 :
+    (objectFields : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (info : Lean.Compiler.LCNF.CtorInfo) →
+        (updateHeader : Bool) →
+          (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯))
+  (h_4 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯))
+  (h_5 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯))
+  (h_6 :
+    (wordIndex offset : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯))
+  (h_7 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯))
+  (h_8 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fvar fvarId arguments))
+  (h_10 :
+    (type : Lean.Expr) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.box type fvarId ⋯))
+  (h_11 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯))
+  (h_12 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯))
+  (h_13 :
+    (literal : Lean.Compiler.LCNF.LitValue) →
+      motive (Lean.Compiler.LCNF.LetValue.lit literal))
+  (h_14 : Unit → motive Lean.Compiler.LCNF.LetValue.erased)
+  (info : Lean.Compiler.LCNF.CtorInfo)
+  (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt; h_1 info arguments
+    | Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯ =&gt; h_2 objectFields fvarId
+    | Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯ =&gt;
+      h_3 fvarId info updateHeader arguments
+    | Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯ =&gt; h_4 index fvarId
+    | Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯ =&gt; h_5 index fvarId
+    | Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯ =&gt;
+      h_6 wordIndex offset fvarId
+    | Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯ =&gt;
+      h_7 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯ =&gt;
+      h_8 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.fvar fvarId arguments =&gt; h_9 fvarId arguments
+    | Lean.Compiler.LCNF.LetValue.box type fvarId ⋯ =&gt; h_10 type fvarId
+    | Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ =&gt; h_11 fvarId
+    | Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯ =&gt; h_12 fvarId
+    | Lean.Compiler.LCNF.LetValue.lit literal =&gt; h_13 literal
+    | Lean.Compiler.LCNF.LetValue.erased =&gt; h_14 ()) ≍
+    h_1 info arguments</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_10" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.let%3F.match_1.congr_eq_10"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_10</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_10.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯))
+  (h_2 :
+    (objectFields : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (info : Lean.Compiler.LCNF.CtorInfo) →
+        (updateHeader : Bool) →
+          (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯))
+  (h_4 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯))
+  (h_5 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯))
+  (h_6 :
+    (wordIndex offset : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯))
+  (h_7 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯))
+  (h_8 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fvar fvarId arguments))
+  (h_10 :
+    (type : Lean.Expr) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.box type fvarId ⋯))
+  (h_11 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯))
+  (h_12 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯))
+  (h_13 :
+    (literal : Lean.Compiler.LCNF.LitValue) →
+      motive (Lean.Compiler.LCNF.LetValue.lit literal))
+  (h_14 : Unit → motive Lean.Compiler.LCNF.LetValue.erased) (type : Lean.Expr)
+  (fvarId : Lean.FVarId) (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.box type fvarId ⋯) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt; h_1 info arguments
+    | Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯ =&gt; h_2 objectFields fvarId
+    | Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯ =&gt;
+      h_3 fvarId info updateHeader arguments
+    | Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯ =&gt; h_4 index fvarId
+    | Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯ =&gt; h_5 index fvarId
+    | Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯ =&gt;
+      h_6 wordIndex offset fvarId
+    | Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯ =&gt;
+      h_7 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯ =&gt;
+      h_8 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.fvar fvarId arguments =&gt; h_9 fvarId arguments
+    | Lean.Compiler.LCNF.LetValue.box type fvarId ⋯ =&gt; h_10 type fvarId
+    | Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ =&gt; h_11 fvarId
+    | Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯ =&gt; h_12 fvarId
+    | Lean.Compiler.LCNF.LetValue.lit literal =&gt; h_13 literal
+    | Lean.Compiler.LCNF.LetValue.erased =&gt; h_14 ()) ≍
+    h_10 type fvarId</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_11" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.let%3F.match_1.congr_eq_11"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_11</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_11.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯))
+  (h_2 :
+    (objectFields : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (info : Lean.Compiler.LCNF.CtorInfo) →
+        (updateHeader : Bool) →
+          (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯))
+  (h_4 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯))
+  (h_5 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯))
+  (h_6 :
+    (wordIndex offset : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯))
+  (h_7 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯))
+  (h_8 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fvar fvarId arguments))
+  (h_10 :
+    (type : Lean.Expr) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.box type fvarId ⋯))
+  (h_11 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯))
+  (h_12 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯))
+  (h_13 :
+    (literal : Lean.Compiler.LCNF.LitValue) →
+      motive (Lean.Compiler.LCNF.LetValue.lit literal))
+  (h_14 : Unit → motive Lean.Compiler.LCNF.LetValue.erased) (fvarId : Lean.FVarId)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt; h_1 info arguments
+    | Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯ =&gt; h_2 objectFields fvarId
+    | Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯ =&gt;
+      h_3 fvarId info updateHeader arguments
+    | Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯ =&gt; h_4 index fvarId
+    | Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯ =&gt; h_5 index fvarId
+    | Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯ =&gt;
+      h_6 wordIndex offset fvarId
+    | Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯ =&gt;
+      h_7 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯ =&gt;
+      h_8 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.fvar fvarId arguments =&gt; h_9 fvarId arguments
+    | Lean.Compiler.LCNF.LetValue.box type fvarId ⋯ =&gt; h_10 type fvarId
+    | Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ =&gt; h_11 fvarId
+    | Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯ =&gt; h_12 fvarId
+    | Lean.Compiler.LCNF.LetValue.lit literal =&gt; h_13 literal
+    | Lean.Compiler.LCNF.LetValue.erased =&gt; h_14 ()) ≍
+    h_11 fvarId</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_12" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.let%3F.match_1.congr_eq_12"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_12</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_12.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯))
+  (h_2 :
+    (objectFields : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (info : Lean.Compiler.LCNF.CtorInfo) →
+        (updateHeader : Bool) →
+          (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯))
+  (h_4 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯))
+  (h_5 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯))
+  (h_6 :
+    (wordIndex offset : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯))
+  (h_7 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯))
+  (h_8 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fvar fvarId arguments))
+  (h_10 :
+    (type : Lean.Expr) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.box type fvarId ⋯))
+  (h_11 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯))
+  (h_12 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯))
+  (h_13 :
+    (literal : Lean.Compiler.LCNF.LitValue) →
+      motive (Lean.Compiler.LCNF.LetValue.lit literal))
+  (h_14 : Unit → motive Lean.Compiler.LCNF.LetValue.erased) (fvarId : Lean.FVarId)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt; h_1 info arguments
+    | Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯ =&gt; h_2 objectFields fvarId
+    | Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯ =&gt;
+      h_3 fvarId info updateHeader arguments
+    | Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯ =&gt; h_4 index fvarId
+    | Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯ =&gt; h_5 index fvarId
+    | Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯ =&gt;
+      h_6 wordIndex offset fvarId
+    | Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯ =&gt;
+      h_7 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯ =&gt;
+      h_8 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.fvar fvarId arguments =&gt; h_9 fvarId arguments
+    | Lean.Compiler.LCNF.LetValue.box type fvarId ⋯ =&gt; h_10 type fvarId
+    | Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ =&gt; h_11 fvarId
+    | Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯ =&gt; h_12 fvarId
+    | Lean.Compiler.LCNF.LetValue.lit literal =&gt; h_13 literal
+    | Lean.Compiler.LCNF.LetValue.erased =&gt; h_14 ()) ≍
+    h_12 fvarId</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_13" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.let%3F.match_1.congr_eq_13"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_13</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_13.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯))
+  (h_2 :
+    (objectFields : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (info : Lean.Compiler.LCNF.CtorInfo) →
+        (updateHeader : Bool) →
+          (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯))
+  (h_4 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯))
+  (h_5 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯))
+  (h_6 :
+    (wordIndex offset : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯))
+  (h_7 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯))
+  (h_8 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fvar fvarId arguments))
+  (h_10 :
+    (type : Lean.Expr) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.box type fvarId ⋯))
+  (h_11 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯))
+  (h_12 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯))
+  (h_13 :
+    (literal : Lean.Compiler.LCNF.LitValue) →
+      motive (Lean.Compiler.LCNF.LetValue.lit literal))
+  (h_14 : Unit → motive Lean.Compiler.LCNF.LetValue.erased)
+  (literal : Lean.Compiler.LCNF.LitValue)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.lit literal) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt; h_1 info arguments
+    | Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯ =&gt; h_2 objectFields fvarId
+    | Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯ =&gt;
+      h_3 fvarId info updateHeader arguments
+    | Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯ =&gt; h_4 index fvarId
+    | Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯ =&gt; h_5 index fvarId
+    | Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯ =&gt;
+      h_6 wordIndex offset fvarId
+    | Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯ =&gt;
+      h_7 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯ =&gt;
+      h_8 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.fvar fvarId arguments =&gt; h_9 fvarId arguments
+    | Lean.Compiler.LCNF.LetValue.box type fvarId ⋯ =&gt; h_10 type fvarId
+    | Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ =&gt; h_11 fvarId
+    | Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯ =&gt; h_12 fvarId
+    | Lean.Compiler.LCNF.LetValue.lit literal =&gt; h_13 literal
+    | Lean.Compiler.LCNF.LetValue.erased =&gt; h_14 ()) ≍
+    h_13 literal</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_14" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.let%3F.match_1.congr_eq_14"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_14</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_14.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯))
+  (h_2 :
+    (objectFields : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (info : Lean.Compiler.LCNF.CtorInfo) →
+        (updateHeader : Bool) →
+          (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯))
+  (h_4 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯))
+  (h_5 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯))
+  (h_6 :
+    (wordIndex offset : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯))
+  (h_7 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯))
+  (h_8 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fvar fvarId arguments))
+  (h_10 :
+    (type : Lean.Expr) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.box type fvarId ⋯))
+  (h_11 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯))
+  (h_12 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯))
+  (h_13 :
+    (literal : Lean.Compiler.LCNF.LitValue) →
+      motive (Lean.Compiler.LCNF.LetValue.lit literal))
+  (h_14 : Unit → motive Lean.Compiler.LCNF.LetValue.erased)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.erased) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt; h_1 info arguments
+    | Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯ =&gt; h_2 objectFields fvarId
+    | Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯ =&gt;
+      h_3 fvarId info updateHeader arguments
+    | Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯ =&gt; h_4 index fvarId
+    | Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯ =&gt; h_5 index fvarId
+    | Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯ =&gt;
+      h_6 wordIndex offset fvarId
+    | Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯ =&gt;
+      h_7 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯ =&gt;
+      h_8 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.fvar fvarId arguments =&gt; h_9 fvarId arguments
+    | Lean.Compiler.LCNF.LetValue.box type fvarId ⋯ =&gt; h_10 type fvarId
+    | Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ =&gt; h_11 fvarId
+    | Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯ =&gt; h_12 fvarId
+    | Lean.Compiler.LCNF.LetValue.lit literal =&gt; h_13 literal
+    | Lean.Compiler.LCNF.LetValue.erased =&gt; h_14 ()) ≍
+    h_14 ()</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.let%3F.match_1.congr_eq_2"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯))
+  (h_2 :
+    (objectFields : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (info : Lean.Compiler.LCNF.CtorInfo) →
+        (updateHeader : Bool) →
+          (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯))
+  (h_4 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯))
+  (h_5 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯))
+  (h_6 :
+    (wordIndex offset : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯))
+  (h_7 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯))
+  (h_8 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fvar fvarId arguments))
+  (h_10 :
+    (type : Lean.Expr) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.box type fvarId ⋯))
+  (h_11 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯))
+  (h_12 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯))
+  (h_13 :
+    (literal : Lean.Compiler.LCNF.LitValue) →
+      motive (Lean.Compiler.LCNF.LetValue.lit literal))
+  (h_14 : Unit → motive Lean.Compiler.LCNF.LetValue.erased) (objectFields : Nat)
+  (fvarId : Lean.FVarId)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt; h_1 info arguments
+    | Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯ =&gt; h_2 objectFields fvarId
+    | Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯ =&gt;
+      h_3 fvarId info updateHeader arguments
+    | Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯ =&gt; h_4 index fvarId
+    | Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯ =&gt; h_5 index fvarId
+    | Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯ =&gt;
+      h_6 wordIndex offset fvarId
+    | Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯ =&gt;
+      h_7 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯ =&gt;
+      h_8 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.fvar fvarId arguments =&gt; h_9 fvarId arguments
+    | Lean.Compiler.LCNF.LetValue.box type fvarId ⋯ =&gt; h_10 type fvarId
+    | Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ =&gt; h_11 fvarId
+    | Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯ =&gt; h_12 fvarId
+    | Lean.Compiler.LCNF.LetValue.lit literal =&gt; h_13 literal
+    | Lean.Compiler.LCNF.LetValue.erased =&gt; h_14 ()) ≍
+    h_2 objectFields fvarId</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.let%3F.match_1.congr_eq_3"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_3.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯))
+  (h_2 :
+    (objectFields : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (info : Lean.Compiler.LCNF.CtorInfo) →
+        (updateHeader : Bool) →
+          (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯))
+  (h_4 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯))
+  (h_5 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯))
+  (h_6 :
+    (wordIndex offset : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯))
+  (h_7 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯))
+  (h_8 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fvar fvarId arguments))
+  (h_10 :
+    (type : Lean.Expr) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.box type fvarId ⋯))
+  (h_11 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯))
+  (h_12 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯))
+  (h_13 :
+    (literal : Lean.Compiler.LCNF.LitValue) →
+      motive (Lean.Compiler.LCNF.LetValue.lit literal))
+  (h_14 : Unit → motive Lean.Compiler.LCNF.LetValue.erased) (fvarId : Lean.FVarId)
+  (info : Lean.Compiler.LCNF.CtorInfo) (updateHeader : Bool)
+  (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt; h_1 info arguments
+    | Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯ =&gt; h_2 objectFields fvarId
+    | Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯ =&gt;
+      h_3 fvarId info updateHeader arguments
+    | Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯ =&gt; h_4 index fvarId
+    | Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯ =&gt; h_5 index fvarId
+    | Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯ =&gt;
+      h_6 wordIndex offset fvarId
+    | Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯ =&gt;
+      h_7 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯ =&gt;
+      h_8 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.fvar fvarId arguments =&gt; h_9 fvarId arguments
+    | Lean.Compiler.LCNF.LetValue.box type fvarId ⋯ =&gt; h_10 type fvarId
+    | Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ =&gt; h_11 fvarId
+    | Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯ =&gt; h_12 fvarId
+    | Lean.Compiler.LCNF.LetValue.lit literal =&gt; h_13 literal
+    | Lean.Compiler.LCNF.LetValue.erased =&gt; h_14 ()) ≍
+    h_3 fvarId info updateHeader arguments</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_4" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.let%3F.match_1.congr_eq_4"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_4</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_4.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯))
+  (h_2 :
+    (objectFields : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (info : Lean.Compiler.LCNF.CtorInfo) →
+        (updateHeader : Bool) →
+          (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯))
+  (h_4 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯))
+  (h_5 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯))
+  (h_6 :
+    (wordIndex offset : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯))
+  (h_7 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯))
+  (h_8 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fvar fvarId arguments))
+  (h_10 :
+    (type : Lean.Expr) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.box type fvarId ⋯))
+  (h_11 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯))
+  (h_12 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯))
+  (h_13 :
+    (literal : Lean.Compiler.LCNF.LitValue) →
+      motive (Lean.Compiler.LCNF.LetValue.lit literal))
+  (h_14 : Unit → motive Lean.Compiler.LCNF.LetValue.erased) (index : Nat)
+  (fvarId : Lean.FVarId) (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt; h_1 info arguments
+    | Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯ =&gt; h_2 objectFields fvarId
+    | Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯ =&gt;
+      h_3 fvarId info updateHeader arguments
+    | Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯ =&gt; h_4 index fvarId
+    | Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯ =&gt; h_5 index fvarId
+    | Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯ =&gt;
+      h_6 wordIndex offset fvarId
+    | Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯ =&gt;
+      h_7 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯ =&gt;
+      h_8 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.fvar fvarId arguments =&gt; h_9 fvarId arguments
+    | Lean.Compiler.LCNF.LetValue.box type fvarId ⋯ =&gt; h_10 type fvarId
+    | Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ =&gt; h_11 fvarId
+    | Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯ =&gt; h_12 fvarId
+    | Lean.Compiler.LCNF.LetValue.lit literal =&gt; h_13 literal
+    | Lean.Compiler.LCNF.LetValue.erased =&gt; h_14 ()) ≍
+    h_4 index fvarId</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_5" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.let%3F.match_1.congr_eq_5"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_5</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_5.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯))
+  (h_2 :
+    (objectFields : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (info : Lean.Compiler.LCNF.CtorInfo) →
+        (updateHeader : Bool) →
+          (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯))
+  (h_4 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯))
+  (h_5 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯))
+  (h_6 :
+    (wordIndex offset : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯))
+  (h_7 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯))
+  (h_8 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fvar fvarId arguments))
+  (h_10 :
+    (type : Lean.Expr) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.box type fvarId ⋯))
+  (h_11 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯))
+  (h_12 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯))
+  (h_13 :
+    (literal : Lean.Compiler.LCNF.LitValue) →
+      motive (Lean.Compiler.LCNF.LetValue.lit literal))
+  (h_14 : Unit → motive Lean.Compiler.LCNF.LetValue.erased) (index : Nat)
+  (fvarId : Lean.FVarId) (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt; h_1 info arguments
+    | Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯ =&gt; h_2 objectFields fvarId
+    | Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯ =&gt;
+      h_3 fvarId info updateHeader arguments
+    | Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯ =&gt; h_4 index fvarId
+    | Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯ =&gt; h_5 index fvarId
+    | Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯ =&gt;
+      h_6 wordIndex offset fvarId
+    | Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯ =&gt;
+      h_7 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯ =&gt;
+      h_8 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.fvar fvarId arguments =&gt; h_9 fvarId arguments
+    | Lean.Compiler.LCNF.LetValue.box type fvarId ⋯ =&gt; h_10 type fvarId
+    | Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ =&gt; h_11 fvarId
+    | Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯ =&gt; h_12 fvarId
+    | Lean.Compiler.LCNF.LetValue.lit literal =&gt; h_13 literal
+    | Lean.Compiler.LCNF.LetValue.erased =&gt; h_14 ()) ≍
+    h_5 index fvarId</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_6" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.let%3F.match_1.congr_eq_6"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_6</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_6.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯))
+  (h_2 :
+    (objectFields : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (info : Lean.Compiler.LCNF.CtorInfo) →
+        (updateHeader : Bool) →
+          (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯))
+  (h_4 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯))
+  (h_5 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯))
+  (h_6 :
+    (wordIndex offset : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯))
+  (h_7 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯))
+  (h_8 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fvar fvarId arguments))
+  (h_10 :
+    (type : Lean.Expr) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.box type fvarId ⋯))
+  (h_11 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯))
+  (h_12 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯))
+  (h_13 :
+    (literal : Lean.Compiler.LCNF.LitValue) →
+      motive (Lean.Compiler.LCNF.LetValue.lit literal))
+  (h_14 : Unit → motive Lean.Compiler.LCNF.LetValue.erased) (wordIndex offset : Nat)
+  (fvarId : Lean.FVarId)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt; h_1 info arguments
+    | Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯ =&gt; h_2 objectFields fvarId
+    | Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯ =&gt;
+      h_3 fvarId info updateHeader arguments
+    | Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯ =&gt; h_4 index fvarId
+    | Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯ =&gt; h_5 index fvarId
+    | Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯ =&gt;
+      h_6 wordIndex offset fvarId
+    | Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯ =&gt;
+      h_7 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯ =&gt;
+      h_8 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.fvar fvarId arguments =&gt; h_9 fvarId arguments
+    | Lean.Compiler.LCNF.LetValue.box type fvarId ⋯ =&gt; h_10 type fvarId
+    | Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ =&gt; h_11 fvarId
+    | Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯ =&gt; h_12 fvarId
+    | Lean.Compiler.LCNF.LetValue.lit literal =&gt; h_13 literal
+    | Lean.Compiler.LCNF.LetValue.erased =&gt; h_14 ()) ≍
+    h_6 wordIndex offset fvarId</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_7" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.let%3F.match_1.congr_eq_7"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_7</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_7.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯))
+  (h_2 :
+    (objectFields : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (info : Lean.Compiler.LCNF.CtorInfo) →
+        (updateHeader : Bool) →
+          (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯))
+  (h_4 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯))
+  (h_5 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯))
+  (h_6 :
+    (wordIndex offset : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯))
+  (h_7 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯))
+  (h_8 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fvar fvarId arguments))
+  (h_10 :
+    (type : Lean.Expr) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.box type fvarId ⋯))
+  (h_11 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯))
+  (h_12 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯))
+  (h_13 :
+    (literal : Lean.Compiler.LCNF.LitValue) →
+      motive (Lean.Compiler.LCNF.LetValue.lit literal))
+  (h_14 : Unit → motive Lean.Compiler.LCNF.LetValue.erased) (functionName : Lean.Name)
+  (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt; h_1 info arguments
+    | Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯ =&gt; h_2 objectFields fvarId
+    | Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯ =&gt;
+      h_3 fvarId info updateHeader arguments
+    | Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯ =&gt; h_4 index fvarId
+    | Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯ =&gt; h_5 index fvarId
+    | Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯ =&gt;
+      h_6 wordIndex offset fvarId
+    | Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯ =&gt;
+      h_7 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯ =&gt;
+      h_8 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.fvar fvarId arguments =&gt; h_9 fvarId arguments
+    | Lean.Compiler.LCNF.LetValue.box type fvarId ⋯ =&gt; h_10 type fvarId
+    | Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ =&gt; h_11 fvarId
+    | Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯ =&gt; h_12 fvarId
+    | Lean.Compiler.LCNF.LetValue.lit literal =&gt; h_13 literal
+    | Lean.Compiler.LCNF.LetValue.erased =&gt; h_14 ()) ≍
+    h_7 functionName arguments</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_8" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.let%3F.match_1.congr_eq_8"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_8</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_8.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯))
+  (h_2 :
+    (objectFields : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (info : Lean.Compiler.LCNF.CtorInfo) →
+        (updateHeader : Bool) →
+          (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯))
+  (h_4 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯))
+  (h_5 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯))
+  (h_6 :
+    (wordIndex offset : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯))
+  (h_7 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯))
+  (h_8 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fvar fvarId arguments))
+  (h_10 :
+    (type : Lean.Expr) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.box type fvarId ⋯))
+  (h_11 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯))
+  (h_12 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯))
+  (h_13 :
+    (literal : Lean.Compiler.LCNF.LitValue) →
+      motive (Lean.Compiler.LCNF.LetValue.lit literal))
+  (h_14 : Unit → motive Lean.Compiler.LCNF.LetValue.erased) (functionName : Lean.Name)
+  (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt; h_1 info arguments
+    | Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯ =&gt; h_2 objectFields fvarId
+    | Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯ =&gt;
+      h_3 fvarId info updateHeader arguments
+    | Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯ =&gt; h_4 index fvarId
+    | Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯ =&gt; h_5 index fvarId
+    | Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯ =&gt;
+      h_6 wordIndex offset fvarId
+    | Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯ =&gt;
+      h_7 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯ =&gt;
+      h_8 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.fvar fvarId arguments =&gt; h_9 fvarId arguments
+    | Lean.Compiler.LCNF.LetValue.box type fvarId ⋯ =&gt; h_10 type fvarId
+    | Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ =&gt; h_11 fvarId
+    | Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯ =&gt; h_12 fvarId
+    | Lean.Compiler.LCNF.LetValue.lit literal =&gt; h_13 literal
+    | Lean.Compiler.LCNF.LetValue.erased =&gt; h_14 ()) ≍
+    h_8 functionName arguments</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_9" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.let%3F.match_1.congr_eq_9"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_9</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.let?.match_1.congr_eq_9.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯))
+  (h_2 :
+    (objectFields : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯))
+  (h_3 :
+    (fvarId : Lean.FVarId) →
+      (info : Lean.Compiler.LCNF.CtorInfo) →
+        (updateHeader : Bool) →
+          (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+            motive
+              (Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯))
+  (h_4 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯))
+  (h_5 :
+    (index : Nat) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯))
+  (h_6 :
+    (wordIndex offset : Nat) →
+      (fvarId : Lean.FVarId) →
+        motive (Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯))
+  (h_7 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯))
+  (h_8 :
+    (functionName : Lean.Name) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯))
+  (h_9 :
+    (fvarId : Lean.FVarId) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fvar fvarId arguments))
+  (h_10 :
+    (type : Lean.Expr) →
+      (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.box type fvarId ⋯))
+  (h_11 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯))
+  (h_12 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯))
+  (h_13 :
+    (literal : Lean.Compiler.LCNF.LitValue) →
+      motive (Lean.Compiler.LCNF.LetValue.lit literal))
+  (h_14 : Unit → motive Lean.Compiler.LCNF.LetValue.erased) (fvarId : Lean.FVarId)
+  (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.fvar fvarId arguments) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt; h_1 info arguments
+    | Lean.Compiler.LCNF.LetValue.reset objectFields fvarId ⋯ =&gt; h_2 objectFields fvarId
+    | Lean.Compiler.LCNF.LetValue.reuse fvarId info updateHeader arguments ⋯ =&gt;
+      h_3 fvarId info updateHeader arguments
+    | Lean.Compiler.LCNF.LetValue.oproj index fvarId ⋯ =&gt; h_4 index fvarId
+    | Lean.Compiler.LCNF.LetValue.uproj index fvarId ⋯ =&gt; h_5 index fvarId
+    | Lean.Compiler.LCNF.LetValue.sproj wordIndex offset fvarId ⋯ =&gt;
+      h_6 wordIndex offset fvarId
+    | Lean.Compiler.LCNF.LetValue.fap functionName arguments ⋯ =&gt;
+      h_7 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.pap functionName arguments ⋯ =&gt;
+      h_8 functionName arguments
+    | Lean.Compiler.LCNF.LetValue.fvar fvarId arguments =&gt; h_9 fvarId arguments
+    | Lean.Compiler.LCNF.LetValue.box type fvarId ⋯ =&gt; h_10 type fvarId
+    | Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ =&gt; h_11 fvarId
+    | Lean.Compiler.LCNF.LetValue.isShared fvarId ⋯ =&gt; h_12 fvarId
+    | Lean.Compiler.LCNF.LetValue.lit literal =&gt; h_13 literal
+    | Lean.Compiler.LCNF.LetValue.erased =&gt; h_14 ()) ≍
+    h_9 fvarId arguments</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.resultValue?.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.resultValue%3F.match_1.congr_eq_1"><code>CertiLean.EmitC.ConstructorCorrespondence.resultValue?.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.resultValue?.match_1.congr_eq_1.{u_1} {α : Type}
+  (motive : Except <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> α → Sort u_1)
+  (x✝ : Except <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> α)
+  (h_1 : (a : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a>) → motive (Except.error a))
+  (h_2 : (value : α) → motive (Except.ok value)) (a✝ : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a>)
+  (heq_1 : x✝ = Except.error a✝) :
+  (match x✝ with
+    | Except.error a =&gt; h_1 a
+    | Except.ok value =&gt; h_2 value) ≍
+    h_1 a✝</code></pre></article><article id="d-CertiLean.EmitC.ConstructorCorrespondence.resultValue?.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ConstructorCorrespondence.resultValue%3F.match_1.congr_eq_2"><code>CertiLean.EmitC.ConstructorCorrespondence.resultValue?.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.ConstructorCorrespondence.resultValue?.match_1.congr_eq_2.{u_1} {α : Type}
+  (motive : Except <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> α → Sort u_1)
+  (x✝ : Except <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> α)
+  (h_1 : (a : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a>) → motive (Except.error a))
+  (h_2 : (value : α) → motive (Except.ok value)) (value : α)
+  (heq_1 : x✝ = Except.ok value) :
+  (match x✝ with
+    | Except.error a =&gt; h_1 a
+    | Except.ok value =&gt; h_2 value) ≍
+    h_2 value</code></pre></article><article id="d-CertiLean.EmitC.Surface.CType.renderDeclaration.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Surface.CType.renderDeclaration.eq_def"><code>CertiLean.EmitC.Surface.CType.renderDeclaration.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Surface.CType.renderDeclaration.eq_def
+  (type : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>) (name : String) :
+  type.renderDeclaration name =
+    match type with
+    | element.array Option.none =&gt; element.render ++ &quot; &quot; ++ name ++ &quot;[]&quot;
+    | element.array (Option.some length) =&gt;
+      element.render ++ &quot; &quot; ++ name ++ &quot;[&quot; ++ ToString.toString length ++ &quot;]&quot;
+    | x =&gt; type.render ++ &quot; &quot; ++ name</code></pre></article><article id="d-CertiLean.EmitC.Surface.CType.renderDeclaration.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Surface.CType.renderDeclaration.match_1.congr_eq_1"><code>CertiLean.EmitC.Surface.CType.renderDeclaration.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Surface.CType.renderDeclaration.match_1.congr_eq_1.{u_1}
+  (motive : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a> → Sort u_1)
+  (type✝ : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>)
+  (h_1 : (element : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>) → motive (element.array Option.none))
+  (h_2 :
+    (element : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>) →
+      (length : Nat) → motive (element.array (Option.some length)))
+  (h_3 : (x : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>) → motive x)
+  (element : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>) (heq_1 : type✝ = element.array Option.none) :
+  (match type✝ with
+    | element.array Option.none =&gt; h_1 element
+    | element.array (Option.some length) =&gt; h_2 element length
+    | x =&gt; h_3 x) ≍
+    h_1 element</code></pre></article><article id="d-CertiLean.EmitC.Surface.CType.renderDeclaration.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Surface.CType.renderDeclaration.match_1.congr_eq_2"><code>CertiLean.EmitC.Surface.CType.renderDeclaration.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Surface.CType.renderDeclaration.match_1.congr_eq_2.{u_1}
+  (motive : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a> → Sort u_1)
+  (type✝ : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>)
+  (h_1 : (element : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>) → motive (element.array Option.none))
+  (h_2 :
+    (element : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>) →
+      (length : Nat) → motive (element.array (Option.some length)))
+  (h_3 : (x : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>) → motive x)
+  (element : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>) (length : Nat)
+  (heq_1 : type✝ = element.array (Option.some length)) :
+  (match type✝ with
+    | element.array Option.none =&gt; h_1 element
+    | element.array (Option.some length) =&gt; h_2 element length
+    | x =&gt; h_3 x) ≍
+    h_2 element length</code></pre></article><article id="d-CertiLean.EmitC.Surface.CType.renderDeclaration.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Surface.CType.renderDeclaration.match_1.congr_eq_3"><code>CertiLean.EmitC.Surface.CType.renderDeclaration.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Surface.CType.renderDeclaration.match_1.congr_eq_3.{u_1}
+  (motive : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a> → Sort u_1)
+  (type✝ : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>)
+  (h_1 : (element : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>) → motive (element.array Option.none))
+  (h_2 :
+    (element : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>) →
+      (length : Nat) → motive (element.array (Option.some length)))
+  (h_3 : (x : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>) → motive x)
+  (x✝ : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>) (heq_1 : type✝ = x✝) :
+  (∀ (element : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>), x✝ = element.array Option.none → False) →
+    (∀ (element : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>) (length : Nat),
+        x✝ = element.array (Option.some length) → False) →
+      (match type✝ with
+        | element.array Option.none =&gt; h_1 element
+        | element.array (Option.some length) =&gt; h_2 element length
+        | x =&gt; h_3 x) ≍
+        h_3 x✝</code></pre></article><article id="d-CertiLean.EmitC.Surface.StorageClass.render.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Surface.StorageClass.render.match_1.congr_eq_1"><code>CertiLean.EmitC.Surface.StorageClass.render.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Surface.StorageClass.render.match_1.congr_eq_1.{u_1}
+  (motive : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass">CertiLean.EmitC.Surface.StorageClass</a> → Sort u_1)
+  (x✝ : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass">CertiLean.EmitC.Surface.StorageClass</a>)
+  (h_1 : Unit → motive <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.automatic">CertiLean.EmitC.Surface.StorageClass.automatic</a>)
+  (h_2 : Unit → motive <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.static">CertiLean.EmitC.Surface.StorageClass.static</a>)
+  (h_3 : Unit → motive <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.extern">CertiLean.EmitC.Surface.StorageClass.extern</a>)
+  (heq_1 : x✝ = <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.automatic">CertiLean.EmitC.Surface.StorageClass.automatic</a>) :
+  (match x✝ with
+    | <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.automatic">CertiLean.EmitC.Surface.StorageClass.automatic</a> =&gt; h_1 ()
+    | <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.static">CertiLean.EmitC.Surface.StorageClass.static</a> =&gt; h_2 ()
+    | <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.extern">CertiLean.EmitC.Surface.StorageClass.extern</a> =&gt; h_3 ()) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.EmitC.Surface.StorageClass.render.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Surface.StorageClass.render.match_1.congr_eq_2"><code>CertiLean.EmitC.Surface.StorageClass.render.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Surface.StorageClass.render.match_1.congr_eq_2.{u_1}
+  (motive : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass">CertiLean.EmitC.Surface.StorageClass</a> → Sort u_1)
+  (x✝ : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass">CertiLean.EmitC.Surface.StorageClass</a>)
+  (h_1 : Unit → motive <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.automatic">CertiLean.EmitC.Surface.StorageClass.automatic</a>)
+  (h_2 : Unit → motive <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.static">CertiLean.EmitC.Surface.StorageClass.static</a>)
+  (h_3 : Unit → motive <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.extern">CertiLean.EmitC.Surface.StorageClass.extern</a>)
+  (heq_1 : x✝ = <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.static">CertiLean.EmitC.Surface.StorageClass.static</a>) :
+  (match x✝ with
+    | <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.automatic">CertiLean.EmitC.Surface.StorageClass.automatic</a> =&gt; h_1 ()
+    | <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.static">CertiLean.EmitC.Surface.StorageClass.static</a> =&gt; h_2 ()
+    | <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.extern">CertiLean.EmitC.Surface.StorageClass.extern</a> =&gt; h_3 ()) ≍
+    h_2 ()</code></pre></article><article id="d-CertiLean.EmitC.Surface.StorageClass.render.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Surface.StorageClass.render.match_1.congr_eq_3"><code>CertiLean.EmitC.Surface.StorageClass.render.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Surface.StorageClass.render.match_1.congr_eq_3.{u_1}
+  (motive : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass">CertiLean.EmitC.Surface.StorageClass</a> → Sort u_1)
+  (x✝ : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass">CertiLean.EmitC.Surface.StorageClass</a>)
+  (h_1 : Unit → motive <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.automatic">CertiLean.EmitC.Surface.StorageClass.automatic</a>)
+  (h_2 : Unit → motive <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.static">CertiLean.EmitC.Surface.StorageClass.static</a>)
+  (h_3 : Unit → motive <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.extern">CertiLean.EmitC.Surface.StorageClass.extern</a>)
+  (heq_1 : x✝ = <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.extern">CertiLean.EmitC.Surface.StorageClass.extern</a>) :
+  (match x✝ with
+    | <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.automatic">CertiLean.EmitC.Surface.StorageClass.automatic</a> =&gt; h_1 ()
+    | <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.static">CertiLean.EmitC.Surface.StorageClass.static</a> =&gt; h_2 ()
+    | <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.StorageClass.extern">CertiLean.EmitC.Surface.StorageClass.extern</a> =&gt; h_3 ()) ≍
+    h_3 ()</code></pre></article><article id="d-CertiLean.EmitC.Surface.UnaryOperation.render.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Surface.UnaryOperation.render.match_1.congr_eq_1"><code>CertiLean.EmitC.Surface.UnaryOperation.render.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Surface.UnaryOperation.render.match_1.congr_eq_1.{u_1}
+  (motive : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation">CertiLean.EmitC.Surface.UnaryOperation</a> → Sort u_1)
+  (x✝ : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation">CertiLean.EmitC.Surface.UnaryOperation</a>)
+  (h_1 : Unit → motive <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.logicalNot">CertiLean.EmitC.Surface.UnaryOperation.logicalNot</a>)
+  (h_2 : Unit → motive <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.bitwiseNot">CertiLean.EmitC.Surface.UnaryOperation.bitwiseNot</a>)
+  (h_3 : Unit → motive <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.negate">CertiLean.EmitC.Surface.UnaryOperation.negate</a>)
+  (heq_1 : x✝ = <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.logicalNot">CertiLean.EmitC.Surface.UnaryOperation.logicalNot</a>) :
+  (match x✝ with
+    | <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.logicalNot">CertiLean.EmitC.Surface.UnaryOperation.logicalNot</a> =&gt; h_1 ()
+    | <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.bitwiseNot">CertiLean.EmitC.Surface.UnaryOperation.bitwiseNot</a> =&gt; h_2 ()
+    | <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.negate">CertiLean.EmitC.Surface.UnaryOperation.negate</a> =&gt; h_3 ()) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.EmitC.Surface.UnaryOperation.render.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Surface.UnaryOperation.render.match_1.congr_eq_2"><code>CertiLean.EmitC.Surface.UnaryOperation.render.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Surface.UnaryOperation.render.match_1.congr_eq_2.{u_1}
+  (motive : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation">CertiLean.EmitC.Surface.UnaryOperation</a> → Sort u_1)
+  (x✝ : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation">CertiLean.EmitC.Surface.UnaryOperation</a>)
+  (h_1 : Unit → motive <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.logicalNot">CertiLean.EmitC.Surface.UnaryOperation.logicalNot</a>)
+  (h_2 : Unit → motive <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.bitwiseNot">CertiLean.EmitC.Surface.UnaryOperation.bitwiseNot</a>)
+  (h_3 : Unit → motive <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.negate">CertiLean.EmitC.Surface.UnaryOperation.negate</a>)
+  (heq_1 : x✝ = <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.bitwiseNot">CertiLean.EmitC.Surface.UnaryOperation.bitwiseNot</a>) :
+  (match x✝ with
+    | <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.logicalNot">CertiLean.EmitC.Surface.UnaryOperation.logicalNot</a> =&gt; h_1 ()
+    | <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.bitwiseNot">CertiLean.EmitC.Surface.UnaryOperation.bitwiseNot</a> =&gt; h_2 ()
+    | <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.negate">CertiLean.EmitC.Surface.UnaryOperation.negate</a> =&gt; h_3 ()) ≍
+    h_2 ()</code></pre></article><article id="d-CertiLean.EmitC.Surface.UnaryOperation.render.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Surface.UnaryOperation.render.match_1.congr_eq_3"><code>CertiLean.EmitC.Surface.UnaryOperation.render.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EmitC/Text/Let.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Surface.UnaryOperation.render.match_1.congr_eq_3.{u_1}
+  (motive : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation">CertiLean.EmitC.Surface.UnaryOperation</a> → Sort u_1)
+  (x✝ : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation">CertiLean.EmitC.Surface.UnaryOperation</a>)
+  (h_1 : Unit → motive <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.logicalNot">CertiLean.EmitC.Surface.UnaryOperation.logicalNot</a>)
+  (h_2 : Unit → motive <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.bitwiseNot">CertiLean.EmitC.Surface.UnaryOperation.bitwiseNot</a>)
+  (h_3 : Unit → motive <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.negate">CertiLean.EmitC.Surface.UnaryOperation.negate</a>)
+  (heq_1 : x✝ = <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.negate">CertiLean.EmitC.Surface.UnaryOperation.negate</a>) :
+  (match x✝ with
+    | <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.logicalNot">CertiLean.EmitC.Surface.UnaryOperation.logicalNot</a> =&gt; h_1 ()
+    | <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.bitwiseNot">CertiLean.EmitC.Surface.UnaryOperation.bitwiseNot</a> =&gt; h_2 ()
+    | <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.UnaryOperation.negate">CertiLean.EmitC.Surface.UnaryOperation.negate</a> =&gt; h_3 ()) ≍
+    h_3 ()</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

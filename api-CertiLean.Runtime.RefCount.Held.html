@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Runtime.RefCount.Held · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Runtime.RefCount.Held · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Runtime">CertiLean.Runtime</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/Held.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Runtime.RefCount.Held</code></h1>
+<div class="api-import"><code>import CertiLean.Runtime.RefCount.Held</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>A held reference keeps its object alive, at every count</h3><p>An increment before a release (<code>inc x; …; dec y</code>) is safe when the references taken by the
+increment keep the object of <code>x</code> alive across the release of <code>y</code>, which may free <code>y</code> and cascade
+into its fields. This module proves that rule for every count, without a headroom premise:</p><p>* <code>SynchronousReleaseStep.keepsStuck</code>, <code>SynchronousRelease.keepsStuck</code>: a saturated object
+  (count <code>stuck</code>) is never freed and never changed by a release. A release step on it is the
+  non-final decrement <code>stuck ↦ stuck</code> (<code>RefCount.decrementNonfinal</code>), and <code>stuck</code> is not <code>Final</code>.
+  The C side is the drop band of the <code>m_rc</code> word (<code>Runtime.RefCount.Sticky</code>): an increment without
+  room lands in it, and <code>lean_dec_ref</code> leaves its words as they are.
+* <code>Increment.heldAlive</code>: on a heap below its frontier where the worklist <code>worklist</code> is
+  <code>ReleaseReady</code>, after an increment by <code>count &gt; 0</code> of an object <code>address</code> that the worklist
+  reaches, every synchronous release of <code>worklist</code> (the references held before the increment)
+  ends in a state where <code>address</code> is still allocated with a count that is uncounted, stuck, or a
+  single-threaded count of at least <code>count</code>: the increment and the release keep <code>ReleaseReady</code>
+  of the remaining worklist with the <code>count</code> new references (<code>ReleaseReady.increment</code>, which
+  saturates a count without room, and <code>ReleaseReady.release</code>).</p><p>All results hold for every state, worklist, object and count.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.Runtime.RefCount.ReleaseReady.html"><code>CertiLean.Runtime.RefCount.ReleaseReady</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.html"><code>CertiLean</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Runtime.SynchronousReleaseStep.keepsStuck">Runtime.SynchronousReleaseStep.keepsStuck</a></li><li><a href="#d-CertiLean.Runtime.SynchronousRelease.keepsStuck">Runtime.SynchronousRelease.keepsStuck</a></li><li><a href="#d-CertiLean.Runtime.Increment.heldAlive">Runtime.Increment.heldAlive</a></li></ul></details></div>
+<article id="d-CertiLean.Runtime.SynchronousReleaseStep.keepsStuck" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.SynchronousReleaseStep.keepsStuck"><code>CertiLean.Runtime.SynchronousReleaseStep.keepsStuck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/Held.lean#L38-L65">Source ↗</a></h2><div class="lean-doc"><p>**A release step never frees or changes a saturated object.**</p></div><pre class="type"><code>CertiLean.Runtime.SynchronousReleaseStep.keepsStuck
+  {worklist worklist&#x27; : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {object : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  (step : <a href="api-CertiLean.Runtime.Release.html#d-CertiLean.Runtime.SynchronousReleaseStep">CertiLean.Runtime.SynchronousReleaseStep</a> worklist state worklist&#x27; state&#x27;)
+  (lookup : state.heap address = Option.some object)
+  (stuck : object.header.references = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount.stuck">CertiLean.Runtime.RefCount.stuck</a>) :
+  state&#x27;.heap address = Option.some object</code></pre></article><article id="d-CertiLean.Runtime.SynchronousRelease.keepsStuck" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.SynchronousRelease.keepsStuck"><code>CertiLean.Runtime.SynchronousRelease.keepsStuck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/Held.lean#L67-L75">Source ↗</a></h2><div class="lean-doc"><p>**A release never frees or changes a saturated object.**</p></div><pre class="type"><code>CertiLean.Runtime.SynchronousRelease.keepsStuck
+  {worklist worklist&#x27; : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {object : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  (release : <a href="api-CertiLean.Runtime.Release.html#d-CertiLean.Runtime.SynchronousRelease">CertiLean.Runtime.SynchronousRelease</a> worklist state worklist&#x27; state&#x27;)
+  (lookup : state.heap address = Option.some object)
+  (stuck : object.header.references = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount.stuck">CertiLean.Runtime.RefCount.stuck</a>) :
+  state&#x27;.heap address = Option.some object</code></pre></article><article id="d-CertiLean.Runtime.Increment.heldAlive" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Increment.heldAlive"><code>CertiLean.Runtime.Increment.heldAlive</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/Held.lean#L77-L115">Source ↗</a></h2><div class="lean-doc"><p>**A held reference keeps its object alive across a release, at every count.** On a heap below its
+frontier where <code>worklist</code> is <code>ReleaseReady</code>, let <code>address</code> be an object that the worklist reaches,
+incremented by <code>count &gt; 0</code>. Every synchronous release of <code>worklist</code> from the state after the
+increment ends in a state where <code>address</code> is allocated, with a count that is uncounted, saturated,
+or single-threaded and at least <code>count</code>: the references that the increment took are still held.
+No headroom premise: a count without room saturates and is never released.</p></div><pre class="type"><code>CertiLean.Runtime.Increment.heldAlive {closures bigs scalars : Bool}
+  {state incremented final : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {worklist rest : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {count : Nat} {check : Bool}
+  (ready : <a href="api-CertiLean.Runtime.RefCount.ReleaseReady.html#d-CertiLean.Runtime.ReleaseReady">CertiLean.Runtime.ReleaseReady</a> state worklist closures bigs scalars)
+  (bounded : state.HeapBelowNext)
+  (reached : <a href="api-CertiLean.Runtime.RefCount.ReleaseReady.html#d-CertiLean.Runtime.Reaches">CertiLean.Runtime.Reaches</a> state worklist address)
+  (step :
+    <a href="api-CertiLean.Runtime.RefCount.html#d-CertiLean.Runtime.Increment">CertiLean.Runtime.Increment</a> (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address) count check
+      Bool.false state incremented)
+  (positive : 0 &lt; count)
+  (release : <a href="api-CertiLean.Runtime.Release.html#d-CertiLean.Runtime.SynchronousRelease">CertiLean.Runtime.SynchronousRelease</a> worklist incremented rest final) :
+  ∃ object,
+    final.heap address = Option.some object ∧
+      (object.header.references = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount.uncounted">CertiLean.Runtime.RefCount.uncounted</a> ∨
+        object.header.references = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount.stuck">CertiLean.Runtime.RefCount.stuck</a> ∨
+          ∃ references,
+            object.header.references =
+                <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount.singleThreaded">CertiLean.Runtime.RefCount.singleThreaded</a> references ∧
+              count ≤ references)</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

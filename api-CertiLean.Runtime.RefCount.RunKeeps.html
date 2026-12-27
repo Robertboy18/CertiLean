@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Runtime.RefCount.RunKeeps · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Runtime.RefCount.RunKeeps · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Runtime">CertiLean.Runtime</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Runtime.RefCount.RunKeeps</code></h1>
+<div class="api-import"><code>import CertiLean.Runtime.RefCount.RunKeeps</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Runs keep uncounted objects</h3><p>A run of impure code keeps every relation between states that each of its steps keeps
+(<code>Exec.keeps</code>): writes of locals, <code>let</code> evaluations, field and tag updates, increments, decrements
+and deletions, at an invariant of the states that the steps preserve, or the same steps but
+deletions when the code has no <code>del</code> (<code>DelFree</code>, also in the bodies of its join points), or the
+same steps but object field writes when it has no <code>oset</code> (<code>SetFree</code>, <code>Exec.keepsSetFree</code>); and it is
+a run under every call relation that contains the calls from the states where the invariant holds
+and that are related to its first state (<code>EvalLet.withCallFrom</code> for one <code>let</code>). On the counted runtime model, below the heap frontier
+(<code>State.HeapBelowNext</code>), the steps that the model defines keep every uncounted object uncounted
+(<code>State.KeepsUncounted</code>), so a <code>DelFree</code> run whose primitives keep them
+(<code>Primitives.KeepsUncounted</code>) does too, and it is a run under the calls from the states below
+their heap frontier that keep the uncounted objects of its first state (<code>Exec.keepsUncounted</code>);
+every persistent value of its first state is persistent in its last one (<code>Exec.persistent</code>). A
+<code>del</code> frees its object whatever its count, so <code>del</code> is left out.</p></div><div class="lean-doc"><h3>Decrements keep uncounted objects</h3></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="api-CertiLean.Runtime.Closed.html"><code>CertiLean.Runtime.Closed</code></a></li><li><a href="api-CertiLean.Runtime.RefCount.LastReference.html"><code>CertiLean.Runtime.RefCount.LastReference</code></a></li><li><code>Init</code></li><li><code>Lean.Compiler.LCNF.Basic</code></li></ul></details><details><summary>Imported by <code>10</code></summary><ul><li><a href="api-CertiLean.Runtime.RefCount.HeapLaw.html"><code>CertiLean.Runtime.RefCount.HeapLaw</code></a></li><li><a href="api-CertiLean.Runtime.RefCount.KnownCovers.html"><code>CertiLean.Runtime.RefCount.KnownCovers</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.Counted.Keeping.html"><code>CertiLean.Simulation.Concrete.Heap.Counted.Keeping</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Keeping.html"><code>CertiLean.Simulation.Concrete.Heap.Covered.Keeping</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.ModelKeeping.html"><code>CertiLean.Simulation.Concrete.Heap.ModelKeeping</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.ReleaseShapeCheck.html"><code>CertiLean.Simulation.Concrete.Heap.ReleaseShapeCheck</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.ReleaseShapes.html"><code>CertiLean.Simulation.Concrete.Heap.ReleaseShapes</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.Run.Persistent.html"><code>CertiLean.Simulation.Concrete.Heap.Run.Persistent</code></a></li><li><a href="api-CertiLean.Simulation.Contract.Drops.html"><code>CertiLean.Simulation.Contract.Drops</code></a></li><li><a href="api-CertiLean.Source.Claim.NumberSteps.html"><code>CertiLean.Source.Claim.NumberSteps</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.ExecResult.state">ExecResult.state</a></li><li><a href="#d-CertiLean.bindParams_keeps">bindParams_keeps</a></li><li><a href="#d-CertiLean.EvalLet.withCallFrom">EvalLet.withCallFrom</a></li><li><a href="#d-CertiLean.DelFree">DelFree</a></li><li><a href="#d-CertiLean.DelFree.let">DelFree.let</a></li><li><a href="#d-CertiLean.DelFree.jp">DelFree.jp</a></li><li><a href="#d-CertiLean.DelFree.jmp">DelFree.jmp</a></li><li><a href="#d-CertiLean.DelFree.cases">DelFree.cases</a></li><li><a href="#d-CertiLean.DelFree.return">DelFree.return</a></li><li><a href="#d-CertiLean.DelFree.unreach">DelFree.unreach</a></li><li><a href="#d-CertiLean.DelFree.oset">DelFree.oset</a></li><li><a href="#d-CertiLean.DelFree.uset">DelFree.uset</a></li><li><a href="#d-CertiLean.DelFree.sset">DelFree.sset</a></li><li><a href="#d-CertiLean.DelFree.setTag">DelFree.setTag</a></li><li><a href="#d-CertiLean.DelFree.inc">DelFree.inc</a></li><li><a href="#d-CertiLean.DelFree.dec">DelFree.dec</a></li><li><a href="#d-CertiLean.JoinEnv.DelFree">JoinEnv.DelFree</a></li><li><a href="#d-CertiLean.JoinEnv.empty_delFree">JoinEnv.empty_delFree</a></li><li><a href="#d-CertiLean.JoinEnv.DelFree.insert">JoinEnv.DelFree.insert</a></li><li><a href="#d-CertiLean.SetFree">SetFree</a></li><li><a href="#d-CertiLean.SetFree.let">SetFree.let</a></li><li><a href="#d-CertiLean.SetFree.jp">SetFree.jp</a></li><li><a href="#d-CertiLean.SetFree.jmp">SetFree.jmp</a></li><li><a href="#d-CertiLean.SetFree.cases">SetFree.cases</a></li><li><a href="#d-CertiLean.SetFree.return">SetFree.return</a></li><li><a href="#d-CertiLean.SetFree.unreach">SetFree.unreach</a></li><li><a href="#d-CertiLean.SetFree.uset">SetFree.uset</a></li><li><a href="#d-CertiLean.SetFree.sset">SetFree.sset</a></li><li><a href="#d-CertiLean.SetFree.setTag">SetFree.setTag</a></li><li><a href="#d-CertiLean.SetFree.inc">SetFree.inc</a></li><li><a href="#d-CertiLean.SetFree.dec">SetFree.dec</a></li><li><a href="#d-CertiLean.SetFree.del">SetFree.del</a></li><li><a href="#d-CertiLean.JoinEnv.SetFree">JoinEnv.SetFree</a></li><li><a href="#d-CertiLean.JoinEnv.empty_setFree">JoinEnv.empty_setFree</a></li><li><a href="#d-CertiLean.JoinEnv.SetFree.insert">JoinEnv.SetFree.insert</a></li><li><a href="#d-CertiLean.Exec.keepsSetFree">Exec.keepsSetFree</a></li><li><a href="#d-CertiLean.Exec.keeps">Exec.keeps</a></li><li><a href="#d-CertiLean.Runtime.State.KeepsUncounted">Runtime.State.KeepsUncounted</a></li><li><a href="#d-CertiLean.Runtime.State.KeepsBelow">Runtime.State.KeepsBelow</a></li><li><a href="#d-CertiLean.Runtime.State.keepsBelow_refl">Runtime.State.keepsBelow_refl</a></li><li><a href="#d-CertiLean.Runtime.State.allocate_keepsBelow">Runtime.State.allocate_keepsBelow</a></li><li><a href="#d-CertiLean.Runtime.State.replaceObject_keepsBelow">Runtime.State.replaceObject_keepsBelow</a></li><li><a href="#d-CertiLean.Runtime.Primitives.KeepsUncounted">Runtime.Primitives.KeepsUncounted</a></li><li><a href="#d-CertiLean.Runtime.Primitives.KeepsUncounted.mk">Runtime.Primitives.KeepsUncounted.mk</a></li><li><a href="#d-CertiLean.Runtime.Primitives.KeepsUncounted.literal">Runtime.Primitives.KeepsUncounted.literal</a></li><li><a href="#d-CertiLean.Runtime.Primitives.KeepsUncounted.call">Runtime.Primitives.KeepsUncounted.call</a></li><li><a href="#d-CertiLean.Runtime.Primitives.KeepsUncounted.partialApply">Runtime.Primitives.KeepsUncounted.partialApply</a></li><li><a href="#d-CertiLean.Runtime.Primitives.KeepsUncounted.applyClosure">Runtime.Primitives.KeepsUncounted.applyClosure</a></li><li><a href="#d-CertiLean.Runtime.Primitives.KeepsUncounted.reset">Runtime.Primitives.KeepsUncounted.reset</a></li><li><a href="#d-CertiLean.Runtime.Primitives.KeepsUncounted.reuse">Runtime.Primitives.KeepsUncounted.reuse</a></li><li><a href="#d-CertiLean.Runtime.Primitives.KeepsUncounted.box">Runtime.Primitives.KeepsUncounted.box</a></li><li><a href="#d-CertiLean.Runtime.Primitives.KeepsUncounted.unbox">Runtime.Primitives.KeepsUncounted.unbox</a></li><li><a href="#d-CertiLean.Runtime.Primitives.KeepsUncounted.decrement">Runtime.Primitives.KeepsUncounted.decrement</a></li><li><a href="#d-CertiLean.Exec.keepsUncounted">Exec.keepsUncounted</a></li><li><a href="#d-CertiLean.Exec.persistent">Exec.persistent</a></li><li><a href="#d-CertiLean.Runtime.ConstructorReleaseField.keepsUncounted">Runtime.ConstructorReleaseField.keepsUncounted</a></li><li><a href="#d-CertiLean.Runtime.ConstructorReleaseFields.keepsUncounted">Runtime.ConstructorReleaseFields.keepsUncounted</a></li><li><a href="#d-CertiLean.Runtime.ReferenceDecrement.keepsUncounted">Runtime.ReferenceDecrement.keepsUncounted</a></li><li><a href="#d-CertiLean.Runtime.ConstructorReleaseFields.preserves_heapBelowNext">Runtime.ConstructorReleaseFields.preserves_heapBelowNext</a></li><li><a href="#d-CertiLean.Runtime.ReferenceDecrement.preserves_heapBelowNext">Runtime.ReferenceDecrement.preserves_heapBelowNext</a></li><li><a href="#d-CertiLean.DelFree.below.cases">DelFree.below.cases</a></li><li><a href="#d-CertiLean.DelFree.below.dec">DelFree.below.dec</a></li><li><a href="#d-CertiLean.DelFree.below.inc">DelFree.below.inc</a></li><li><a href="#d-CertiLean.DelFree.below.jmp">DelFree.below.jmp</a></li><li><a href="#d-CertiLean.DelFree.below.jp">DelFree.below.jp</a></li><li><a href="#d-CertiLean.DelFree.below.let">DelFree.below.let</a></li><li><a href="#d-CertiLean.DelFree.below.oset">DelFree.below.oset</a></li><li><a href="#d-CertiLean.DelFree.below.return">DelFree.below.return</a></li><li><a href="#d-CertiLean.DelFree.below.setTag">DelFree.below.setTag</a></li><li><a href="#d-CertiLean.DelFree.below.sset">DelFree.below.sset</a></li><li><a href="#d-CertiLean.DelFree.below.unreach">DelFree.below.unreach</a></li><li><a href="#d-CertiLean.DelFree.below.uset">DelFree.below.uset</a></li><li><a href="#d-CertiLean.SetFree.below.cases">SetFree.below.cases</a></li><li><a href="#d-CertiLean.SetFree.below.dec">SetFree.below.dec</a></li><li><a href="#d-CertiLean.SetFree.below.del">SetFree.below.del</a></li><li><a href="#d-CertiLean.SetFree.below.inc">SetFree.below.inc</a></li><li><a href="#d-CertiLean.SetFree.below.jmp">SetFree.below.jmp</a></li><li><a href="#d-CertiLean.SetFree.below.jp">SetFree.below.jp</a></li><li><a href="#d-CertiLean.SetFree.below.let">SetFree.below.let</a></li><li><a href="#d-CertiLean.SetFree.below.return">SetFree.below.return</a></li><li><a href="#d-CertiLean.SetFree.below.setTag">SetFree.below.setTag</a></li><li><a href="#d-CertiLean.SetFree.below.sset">SetFree.below.sset</a></li><li><a href="#d-CertiLean.SetFree.below.unreach">SetFree.below.unreach</a></li><li><a href="#d-CertiLean.SetFree.below.uset">SetFree.below.uset</a></li></ul></details></div>
+<article id="d-CertiLean.ExecResult.state" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.ExecResult.state"><code>CertiLean.ExecResult.state</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L38-L42">Source ↗</a></h2><div class="lean-doc"><p>The state an execution ends in: the state of its returned value or of its unreachable
+code.</p></div><pre class="type"><code>CertiLean.ExecResult.state {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>} :
+  <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> rt → rt.State</code></pre></article><article id="d-CertiLean.bindParams_keeps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.bindParams_keeps"><code>CertiLean.bindParams_keeps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L44-L66">Source ↗</a></h2><div class="lean-doc"><p>The binding of parameters keeps a reflexive and transitive relation <code>keeps</code> and an
+invariant <code>holds</code> that every write keeps.</p></div><pre class="type"><code>CertiLean.bindParams_keeps {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>} {holds : rt.State → Prop}
+  {keeps : rt.State → rt.State → Prop} (refl : ∀ (state : rt.State), keeps state state)
+  (trans :
+    ∀ {first second third : rt.State},
+      keeps first second → keeps second third → keeps first third)
+  (write :
+    ∀ {state : rt.State} (fvarId : Lean.FVarId) (value : rt.Value),
+      holds state →
+        holds (rt.write state fvarId value) ∧ keeps state (rt.write state fvarId value))
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {values : List rt.Value} {state state&#x27; : rt.State} :
+  <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> rt params values state = Option.some state&#x27; →
+    holds state → holds state&#x27; ∧ keeps state state&#x27;</code></pre></article><article id="d-CertiLean.EvalLet.withCallFrom" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EvalLet.withCallFrom"><code>CertiLean.EvalLet.withCallFrom</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L68-L78">Source ↗</a></h2><div class="lean-doc"><p>An evaluation of a <code>let</code> value from <code>state</code> is an evaluation under every call relation
+<code>calls</code> that contains the calls of <code>rt</code> from <code>state</code>: its one call, of a full application, is
+from its first state.</p></div><pre class="type"><code>CertiLean.EvalLet.withCallFrom {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {calls : <a href="api-CertiLean.Runtime.Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> rt} {state state&#x27; : rt.State} {type : Lean.Expr}
+  {value : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure}
+  {result : rt.Value}
+  (called :
+    ∀ (name : Lean.Name) (values : List rt.Value) (after : rt.State) (result : rt.Value),
+      rt.call name values state after result → calls name values state after result)
+  (evaluated : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> rt state type value state&#x27; result) :
+  <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> (<a href="api-CertiLean.Runtime.Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a> rt calls) state type value state&#x27; result</code></pre></article><article id="d-CertiLean.DelFree" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.DelFree"><code>CertiLean.DelFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L80-L105">Source ↗</a></h2><div class="lean-doc"><p><code>DelFree code</code>: no <code>del</code> occurs in <code>code</code>, in the bodies of its join points or in its
+alternatives.</p></div><pre class="type"><code>CertiLean.DelFree : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Prop</code></pre></article><article id="d-CertiLean.DelFree.let" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.let"><code>CertiLean.DelFree.let</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L83-L84">Source ↗</a></h2><pre class="type"><code>CertiLean.DelFree.let {decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> next → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> (Lean.Compiler.LCNF.Code.let decl next)</code></pre></article><article id="d-CertiLean.DelFree.jp" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.jp"><code>CertiLean.DelFree.jp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L85-L86">Source ↗</a></h2><pre class="type"><code>CertiLean.DelFree.jp {decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> decl.value →
+    <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> next → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> (Lean.Compiler.LCNF.Code.jp decl next)</code></pre></article><article id="d-CertiLean.DelFree.jmp" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.jmp"><code>CertiLean.DelFree.jmp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L87">Source ↗</a></h2><pre class="type"><code>CertiLean.DelFree.jmp {fvarId : Lean.FVarId}
+  {args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> (Lean.Compiler.LCNF.Code.jmp fvarId args)</code></pre></article><article id="d-CertiLean.DelFree.cases" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.cases"><code>CertiLean.DelFree.cases</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L88-L89">Source ↗</a></h2><pre class="type"><code>CertiLean.DelFree.cases
+  {cases : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure} :
+  (∀ (alt : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure),
+      alt ∈ cases.alts.toList → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> alt.getCode) →
+    <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> (Lean.Compiler.LCNF.Code.cases cases)</code></pre></article><article id="d-CertiLean.DelFree.return" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.return"><code>CertiLean.DelFree.return</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L90">Source ↗</a></h2><pre class="type"><code>CertiLean.DelFree.return {fvarId : Lean.FVarId} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> (Lean.Compiler.LCNF.Code.return fvarId)</code></pre></article><article id="d-CertiLean.DelFree.unreach" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.unreach"><code>CertiLean.DelFree.unreach</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L91">Source ↗</a></h2><pre class="type"><code>CertiLean.DelFree.unreach {type : Lean.Expr} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> (Lean.Compiler.LCNF.Code.unreach type)</code></pre></article><article id="d-CertiLean.DelFree.oset" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.oset"><code>CertiLean.DelFree.oset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L92-L93">Source ↗</a></h2><pre class="type"><code>CertiLean.DelFree.oset {fvarId : Lean.FVarId} {index : Nat}
+  {arg : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> next →
+    <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a>
+      (Lean.Compiler.LCNF.Code.oset fvarId index arg next CertiLean.DelFree._proof_1)</code></pre></article><article id="d-CertiLean.DelFree.uset" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.uset"><code>CertiLean.DelFree.uset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L94-L95">Source ↗</a></h2><pre class="type"><code>CertiLean.DelFree.uset {fvarId : Lean.FVarId} {index : Nat} {valueId : Lean.FVarId}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> next →
+    <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a>
+      (Lean.Compiler.LCNF.Code.uset fvarId index valueId next CertiLean.DelFree._proof_1)</code></pre></article><article id="d-CertiLean.DelFree.sset" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.sset"><code>CertiLean.DelFree.sset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L96-L98">Source ↗</a></h2><pre class="type"><code>CertiLean.DelFree.sset {fvarId : Lean.FVarId} {index offset : Nat} {valueId : Lean.FVarId}
+  {type : Lean.Expr} {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> next →
+    <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a>
+      (Lean.Compiler.LCNF.Code.sset fvarId index offset valueId type next
+        CertiLean.DelFree._proof_1)</code></pre></article><article id="d-CertiLean.DelFree.setTag" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.setTag"><code>CertiLean.DelFree.setTag</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L99-L100">Source ↗</a></h2><pre class="type"><code>CertiLean.DelFree.setTag {fvarId : Lean.FVarId} {tag : Nat}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> next →
+    <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a>
+      (Lean.Compiler.LCNF.Code.setTag fvarId tag next CertiLean.DelFree._proof_1)</code></pre></article><article id="d-CertiLean.DelFree.inc" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.inc"><code>CertiLean.DelFree.inc</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L101-L102">Source ↗</a></h2><pre class="type"><code>CertiLean.DelFree.inc {fvarId : Lean.FVarId} {count : Nat} {check persistent : Bool}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> next →
+    <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a>
+      (Lean.Compiler.LCNF.Code.inc fvarId count check persistent next
+        CertiLean.DelFree._proof_1)</code></pre></article><article id="d-CertiLean.DelFree.dec" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.dec"><code>CertiLean.DelFree.dec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L103-L105">Source ↗</a></h2><pre class="type"><code>CertiLean.DelFree.dec {fvarId : Lean.FVarId} {count : Nat} {check persistent : Bool}
+  {objects : Option Nat}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> next →
+    <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a>
+      (Lean.Compiler.LCNF.Code.dec fvarId count check persistent objects next
+        CertiLean.DelFree._proof_1)</code></pre></article><article id="d-CertiLean.JoinEnv.DelFree" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.JoinEnv.DelFree"><code>CertiLean.JoinEnv.DelFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L107-L109">Source ↗</a></h2><div class="lean-doc"><p><code>joins.DelFree</code>: the body of every join point of <code>joins</code> is <code>DelFree</code>.</p></div><pre class="type"><code>CertiLean.JoinEnv.DelFree (joins : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>) : Prop</code></pre></article><article id="d-CertiLean.JoinEnv.empty_delFree" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.JoinEnv.empty_delFree"><code>CertiLean.JoinEnv.empty_delFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L111-L113">Source ↗</a></h2><div class="lean-doc"><p>The empty join environment is <code>DelFree</code>.</p></div><pre class="type"><code>CertiLean.JoinEnv.empty_delFree : CertiLean.JoinEnv.empty.DelFree</code></pre></article><article id="d-CertiLean.JoinEnv.DelFree.insert" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.JoinEnv.DelFree.insert"><code>CertiLean.JoinEnv.DelFree.insert</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L115-L124">Source ↗</a></h2><div class="lean-doc"><p>A join point with a <code>DelFree</code> body keeps a join environment <code>DelFree</code>.</p></div><pre class="type"><code>CertiLean.JoinEnv.DelFree.insert {joins : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure}
+  (free : joins.DelFree) (body : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> decl.value) :
+  (joins.insert decl).DelFree</code></pre></article><article id="d-CertiLean.SetFree" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.SetFree"><code>CertiLean.SetFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L126-L150">Source ↗</a></h2><div class="lean-doc"><p><code>SetFree code</code>: no <code>oset</code> (a write of an object field) occurs in <code>code</code>, in the bodies of
+its join points or in its alternatives.</p></div><pre class="type"><code>CertiLean.SetFree : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Prop</code></pre></article><article id="d-CertiLean.SetFree.let" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.let"><code>CertiLean.SetFree.let</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L129-L130">Source ↗</a></h2><pre class="type"><code>CertiLean.SetFree.let {decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> next → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> (Lean.Compiler.LCNF.Code.let decl next)</code></pre></article><article id="d-CertiLean.SetFree.jp" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.jp"><code>CertiLean.SetFree.jp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L131-L132">Source ↗</a></h2><pre class="type"><code>CertiLean.SetFree.jp {decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> decl.value →
+    <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> next → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> (Lean.Compiler.LCNF.Code.jp decl next)</code></pre></article><article id="d-CertiLean.SetFree.jmp" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.jmp"><code>CertiLean.SetFree.jmp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L133">Source ↗</a></h2><pre class="type"><code>CertiLean.SetFree.jmp {fvarId : Lean.FVarId}
+  {args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> (Lean.Compiler.LCNF.Code.jmp fvarId args)</code></pre></article><article id="d-CertiLean.SetFree.cases" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.cases"><code>CertiLean.SetFree.cases</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L134-L135">Source ↗</a></h2><pre class="type"><code>CertiLean.SetFree.cases
+  {cases : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure} :
+  (∀ (alt : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure),
+      alt ∈ cases.alts.toList → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> alt.getCode) →
+    <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> (Lean.Compiler.LCNF.Code.cases cases)</code></pre></article><article id="d-CertiLean.SetFree.return" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.return"><code>CertiLean.SetFree.return</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L136">Source ↗</a></h2><pre class="type"><code>CertiLean.SetFree.return {fvarId : Lean.FVarId} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> (Lean.Compiler.LCNF.Code.return fvarId)</code></pre></article><article id="d-CertiLean.SetFree.unreach" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.unreach"><code>CertiLean.SetFree.unreach</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L137">Source ↗</a></h2><pre class="type"><code>CertiLean.SetFree.unreach {type : Lean.Expr} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> (Lean.Compiler.LCNF.Code.unreach type)</code></pre></article><article id="d-CertiLean.SetFree.uset" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.uset"><code>CertiLean.SetFree.uset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L138-L139">Source ↗</a></h2><pre class="type"><code>CertiLean.SetFree.uset {fvarId : Lean.FVarId} {index : Nat} {valueId : Lean.FVarId}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> next →
+    <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a>
+      (Lean.Compiler.LCNF.Code.uset fvarId index valueId next CertiLean.DelFree._proof_1)</code></pre></article><article id="d-CertiLean.SetFree.sset" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.sset"><code>CertiLean.SetFree.sset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L140-L142">Source ↗</a></h2><pre class="type"><code>CertiLean.SetFree.sset {fvarId : Lean.FVarId} {index offset : Nat} {valueId : Lean.FVarId}
+  {type : Lean.Expr} {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> next →
+    <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a>
+      (Lean.Compiler.LCNF.Code.sset fvarId index offset valueId type next
+        CertiLean.DelFree._proof_1)</code></pre></article><article id="d-CertiLean.SetFree.setTag" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.setTag"><code>CertiLean.SetFree.setTag</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L143-L144">Source ↗</a></h2><pre class="type"><code>CertiLean.SetFree.setTag {fvarId : Lean.FVarId} {tag : Nat}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> next →
+    <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a>
+      (Lean.Compiler.LCNF.Code.setTag fvarId tag next CertiLean.DelFree._proof_1)</code></pre></article><article id="d-CertiLean.SetFree.inc" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.inc"><code>CertiLean.SetFree.inc</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L145-L146">Source ↗</a></h2><pre class="type"><code>CertiLean.SetFree.inc {fvarId : Lean.FVarId} {count : Nat} {check persistent : Bool}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> next →
+    <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a>
+      (Lean.Compiler.LCNF.Code.inc fvarId count check persistent next
+        CertiLean.DelFree._proof_1)</code></pre></article><article id="d-CertiLean.SetFree.dec" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.dec"><code>CertiLean.SetFree.dec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L147-L149">Source ↗</a></h2><pre class="type"><code>CertiLean.SetFree.dec {fvarId : Lean.FVarId} {count : Nat} {check persistent : Bool}
+  {objects : Option Nat}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> next →
+    <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a>
+      (Lean.Compiler.LCNF.Code.dec fvarId count check persistent objects next
+        CertiLean.DelFree._proof_1)</code></pre></article><article id="d-CertiLean.SetFree.del" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.del"><code>CertiLean.SetFree.del</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L150">Source ↗</a></h2><pre class="type"><code>CertiLean.SetFree.del {fvarId : Lean.FVarId}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> next →
+    <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> (Lean.Compiler.LCNF.Code.del fvarId next CertiLean.DelFree._proof_1)</code></pre></article><article id="d-CertiLean.JoinEnv.SetFree" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.JoinEnv.SetFree"><code>CertiLean.JoinEnv.SetFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L152-L154">Source ↗</a></h2><div class="lean-doc"><p><code>joins.SetFree</code>: the body of every join point of <code>joins</code> is <code>SetFree</code>.</p></div><pre class="type"><code>CertiLean.JoinEnv.SetFree (joins : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>) : Prop</code></pre></article><article id="d-CertiLean.JoinEnv.empty_setFree" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.JoinEnv.empty_setFree"><code>CertiLean.JoinEnv.empty_setFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L156-L158">Source ↗</a></h2><div class="lean-doc"><p>The empty join environment is <code>SetFree</code>.</p></div><pre class="type"><code>CertiLean.JoinEnv.empty_setFree : CertiLean.JoinEnv.empty.SetFree</code></pre></article><article id="d-CertiLean.JoinEnv.SetFree.insert" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.JoinEnv.SetFree.insert"><code>CertiLean.JoinEnv.SetFree.insert</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L160-L169">Source ↗</a></h2><div class="lean-doc"><p>A join point with a <code>SetFree</code> body keeps a join environment <code>SetFree</code>.</p></div><pre class="type"><code>CertiLean.JoinEnv.SetFree.insert {joins : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure}
+  (free : joins.SetFree) (body : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> decl.value) :
+  (joins.insert decl).SetFree</code></pre></article><article id="d-CertiLean.Exec.keepsSetFree" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Exec.keepsSetFree"><code>CertiLean.Exec.keepsSetFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L171-L331">Source ↗</a></h2><div class="lean-doc"><p>**A run keeps every relation that its steps keep, also when the code writes no object field.**
+For a reflexive and transitive relation <code>keeps</code> between states and an invariant <code>holds</code>, when every
+write of a local, <code>let</code> evaluation, <code>usize</code> and scalar field update, tag update, increment and
+decrement from a state where <code>holds</code> holds keeps <code>holds</code> and is related by <code>keeps</code>, either every
+object field write does too or the code and the bodies of the join environment are <code>SetFree</code>, and
+either every deletion does too or they are <code>DelFree</code>, every run from such a state ends in a state
+where <code>holds</code> holds, related to the first one by <code>keeps</code>, and is a run under every call relation
+<code>calls</code> that contains the calls of <code>rt</code> from the states where <code>holds</code> holds that the first state
+is related to by <code>keeps</code> (every step of the run starts in such a state; <code>EvalLet.withCallFrom</code>).
+Join points enter their bodies after the binding of their parameters (<code>bindParams_keeps</code>), and
+case splits enter the selected alternative at the same state. At the first disjuncts it covers
+every run of every runtime model (<code>Exec.keeps</code>); at the second ones the runs without <code>oset</code> or
+without <code>del</code>, for a relation that the model&#x27;s field writes or deletions need not keep.</p></div><pre class="type"><code>CertiLean.Exec.keepsSetFree {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>} (holds : rt.State → Prop)
+  (keeps : rt.State → rt.State → Prop) (refl : ∀ (state : rt.State), keeps state state)
+  (trans :
+    ∀ {first second third : rt.State},
+      keeps first second → keeps second third → keeps first third)
+  (write :
+    ∀ {state : rt.State} (fvarId : Lean.FVarId) (value : rt.Value),
+      holds state →
+        holds (rt.write state fvarId value) ∧ keeps state (rt.write state fvarId value))
+  (evalLet :
+    ∀ {state : rt.State} {type : Lean.Expr}
+      {value : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure}
+      {state&#x27; : rt.State} {result : rt.Value},
+      <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> rt state type value state&#x27; result →
+        holds state → holds state&#x27; ∧ keeps state state&#x27;)
+  (usizeSet :
+    ∀ {object : rt.Value} {index : Nat} {value : rt.Value} {state state&#x27; : rt.State},
+      rt.usizeSet object index value state state&#x27; →
+        holds state → holds state&#x27; ∧ keeps state state&#x27;)
+  (scalarSet :
+    ∀ {object : rt.Value} {index offset : Nat} {value : rt.Value} {type : Lean.Expr}
+      {state state&#x27; : rt.State},
+      rt.scalarSet object index offset value type state state&#x27; →
+        holds state → holds state&#x27; ∧ keeps state state&#x27;)
+  (setTag :
+    ∀ {object : rt.Value} {tag : Nat} {state state&#x27; : rt.State},
+      rt.setTag object tag state state&#x27; → holds state → holds state&#x27; ∧ keeps state state&#x27;)
+  (increment :
+    ∀ {value : rt.Value} {count : Nat} {check persistent : Bool}
+      {state state&#x27; : rt.State},
+      rt.increment value count check persistent state state&#x27; →
+        holds state → holds state&#x27; ∧ keeps state state&#x27;)
+  (decrement :
+    ∀ {value : rt.Value} {count : Nat} {check persistent : Bool} {objects : Option Nat}
+      {state state&#x27; : rt.State},
+      rt.decrement value count check persistent objects state state&#x27; →
+        holds state → holds state&#x27; ∧ keeps state state&#x27;)
+  {joins : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {state : rt.State}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {result : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> rt}
+  (execution : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> rt joins state code result) :
+  (∀ {object : rt.Value} {index : Nat} {value : rt.Value} {state state&#x27; : rt.State},
+        rt.objectSet object index value state state&#x27; →
+          holds state → holds state&#x27; ∧ keeps state state&#x27;) ∨
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> code ∧ joins.SetFree →
+    (∀ {value : rt.Value} {before after : rt.State},
+          rt.delete value before after →
+            holds before → holds after ∧ keeps before after) ∨
+        <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> code ∧ joins.DelFree →
+      holds state →
+        (holds result.state ∧ keeps state result.state) ∧
+          ∀ (calls : <a href="api-CertiLean.Runtime.Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> rt),
+            (∀ (name : Lean.Name) (values : List rt.Value) (later after : rt.State)
+                (value : rt.Value),
+                holds later →
+                  keeps state later →
+                    rt.call name values later after value →
+                      calls name values later after value) →
+              <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="api-CertiLean.Runtime.Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a> rt calls) joins state code
+                (<a href="api-CertiLean.Runtime.Closed.html#d-CertiLean.Source.ExecResult.withCall">CertiLean.Source.ExecResult.withCall</a> rt calls result)</code></pre></article><article id="d-CertiLean.Exec.keeps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Exec.keeps"><code>CertiLean.Exec.keeps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L333-L381">Source ↗</a></h2><div class="lean-doc"><p>**A run keeps every relation that its steps keep.** For a reflexive and transitive relation
+<code>keeps</code> between states and an invariant <code>holds</code>, when every write of a local, <code>let</code> evaluation,
+object, <code>usize</code> and scalar field update, tag update, increment and decrement from a state where
+<code>holds</code> holds keeps <code>holds</code> and is related by <code>keeps</code>, and either every deletion does too or the
+code and the bodies of the join environment are <code>DelFree</code>, every run from such a state ends in a
+state where <code>holds</code> holds, related to the first one by <code>keeps</code>, and is a run under every call
+relation <code>calls</code> that contains the calls of <code>rt</code> from the states where <code>holds</code> holds that the
+first state is related to by <code>keeps</code> (every step of the run starts in such a state;
+<code>EvalLet.withCallFrom</code>). Join points enter their bodies after the binding of their parameters
+(<code>bindParams_keeps</code>), and case splits enter the selected alternative at the same state. At the
+first disjunct it covers every run of every runtime model (a deletion is one more step); at the
+second the runs without <code>del</code>, for a model whose deletions need not keep <code>holds</code>
+(<code>Exec.keepsSetFree</code> at a model whose field writes keep them).</p></div><pre class="type"><code>CertiLean.Exec.keeps {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>} (holds : rt.State → Prop)
+  (keeps : rt.State → rt.State → Prop) (refl : ∀ (state : rt.State), keeps state state)
+  (trans :
+    ∀ {first second third : rt.State},
+      keeps first second → keeps second third → keeps first third)
+  (write :
+    ∀ {state : rt.State} (fvarId : Lean.FVarId) (value : rt.Value),
+      holds state →
+        holds (rt.write state fvarId value) ∧ keeps state (rt.write state fvarId value))
+  (evalLet :
+    ∀ {state : rt.State} {type : Lean.Expr}
+      {value : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure}
+      {state&#x27; : rt.State} {result : rt.Value},
+      <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> rt state type value state&#x27; result →
+        holds state → holds state&#x27; ∧ keeps state state&#x27;)
+  (objectSet :
+    ∀ {object : rt.Value} {index : Nat} {value : rt.Value} {state state&#x27; : rt.State},
+      rt.objectSet object index value state state&#x27; →
+        holds state → holds state&#x27; ∧ keeps state state&#x27;)
+  (usizeSet :
+    ∀ {object : rt.Value} {index : Nat} {value : rt.Value} {state state&#x27; : rt.State},
+      rt.usizeSet object index value state state&#x27; →
+        holds state → holds state&#x27; ∧ keeps state state&#x27;)
+  (scalarSet :
+    ∀ {object : rt.Value} {index offset : Nat} {value : rt.Value} {type : Lean.Expr}
+      {state state&#x27; : rt.State},
+      rt.scalarSet object index offset value type state state&#x27; →
+        holds state → holds state&#x27; ∧ keeps state state&#x27;)
+  (setTag :
+    ∀ {object : rt.Value} {tag : Nat} {state state&#x27; : rt.State},
+      rt.setTag object tag state state&#x27; → holds state → holds state&#x27; ∧ keeps state state&#x27;)
+  (increment :
+    ∀ {value : rt.Value} {count : Nat} {check persistent : Bool}
+      {state state&#x27; : rt.State},
+      rt.increment value count check persistent state state&#x27; →
+        holds state → holds state&#x27; ∧ keeps state state&#x27;)
+  (decrement :
+    ∀ {value : rt.Value} {count : Nat} {check persistent : Bool} {objects : Option Nat}
+      {state state&#x27; : rt.State},
+      rt.decrement value count check persistent objects state state&#x27; →
+        holds state → holds state&#x27; ∧ keeps state state&#x27;)
+  {joins : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {state : rt.State}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {result : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> rt}
+  (execution : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> rt joins state code result) :
+  (∀ {value : rt.Value} {before after : rt.State},
+        rt.delete value before after → holds before → holds after ∧ keeps before after) ∨
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> code ∧ joins.DelFree →
+    holds state →
+      (holds result.state ∧ keeps state result.state) ∧
+        ∀ (calls : <a href="api-CertiLean.Runtime.Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> rt),
+          (∀ (name : Lean.Name) (values : List rt.Value) (later after : rt.State)
+              (value : rt.Value),
+              holds later →
+                keeps state later →
+                  rt.call name values later after value →
+                    calls name values later after value) →
+            <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="api-CertiLean.Runtime.Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a> rt calls) joins state code
+              (<a href="api-CertiLean.Runtime.Closed.html#d-CertiLean.Source.ExecResult.withCall">CertiLean.Source.ExecResult.withCall</a> rt calls result)</code></pre></article><article id="d-CertiLean.Runtime.State.KeepsUncounted" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Runtime.State.KeepsUncounted"><code>CertiLean.Runtime.State.KeepsUncounted</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L389-L394">Source ↗</a></h2><div class="lean-doc"><p><code>state.KeepsUncounted later</code>: every uncounted object of <code>state</code> is at its address in <code>later</code>,
+uncounted.</p></div><pre class="type"><code>CertiLean.Runtime.State.KeepsUncounted (state later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) : Prop</code></pre></article><article id="d-CertiLean.Runtime.State.KeepsBelow" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Runtime.State.KeepsBelow"><code>CertiLean.Runtime.State.KeepsBelow</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L396-L399">Source ↗</a></h2><div class="lean-doc"><p><code>state.KeepsBelow later</code>: from a state below its heap frontier, <code>later</code> is below its heap
+frontier and keeps every uncounted object of <code>state</code> uncounted.</p></div><pre class="type"><code>CertiLean.Runtime.State.KeepsBelow (state later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) : Prop</code></pre></article><article id="d-CertiLean.Runtime.State.keepsBelow_refl" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.keepsBelow_refl"><code>CertiLean.Runtime.State.keepsBelow_refl</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L401-L403">Source ↗</a></h2><div class="lean-doc"><p>Every state keeps its own uncounted objects and frontier.</p></div><pre class="type"><code>CertiLean.Runtime.State.keepsBelow_refl (state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) :
+  state.KeepsBelow state</code></pre></article><article id="d-CertiLean.Runtime.State.allocate_keepsBelow" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.allocate_keepsBelow"><code>CertiLean.Runtime.State.allocate_keepsBelow</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L405-L412">Source ↗</a></h2><div class="lean-doc"><p>An allocation keeps every uncounted object uncounted and the heap below its frontier: it
+writes only the frontier address.</p></div><pre class="type"><code>CertiLean.Runtime.State.allocate_keepsBelow (state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (object : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>) : state.KeepsBelow (state.allocate object).fst</code></pre></article><article id="d-CertiLean.Runtime.State.replaceObject_keepsBelow" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.State.replaceObject_keepsBelow"><code>CertiLean.Runtime.State.replaceObject_keepsBelow</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L414-L427">Source ↗</a></h2><div class="lean-doc"><p>The replacement of an object of the heap by one with the same count keeps every uncounted
+object uncounted and the heap below its frontier.</p></div><pre class="type"><code>CertiLean.Runtime.State.replaceObject_keepsBelow {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {object replacement : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  (lookup : state.heap address = Option.some object)
+  (references : replacement.header.references = object.header.references) :
+  state.KeepsBelow (state.replaceObject address replacement)</code></pre></article><article id="d-CertiLean.Runtime.Primitives.KeepsUncounted" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.Runtime.Primitives.KeepsUncounted"><code>CertiLean.Runtime.Primitives.KeepsUncounted</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L429-L461">Source ↗</a></h2><div class="lean-doc"><p><code>primitives.KeepsUncounted</code>: every step of the primitives <code>primitives</code> other than a deletion,
+from a state below its heap frontier, keeps the heap below its frontier and every uncounted object
+uncounted (<code>State.KeepsBelow</code>).</p></div><pre class="type"><code>CertiLean.Runtime.Primitives.KeepsUncounted (primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>) :
+  Prop</code></pre></article><article id="d-CertiLean.Runtime.Primitives.KeepsUncounted.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.Primitives.KeepsUncounted.mk"><code>CertiLean.Runtime.Primitives.KeepsUncounted.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L432">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.Primitives.KeepsUncounted.mk {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  (literal :
+    ∀ {literal : Lean.Compiler.LCNF.LitValue} {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+      {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>},
+      primitives.literal literal state state&#x27; value → state.KeepsBelow state&#x27;)
+  (call :
+    ∀ {name : Lean.Name} {arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+      {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>},
+      primitives.call name arguments state state&#x27; result → state.KeepsBelow state&#x27;)
+  (partialApply :
+    ∀ {name : Lean.Name} {arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+      {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>},
+      primitives.partialApply name arguments state state&#x27; result →
+        state.KeepsBelow state&#x27;)
+  (applyClosure :
+    ∀ {closure : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+      {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>},
+      primitives.applyClosure closure arguments state state&#x27; result →
+        state.KeepsBelow state&#x27;)
+  (reset :
+    ∀ {fields : Nat} {object : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+      {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>},
+      primitives.reset fields object state state&#x27; result → state.KeepsBelow state&#x27;)
+  (reuse :
+    ∀ {object : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {info : Lean.Compiler.LCNF.CtorInfo}
+      {updateHeader : Bool} {arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+      {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>},
+      primitives.reuse object info updateHeader arguments state state&#x27; result →
+        state.KeepsBelow state&#x27;)
+  (box :
+    ∀ {type : Lean.Expr} {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+      {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>},
+      primitives.box type value state state&#x27; result → state.KeepsBelow state&#x27;)
+  (unbox :
+    ∀ {type : Lean.Expr} {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+      {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>},
+      primitives.unbox type value state state&#x27; result → state.KeepsBelow state&#x27;)
+  (decrement :
+    ∀ {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {count : Nat} {check persistent : Bool}
+      {objects : Option Nat} {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>},
+      primitives.decrement value count check persistent objects state state&#x27; →
+        state.KeepsBelow state&#x27;) :
+  primitives.KeepsUncounted</code></pre></article><article id="d-CertiLean.Runtime.Primitives.KeepsUncounted.literal" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Primitives.KeepsUncounted.literal"><code>CertiLean.Runtime.Primitives.KeepsUncounted.literal</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L434">Source ↗</a></h2><div class="lean-doc"><p>Literals keep uncounted objects.</p></div><pre class="type"><code>CertiLean.Runtime.Primitives.KeepsUncounted.literal
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} (self : primitives.KeepsUncounted)
+  {literal : Lean.Compiler.LCNF.LitValue} {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} :
+  primitives.literal literal state state&#x27; value → state.KeepsBelow state&#x27;</code></pre></article><article id="d-CertiLean.Runtime.Primitives.KeepsUncounted.call" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Primitives.KeepsUncounted.call"><code>CertiLean.Runtime.Primitives.KeepsUncounted.call</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L437">Source ↗</a></h2><div class="lean-doc"><p>Calls keep uncounted objects.</p></div><pre class="type"><code>CertiLean.Runtime.Primitives.KeepsUncounted.call
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} (self : primitives.KeepsUncounted)
+  {name : Lean.Name} {arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} :
+  primitives.call name arguments state state&#x27; result → state.KeepsBelow state&#x27;</code></pre></article><article id="d-CertiLean.Runtime.Primitives.KeepsUncounted.partialApply" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Primitives.KeepsUncounted.partialApply"><code>CertiLean.Runtime.Primitives.KeepsUncounted.partialApply</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L440">Source ↗</a></h2><div class="lean-doc"><p>Partial applications keep uncounted objects.</p></div><pre class="type"><code>CertiLean.Runtime.Primitives.KeepsUncounted.partialApply
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} (self : primitives.KeepsUncounted)
+  {name : Lean.Name} {arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} :
+  primitives.partialApply name arguments state state&#x27; result → state.KeepsBelow state&#x27;</code></pre></article><article id="d-CertiLean.Runtime.Primitives.KeepsUncounted.applyClosure" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Primitives.KeepsUncounted.applyClosure"><code>CertiLean.Runtime.Primitives.KeepsUncounted.applyClosure</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L443">Source ↗</a></h2><div class="lean-doc"><p>Closure applications keep uncounted objects.</p></div><pre class="type"><code>CertiLean.Runtime.Primitives.KeepsUncounted.applyClosure
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} (self : primitives.KeepsUncounted)
+  {closure : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} :
+  primitives.applyClosure closure arguments state state&#x27; result → state.KeepsBelow state&#x27;</code></pre></article><article id="d-CertiLean.Runtime.Primitives.KeepsUncounted.reset" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Primitives.KeepsUncounted.reset"><code>CertiLean.Runtime.Primitives.KeepsUncounted.reset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L446">Source ↗</a></h2><div class="lean-doc"><p>Resets keep uncounted objects.</p></div><pre class="type"><code>CertiLean.Runtime.Primitives.KeepsUncounted.reset
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} (self : primitives.KeepsUncounted)
+  {fields : Nat} {object : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} :
+  primitives.reset fields object state state&#x27; result → state.KeepsBelow state&#x27;</code></pre></article><article id="d-CertiLean.Runtime.Primitives.KeepsUncounted.reuse" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Primitives.KeepsUncounted.reuse"><code>CertiLean.Runtime.Primitives.KeepsUncounted.reuse</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L449">Source ↗</a></h2><div class="lean-doc"><p>Reuses keep uncounted objects.</p></div><pre class="type"><code>CertiLean.Runtime.Primitives.KeepsUncounted.reuse
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} (self : primitives.KeepsUncounted)
+  {object : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {info : Lean.Compiler.LCNF.CtorInfo}
+  {updateHeader : Bool} {arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} :
+  primitives.reuse object info updateHeader arguments state state&#x27; result →
+    state.KeepsBelow state&#x27;</code></pre></article><article id="d-CertiLean.Runtime.Primitives.KeepsUncounted.box" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Primitives.KeepsUncounted.box"><code>CertiLean.Runtime.Primitives.KeepsUncounted.box</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L453">Source ↗</a></h2><div class="lean-doc"><p>Boxing keeps uncounted objects.</p></div><pre class="type"><code>CertiLean.Runtime.Primitives.KeepsUncounted.box
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} (self : primitives.KeepsUncounted)
+  {type : Lean.Expr} {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} :
+  primitives.box type value state state&#x27; result → state.KeepsBelow state&#x27;</code></pre></article><article id="d-CertiLean.Runtime.Primitives.KeepsUncounted.unbox" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Primitives.KeepsUncounted.unbox"><code>CertiLean.Runtime.Primitives.KeepsUncounted.unbox</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L456">Source ↗</a></h2><div class="lean-doc"><p>Unboxing keeps uncounted objects.</p></div><pre class="type"><code>CertiLean.Runtime.Primitives.KeepsUncounted.unbox
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} (self : primitives.KeepsUncounted)
+  {type : Lean.Expr} {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} :
+  primitives.unbox type value state state&#x27; result → state.KeepsBelow state&#x27;</code></pre></article><article id="d-CertiLean.Runtime.Primitives.KeepsUncounted.decrement" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Primitives.KeepsUncounted.decrement"><code>CertiLean.Runtime.Primitives.KeepsUncounted.decrement</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L459">Source ↗</a></h2><div class="lean-doc"><p>Decrements keep uncounted objects.</p></div><pre class="type"><code>CertiLean.Runtime.Primitives.KeepsUncounted.decrement
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} (self : primitives.KeepsUncounted)
+  {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {count : Nat} {check persistent : Bool}
+  {objects : Option Nat} {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} :
+  primitives.decrement value count check persistent objects state state&#x27; →
+    state.KeepsBelow state&#x27;</code></pre></article><article id="d-CertiLean.Exec.keepsUncounted" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Exec.keepsUncounted"><code>CertiLean.Exec.keepsUncounted</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L463-L532">Source ↗</a></h2><div class="lean-doc"><p>**A run keeps every uncounted object uncounted.** Every run of the counted runtime model whose
+primitives keep uncounted objects (<code>Primitives.KeepsUncounted</code>), of <code>DelFree</code> code in a <code>DelFree</code>
+join environment from a state below its heap frontier, ends in a state below its heap frontier where
+every uncounted object of the first state is uncounted, and it is a run under every call relation
+that contains the calls of the primitives from the states below their heap frontier that keep the
+uncounted objects of the first state. The steps that the model defines keep them: writes and
+projections keep the heap, a constructor allocation writes only the frontier
+(<code>State.allocateConstructor_keepsUncounted</code>), an increment keeps <code>.uncounted</code>
+(<code>Increment.keepsUncounted</code>), and field and tag updates keep the counts
+(<code>State.replaceObject_keepsBelow</code>). It holds for every program and run (<code>Exec.keeps</code>).</p></div><pre class="type"><code>CertiLean.Exec.keepsUncounted {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  (primitivesKeep : primitives.KeepsUncounted) {joins : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {result : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (execution :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) joins state code result)
+  (free : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> code) (joinsFree : joins.DelFree)
+  (bounded : state.HeapBelowNext) :
+  (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.HeapBelowNext">CertiLean.Runtime.State.HeapBelowNext</a> result.state ∧
+      state.KeepsUncounted result.state) ∧
+    ∀ (calls : <a href="api-CertiLean.Runtime.Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)),
+      (∀ (name : Lean.Name) (values : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+          (later after : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+          later.HeapBelowNext →
+            state.KeepsUncounted later →
+              primitives.call name values later after value →
+                calls name values later after value) →
+        <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+          (<a href="api-CertiLean.Runtime.Closed.html#d-CertiLean.Source.withCall">CertiLean.Source.withCall</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) calls) joins
+          state code
+          (<a href="api-CertiLean.Runtime.Closed.html#d-CertiLean.Source.ExecResult.withCall">CertiLean.Source.ExecResult.withCall</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) calls
+            result)</code></pre></article><article id="d-CertiLean.Exec.persistent" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Exec.persistent"><code>CertiLean.Exec.persistent</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L534-L543">Source ↗</a></h2><div class="lean-doc"><p>**A run keeps every persistent value persistent**: at <code>Exec.keepsUncounted</code>, a persistent
+value of the first state of a run is persistent in its last state (<code>State.Persistent.of_keeps</code>).</p></div><pre class="type"><code>CertiLean.Exec.persistent {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  (primitivesKeep : primitives.KeepsUncounted) {joins : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {result : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (execution :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) joins state code result)
+  (free : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> code) (joinsFree : joins.DelFree)
+  (bounded : state.HeapBelowNext) {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (persistent : state.Persistent value) :
+  <a href="api-CertiLean.Runtime.Literal.html#d-CertiLean.Runtime.State.Persistent">CertiLean.Runtime.State.Persistent</a> result.state value</code></pre></article><article id="d-CertiLean.Runtime.ConstructorReleaseField.keepsUncounted" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ConstructorReleaseField.keepsUncounted"><code>CertiLean.Runtime.ConstructorReleaseField.keepsUncounted</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L547-L563">Source ↗</a></h2><div class="lean-doc"><p>The release of one constructor field keeps every uncounted object uncounted: the release of
+the child keeps it (<code>SynchronousRelease.heap_uncounted</code>), and the field update keeps the count.</p></div><pre class="type"><code>CertiLean.Runtime.ConstructorReleaseField.keepsUncounted
+  {address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {index : Nat}
+  {state later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (field : <a href="api-CertiLean.Runtime.Release.html#d-CertiLean.Runtime.ConstructorReleaseField">CertiLean.Runtime.ConstructorReleaseField</a> address index state later) :
+  state.KeepsUncounted later</code></pre></article><article id="d-CertiLean.Runtime.ConstructorReleaseFields.keepsUncounted" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ConstructorReleaseFields.keepsUncounted"><code>CertiLean.Runtime.ConstructorReleaseFields.keepsUncounted</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L565-L575">Source ↗</a></h2><div class="lean-doc"><p>The release of a prefix of constructor fields keeps every uncounted object uncounted.</p></div><pre class="type"><code>CertiLean.Runtime.ConstructorReleaseFields.keepsUncounted
+  {address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {start count : Nat}
+  {state later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (fields : <a href="api-CertiLean.Runtime.Release.html#d-CertiLean.Runtime.ConstructorReleaseFields">CertiLean.Runtime.ConstructorReleaseFields</a> address start count state later) :
+  state.KeepsUncounted later</code></pre></article><article id="d-CertiLean.Runtime.ReferenceDecrement.keepsUncounted" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ReferenceDecrement.keepsUncounted"><code>CertiLean.Runtime.ReferenceDecrement.keepsUncounted</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L577-L602">Source ↗</a></h2><div class="lean-doc"><p>**A reference decrement keeps every uncounted object uncounted.** A release keeps it
+(<code>SynchronousRelease.heap_uncounted</code>), and the object that the exclusive path of a known
+decrement frees is exclusive, so it is not uncounted.</p></div><pre class="type"><code>CertiLean.Runtime.ReferenceDecrement.keepsUncounted {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {count : Nat} {check persistent : Bool} {objects : Option Nat}
+  {state later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (step :
+    <a href="api-CertiLean.Runtime.Release.html#d-CertiLean.Runtime.ReferenceDecrement">CertiLean.Runtime.ReferenceDecrement</a> value count check persistent objects state
+      later) :
+  state.KeepsUncounted later</code></pre></article><article id="d-CertiLean.Runtime.ConstructorReleaseFields.preserves_heapBelowNext" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ConstructorReleaseFields.preserves_heapBelowNext"><code>CertiLean.Runtime.ConstructorReleaseFields.preserves_heapBelowNext</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L604-L611">Source ↗</a></h2><div class="lean-doc"><p>The release of a prefix of constructor fields keeps the heap below its frontier
+(<code>ConstructorReleaseField.preserves_heapBelowNext</code>).</p></div><pre class="type"><code>CertiLean.Runtime.ConstructorReleaseFields.preserves_heapBelowNext
+  {address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {start count : Nat}
+  {state later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (fields : <a href="api-CertiLean.Runtime.Release.html#d-CertiLean.Runtime.ConstructorReleaseFields">CertiLean.Runtime.ConstructorReleaseFields</a> address start count state later)
+  (bounded : state.HeapBelowNext) : later.HeapBelowNext</code></pre></article><article id="d-CertiLean.Runtime.ReferenceDecrement.preserves_heapBelowNext" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ReferenceDecrement.preserves_heapBelowNext"><code>CertiLean.Runtime.ReferenceDecrement.preserves_heapBelowNext</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean#L613-L625">Source ↗</a></h2><div class="lean-doc"><p>A reference decrement keeps the heap below its frontier: a release keeps it
+(<code>SynchronousRelease.preserves_heapBelowNext</code>), and the exclusive path of a known decrement
+releases fields and erases one object (<code>State.eraseObject_heapBelowNext</code>).</p></div><pre class="type"><code>CertiLean.Runtime.ReferenceDecrement.preserves_heapBelowNext
+  {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {count : Nat} {check persistent : Bool}
+  {objects : Option Nat} {state later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (step :
+    <a href="api-CertiLean.Runtime.Release.html#d-CertiLean.Runtime.ReferenceDecrement">CertiLean.Runtime.ReferenceDecrement</a> value count check persistent objects state later)
+  (bounded : state.HeapBelowNext) : later.HeapBelowNext</code></pre></article><article id="d-CertiLean.DelFree.below.cases" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.below.cases"><code>CertiLean.DelFree.below.cases</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.DelFree.below.cases
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> a → Prop}
+  {cases : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure}
+  (a✝ :
+    ∀ (alt : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure),
+      alt ∈ cases.alts.toList → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> alt.getCode) :
+  (∀ (alt : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)
+      (a : alt ∈ cases.alts.toList), <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> ⋯) →
+    (∀ (alt : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)
+        (a : alt ∈ cases.alts.toList), motive alt.getCode ⋯) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.DelFree.below.dec" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.below.dec"><code>CertiLean.DelFree.below.dec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.DelFree.below.dec
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> a → Prop}
+  {fvarId : Lean.FVarId} {count : Nat} {check persistent : Bool} {objects : Option Nat}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (a✝ : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> next) :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> a✝ → motive next a✝ → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.DelFree.below.inc" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.below.inc"><code>CertiLean.DelFree.below.inc</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.DelFree.below.inc
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> a → Prop}
+  {fvarId : Lean.FVarId} {count : Nat} {check persistent : Bool}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (a✝ : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> next) :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> a✝ → motive next a✝ → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.DelFree.below.jmp" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.below.jmp"><code>CertiLean.DelFree.below.jmp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.DelFree.below.jmp
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> a → Prop}
+  {fvarId : Lean.FVarId}
+  {args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.DelFree.below.jp" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.below.jp"><code>CertiLean.DelFree.below.jp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.DelFree.below.jp
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> a → Prop}
+  {decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (a✝ : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> decl.value) (a✝¹ : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> next) :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> a✝ →
+    motive decl.value a✝ →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> a✝¹ → motive next a✝¹ → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.DelFree.below.let" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.below.let"><code>CertiLean.DelFree.below.let</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.DelFree.below.let
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> a → Prop}
+  {decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (a✝ : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> next) :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> a✝ → motive next a✝ → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.DelFree.below.oset" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.below.oset"><code>CertiLean.DelFree.below.oset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.DelFree.below.oset
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> a → Prop}
+  {fvarId : Lean.FVarId} {index : Nat}
+  {arg : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (a✝ : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> next) :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> a✝ → motive next a✝ → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.DelFree.below.return" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.below.return"><code>CertiLean.DelFree.below.return</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.DelFree.below.return
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> a → Prop}
+  {fvarId : Lean.FVarId} : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.DelFree.below.setTag" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.below.setTag"><code>CertiLean.DelFree.below.setTag</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.DelFree.below.setTag
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> a → Prop}
+  {fvarId : Lean.FVarId} {tag : Nat}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (a✝ : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> next) :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> a✝ → motive next a✝ → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.DelFree.below.sset" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.below.sset"><code>CertiLean.DelFree.below.sset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.DelFree.below.sset
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> a → Prop}
+  {fvarId : Lean.FVarId} {index offset : Nat} {valueId : Lean.FVarId} {type : Lean.Expr}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (a✝ : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> next) :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> a✝ → motive next a✝ → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.DelFree.below.unreach" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.below.unreach"><code>CertiLean.DelFree.below.unreach</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.DelFree.below.unreach
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> a → Prop}
+  {type : Lean.Expr} : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.DelFree.below.uset" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.DelFree.below.uset"><code>CertiLean.DelFree.below.uset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.DelFree.below.uset
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> a → Prop}
+  {fvarId : Lean.FVarId} {index : Nat} {valueId : Lean.FVarId}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (a✝ : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> next) :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> a✝ → motive next a✝ → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.SetFree.below.cases" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.below.cases"><code>CertiLean.SetFree.below.cases</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.SetFree.below.cases
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> a → Prop}
+  {cases : Lean.Compiler.LCNF.Cases Lean.Compiler.LCNF.Purity.impure}
+  (a✝ :
+    ∀ (alt : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure),
+      alt ∈ cases.alts.toList → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> alt.getCode) :
+  (∀ (alt : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)
+      (a : alt ∈ cases.alts.toList), <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> ⋯) →
+    (∀ (alt : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)
+        (a : alt ∈ cases.alts.toList), motive alt.getCode ⋯) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.SetFree.below.dec" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.below.dec"><code>CertiLean.SetFree.below.dec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.SetFree.below.dec
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> a → Prop}
+  {fvarId : Lean.FVarId} {count : Nat} {check persistent : Bool} {objects : Option Nat}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (a✝ : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> next) :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> a✝ → motive next a✝ → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.SetFree.below.del" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.below.del"><code>CertiLean.SetFree.below.del</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.SetFree.below.del
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> a → Prop}
+  {fvarId : Lean.FVarId} {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (a✝ : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> next) :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> a✝ → motive next a✝ → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.SetFree.below.inc" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.below.inc"><code>CertiLean.SetFree.below.inc</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.SetFree.below.inc
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> a → Prop}
+  {fvarId : Lean.FVarId} {count : Nat} {check persistent : Bool}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (a✝ : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> next) :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> a✝ → motive next a✝ → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.SetFree.below.jmp" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.below.jmp"><code>CertiLean.SetFree.below.jmp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.SetFree.below.jmp
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> a → Prop}
+  {fvarId : Lean.FVarId}
+  {args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)} :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.SetFree.below.jp" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.below.jp"><code>CertiLean.SetFree.below.jp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.SetFree.below.jp
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> a → Prop}
+  {decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (a✝ : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> decl.value) (a✝¹ : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> next) :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> a✝ →
+    motive decl.value a✝ →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> a✝¹ → motive next a✝¹ → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.SetFree.below.let" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.below.let"><code>CertiLean.SetFree.below.let</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.SetFree.below.let
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> a → Prop}
+  {decl : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (a✝ : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> next) :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> a✝ → motive next a✝ → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.SetFree.below.return" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.below.return"><code>CertiLean.SetFree.below.return</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.SetFree.below.return
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> a → Prop}
+  {fvarId : Lean.FVarId} : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.SetFree.below.setTag" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.below.setTag"><code>CertiLean.SetFree.below.setTag</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.SetFree.below.setTag
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> a → Prop}
+  {fvarId : Lean.FVarId} {tag : Nat}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (a✝ : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> next) :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> a✝ → motive next a✝ → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.SetFree.below.sset" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.below.sset"><code>CertiLean.SetFree.below.sset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.SetFree.below.sset
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> a → Prop}
+  {fvarId : Lean.FVarId} {index offset : Nat} {valueId : Lean.FVarId} {type : Lean.Expr}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (a✝ : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> next) :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> a✝ → motive next a✝ → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.SetFree.below.unreach" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.below.unreach"><code>CertiLean.SetFree.below.unreach</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.SetFree.below.unreach
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> a → Prop}
+  {type : Lean.Expr} : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> ⋯</code></pre></article><article id="d-CertiLean.SetFree.below.uset" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.SetFree.below.uset"><code>CertiLean.SetFree.below.uset</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.SetFree.below.uset
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> a → Prop}
+  {fvarId : Lean.FVarId} {index : Nat} {valueId : Lean.FVarId}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (a✝ : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> next) :
+  <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> a✝ → motive next a✝ → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> ⋯</code></pre></article><details class="api-generated"><summary>Generated declarations <code>4</code></summary><article id="d-CertiLean.DelFree.below" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.DelFree.below"><code>CertiLean.DelFree.below</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.DelFree.below
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> a → Prop}
+  {a✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (t : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> a✝) : Prop</code></pre></article><article id="d-CertiLean.DelFree.brecOn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.DelFree.brecOn"><code>CertiLean.DelFree.brecOn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.DelFree.brecOn
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> a → Prop}
+  {a✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (t : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> a✝)
+  (F_1 :
+    ∀ (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+      (t : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> a), <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree.below">CertiLean.DelFree.below</a> t → motive a t) :
+  motive a✝ t</code></pre></article><article id="d-CertiLean.SetFree.below" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.SetFree.below"><code>CertiLean.SetFree.below</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.SetFree.below
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> a → Prop}
+  {a✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (t : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> a✝) : Prop</code></pre></article><article id="d-CertiLean.SetFree.brecOn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.SetFree.brecOn"><code>CertiLean.SetFree.brecOn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Runtime/RefCount/RunKeeps.lean">File ↗</a></h2><pre class="type"><code>CertiLean.SetFree.brecOn
+  {motive :
+    (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> a → Prop}
+  {a✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (t : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> a✝)
+  (F_1 :
+    ∀ (a : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+      (t : <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree">CertiLean.SetFree</a> a), <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.SetFree.below">CertiLean.SetFree.below</a> t → motive a t) :
+  motive a✝ t</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

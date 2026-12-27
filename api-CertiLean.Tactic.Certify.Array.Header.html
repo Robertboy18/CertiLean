@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Tactic.Certify.Array.Header · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Tactic.Certify.Array.Header · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Tactic">CertiLean.Tactic</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Array/Header.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Tactic.Certify.Array.Header</code></h1>
+<div class="api-import"><code>import CertiLean.Tactic.Certify.Array.Header</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The array route at the inline-closure header</h3><p>The array route (<code>Closing.Input.CalleeEntryReady.arrayCallRefines</code>) runs at the runtime of the
+closed theorems extended by the contracts of the <code>Array</code> table, whose profile <code>BodyProfile.array</code>
+has no fact of the generated-main projection helpers: a body that projects an object field
+(<code>proj[i]</code>) before it calls an operation of the table, as a structure accessor that reads the
+size of an array field does, is not certified there. For an input evaluated with the
+inline-closure header (<code>input.inlineClosure = true</code>), whose program defines the transparent helpers
+of the generated-main inline header, the route runs at the data runtime layers over
+<code>EndToEnd.dispatcherBase</code> at the generated-main projection identifiers instead, the base runtime of
+<code>EndToEnd.headerContractRuntime</code>:</p><p>* <code>EndToEnd.headerArrayRuntime</code>: those layers extended by the calls of the contracts of
+  <code>arrayEntries</code> at a ghost (<code>ContractLayer.Call</code>);
+* <code>BodyProfile.headerArray</code>: <code>BodyProfile.headerContractOver</code> at that runtime, with the projection
+  facts of <code>BodyProfile.header</code>, and the callees of the table at the definitions of the program
+  (<code>ArrayCallees.ofNodup</code>), under which the body validator certifies the <code>arrayCall</code> lines;
+* <code>EndToEnd.HeaderArrayCallRefines</code>, <code>EndToEnd.HeaderCountedArrayCallRefines</code>:
+  <code>ArrayCallRefinesAt</code> and <code>CountedArrayCallRefinesAt</code> at that runtime at every ghost, at those
+  identifiers, the claims of the route, which <code>CalleeEntryReady.arrayCallRunAt</code> and
+  <code>CalleeEntryReady.countedArrayCallRunAt</code> prove at every ghost: they hold at every runtime that
+  includes the contracts of the table (<code>ContractLayer.includesOf_union</code>) and at every projection
+  naming;
+* <code>EndToEnd.HeaderArrayModuleCallRefines</code>, <code>EndToEnd.HeaderCountedArrayModuleCallRefines</code>:
+  <code>ArrayModuleCallRefinesAt</code> and <code>CountedArrayModuleCallRefinesAt</code> at that runtime at every ghost,
+  the claims of the array module route at that header (<code>Tactic.Certify.ArrayModule.certify</code>), for
+  a module of a wrapper and its <code>_redArg</code> one of whose bodies projects before an <code>Array</code> call;
+* <code>Tactic.Certify.ArrayHeader.candidate</code>: whether <code>certilean</code> evaluates a body under
+  <code>Config.lp64InlineClosure</code> for this route: it passes <code>ContractLine.check []</code> or
+  <code>ContractLine.checkCounted []</code>, projects or unboxes an object (<code>Module.projects</code>) and calls an
+  operation of the table (<code>callsArray</code>).</p><h3>Scope</h3><p>The definitions are stated for every program and every input evaluated with the inline-closure
+header, not one example. The array route of the certify verdict at that header concludes
+<code>HeaderArrayCallRefines</code> or <code>HeaderCountedArrayCallRefines</code> by <code>CalleeEntryReady.arrayCallRunAt</code> or
+<code>CalleeEntryReady.countedArrayCallRunAt</code> at every ghost, at a body certified under
+<code>BodyProfile.headerArray</code> at every ghost, with <code>ArrayCallees.Externals</code> by kernel reduction.</p></div><div class="api-edges"><details><summary>Imports <code>8</code></summary><ul><li><a href="api-CertiLean.Contract.Header.html"><code>CertiLean.Contract.Header</code></a></li><li><a href="api-CertiLean.EndToEnd.Certify.ArrayCounted.html"><code>CertiLean.EndToEnd.Certify.ArrayCounted</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Body.RunValidate.html"><code>CertiLean.Simulation.Concrete.Body.RunValidate</code></a></li><li><a href="api-CertiLean.Simulation.Contract.CountedLine.html"><code>CertiLean.Simulation.Contract.CountedLine</code></a></li><li><a href="api-CertiLean.Simulation.Contract.RouteLine.html"><code>CertiLean.Simulation.Contract.RouteLine</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Module.html"><code>CertiLean.Tactic.Certify.Module</code></a></li><li><a href="api-CertiLean.Tactic.Certify.ReadDrops.html"><code>CertiLean.Tactic.Certify.ReadDrops</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>5</code></summary><ul><li><a href="api-CertiLean.Tactic.Certify.Assumed.html"><code>CertiLean.Tactic.Certify.Assumed</code></a></li><li><a href="api-CertiLean.Tactic.Certify.ContractModule.Candidate.html"><code>CertiLean.Tactic.Certify.ContractModule.Candidate</code></a></li><li><a href="api-CertiLean.Tactic.Certify.ReleasedRoute.html"><code>CertiLean.Tactic.Certify.ReleasedRoute</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Verdict.Routes.html"><code>CertiLean.Tactic.Certify.Verdict.Routes</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Verdict.Steps.html"><code>CertiLean.Tactic.Certify.Verdict.Steps</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.headerArrayRuntime">EndToEnd.headerArrayRuntime</a></li><li><a href="#d-CertiLean.EndToEnd.HeaderArrayCallRefines">EndToEnd.HeaderArrayCallRefines</a></li><li><a href="#d-CertiLean.EndToEnd.HeaderCountedArrayCallRefines">EndToEnd.HeaderCountedArrayCallRefines</a></li><li><a href="#d-CertiLean.EndToEnd.HeaderArrayModuleCallRefines">EndToEnd.HeaderArrayModuleCallRefines</a></li><li><a href="#d-CertiLean.EndToEnd.HeaderCountedArrayModuleCallRefines">EndToEnd.HeaderCountedArrayModuleCallRefines</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.headerArray">CompCert.V318.Concrete.Runtime.BodyProfile.headerArray</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayHeader.callsArray">Tactic.Certify.ArrayHeader.callsArray</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayHeader.candidate">Tactic.Certify.ArrayHeader.candidate</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayHeader.claimName">Tactic.Certify.ArrayHeader.claimName</a></li><li><a href="#d-CertiLean.Tactic.Certify.ArrayHeader.claimProof">Tactic.Certify.ArrayHeader.claimProof</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.headerArrayRuntime" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.headerArrayRuntime"><code>CertiLean.EndToEnd.headerArrayRuntime</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Array/Header.lean#L73-L80">Source ↗</a></h2><div class="lean-doc"><p>The data runtime layers over <code>dispatcherBase</code> at the generated-main projection identifiers,
+over <code>program</code>, extended by the calls of the contracts of <code>arrayEntries</code> at the ghost <code>ghost</code>
+(<code>ContractLayer.Call</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.headerArrayRuntime
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>) :
+  <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a></code></pre></article><article id="d-CertiLean.EndToEnd.HeaderArrayCallRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.HeaderArrayCallRefines"><code>CertiLean.EndToEnd.HeaderArrayCallRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Array/Header.lean#L82-L91">Source ↗</a></h2><div class="lean-doc"><p><code>ArrayCallRefinesAt</code> at <code>headerArrayRuntime program ghost</code> for every ghost, at the
+generated-main projection identifiers: every terminating run of <code>code</code> at the source model with the
+<code>Array</code> calls is a
+<code>ClightCallRunAt (GatedRouteTie (StringsDefined program) (ThunksDefined program))</code> of
+<code>function</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.HeaderArrayCallRefines
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.HeaderCountedArrayCallRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.HeaderCountedArrayCallRefines"><code>CertiLean.EndToEnd.HeaderCountedArrayCallRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Array/Header.lean#L93-L100">Source ↗</a></h2><div class="lean-doc"><p><code>CountedArrayCallRefinesAt</code> at <code>headerArrayRuntime program ghost</code> for every ghost, at the
+generated-main projection identifiers: the same runs under the tie of the array route and the
+counts (<code>GatedCountedTie True (StringsDefined program) (ThunksDefined program)</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.HeaderCountedArrayCallRefines
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.HeaderArrayModuleCallRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.HeaderArrayModuleCallRefines"><code>CertiLean.EndToEnd.HeaderArrayModuleCallRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Array/Header.lean#L102-L109">Source ↗</a></h2><div class="lean-doc"><p><code>ArrayModuleCallRefinesAt</code> at <code>headerArrayRuntime program ghost</code> for every ghost, at the
+generated-main projection identifiers: the claim of a declaration of a module <code>P</code>, whose calls of
+the declarations of <code>P</code> run their bodies.</p></div><pre class="type"><code>CertiLean.EndToEnd.HeaderArrayModuleCallRefines
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.HeaderCountedArrayModuleCallRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.HeaderCountedArrayModuleCallRefines"><code>CertiLean.EndToEnd.HeaderCountedArrayModuleCallRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Array/Header.lean#L111-L118">Source ↗</a></h2><div class="lean-doc"><p><code>CountedArrayModuleCallRefinesAt</code> at <code>headerArrayRuntime program ghost</code> for every ghost, at the
+generated-main projection identifiers: the claim of a declaration of a module <code>P</code> under the tie
+of the array route and the counts.</p></div><pre class="type"><code>CertiLean.EndToEnd.HeaderCountedArrayModuleCallRefines
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.headerArray" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.headerArray"><code>CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.headerArray</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Array/Header.lean#L131-L146">Source ↗</a></h2><div class="lean-doc"><p>The profile of the array route at the inline-closure header, for an input evaluated with that
+header (<code>inline</code>): <code>BodyProfile.headerContractOver</code> at `EndToEnd.headerArrayRuntime input.program
+ghost<code>, whose data layers are those of </code>DataRuntimeIncludes.dataRuntime` lifted to the calls of the
+contracts of the table (<code>DataRuntimeIncludes.lift</code>), with the callees of the <code>Array</code> table of the
+program (<code>ArrayCallees.ofNodup</code>), so that its <code>arrayCall</code> node checks the calls of the table.
+The external decrement header also permits owned releases after projections.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.headerArray
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) (inline : input.inlineClosure = Bool.true)
+  (globals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>)
+  (ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>)
+  (definitionNamesNodup : (List.map Prod.fst input.program.input.definitions).Nodup) :
+  <a href="api-CertiLean.Simulation.Concrete.Body.Validate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile">CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile</a> input.program
+    (<a href="api-CertiLean.Tactic.Certify.Array.Header.html#d-CertiLean.EndToEnd.headerArrayRuntime">CertiLean.EndToEnd.headerArrayRuntime</a> input.program ghost)
+    CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+    input.header (CertiLean.Source.Model.prims.withPartialApply globals)</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayHeader.callsArray" class="decl" data-kind="opaque"><h2><span>opaque</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayHeader.callsArray"><code>CertiLean.Tactic.Certify.ArrayHeader.callsArray</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Array/Header.lean#L158-L169">Source ↗</a></h2><div class="lean-doc"><p>Whether a body calls an operation of the <code>Array</code> table (<code>Source.Model.ArrayOp.ofName?</code>) in a
+<code>let</code> of its spine (through count steps and scalar setters) or of an arm of one of its <code>cases</code>
+blocks.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayHeader.callsArray :
+  Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Bool</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayHeader.candidate" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayHeader.candidate"><code>CertiLean.Tactic.Certify.ArrayHeader.candidate</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Array/Header.lean#L171-L188">Source ↗</a></h2><div class="lean-doc"><p>Whether the body of <code>f</code> in the evaluation under <code>Config.lp64</code> (<code>lp64Compiled?</code>) is a candidate
+of the array route at the inline-closure header: it passes <code>ContractLine.check []</code> or
+<code>ContractLine.checkCounted []</code> or the owned release check, projects or unboxes an object (<code>Module.projects</code>), whose facts
+<code>BodyProfile.array</code> lacks, and calls an operation of the <code>Array</code> table (<code>callsArray</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayHeader.candidate
+  (lp64Compiled? :
+    Option (Except <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation.Error">CertiLean.EndToEnd.Evaluation.Error</a> <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>))
+  (f : Lean.Name) : Bool</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayHeader.claimName" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayHeader.claimName"><code>CertiLean.Tactic.Certify.ArrayHeader.claimName</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Array/Header.lean#L190-L197">Source ↗</a></h2><div class="lean-doc"><p>The claim of the array route: <code>ArrayCallRefines</code>, at the inline-closure header (<code>header</code>)
+<code>HeaderArrayCallRefines</code>, and their counted forms when <code>counted</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayHeader.claimName (counted header : Bool) : Lean.Name</code></pre></article><article id="d-CertiLean.Tactic.Certify.ArrayHeader.claimProof" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ArrayHeader.claimProof"><code>CertiLean.Tactic.Certify.ArrayHeader.claimProof</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Array/Header.lean#L199-L223">Source ↗</a></h2><div class="lean-doc"><p>The proof of the claim of the array route at the inline-closure header, of
+<code>HeaderArrayCallRefines</code> (<code>HeaderCountedArrayCallRefines</code> when <code>counted</code>): at every ghost,
+<code>CalleeEntryReady.arrayCallRunAt</code> (<code>countedArrayCallRunAt</code>) at <code>headerArrayRuntime</code>, which
+includes the contracts of the table (<code>ContractLayer.includesOf_union</code> over the data runtime
+layers), and the generated-main projection identifiers, on the premises <code>entryReadyE</code> and
+<code>calleeBodyE</code> of the input <code>inputE</code>, the externals <code>externalsE</code> of the program <code>programE</code> at the
+names <code>namesNodupE</code> (<code>ArrayCallees.Externals.defines</code>), <code>notArrayE</code>, the body certified at every
+ghost <code>bodyReadyE</code>, the excluded names <code>excludedE</code>, the line check <code>lineE</code> and, unless <code>counted</code>,
+<code>notOwnedE</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ArrayHeader.claimProof
+  (inputE entryReadyE calleeBodyE programE namesNodupE externalsE notArrayE bodyReadyE
+    excludedE lineE notOwnedE : Lean.Expr)
+  (counted : Bool) : Lean.Meta.MetaM Lean.Expr</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

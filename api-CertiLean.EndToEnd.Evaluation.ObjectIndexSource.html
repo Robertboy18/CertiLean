@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Evaluation.ObjectIndexSource · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Evaluation.ObjectIndexSource · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Evaluation/ObjectIndexSource.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Evaluation.ObjectIndexSource</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Evaluation.ObjectIndexSource</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Source side of the object-index body</h3><p><code>exec_objectIndex_iff</code> characterizes the executions, under the default primitives with any partial
+application, of a body that binds <code>getObjTagNat</code> applied to an erased argument and a local <code>input</code>
+and returns the result: it returns <code>.tagged tag</code> exactly when <code>objectTag?</code> reads the tag <code>tag</code> of
+the value of <code>input</code>. <code>Primitives.closeCalls_nil</code> shows that closing no declarations gives the
+primitives with partial application over the empty global info. <code>ObjectIndexBody</code> records a
+two-parameter declaration whose body is this call on its second parameter; its lemmas give the
+entry frame after binding, the closed executions and the state after leaving the call.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Call.Module.html"><code>CertiLean.Simulation.Concrete.Call.Module</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Evaluation.ObjectIndex.html"><code>CertiLean.EndToEnd.Evaluation.ObjectIndex</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Source.Model.exec_objectIndex_iff">Source.Model.exec_objectIndex_iff</a></li><li><a href="#d-CertiLean.Runtime.Primitives.closeCalls_nil">Runtime.Primitives.closeCalls_nil</a></li><li><a href="#d-CertiLean.Source.Model.ObjectIndexBody">Source.Model.ObjectIndexBody</a></li><li><a href="#d-CertiLean.Source.Model.ObjectIndexBody.mk">Source.Model.ObjectIndexBody.mk</a></li><li><a href="#d-CertiLean.Source.Model.ObjectIndexBody.ignored">Source.Model.ObjectIndexBody.ignored</a></li><li><a href="#d-CertiLean.Source.Model.ObjectIndexBody.input">Source.Model.ObjectIndexBody.input</a></li><li><a href="#d-CertiLean.Source.Model.ObjectIndexBody.result">Source.Model.ObjectIndexBody.result</a></li><li><a href="#d-CertiLean.Source.Model.ObjectIndexBody.params_eq">Source.Model.ObjectIndexBody.params_eq</a></li><li><a href="#d-CertiLean.Source.Model.ObjectIndexBody.call_eq">Source.Model.ObjectIndexBody.call_eq</a></li><li><a href="#d-CertiLean.Source.Model.ObjectIndexBody.value_eq">Source.Model.ObjectIndexBody.value_eq</a></li><li><a href="#d-CertiLean.Source.Model.ObjectIndexBody.entry">Source.Model.ObjectIndexBody.entry</a></li><li><a href="#d-CertiLean.Source.Model.ObjectIndexBody.bind_eq">Source.Model.ObjectIndexBody.bind_eq</a></li><li><a href="#d-CertiLean.Source.Model.ObjectIndexBody.closed_exec_iff">Source.Model.ObjectIndexBody.closed_exec_iff</a></li><li><a href="#d-CertiLean.Source.Model.ObjectIndexBody.leave_eq">Source.Model.ObjectIndexBody.leave_eq</a></li></ul></details></div>
+<article id="d-CertiLean.Source.Model.exec_objectIndex_iff" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.exec_objectIndex_iff"><code>CertiLean.Source.Model.exec_objectIndex_iff</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Evaluation/ObjectIndexSource.lean#L28-L55">Source ↗</a></h2><div class="lean-doc"><p>The impure object-index body runs exactly when the concrete primitive reads a constructor tag.</p></div><pre class="type"><code>CertiLean.Source.Model.exec_objectIndex_iff
+  (partialApply :
+    Lean.Name →
+      List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> →
+        <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+          <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop)
+  {input : Lean.FVarId}
+  {result : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (inputRead : state.read input = Option.some value)
+  (call :
+    result.value =
+      Lean.Compiler.LCNF.LetValue.fap `getObjTagNat
+        #[Lean.Compiler.LCNF.Arg.erased, Lean.Compiler.LCNF.Arg.fvar input]
+        CertiLean.Source.Model.exec_objectIndex_iff._proof_1)
+  (joins : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>)
+  (<a href="api-CertiLeanAsm.Witness.Native.html#d-outcome">outcome</a> :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a>
+      (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        (have __src := <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>;
+        { byteOrder := __src.byteOrder, literal := __src.literal, call := __src.call,
+          partialApply := partialApply, applyClosure := __src.applyClosure,
+          reset := __src.reset, reuse := __src.reuse, box := __src.box,
+          unbox := __src.unbox, decrement := __src.decrement, delete := __src.delete,
+          smallTags := __src.smallTags }))) :
+  <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+      (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        (have __src := <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>;
+        { byteOrder := __src.byteOrder, literal := __src.literal, call := __src.call,
+          partialApply := partialApply, applyClosure := __src.applyClosure,
+          reset := __src.reset, reuse := __src.reuse, box := __src.box,
+          unbox := __src.unbox, decrement := __src.decrement, delete := __src.delete,
+          smallTags := __src.smallTags }))
+      joins state
+      (Lean.Compiler.LCNF.Code.let result (Lean.Compiler.LCNF.Code.return result.fvarId))
+      <a href="api-CertiLeanAsm.Witness.Native.html#d-outcome">outcome</a> ↔
+    ∃ tag,
+      <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.objectTag%3F">CertiLean.Source.Model.objectTag?</a> state value = Option.some tag ∧
+        <a href="api-CertiLeanAsm.Witness.Native.html#d-outcome">outcome</a> =
+          <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> tag)
+            (state.write result.fvarId (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> tag))</code></pre></article><article id="d-CertiLean.Runtime.Primitives.closeCalls_nil" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.Primitives.closeCalls_nil"><code>CertiLean.Runtime.Primitives.closeCalls_nil</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Evaluation/ObjectIndexSource.lean#L63-L74">Source ↗</a></h2><div class="lean-doc"><p>Closing no local declarations leaves the primitive call relation unchanged.</p></div><pre class="type"><code>CertiLean.Runtime.Primitives.closeCalls_nil (primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>) :
+  <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> [] primitives =
+    primitives.withPartialApply (<a href="api-CertiLean.Runtime.PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> [])</code></pre></article><article id="d-CertiLean.Source.Model.ObjectIndexBody" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.Source.Model.ObjectIndexBody"><code>CertiLean.Source.Model.ObjectIndexBody</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Evaluation/ObjectIndexSource.lean#L82-L89">Source ↗</a></h2><div class="lean-doc"><p>The entire two-parameter impure body, including the source of its tag argument.</p></div><pre class="type"><code>CertiLean.Source.Model.ObjectIndexBody
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure) : Type</code></pre></article><article id="d-CertiLean.Source.Model.ObjectIndexBody.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Source.Model.ObjectIndexBody.mk"><code>CertiLean.Source.Model.ObjectIndexBody.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Evaluation/ObjectIndexSource.lean#L83">Source ↗</a></h2><pre class="type"><code>CertiLean.Source.Model.ObjectIndexBody.mk
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (ignored input : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)
+  (result : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (params_eq : declaration.params.toList = [ignored, input])
+  (call_eq :
+    result.value =
+      Lean.Compiler.LCNF.LetValue.fap `getObjTagNat
+        #[Lean.Compiler.LCNF.Arg.erased, Lean.Compiler.LCNF.Arg.fvar input.fvarId]
+        CertiLean.Source.Model.exec_objectIndex_iff._proof_1)
+  (value_eq :
+    declaration.value =
+      Lean.Compiler.LCNF.DeclValue.code
+        (Lean.Compiler.LCNF.Code.let result
+          (Lean.Compiler.LCNF.Code.return result.fvarId))) :
+  <a href="api-CertiLean.EndToEnd.Evaluation.ObjectIndexSource.html#d-CertiLean.Source.Model.ObjectIndexBody">CertiLean.Source.Model.ObjectIndexBody</a> declaration</code></pre></article><article id="d-CertiLean.Source.Model.ObjectIndexBody.ignored" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.Source.Model.ObjectIndexBody.ignored"><code>CertiLean.Source.Model.ObjectIndexBody.ignored</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Evaluation/ObjectIndexSource.lean#L84">Source ↗</a></h2><pre class="type"><code>CertiLean.Source.Model.ObjectIndexBody.ignored
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (self : <a href="api-CertiLean.EndToEnd.Evaluation.ObjectIndexSource.html#d-CertiLean.Source.Model.ObjectIndexBody">CertiLean.Source.Model.ObjectIndexBody</a> declaration) :
+  Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure</code></pre></article><article id="d-CertiLean.Source.Model.ObjectIndexBody.input" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.Source.Model.ObjectIndexBody.input"><code>CertiLean.Source.Model.ObjectIndexBody.input</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Evaluation/ObjectIndexSource.lean#L85">Source ↗</a></h2><pre class="type"><code>CertiLean.Source.Model.ObjectIndexBody.input
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (self : <a href="api-CertiLean.EndToEnd.Evaluation.ObjectIndexSource.html#d-CertiLean.Source.Model.ObjectIndexBody">CertiLean.Source.Model.ObjectIndexBody</a> declaration) :
+  Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure</code></pre></article><article id="d-CertiLean.Source.Model.ObjectIndexBody.result" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.Source.Model.ObjectIndexBody.result"><code>CertiLean.Source.Model.ObjectIndexBody.result</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Evaluation/ObjectIndexSource.lean#L86">Source ↗</a></h2><pre class="type"><code>CertiLean.Source.Model.ObjectIndexBody.result
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (self : <a href="api-CertiLean.EndToEnd.Evaluation.ObjectIndexSource.html#d-CertiLean.Source.Model.ObjectIndexBody">CertiLean.Source.Model.ObjectIndexBody</a> declaration) :
+  Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure</code></pre></article><article id="d-CertiLean.Source.Model.ObjectIndexBody.params_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ObjectIndexBody.params_eq"><code>CertiLean.Source.Model.ObjectIndexBody.params_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Evaluation/ObjectIndexSource.lean#L87">Source ↗</a></h2><pre class="type"><code>CertiLean.Source.Model.ObjectIndexBody.params_eq
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (self : <a href="api-CertiLean.EndToEnd.Evaluation.ObjectIndexSource.html#d-CertiLean.Source.Model.ObjectIndexBody">CertiLean.Source.Model.ObjectIndexBody</a> declaration) :
+  declaration.params.toList = [self.ignored, self.input]</code></pre></article><article id="d-CertiLean.Source.Model.ObjectIndexBody.call_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ObjectIndexBody.call_eq"><code>CertiLean.Source.Model.ObjectIndexBody.call_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Evaluation/ObjectIndexSource.lean#L88">Source ↗</a></h2><pre class="type"><code>CertiLean.Source.Model.ObjectIndexBody.call_eq
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (self : <a href="api-CertiLean.EndToEnd.Evaluation.ObjectIndexSource.html#d-CertiLean.Source.Model.ObjectIndexBody">CertiLean.Source.Model.ObjectIndexBody</a> declaration) :
+  self.result.value =
+    Lean.Compiler.LCNF.LetValue.fap `getObjTagNat
+      #[Lean.Compiler.LCNF.Arg.erased, Lean.Compiler.LCNF.Arg.fvar self.input.fvarId]
+      CertiLean.Source.Model.exec_objectIndex_iff._proof_1</code></pre></article><article id="d-CertiLean.Source.Model.ObjectIndexBody.value_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ObjectIndexBody.value_eq"><code>CertiLean.Source.Model.ObjectIndexBody.value_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Evaluation/ObjectIndexSource.lean#L89">Source ↗</a></h2><pre class="type"><code>CertiLean.Source.Model.ObjectIndexBody.value_eq
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (self : <a href="api-CertiLean.EndToEnd.Evaluation.ObjectIndexSource.html#d-CertiLean.Source.Model.ObjectIndexBody">CertiLean.Source.Model.ObjectIndexBody</a> declaration) :
+  declaration.value =
+    Lean.Compiler.LCNF.DeclValue.code
+      (Lean.Compiler.LCNF.Code.let self.result
+        (Lean.Compiler.LCNF.Code.return self.result.fvarId))</code></pre></article><article id="d-CertiLean.Source.Model.ObjectIndexBody.entry" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Model.ObjectIndexBody.entry"><code>CertiLean.Source.Model.ObjectIndexBody.entry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Evaluation/ObjectIndexSource.lean#L91-L94">Source ↗</a></h2><div class="lean-doc"><p>Bind the ignored parameter and the object in the fresh call frame.</p></div><pre class="type"><code>CertiLean.Source.Model.ObjectIndexBody.entry
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (body : <a href="api-CertiLean.EndToEnd.Evaluation.ObjectIndexSource.html#d-CertiLean.Source.Model.ObjectIndexBody">CertiLean.Source.Model.ObjectIndexBody</a> declaration)
+  (state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (ignoredValue value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) :
+  <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a></code></pre></article><article id="d-CertiLean.Source.Model.ObjectIndexBody.bind_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ObjectIndexBody.bind_eq"><code>CertiLean.Source.Model.ObjectIndexBody.bind_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Evaluation/ObjectIndexSource.lean#L96-L101">Source ↗</a></h2><div class="lean-doc"><p>Binding the two arguments produces this entry frame for any primitive interface.</p></div><pre class="type"><code>CertiLean.Source.Model.ObjectIndexBody.bind_eq
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (body : <a href="api-CertiLean.EndToEnd.Evaluation.ObjectIndexSource.html#d-CertiLean.Source.Model.ObjectIndexBody">CertiLean.Source.Model.ObjectIndexBody</a> declaration)
+  (state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (ignoredValue value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+  (primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>) :
+  <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) declaration.params.toList
+      [ignoredValue, value] (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+    Option.some (body.entry state ignoredValue value)</code></pre></article><article id="d-CertiLean.Source.Model.ObjectIndexBody.closed_exec_iff" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ObjectIndexBody.closed_exec_iff"><code>CertiLean.Source.Model.ObjectIndexBody.closed_exec_iff</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Evaluation/ObjectIndexSource.lean#L103-L123">Source ↗</a></h2><div class="lean-doc"><p>A run reads exactly the source tag and writes it to the result local.</p></div><pre class="type"><code>CertiLean.Source.Model.ObjectIndexBody.closed_exec_iff
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (body : <a href="api-CertiLean.EndToEnd.Evaluation.ObjectIndexSource.html#d-CertiLean.Source.Model.ObjectIndexBody">CertiLean.Source.Model.ObjectIndexBody</a> declaration)
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (actual : declaration.value = Lean.Compiler.LCNF.DeclValue.code code)
+  (state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (ignoredValue value result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+  (finalState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) :
+  <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+      (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> [] <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>))
+      <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> (body.entry state ignoredValue value) code
+      (<a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result finalState) ↔
+    ∃ tag,
+      <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.objectTag%3F">CertiLean.Source.Model.objectTag?</a> state value = Option.some tag ∧
+        result = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> tag ∧
+          finalState =
+            (body.entry state ignoredValue value).write body.result.fvarId
+              (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> tag)</code></pre></article><article id="d-CertiLean.Source.Model.ObjectIndexBody.leave_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ObjectIndexBody.leave_eq"><code>CertiLean.Source.Model.ObjectIndexBody.leave_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Evaluation/ObjectIndexSource.lean#L125-L128">Source ↗</a></h2><div class="lean-doc"><p>Leaving the call discards the parameter and result locals and restores the caller.</p></div><pre class="type"><code>CertiLean.Source.Model.ObjectIndexBody.leave_eq
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (body : <a href="api-CertiLean.EndToEnd.Evaluation.ObjectIndexSource.html#d-CertiLean.Source.Model.ObjectIndexBody">CertiLean.Source.Model.ObjectIndexBody</a> declaration)
+  (state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (ignoredValue value result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) :
+  <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state
+      ((body.entry state ignoredValue value).write body.result.fvarId result) =
+    state</code></pre></article><details class="api-generated"><summary>Generated declarations <code>5</code></summary><article id="d-CertiLean.Source.Model.ObjectIndexBody.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Model.ObjectIndexBody.ctorIdx"><code>CertiLean.Source.Model.ObjectIndexBody.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Evaluation/ObjectIndexSource.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Model.ObjectIndexBody.ctorIdx
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.EndToEnd.Evaluation.ObjectIndexSource.html#d-CertiLean.Source.Model.ObjectIndexBody">CertiLean.Source.Model.ObjectIndexBody</a> declaration → Nat</code></pre></article><article id="d-CertiLean.Source.Model.ObjectIndexBody.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ObjectIndexBody.mk.inj"><code>CertiLean.Source.Model.ObjectIndexBody.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Evaluation/ObjectIndexSource.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Model.ObjectIndexBody.mk.inj
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {ignored input : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  {result : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {params_eq : declaration.params.toList = [ignored, input]}
+  {call_eq :
+    result.value =
+      Lean.Compiler.LCNF.LetValue.fap `getObjTagNat
+        #[Lean.Compiler.LCNF.Arg.erased, Lean.Compiler.LCNF.Arg.fvar input.fvarId]
+        CertiLean.Source.Model.exec_objectIndex_iff._proof_1}
+  {value_eq :
+    declaration.value =
+      Lean.Compiler.LCNF.DeclValue.code
+        (Lean.Compiler.LCNF.Code.let result
+          (Lean.Compiler.LCNF.Code.return result.fvarId))}
+  {ignored✝ input✝ : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  {result✝ : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  {params_eq✝ : declaration.params.toList = [ignored✝, input✝]}
+  {call_eq✝ :
+    result✝.value =
+      Lean.Compiler.LCNF.LetValue.fap `getObjTagNat
+        #[Lean.Compiler.LCNF.Arg.erased, Lean.Compiler.LCNF.Arg.fvar input✝.fvarId]
+        CertiLean.Source.Model.exec_objectIndex_iff._proof_1}
+  {value_eq✝ :
+    declaration.value =
+      Lean.Compiler.LCNF.DeclValue.code
+        (Lean.Compiler.LCNF.Code.let result✝
+          (Lean.Compiler.LCNF.Code.return result✝.fvarId))} :
+  { ignored := ignored, input := input, result := result, params_eq := params_eq,
+        call_eq := call_eq, value_eq := value_eq } =
+      { ignored := ignored✝, input := input✝, result := result✝, params_eq := params_eq✝,
+        call_eq := call_eq✝, value_eq := value_eq✝ } →
+    ignored = ignored✝ ∧ input = input✝ ∧ result = result✝</code></pre></article><article id="d-CertiLean.Source.Model.ObjectIndexBody.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ObjectIndexBody.mk.injEq"><code>CertiLean.Source.Model.ObjectIndexBody.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Evaluation/ObjectIndexSource.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Model.ObjectIndexBody.mk.injEq
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (ignored input : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)
+  (result : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (params_eq : declaration.params.toList = [ignored, input])
+  (call_eq :
+    result.value =
+      Lean.Compiler.LCNF.LetValue.fap `getObjTagNat
+        #[Lean.Compiler.LCNF.Arg.erased, Lean.Compiler.LCNF.Arg.fvar input.fvarId]
+        CertiLean.Source.Model.exec_objectIndex_iff._proof_1)
+  (value_eq :
+    declaration.value =
+      Lean.Compiler.LCNF.DeclValue.code
+        (Lean.Compiler.LCNF.Code.let result
+          (Lean.Compiler.LCNF.Code.return result.fvarId)))
+  (ignored✝ input✝ : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)
+  (result✝ : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (params_eq✝ : declaration.params.toList = [ignored✝, input✝])
+  (call_eq✝ :
+    result✝.value =
+      Lean.Compiler.LCNF.LetValue.fap `getObjTagNat
+        #[Lean.Compiler.LCNF.Arg.erased, Lean.Compiler.LCNF.Arg.fvar input✝.fvarId]
+        CertiLean.Source.Model.exec_objectIndex_iff._proof_1)
+  (value_eq✝ :
+    declaration.value =
+      Lean.Compiler.LCNF.DeclValue.code
+        (Lean.Compiler.LCNF.Code.let result✝
+          (Lean.Compiler.LCNF.Code.return result✝.fvarId))) :
+  ({ ignored := ignored, input := input, result := result, params_eq := params_eq,
+        call_eq := call_eq, value_eq := value_eq } =
+      { ignored := ignored✝, input := input✝, result := result✝, params_eq := params_eq✝,
+        call_eq := call_eq✝, value_eq := value_eq✝ }) =
+    (ignored = ignored✝ ∧ input = input✝ ∧ result = result✝)</code></pre></article><article id="d-CertiLean.Source.Model.ObjectIndexBody.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ObjectIndexBody.mk.sizeOf_spec"><code>CertiLean.Source.Model.ObjectIndexBody.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Evaluation/ObjectIndexSource.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Model.ObjectIndexBody.mk.sizeOf_spec
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (ignored input : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)
+  (result : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (params_eq : declaration.params.toList = [ignored, input])
+  (call_eq :
+    result.value =
+      Lean.Compiler.LCNF.LetValue.fap `getObjTagNat
+        #[Lean.Compiler.LCNF.Arg.erased, Lean.Compiler.LCNF.Arg.fvar input.fvarId]
+        CertiLean.Source.Model.exec_objectIndex_iff._proof_1)
+  (value_eq :
+    declaration.value =
+      Lean.Compiler.LCNF.DeclValue.code
+        (Lean.Compiler.LCNF.Code.let result
+          (Lean.Compiler.LCNF.Code.return result.fvarId))) :
+  SizeOf.sizeOf
+      { ignored := ignored, input := input, result := result, params_eq := params_eq,
+        call_eq := call_eq, value_eq := value_eq } =
+    1 + SizeOf.sizeOf ignored + SizeOf.sizeOf input + SizeOf.sizeOf result +
+          SizeOf.sizeOf params_eq +
+        SizeOf.sizeOf call_eq +
+      SizeOf.sizeOf value_eq</code></pre></article><article id="d-CertiLean.Source.Model.ObjectIndexBody.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Model.ObjectIndexBody.noConfusionType"><code>CertiLean.Source.Model.ObjectIndexBody.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Evaluation/ObjectIndexSource.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Model.ObjectIndexBody.noConfusionType.{u} (P : Sort u)
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (t : <a href="api-CertiLean.EndToEnd.Evaluation.ObjectIndexSource.html#d-CertiLean.Source.Model.ObjectIndexBody">CertiLean.Source.Model.ObjectIndexBody</a> declaration)
+  {declaration&#x27; : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (t&#x27; : <a href="api-CertiLean.EndToEnd.Evaluation.ObjectIndexSource.html#d-CertiLean.Source.Model.ObjectIndexBody">CertiLean.Source.Model.ObjectIndexBody</a> declaration&#x27;) : Sort u</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Source.Claim.ByteArrayCall · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Source.Claim.ByteArrayCall · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Source">CertiLean.Source</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Claim/ByteArrayCall.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Source.Claim.ByteArrayCall</code></h1>
+<div class="api-import"><code>import CertiLean.Source.Claim.ByteArrayCall</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The source step of <code>ByteArray.mk</code></h3><p><code>ByteArray.mk</code> is the extern <code>lean_byte_array_mk</code> (<code>Init/Data/ByteArray/Basic.lean</code>): it allocates
+a scalar array with one-byte elements whose size and capacity are the size of the array argument
+(<code>lean_alloc_sarray(1, sz, sz)</code>, lean.h), stores the unboxed elements of the argument as its bytes
+and releases the argument (<code>lean_dec</code>). An <code>Array UInt8</code> holds boxed bytes.</p><p>* <code>byteArrayObject bytes</code>: the object of <code>lean_alloc_sarray(1, n, n)</code> holding the <code>n</code> bytes
+  <code>bytes</code>: the single-threaded count one and the tag <code>LeanScalarArray</code> with <code>m_other = 1</code> of
+  <code>lean_set_st_header</code>.
+* <code>ByteArrayMkStep values state state&#x27; result</code>: the call on the array object at <code>address</code>, whose
+  elements are the boxed bytes <code>bytes</code>, allocates <code>byteArrayObject bytes</code> at the next address and
+  then releases the array (<code>SynchronousRelease</code> of the worklist <code>[.heap address]</code>).
+* <code>Primitives.withByteArrayCalls p</code>: the primitives <code>p</code> with the step of <code>ByteArray.mk</code> added.
+* <code>ByteArrayMkStep.frame</code>: the step returns the new object, keeps every other object of the heap
+  except the array, keeps the locals and the heap below the next address; for every release of the
+  array, whatever its count.
+* <code>byteArrayMkStep_of_final</code>: a step exists from every state with an array of boxed bytes of count
+  one.</p></div><div class="api-edges"><details><summary>Imports <code>6</code></summary><ul><li><a href="api-CertiLean.Runtime.Release.html"><code>CertiLean.Runtime.Release</code></a></li><li><a href="api-CertiLean.Source.Claim.ArrayCall.html"><code>CertiLean.Source.Claim.ArrayCall</code></a></li><li><a href="api-CertiLean.Source.Extern.html"><code>CertiLean.Source.Extern</code></a></li><li><code>Init</code></li><li><code>Init.Meta.Defs</code></li><li><code>Init.Prelude</code></li></ul></details><details><summary>Imported by <code>3</code></summary><ul><li><a href="api-CertiLean.Program.Ground.Source.html"><code>CertiLean.Program.Ground.Source</code></a></li><li><a href="api-CertiLean.Source.Claim.ByteSlice.html"><code>CertiLean.Source.Claim.ByteSlice</code></a></li><li><a href="api-CertiLean.Source.Claim.FreshBytes.html"><code>CertiLean.Source.Claim.FreshBytes</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Source.Model.byteArrayObject">Source.Model.byteArrayObject</a></li><li><a href="#d-CertiLean.Source.Model.byteArrayObject_valid">Source.Model.byteArrayObject_valid</a></li><li><a href="#d-CertiLean.Source.Model.ByteArrayMkStep">Source.Model.ByteArrayMkStep</a></li><li><a href="#d-CertiLean.Runtime.Primitives.withByteArrayCalls">Runtime.Primitives.withByteArrayCalls</a></li><li><a href="#d-CertiLean.Source.Model.byteArrayMk_not_mem">Source.Model.byteArrayMk_not_mem</a></li><li><a href="#d-CertiLean.Source.Model.heap_of_taggedArray">Source.Model.heap_of_taggedArray</a></li><li><a href="#d-CertiLean.Source.Model.ByteArrayMkStep.frame">Source.Model.ByteArrayMkStep.frame</a></li><li><a href="#d-CertiLean.Source.Model.byteArrayMkStep_of_final">Source.Model.byteArrayMkStep_of_final</a></li></ul></details></div>
+<article id="d-CertiLean.Source.Model.byteArrayObject" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Model.byteArrayObject"><code>CertiLean.Source.Model.byteArrayObject</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Claim/ByteArrayCall.lean#L44-L49">Source ↗</a></h2><div class="lean-doc"><p>The object of <code>lean_alloc_sarray(1, bytes.length, bytes.length)</code> holding <code>bytes</code>: the
+single-threaded count one and the tag <code>LeanScalarArray</code> with <code>m_other = 1</code> (the element size) of
+<code>lean_set_st_header</code>, and the payload of size and capacity <code>bytes.length</code>.</p></div><pre class="type"><code>CertiLean.Source.Model.byteArrayObject (bytes : List UInt8) : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a></code></pre></article><article id="d-CertiLean.Source.Model.byteArrayObject_valid" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.byteArrayObject_valid"><code>CertiLean.Source.Model.byteArrayObject_valid</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Claim/ByteArrayCall.lean#L51-L55">Source ↗</a></h2><div class="lean-doc"><p>A byte array object made by <code>lean_alloc_sarray</code> is valid.</p></div><pre class="type"><code>CertiLean.Source.Model.byteArrayObject_valid (bytes : List UInt8) :
+  <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject.Valid">CertiLean.Runtime.HeapObject.Valid</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>
+    (<a href="api-CertiLean.Source.Claim.ByteArrayCall.html#d-CertiLean.Source.Model.byteArrayObject">CertiLean.Source.Model.byteArrayObject</a> bytes)</code></pre></article><article id="d-CertiLean.Source.Model.ByteArrayMkStep" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Model.ByteArrayMkStep"><code>CertiLean.Source.Model.ByteArrayMkStep</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Claim/ByteArrayCall.lean#L57-L66">Source ↗</a></h2><div class="lean-doc"><p>**The step of <code>ByteArray.mk</code>** (<code>lean_byte_array_mk</code>): the only argument is the array object
+at <code>address</code>, whose elements are the boxed bytes <code>bytes</code>; the call allocates
+<code>byteArrayObject bytes</code> and returns it, then releases the array.</p></div><pre class="type"><code>CertiLean.Source.Model.ByteArrayMkStep (values : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+  (state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) : Prop</code></pre></article><article id="d-CertiLean.Runtime.Primitives.withByteArrayCalls" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Runtime.Primitives.withByteArrayCalls"><code>CertiLean.Runtime.Primitives.withByteArrayCalls</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Claim/ByteArrayCall.lean#L68-L71">Source ↗</a></h2><div class="lean-doc"><p>The primitives <code>p</code> with the step of <code>ByteArray.mk</code> added to its calls.</p></div><pre class="type"><code>CertiLean.Runtime.Primitives.withByteArrayCalls (p : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>) :
+  <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a></code></pre></article><article id="d-CertiLean.Source.Model.byteArrayMk_not_mem" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.byteArrayMk_not_mem"><code>CertiLean.Source.Model.byteArrayMk_not_mem</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Claim/ByteArrayCall.lean#L73-L76">Source ↗</a></h2><div class="lean-doc"><p><code>ByteArray.mk</code> is neither a modeled extern nor an <code>Array</code> call of the table.</p></div><pre class="type"><code>CertiLean.Source.Model.byteArrayMk_not_mem :
+  ¬`ByteArray.mk ∈ <a href="api-CertiLean.Source.Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a> ∧
+    ¬`ByteArray.mk ∈
+        List.map <a href="api-CertiLean.Source.Claim.ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.name">CertiLean.Source.Model.ArrayOp.name</a> <a href="api-CertiLean.Source.Claim.ArrayCall.html#d-CertiLean.Source.Model.ArrayOp.all">CertiLean.Source.Model.ArrayOp.all</a></code></pre></article><article id="d-CertiLean.Source.Model.heap_of_taggedArray" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.heap_of_taggedArray"><code>CertiLean.Source.Model.heap_of_taggedArray</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Claim/ByteArrayCall.lean#L78-L114">Source ↗</a></h2><div class="lean-doc"><p>The release of an array object whose elements are boxed bytes changes no other object: a
+step that does not free it leaves the heap or changes the count of the array only, the final step
+erases the array and leaves the boxed bytes on the worklist, which take no step on the heap.</p></div><pre class="type"><code>CertiLean.Source.Model.heap_of_taggedArray {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {object : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  {size capacity : Nat} {bytes : List UInt8}
+  (lookup : state.heap address = Option.some object)
+  (payload_eq :
+    object.payload =
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> size capacity
+        (List.map (fun byte =&gt; <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> byte.toNat) bytes))
+  (release :
+    <a href="api-CertiLean.Runtime.Release.html#d-CertiLean.Runtime.SynchronousRelease">CertiLean.Runtime.SynchronousRelease</a> [<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address] state []
+      state&#x27;)
+  {other : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} (ne : other ≠ address) :
+  state&#x27;.heap other = state.heap other</code></pre></article><article id="d-CertiLean.Source.Model.ByteArrayMkStep.frame" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.ByteArrayMkStep.frame"><code>CertiLean.Source.Model.ByteArrayMkStep.frame</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Claim/ByteArrayCall.lean#L116-L145">Source ↗</a></h2><div class="lean-doc"><p>**The frame of the step of <code>ByteArray.mk</code>.** From a state whose heap lies below its next
+address, a step of <code>ByteArray.mk</code> on the array at <code>address</code> of the boxed bytes <code>bytes</code> returns the
+object at the next address, which is <code>byteArrayObject bytes</code> after the step, keeps every object at
+an address other than the array and the next address, the locals, and the heap below the next
+address, whatever the count of the array.</p></div><pre class="type"><code>CertiLean.Source.Model.ByteArrayMkStep.frame {values : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state state&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (step : <a href="api-CertiLean.Source.Claim.ByteArrayCall.html#d-CertiLean.Source.Model.ByteArrayMkStep">CertiLean.Source.Model.ByteArrayMkStep</a> values state state&#x27; result)
+  (below : state.HeapBelowNext) :
+  ∃ address object capacity bytes,
+    values = [<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address] ∧
+      state.heap address = Option.some object ∧
+        object.payload =
+            <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> bytes.length capacity
+              (List.map (fun byte =&gt; <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> byte.toNat) bytes) ∧
+          result = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> state.next ∧
+            state&#x27;.heap state.next =
+                Option.some (<a href="api-CertiLean.Source.Claim.ByteArrayCall.html#d-CertiLean.Source.Model.byteArrayObject">CertiLean.Source.Model.byteArrayObject</a> bytes) ∧
+              (∀ (other : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+                  other ≠ address →
+                    other ≠ state.next → state&#x27;.heap other = state.heap other) ∧
+                (∀ (fvarId : Lean.FVarId), state&#x27;.read fvarId = state.read fvarId) ∧
+                  state&#x27;.HeapBelowNext</code></pre></article><article id="d-CertiLean.Source.Model.byteArrayMkStep_of_final" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.byteArrayMkStep_of_final"><code>CertiLean.Source.Model.byteArrayMkStep_of_final</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Claim/ByteArrayCall.lean#L147-L171">Source ↗</a></h2><div class="lean-doc"><p>**A step of <code>ByteArray.mk</code> exists** from every state whose heap lies below its next address
+with an array object of count one (<code>RefCount.Final</code>) whose elements are boxed bytes: the
+allocation, then the final release of the array, which erases it.</p></div><pre class="type"><code>CertiLean.Source.Model.byteArrayMkStep_of_final {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {object : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  {capacity : Nat} {bytes : List UInt8} (below : state.HeapBelowNext)
+  (lookup : state.heap address = Option.some object)
+  (final : object.header.references.Final)
+  (payload_eq :
+    object.payload =
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Payload.array">CertiLean.Runtime.Payload.array</a> bytes.length capacity
+        (List.map (fun byte =&gt; <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> byte.toNat) bytes)) :
+  <a href="api-CertiLean.Source.Claim.ByteArrayCall.html#d-CertiLean.Source.Model.ByteArrayMkStep">CertiLean.Source.Model.ByteArrayMkStep</a> [<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address] state
+    ((state.allocate (<a href="api-CertiLean.Source.Claim.ByteArrayCall.html#d-CertiLean.Source.Model.byteArrayObject">CertiLean.Source.Model.byteArrayObject</a> bytes)).fst.eraseObject
+      address)
+    (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> state.next)</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

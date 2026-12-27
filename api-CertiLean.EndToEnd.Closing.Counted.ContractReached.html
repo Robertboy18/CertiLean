@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.Counted.ContractReached · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.Counted.ContractReached · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/ContractReached.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Counted.ContractReached</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.Counted.ContractReached</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The counted contract claims at reached memories</h3><p>The counted contract claims (<code>CountedContractCallRefines</code>, <code>CountedNatArithCallRefines</code>,
+<code>CountedIntArithCallRefines</code>, <code>CountedNatAbsCallRefines</code> and the module claims
+<code>CountedContractModuleCallRefinesOver base</code>, with their header forms), the claims of the modules
+with checked drops (<code>CountedDropsModuleCallRefinesAtPrims</code> and its instances), of the modules with
+projected parameter fields (<code>ContractModuleCallRefinesOn</code> and its instances
+<code>DeepSetsContractModuleCallRefinesOver</code>) and of the modules with reads of the <code>Array</code> table
+(<code>CountedContractArrayModuleCallRefinesOver</code>) conclude a <code>ClightCallRunAt</code> under
+<code>WithCounts 0 (tie entry entryHeap)</code> at the runtime <code>runtime entry entryHeap</code>, for every entry
+world and entry heap, where the tie is <code>MpzTied</code> at a ghost of the entry, with the read tie of the
+array route (<code>ArrayCall.ReadTie</code>) for the <code>Array</code> claims. A memory reached from the initial memory
+by emitted closure placements and constructor objects (<code>ClosureEntryReached</code>) has a source heap of
+closures and constructor objects only (<code>ClosureEntryReached.payload_placed</code>): it holds no MPZ,
+array, string or thunk object. So with the entry world the caller&#x27;s world and the entry heap the
+caller&#x27;s heap both caller conditions hold there: the counts by <code>ClosureEntryReached.ready</code>, the tie
+at every ghost by <code>ClosureEntryReached.mpzTied</code> and the read tie at every count by
+<code>ClosureEntryReached.routeTieAt</code>. Each such claim gives <code>CountedReachedRuns</code> at the runtime map
+<code>runtime</code>, the run from every reached memory, where the caller conditions are derived for
+those construction histories, not assumed (<code>CountedReachedRuns.of_good</code>, for every caller
+condition that holds at every reached memory, runtime map, program and function, and its
+corollary <code>CountedReachedRuns.of_tied</code> for the conditions <code>WithCounts 0 tie</code>):</p><p>* <code>CountedReachedRuns.of_contract</code>: the counted contract claims, at the ghost
+  <code>MpzGhost.withWord</code>, from the source arguments themselves and with no premise on them;
+* <code>CountedReachedRuns.of_drops</code>: the claims of the modules with checked drops, at the headed ghost,
+  from the arguments of the parameters that are not void and under the premise of the claim on its
+  arguments, <code>countedBigArguments</code>;
+* <code>CountedReachedRuns.of_fields</code>: the claims <code>ContractModuleCallRefinesOn pre</code> (the modules with
+  projected parameter fields at <code>pre = deepSetsArguments P sets.deep</code>), likewise under the
+  premise <code>pre</code>;
+* <code>CountedReachedRuns.of_array</code>: the claims of the modules with reads of the <code>Array</code> table, at the
+  headed ghost of <code>MpzGhost.withMalloc</code>, from the source arguments themselves and under the premise
+  <code>countedBigArgumentsAt</code> at the marking of the claim;
+* <code>CountedReachedRuns.of_released</code>: the claims of the modules that release owned objects of any
+  kind, from the arguments of the parameters that are not void and with no premise on them: the tie
+  of the releases holds at every reached memory (<code>ClosureEntryReached.releasedTie</code>);
+* <code>CountedReachedRuns.of_reps</code>, <code>CountedReachedRuns.of_repsNil</code>: each of these claims from values of
+  the source types that imply its premise, and with no premise at no source type.</p><p>A reached source heap holds no MPZ object, so there the arguments that <code>countedBigArguments</code> asks
+to be big numbers (<code>State.BigAt</code>) are scalars or addresses below the frontier that hold no object.</p></div><div class="api-edges"><details><summary>Imports <code>8</code></summary><ul><li><a href="api-CertiLean.Contract.Counted.DropsModule.html"><code>CertiLean.Contract.Counted.DropsModule</code></a></li><li><a href="api-CertiLean.Contract.FieldsModule.html"><code>CertiLean.Contract.FieldsModule</code></a></li><li><a href="api-CertiLean.Contract.SourceBig.html"><code>CertiLean.Contract.SourceBig</code></a></li><li><a href="api-CertiLean.EndToEnd.Certify.ReleasedModule.html"><code>CertiLean.EndToEnd.Certify.ReleasedModule</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.Closure.Reached.html"><code>CertiLean.EndToEnd.Closing.Closure.Reached</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.Counted.Reached.html"><code>CertiLean.EndToEnd.Closing.Counted.Reached</code></a></li><li><a href="api-CertiLean.Simulation.Contract.BigSizeToInt.html"><code>CertiLean.Simulation.Contract.BigSizeToInt</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>6</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Closing.Counted.StaticReached.html"><code>CertiLean.EndToEnd.Closing.Counted.StaticReached</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.HeaderShapedReached.html"><code>CertiLean.EndToEnd.Closing.HeaderShapedReached</code></a></li><li><a href="api-CertiLean.Tactic.Certify.DropsInitialClaim.html"><code>CertiLean.Tactic.Certify.DropsInitialClaim</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Route.Claim.html"><code>CertiLean.Tactic.Certify.Route.Claim</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Route.NatReached.html"><code>CertiLean.Tactic.Certify.Route.NatReached</code></a></li><li><a href="api-CertiLean.Tactic.Closing.ArrayReached.html"><code>CertiLean.Tactic.Closing.ArrayReached</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.ClosureEntryReached.payload_fits">EndToEnd.ClosureEntryReached.payload_fits</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureEntryReached.payload_placed">EndToEnd.ClosureEntryReached.payload_placed</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureEntryReached.releasedTie">EndToEnd.ClosureEntryReached.releasedTie</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureEntryReached.mpzTied">EndToEnd.ClosureEntryReached.mpzTied</a></li><li><a href="#d-CertiLean.EndToEnd.ClosureEntryReached.routeTieAt">EndToEnd.ClosureEntryReached.routeTieAt</a></li><li><a href="#d-CertiLean.EndToEnd.CountedReachedRuns.of_good">EndToEnd.CountedReachedRuns.of_good</a></li><li><a href="#d-CertiLean.EndToEnd.CountedReachedRuns.of_tied">EndToEnd.CountedReachedRuns.of_tied</a></li><li><a href="#d-CertiLean.EndToEnd.CountedReachedRuns.of_contract">EndToEnd.CountedReachedRuns.of_contract</a></li><li><a href="#d-CertiLean.EndToEnd.CountedReachedRuns.of_drops">EndToEnd.CountedReachedRuns.of_drops</a></li><li><a href="#d-CertiLean.EndToEnd.CountedReachedRuns.of_fields">EndToEnd.CountedReachedRuns.of_fields</a></li><li><a href="#d-CertiLean.EndToEnd.CountedReachedRuns.of_array">EndToEnd.CountedReachedRuns.of_array</a></li><li><a href="#d-CertiLean.EndToEnd.CountedReachedRuns.of_released">EndToEnd.CountedReachedRuns.of_released</a></li><li><a href="#d-CertiLean.EndToEnd.CountedReachedRuns.of_reps">EndToEnd.CountedReachedRuns.of_reps</a></li><li><a href="#d-CertiLean.EndToEnd.CountedReachedRuns.of_repsNil">EndToEnd.CountedReachedRuns.of_repsNil</a></li><li><a href="#d-CertiLean.EndToEnd.bigArgumentsFree">EndToEnd.bigArgumentsFree</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.ClosureEntryReached.payload_fits" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached.payload_fits"><code>CertiLean.EndToEnd.ClosureEntryReached.payload_fits</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/ContractReached.lean#L76-L128">Source ↗</a></h2><div class="lean-doc"><p>**Reached source heaps hold closures and constructor objects only.** In every source state
+reached from the initial memory by emitted closure placements and constructor objects
+(<code>ClosureEntryReached</code>), every object of the heap has a closure or a constructor payload: the
+initial world has no static, so its source heap is empty, and each step allocates one closure
+(<code>HeapObject.initialClosure</code>) or one constructor object (<code>HeapObject.initialConstructor</code>). A placed
+closure has fewer than <code>2 ^ 16</code> fixed arguments. For every program and code map.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureEntryReached.payload_fits
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {code : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (reached : <a href="api-CertiLean.EndToEnd.Closing.Closure.HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code allocation state memory)
+  (address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (object : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>) :
+  state.heap address = Option.some object →
+    (∃ function arity fixedArgs,
+        object.payload = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs ∧
+          fixedArgs.length &lt; 2 ^ 16) ∨
+      ∃ objectFields usizeFields scalarBytes,
+        object.payload =
+          <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureEntryReached.payload_placed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached.payload_placed"><code>CertiLean.EndToEnd.ClosureEntryReached.payload_placed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/ContractReached.lean#L130-L140">Source ↗</a></h2><div class="lean-doc"><p>**Reached source heaps hold closures and constructor objects only**
+(<code>ClosureEntryReached.payload_fits</code> without the bound).</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureEntryReached.payload_placed
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {code : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (reached : <a href="api-CertiLean.EndToEnd.Closing.Closure.HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code allocation state memory)
+  (address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>) (object : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>) :
+  state.heap address = Option.some object →
+    (∃ function arity fixedArgs,
+        object.payload = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> function arity fixedArgs) ∨
+      ∃ objectFields usizeFields scalarBytes,
+        object.payload =
+          <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> objectFields usizeFields scalarBytes</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureEntryReached.releasedTie" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached.releasedTie"><code>CertiLean.EndToEnd.ClosureEntryReached.releasedTie</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/ContractReached.lean#L142-L161">Source ↗</a></h2><div class="lean-doc"><p>**A reached memory meets the tie of the releases** (<code>ReleasedTie</code>): every object is a closure
+with fewer than <code>2 ^ 16</code> fixed arguments or a constructor object
+(<code>ClosureEntryReached.payload_fits</code>), so there is no string and no scalar array, and the closures are
+related to their blocks (<code>ClosureEntryReached.ready</code>). For every program and code map.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureEntryReached.releasedTie
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {code : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (reached :
+    <a href="api-CertiLean.EndToEnd.Closing.Closure.HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code allocation state memory) :
+  <a href="api-CertiLean.EndToEnd.Contract.ReleasedTie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReleasedTie">CertiLean.CompCert.V318.Concrete.Runtime.ReleasedTie</a> allocation state memory</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureEntryReached.mpzTied" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached.mpzTied"><code>CertiLean.EndToEnd.ClosureEntryReached.mpzTied</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/ContractReached.lean#L163-L173">Source ↗</a></h2><div class="lean-doc"><p>**Every ghost ties a reached source state.** At every world, source state and memory reached
+from the initial memory (<code>ClosureEntryReached</code>), every ghost meets <code>MpzTied</code> with the world as the
+entry world: the source heap holds no MPZ object (<code>ClosureEntryReached.payload_placed</code>). For every
+program, code map and ghost.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureEntryReached.mpzTied
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {code : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (reached : <a href="api-CertiLean.EndToEnd.Closing.Closure.HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code allocation state memory)
+  (ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>) :
+  <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost allocation allocation state
+    memory</code></pre></article><article id="d-CertiLean.EndToEnd.ClosureEntryReached.routeTieAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ClosureEntryReached.routeTieAt"><code>CertiLean.EndToEnd.ClosureEntryReached.routeTieAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/ContractReached.lean#L175-L189">Source ↗</a></h2><div class="lean-doc"><p>**The tie of the array route holds at a reached source state.** At every world, source state
+and memory reached from the initial memory (<code>ClosureEntryReached</code>), the array tie at every count
+and, under every <code>strings</code>, the string and thunk ties hold (<code>ArrayCall.RouteTieAt</code>): the source
+heap holds no array, string or thunk object (<code>ClosureEntryReached.payload_placed</code>). So the read
+tie <code>ArrayCall.ReadTie strings</code> holds there. For every program, code map, count and <code>strings</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.ClosureEntryReached.routeTieAt
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {code : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (reached : <a href="api-CertiLean.EndToEnd.Closing.Closure.HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program code allocation state memory)
+  (count : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a> → <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount">CertiLean.Runtime.RefCount</a>) (strings : Prop) :
+  <a href="api-CertiLean.Contract.Certify.ArrayTie.html#d-CertiLean.Tactic.Certify.ArrayCall.RouteTieAt">CertiLean.Tactic.Certify.ArrayCall.RouteTieAt</a> count strings allocation state memory</code></pre></article><article id="d-CertiLean.EndToEnd.CountedReachedRuns.of_good" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedReachedRuns.of_good"><code>CertiLean.EndToEnd.CountedReachedRuns.of_good</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/ContractReached.lean#L191-L236">Source ↗</a></h2><div class="lean-doc"><p>**The claims at reached memories.** A claim whose runs are `ClightCallRunAt (good entry
+entryHeap)<code> at the runtime </code>runtime entry entryHeap<code>, from the Clight arguments </code>entries
+arguments<code>, at every typed terminating source run in the model of </code>primitives` whose arguments and
+state meet <code>pre</code>, for every entry world and entry heap, gives <code>CountedReachedRuns</code> at the runtime
+map <code>runtime</code> and the premise <code>pre</code> when the caller condition holds at every reached memory with
+the entry world its world and the entry heap its source heap (<code>holds</code>), at the entry world and
+heap of the caller: at a reached memory <code>ClosureEntryReached.ready</code> gives the relation with no
+reserved block, and <code>holds</code> the caller condition. For every caller condition, runtime map,
+program, projection identifiers, source primitives, argument map, premise, function and body.</p></div><pre class="type"><code>CertiLean.EndToEnd.CountedReachedRuns.of_good
+  {good :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> →
+        <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+          <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  {runtime :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {entries : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {pre : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (holds :
+    ∀ {codeMap : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+      {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+      {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+      {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+      <a href="api-CertiLean.EndToEnd.Closing.Closure.HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program codeMap allocation state memory →
+        good allocation state.heap allocation state memory)
+  (refines :
+    ∀ (entry : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+      (entryHeap : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>) (arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+      (state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (entryState : (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State)
+      (result : (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value)
+      (bodyState : (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State),
+      <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped">CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped</a> declaration.params.toList
+          arguments →
+        pre arguments state →
+          <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)
+                declaration.params.toList arguments (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+              Option.some entryState →
+            <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a>
+                entryState code (<a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState) →
+              <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt</a>
+                (good entry entryHeap) program (runtime entry entryHeap) projectionIds
+                function
+                (fun x =&gt;
+                  <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> x
+                    declaration.type)
+                (entries arguments) state (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state bodyState)
+                result) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.Reached.html#d-CertiLean.EndToEnd.CountedReachedRuns">CertiLean.EndToEnd.CountedReachedRuns</a> program runtime projectionIds primitives entries
+    function declaration code pre</code></pre></article><article id="d-CertiLean.EndToEnd.CountedReachedRuns.of_tied" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedReachedRuns.of_tied"><code>CertiLean.EndToEnd.CountedReachedRuns.of_tied</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/ContractReached.lean#L238-L273">Source ↗</a></h2><div class="lean-doc"><p>**The tied claims at reached memories.** A claim whose runs are
+<code>ClightCallRunAt (WithCounts 0 (tie entry entryHeap))</code> at the runtime <code>runtime entry entryHeap</code>
+gives <code>CountedReachedRuns</code> at the runtime map <code>runtime</code> and the premise <code>pre</code> when the tie holds at
+every reached memory with the entry world its world and the entry heap its source heap (<code>tied</code>):
+<code>CountedReachedRuns.of_good</code>, with the counts <code>CountsReady 0</code> of <code>ClosureEntryReached.ready</code>. For
+every tie, runtime map, program, projection identifiers, source primitives, argument map, premise,
+function and body.</p></div><pre class="type"><code>CertiLean.EndToEnd.CountedReachedRuns.of_tied
+  {tie :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> →
+        <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+          <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  {runtime :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {entries : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {pre : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (tied :
+    ∀ {codeMap : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+      {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+      {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+      {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>},
+      <a href="api-CertiLean.EndToEnd.Closing.Closure.HeapPlaced.html#d-CertiLean.EndToEnd.ClosureEntryReached">CertiLean.EndToEnd.ClosureEntryReached</a> program codeMap allocation state memory →
+        tie allocation state.heap allocation state memory)
+  (refines :
+    ∀ (entry : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+      (entryHeap : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>) (arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+      (state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (entryState : (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State)
+      (result : (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value)
+      (bodyState : (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State),
+      <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped">CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped</a> declaration.params.toList
+          arguments →
+        pre arguments state →
+          <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)
+                declaration.params.toList arguments (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+              Option.some entryState →
+            <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a>
+                entryState code (<a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState) →
+              <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt</a>
+                (<a href="api-CertiLean.Contract.Counted.Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+                  (tie entry entryHeap))
+                program (runtime entry entryHeap) projectionIds function
+                (fun x =&gt;
+                  <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> x
+                    declaration.type)
+                (entries arguments) state (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state bodyState)
+                result) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.Reached.html#d-CertiLean.EndToEnd.CountedReachedRuns">CertiLean.EndToEnd.CountedReachedRuns</a> program runtime projectionIds primitives entries
+    function declaration code pre</code></pre></article><article id="d-CertiLean.EndToEnd.CountedReachedRuns.of_contract" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedReachedRuns.of_contract"><code>CertiLean.EndToEnd.CountedReachedRuns.of_contract</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/ContractReached.lean#L275-L305">Source ↗</a></h2><div class="lean-doc"><p>**The counted contract claims at reached memories.** A counted contract claim (its runs are
+<code>ClightCallRunAt (WithCounts 0 (MpzTied (MpzGhost.withWord entry entryHeap) entry))</code> at the
+runtime <code>runtime entry entryHeap</code>, for every entry world and entry heap) gives
+<code>CountedReachedRuns</code> at the runtime map <code>runtime</code>, in the model <code>Source.Model.prims.closeCalls P</code>,
+from the source arguments themselves, with no premise on them (<code>CountedReachedRuns.of_tied</code> at the
+tie of the ghost <code>MpzGhost.withWord</code>, <code>ClosureEntryReached.mpzTied</code>). For every runtime map,
+program, projection identifiers, module, function and body.</p></div><pre class="type"><code>CertiLean.EndToEnd.CountedReachedRuns.of_contract
+  {runtime :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (refines :
+    ∀ (entry : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+      (entryHeap : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>) (arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+      (state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (entryState :
+        (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+            (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P
+              <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>)).State)
+      (result :
+        (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+            (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P
+              <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>)).Value)
+      (bodyState :
+        (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+            (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P
+              <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>)).State),
+      <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped">CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped</a> declaration.params.toList
+          arguments →
+        <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a>
+              (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+                (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>))
+              declaration.params.toList arguments (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+            Option.some entryState →
+          <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+              (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+                (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>))
+              <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> entryState code
+              (<a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState) →
+            <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt</a>
+              (<a href="api-CertiLean.Contract.Counted.Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+                (<a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a>
+                  (<a href="api-CertiLean.Simulation.Contract.BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry
+                    entryHeap)
+                  entry))
+              program (runtime entry entryHeap) projectionIds function
+              (fun x =&gt;
+                <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> x
+                  declaration.type)
+              arguments state (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state bodyState) result) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.Reached.html#d-CertiLean.EndToEnd.CountedReachedRuns">CertiLean.EndToEnd.CountedReachedRuns</a> program runtime projectionIds
+    (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>) id function
+    declaration code</code></pre></article><article id="d-CertiLean.EndToEnd.CountedReachedRuns.of_drops" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedReachedRuns.of_drops"><code>CertiLean.EndToEnd.CountedReachedRuns.of_drops</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/ContractReached.lean#L307-L331">Source ↗</a></h2><div class="lean-doc"><p>**The claims of the modules with checked drops at reached memories.**
+<code>CountedDropsModuleCallRefinesAtPrims primitives base ghostOf</code> gives <code>CountedReachedRuns</code> at the
+runtime map of the layer of the headed ghost (<code>ContractLayer.extend (base g) g</code> at
+<code>g = (ghostOf entry entryHeap).headed</code>), in the model <code>primitives.closeCalls P</code>, from the
+arguments of the parameters that are not void, under the premise of the claim on its arguments
+(<code>countedBigArguments P declaration.name</code>) and from every reached memory, where the tie is
+derived (<code>CountedReachedRuns.of_tied</code> at the tie of the headed ghost). For every source primitives,
+runtime, ghost map, program, projection identifiers, module, function and body.</p></div><pre class="type"><code>CertiLean.EndToEnd.CountedReachedRuns.of_drops {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {ghostOf :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> → <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (refines :
+    <a href="api-CertiLean.Contract.Counted.DropsModule.html#d-CertiLean.EndToEnd.CountedDropsModuleCallRefinesAtPrims">CertiLean.EndToEnd.CountedDropsModuleCallRefinesAtPrims</a> primitives base ghostOf
+      program projectionIds P function declaration code) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.Reached.html#d-CertiLean.EndToEnd.CountedReachedRuns">CertiLean.EndToEnd.CountedReachedRuns</a> program
+    (fun entry entryHeap =&gt;
+      <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend</a>
+        (base (ghostOf entry entryHeap).headed) (ghostOf entry entryHeap).headed)
+    projectionIds (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P primitives)
+    (<a href="api-CertiLean.Simulation.Concrete.Call.Present.html#d-CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries">CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries</a> declaration.params.toList)
+    function declaration code
+    (<a href="api-CertiLean.Contract.Counted.Drops.html#d-CertiLean.CompCert.V318.Concrete.Runtime.countedBigArguments">CertiLean.CompCert.V318.Concrete.Runtime.countedBigArguments</a> P declaration.name)</code></pre></article><article id="d-CertiLean.EndToEnd.CountedReachedRuns.of_fields" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedReachedRuns.of_fields"><code>CertiLean.EndToEnd.CountedReachedRuns.of_fields</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/ContractReached.lean#L333-L359">Source ↗</a></h2><div class="lean-doc"><p>**The claims of the modules with projected parameter fields at reached memories.**
+<code>ContractModuleCallRefinesOn pre base ghostOf</code> (at <code>pre = deepSetsArguments P sets.deep</code> the claim
+<code>DeepSetsContractModuleCallRefinesOver</code> of a module with projected parameter fields) gives
+<code>CountedReachedRuns</code> at the runtime map of the layer of the headed ghost, in the model
+<code>Source.Model.prims.closeCalls P</code>, from the arguments of the parameters that are not void, under
+the premise of the claim on its arguments (<code>pre declaration.name</code>) and from every reached
+memory, where the tie is derived (<code>CountedReachedRuns.of_tied</code> at the tie of the headed ghost).
+For every premise, runtime, ghost map, program, projection identifiers, module, function and
+body.</p></div><pre class="type"><code>CertiLean.EndToEnd.CountedReachedRuns.of_fields
+  {pre : Lean.Name → List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  {base :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {ghostOf :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> → <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (refines :
+    <a href="api-CertiLean.Contract.FieldsModule.html#d-CertiLean.EndToEnd.ContractModuleCallRefinesOn">CertiLean.EndToEnd.ContractModuleCallRefinesOn</a> pre base ghostOf program projectionIds
+      P function declaration code) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.Reached.html#d-CertiLean.EndToEnd.CountedReachedRuns">CertiLean.EndToEnd.CountedReachedRuns</a> program
+    (fun entry entryHeap =&gt;
+      <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend</a>
+        (base (ghostOf entry entryHeap).headed) (ghostOf entry entryHeap).headed)
+    projectionIds (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>)
+    (<a href="api-CertiLean.Simulation.Concrete.Call.Present.html#d-CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries">CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries</a> declaration.params.toList)
+    function declaration code (pre declaration.name)</code></pre></article><article id="d-CertiLean.EndToEnd.CountedReachedRuns.of_array" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedReachedRuns.of_array"><code>CertiLean.EndToEnd.CountedReachedRuns.of_array</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/ContractReached.lean#L361-L383">Source ↗</a></h2><div class="lean-doc"><p>**The claims of the modules with reads of the <code>Array</code> table at reached memories.**
+<code>CountedContractArrayModuleCallRefinesOver marks base</code> gives <code>CountedReachedRuns</code> at the runtime map
+<code>contractArrayRuntimeOver base</code> of the headed ghost of <code>MpzGhost.withMalloc</code>, in the model
+<code>Source.Model.prims.withArrayCalls.closeCalls P</code>, from the source arguments themselves, under the
+premise of the claim on its arguments (<code>countedBigArgumentsAt P marks declaration.name</code>) and from
+every reached memory, where both ties are derived: <code>CountedReachedRuns.of_tied</code> at the tie of the
+headed ghost (<code>ClosureEntryReached.mpzTied</code>) with the read tie (<code>ClosureEntryReached.routeTieAt</code>).
+For every base runtime, program, projection identifiers, module, function and body.</p></div><pre class="type"><code>CertiLean.EndToEnd.CountedReachedRuns.of_array {marks : Lean.Name → Option (List Nat)}
+  {base : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (refines :
+    <a href="api-CertiLean.EndToEnd.Certify.ContractArrayModule.html#d-CertiLean.EndToEnd.CountedContractArrayModuleCallRefinesOver">CertiLean.EndToEnd.CountedContractArrayModuleCallRefinesOver</a> marks base program
+      projectionIds P function declaration code) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.Reached.html#d-CertiLean.EndToEnd.CountedReachedRuns">CertiLean.EndToEnd.CountedReachedRuns</a> program
+    (fun entry entryHeap =&gt;
+      <a href="api-CertiLean.EndToEnd.Certify.ContractArray.html#d-CertiLean.EndToEnd.contractArrayRuntimeOver">CertiLean.EndToEnd.contractArrayRuntimeOver</a> base
+        (<a href="api-CertiLean.Contract.MallocGhost.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withMalloc">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withMalloc</a> entry
+            entryHeap).headed)
+    projectionIds
+    (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P
+      CertiLean.Source.Model.prims.withArrayCalls)
+    id function declaration code
+    (<a href="api-CertiLean.Contract.Marked.Drops.html#d-CertiLean.CompCert.V318.Concrete.Runtime.countedBigArgumentsAt">CertiLean.CompCert.V318.Concrete.Runtime.countedBigArgumentsAt</a> P marks
+      declaration.name)</code></pre></article><article id="d-CertiLean.EndToEnd.CountedReachedRuns.of_released" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedReachedRuns.of_released"><code>CertiLean.EndToEnd.CountedReachedRuns.of_released</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/ContractReached.lean#L385-L411">Source ↗</a></h2><div class="lean-doc"><p>**The claims of the modules with releases of owned objects of any kind at reached memories.**
+<code>ReleasedModuleCallRefinesOver arrays base</code> gives <code>CountedReachedRuns</code> at the runtime map
+<code>contractArrayRuntimeOver base</code> of the headed ghost of <code>MpzGhost.withMalloc</code>, in the model
+<code>(releasedPrimitives arrays).closeCalls P</code>, from the arguments of the parameters that are not void,
+with no premise on them, and from every reached memory, where the ties are derived
+(<code>ClosureEntryReached.mpzTied</code>, <code>.releasedTie</code>, <code>.routeTieAt</code>). A reached heap holds only
+single-threaded constructor objects and closures (<code>ClosureEntryReached.payload_fits</code>), so the run
+releases no array, string or big number that the caller made, and at <code>arrays = true</code> an argument
+that is an array is not in the heap. For every flag, base runtime, program, projection identifiers,
+module, function and body.</p></div><pre class="type"><code>CertiLean.EndToEnd.CountedReachedRuns.of_released {arrays : Bool}
+  {base : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (refines :
+    <a href="api-CertiLean.EndToEnd.Certify.ReleasedModule.html#d-CertiLean.EndToEnd.ReleasedModuleCallRefinesOver">CertiLean.EndToEnd.ReleasedModuleCallRefinesOver</a> arrays base program projectionIds P
+      function declaration code) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.Reached.html#d-CertiLean.EndToEnd.CountedReachedRuns">CertiLean.EndToEnd.CountedReachedRuns</a> program
+    (fun entry entryHeap =&gt;
+      <a href="api-CertiLean.EndToEnd.Certify.ContractArray.html#d-CertiLean.EndToEnd.contractArrayRuntimeOver">CertiLean.EndToEnd.contractArrayRuntimeOver</a> base
+        (<a href="api-CertiLean.Contract.MallocGhost.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withMalloc">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withMalloc</a> entry
+            entryHeap).headed)
+    projectionIds
+    (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P
+      (<a href="api-CertiLean.EndToEnd.Certify.ReleasedModule.html#d-CertiLean.EndToEnd.releasedPrimitives">CertiLean.EndToEnd.releasedPrimitives</a> arrays))
+    (<a href="api-CertiLean.Simulation.Concrete.Call.Present.html#d-CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries">CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries</a> declaration.params.toList)
+    function declaration code</code></pre></article><article id="d-CertiLean.EndToEnd.CountedReachedRuns.of_reps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedReachedRuns.of_reps"><code>CertiLean.EndToEnd.CountedReachedRuns.of_reps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/ContractReached.lean#L413-L439">Source ↗</a></h2><div class="lean-doc"><p>**The claims at reached memories from values of the source types.** <code>CountedReachedRuns</code> at a
+premise <code>pre</code> that values of <code>SourceReps types</code> meet in every state below its heap frontier holds at
+the premise <code>SourceReps types</code>: a reached memory is related to its source state
+(<code>ClosureEntryReached.ready</code>), which is then below its heap frontier. The premises of the claims are
+<code>countedBigArguments</code> (<code>countedBigArguments_of_sourceReps</code>), <code>countedBigArgumentsAt</code> at a marking
+(<code>countedBigArgumentsAt_of_sourceReps</code>) and <code>deepSetsArguments</code>
+(<code>deepSetsArguments_of_sourceReps</code>). For every program, runtime map, projection identifiers, model,
+argument map, premise, source types, function and body.</p></div><pre class="type"><code>CertiLean.EndToEnd.CountedReachedRuns.of_reps
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {entries : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {pre : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  {types : List <a href="api-CertiLean.Contract.SourceBig.html#d-CertiLean.Runtime.SourceType">CertiLean.Runtime.SourceType</a>}
+  (runs :
+    <a href="api-CertiLean.EndToEnd.Closing.Counted.Reached.html#d-CertiLean.EndToEnd.CountedReachedRuns">CertiLean.EndToEnd.CountedReachedRuns</a> program runtime projectionIds primitives entries
+      function declaration code pre)
+  (implies :
+    ∀ (values : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>),
+      <a href="api-CertiLean.Contract.SourceBig.html#d-CertiLean.Runtime.SourceReps">CertiLean.Runtime.SourceReps</a> types values state →
+        state.HeapBelowNext → pre values state) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.Reached.html#d-CertiLean.EndToEnd.CountedReachedRuns">CertiLean.EndToEnd.CountedReachedRuns</a> program runtime projectionIds primitives entries
+    function declaration code (<a href="api-CertiLean.Contract.SourceBig.html#d-CertiLean.Runtime.SourceReps">CertiLean.Runtime.SourceReps</a> types)</code></pre></article><article id="d-CertiLean.EndToEnd.CountedReachedRuns.of_repsNil" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedReachedRuns.of_repsNil"><code>CertiLean.EndToEnd.CountedReachedRuns.of_repsNil</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/ContractReached.lean#L441-L454">Source ↗</a></h2><div class="lean-doc"><p>**A reached claim at no source type has no premise on its arguments**: every list of values meets
+<code>SourceReps []</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.CountedReachedRuns.of_repsNil
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {entries : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (runs :
+    <a href="api-CertiLean.EndToEnd.Closing.Counted.Reached.html#d-CertiLean.EndToEnd.CountedReachedRuns">CertiLean.EndToEnd.CountedReachedRuns</a> program runtime projectionIds primitives entries
+      function declaration code (<a href="api-CertiLean.Contract.SourceBig.html#d-CertiLean.Runtime.SourceReps">CertiLean.Runtime.SourceReps</a> [])) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.Reached.html#d-CertiLean.EndToEnd.CountedReachedRuns">CertiLean.EndToEnd.CountedReachedRuns</a> program runtime projectionIds primitives entries
+    function declaration code</code></pre></article><article id="d-CertiLean.EndToEnd.bigArgumentsFree" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.bigArgumentsFree"><code>CertiLean.EndToEnd.bigArgumentsFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/ContractReached.lean#L456-L462">Source ↗</a></h2><div class="lean-doc"><p><code>bigArgumentsFree P name</code>: no declaration of <code>P</code> named <code>name</code> with a body <code>code</code> has a
+parameter with the name of a local that <code>code</code> drops or passes to a call of <code>P</code>
+(<code>countedDecIds code ++ countedCallIds P code</code>): <code>bigArgumentsTyped</code> at no source type. Then
+<code>countedBigArguments P name</code> restricts no argument. It is linear in the bodies of <code>P</code> times the
+parameters.</p></div><pre class="type"><code>CertiLean.EndToEnd.bigArgumentsFree
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (name : Lean.Name) : Bool</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

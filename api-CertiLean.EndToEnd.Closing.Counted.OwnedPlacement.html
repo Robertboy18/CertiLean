@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.Counted.OwnedPlacement · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.Counted.OwnedPlacement · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/OwnedPlacement.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Counted.OwnedPlacement</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.Counted.OwnedPlacement</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Owned arguments in counted placements</h3><p>The caller can build more than constructor and closure trees. It can interleave
+other objects whose target representation only needs a count. These objects
+may be passed through unkept parameters. A saturated one may also be owned
+or captured, since releasing it never examines the payload.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Closing.Closure.RootsReached.html"><code>CertiLean.EndToEnd.Closing.Closure.RootsReached</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.Counted.Placement.html"><code>CertiLean.EndToEnd.Closing.Counted.Placement</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.Tactic.Certify.Counted.html"><code>CertiLean.Tactic.Certify.Counted</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Runtime.ArgumentsReady.allocateOpaque">Runtime.ArgumentsReady.allocateOpaque</a></li><li><a href="#d-CertiLean.EndToEnd.OwnedLayout">EndToEnd.OwnedLayout</a></li><li><a href="#d-CertiLean.EndToEnd.OwnedLayout.roots">EndToEnd.OwnedLayout.roots</a></li><li><a href="#d-CertiLean.EndToEnd.OwnedLayout.scalar">EndToEnd.OwnedLayout.scalar</a></li><li><a href="#d-CertiLean.EndToEnd.OwnedLayout.sub">EndToEnd.OwnedLayout.sub</a></li><li><a href="#d-CertiLean.EndToEnd.OwnedLayout.push">EndToEnd.OwnedLayout.push</a></li><li><a href="#d-CertiLean.EndToEnd.OwnedLayout.construct">EndToEnd.OwnedLayout.construct</a></li><li><a href="#d-CertiLean.EndToEnd.OwnedLayout.capture">EndToEnd.OwnedLayout.capture</a></li><li><a href="#d-CertiLean.EndToEnd.OwnedLayout.ready">EndToEnd.OwnedLayout.ready</a></li><li><a href="#d-CertiLean.EndToEnd.OwnedPlacedRuns">EndToEnd.OwnedPlacedRuns</a></li><li><a href="#d-CertiLean.EndToEnd.ModuleEntryClosureOwnedRefinesAt.placed">EndToEnd.ModuleEntryClosureOwnedRefinesAt.placed</a></li><li><a href="#d-CertiLean.EndToEnd.OwnedLayout.below.capture">EndToEnd.OwnedLayout.below.capture</a></li><li><a href="#d-CertiLean.EndToEnd.OwnedLayout.below.construct">EndToEnd.OwnedLayout.below.construct</a></li><li><a href="#d-CertiLean.EndToEnd.OwnedLayout.below.push">EndToEnd.OwnedLayout.below.push</a></li><li><a href="#d-CertiLean.EndToEnd.OwnedLayout.below.roots">EndToEnd.OwnedLayout.below.roots</a></li><li><a href="#d-CertiLean.EndToEnd.OwnedLayout.below.scalar">EndToEnd.OwnedLayout.below.scalar</a></li><li><a href="#d-CertiLean.EndToEnd.OwnedLayout.below.sub">EndToEnd.OwnedLayout.below.sub</a></li></ul></details></div>
+<article id="d-CertiLean.Runtime.ArgumentsReady.allocateOpaque" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ArgumentsReady.allocateOpaque"><code>CertiLean.Runtime.ArgumentsReady.allocateOpaque</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/OwnedPlacement.lean#L24-L76">Source ↗</a></h2><div class="lean-doc"><p>An opaque allocation adds no constructor or closure edges. It may join
+the roots any number of times if its count is saturated.</p></div><pre class="type"><code>CertiLean.Runtime.ArgumentsReady.allocateOpaque {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {roots extra : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {closures : Bool}
+  {obj : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  (ready : <a href="api-CertiLean.Runtime.RefCount.ReleaseReady.html#d-CertiLean.Runtime.ArgumentsReady">CertiLean.Runtime.ArgumentsReady</a> roots s closures)
+  (other :
+    ∀ (xs : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (ws : List UInt64) (bs : List UInt8),
+      obj.payload ≠ <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Payload.constructor">CertiLean.Runtime.Payload.constructor</a> xs ws bs)
+  (data :
+    ∀ (f : Lean.Name) (arity : Nat) (xs : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      obj.payload ≠ <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Payload.closure">CertiLean.Runtime.Payload.closure</a> f arity xs)
+  (count : obj.header.references.SingleOrStuck)
+  (added :
+    ∀ (v : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      v ∈ extra →
+        v = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> s.next ∧
+          obj.header.references = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount.stuck">CertiLean.Runtime.RefCount.stuck</a>) :
+  <a href="api-CertiLean.Runtime.RefCount.ReleaseReady.html#d-CertiLean.Runtime.ArgumentsReady">CertiLean.Runtime.ArgumentsReady</a> (extra ++ roots) (s.allocate obj).fst closures</code></pre></article><article id="d-CertiLean.EndToEnd.OwnedLayout" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OwnedLayout"><code>CertiLean.EndToEnd.OwnedLayout</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/OwnedPlacement.lean#L88-L113">Source ↗</a></h2><div class="lean-doc"><p>Source construction history of the kept arguments. The pointer list tracks
+ownership, independently of where the objects are placed in the target. Each
+new constructor or closure consumes its fields. An opaque allocation outside
+the kept arguments may have a single-threaded count with room for increments.</p></div><pre class="type"><code>CertiLean.EndToEnd.OwnedLayout (closures : Bool) (room : Nat) :
+  <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+    List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a> → Prop</code></pre></article><article id="d-CertiLean.EndToEnd.OwnedLayout.roots" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OwnedLayout.roots"><code>CertiLean.EndToEnd.OwnedLayout.roots</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/OwnedPlacement.lean#L94-L96">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.OwnedLayout.roots {closures : Bool} {room : Nat}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {code : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {w : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {m : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {vs : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (built : <a href="api-CertiLean.EndToEnd.Closing.Closure.RootsReached.html#d-CertiLean.EndToEnd.ClosureRootsReached">CertiLean.EndToEnd.ClosureRootsReached</a> program code closures w s m vs) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room s vs</code></pre></article><article id="d-CertiLean.EndToEnd.OwnedLayout.scalar" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OwnedLayout.scalar"><code>CertiLean.EndToEnd.OwnedLayout.scalar</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/OwnedPlacement.lean#L97-L99">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.OwnedLayout.scalar {closures : Bool} {room : Nat}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {vs : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {v : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (before : <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room s vs)
+  (scalar : ∀ (a : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>), v ≠ <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> a) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room s (v :: vs)</code></pre></article><article id="d-CertiLean.EndToEnd.OwnedLayout.sub" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OwnedLayout.sub"><code>CertiLean.EndToEnd.OwnedLayout.sub</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/OwnedPlacement.lean#L100-L102">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.OwnedLayout.sub {closures : Bool} {room : Nat}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {vs ws : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  (before : <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room s vs)
+  (fewer :
+    ∀ (v : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>),
+      List.count v ws ≤ List.count v vs) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room s ws</code></pre></article><article id="d-CertiLean.EndToEnd.OwnedLayout.push" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OwnedLayout.push"><code>CertiLean.EndToEnd.OwnedLayout.push</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/OwnedPlacement.lean#L103-L108">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.OwnedLayout.push {closures : Bool} {room : Nat}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {vs extra : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {obj : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>} {rc : Int32}
+  (before : <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room s vs)
+  (object : <a href="api-CertiLean.EndToEnd.Closing.Counted.Placement.html#d-CertiLean.EndToEnd.OpaqueObject">CertiLean.EndToEnd.OpaqueObject</a> obj rc)
+  (count :
+    obj.header.references = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount.stuck">CertiLean.Runtime.RefCount.stuck</a> ∨
+      ∃ n,
+        obj.header.references = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount.singleThreaded">CertiLean.Runtime.RefCount.singleThreaded</a> n ∧
+          n + room &lt; 2 ^ 31)
+  (added :
+    ∀ (v : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      v ∈ extra →
+        v = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> s.next ∧
+          obj.header.references = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount.stuck">CertiLean.Runtime.RefCount.stuck</a>) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room (s.allocate obj).fst (extra ++ vs)</code></pre></article><article id="d-CertiLean.EndToEnd.OwnedLayout.construct" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OwnedLayout.construct"><code>CertiLean.EndToEnd.OwnedLayout.construct</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/OwnedPlacement.lean#L109-L110">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.OwnedLayout.construct {closures : Bool} {room : Nat}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {fields rest : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {info : Lean.Compiler.LCNF.CtorInfo}
+  (before : <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room s (fields ++ rest)) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room (s.allocateConstructor info fields).fst
+    (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> s.next :: rest)</code></pre></article><article id="d-CertiLean.EndToEnd.OwnedLayout.capture" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OwnedLayout.capture"><code>CertiLean.EndToEnd.OwnedLayout.capture</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/OwnedPlacement.lean#L111-L113">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.OwnedLayout.capture {closures : Bool} {room : Nat}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {fixed rest : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>} {f : Lean.Name}
+  {arity : Nat} (before : <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room s (fixed ++ rest))
+  (enabled : closures = Bool.true) (fit : fixed.length &lt; 2 ^ 16) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room (s.allocateClosure f arity fixed).fst
+    (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> s.next :: rest)</code></pre></article><article id="d-CertiLean.EndToEnd.OwnedLayout.ready" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OwnedLayout.ready"><code>CertiLean.EndToEnd.OwnedLayout.ready</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/OwnedPlacement.lean#L128-L149">Source ↗</a></h2><div class="lean-doc"><p>Root accounting and headroom follow from the same construction, including
+when opaque allocations occur between a closure and its captures.</p></div><pre class="type"><code>CertiLean.EndToEnd.OwnedLayout.ready {closures : Bool} {room : Nat}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {vs : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  (built : <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room s vs)
+  (small : 1 + room &lt; 2 ^ 31) :
+  <a href="api-CertiLean.Runtime.RefCount.ReleaseReady.html#d-CertiLean.Runtime.ArgumentsReady">CertiLean.Runtime.ArgumentsReady</a> vs s closures ∧
+    <a href="api-CertiLean.Simulation.Concrete.Data.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsFit">CertiLean.CompCert.V318.Concrete.Runtime.CountsFit</a> room s</code></pre></article><article id="d-CertiLean.EndToEnd.OwnedPlacedRuns" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OwnedPlacedRuns"><code>CertiLean.EndToEnd.OwnedPlacedRuns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/OwnedPlacement.lean#L151-L179">Source ↗</a></h2><div class="lean-doc"><p>The original general call and a call from each counted placement with the
+same source state as the construction of the kept roots. The tag, sharing,
+typing and execution conditions on the source call are unchanged.</p></div><pre class="type"><code>CertiLean.EndToEnd.OwnedPlacedRuns
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (globals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (fn : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (decl : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (keep tagged shared : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure → Bool)
+  (room : Nat) (closures : Bool)
+  (applyClosure :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a> →
+      List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a> →
+        <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+          <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+            <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a> → Prop) :
+  Prop</code></pre></article><article id="d-CertiLean.EndToEnd.ModuleEntryClosureOwnedRefinesAt.placed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.ModuleEntryClosureOwnedRefinesAt.placed"><code>CertiLean.EndToEnd.ModuleEntryClosureOwnedRefinesAt.placed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/OwnedPlacement.lean#L181-L203">Source ↗</a></h2><div class="lean-doc"><p>Placement supplies the memory relation, counts and closure blocks. The
+source history supplies the release invariant and room for increments.</p></div><pre class="type"><code>CertiLean.EndToEnd.ModuleEntryClosureOwnedRefinesAt.placed
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {globals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {fn : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {decl : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {keep tagged shared : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure → Bool}
+  {room : Nat} {closures : Bool}
+  {applyClosure :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a> →
+      List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a> →
+        <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+          <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+            <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a> → Prop}
+  (runs :
+    <a href="api-CertiLean.EndToEnd.Closing.Closure.OwnedCallsAt.html#d-CertiLean.EndToEnd.ModuleEntryClosureOwnedRefinesAt">CertiLean.EndToEnd.ModuleEntryClosureOwnedRefinesAt</a> program runtime ids globals P fn
+      decl body code keep tagged shared room closures applyClosure)
+  (small : 1 + room &lt; 2 ^ 31) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedPlacedRuns">CertiLean.EndToEnd.OwnedPlacedRuns</a> program runtime ids globals P fn decl body code keep
+    tagged shared room closures applyClosure</code></pre></article><article id="d-CertiLean.EndToEnd.OwnedLayout.below.capture" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OwnedLayout.below.capture"><code>CertiLean.EndToEnd.OwnedLayout.below.capture</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/OwnedPlacement.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.OwnedLayout.below.capture {closures : Bool} {room : Nat}
+  {motive :
+    (a : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) →
+      (a_1 : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) →
+        <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room a a_1 → Prop}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {fixed rest : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>} {f : Lean.Name}
+  {arity : Nat} (before : <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room s (fixed ++ rest))
+  (enabled : closures = Bool.true) (fit : fixed.length &lt; 2 ^ 16) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout.below">CertiLean.EndToEnd.OwnedLayout.below</a> before →
+    ∀ (before_ih : motive s (fixed ++ rest) before),
+      <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout.below">CertiLean.EndToEnd.OwnedLayout.below</a> ⋯</code></pre></article><article id="d-CertiLean.EndToEnd.OwnedLayout.below.construct" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OwnedLayout.below.construct"><code>CertiLean.EndToEnd.OwnedLayout.below.construct</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/OwnedPlacement.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.OwnedLayout.below.construct {closures : Bool} {room : Nat}
+  {motive :
+    (a : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) →
+      (a_1 : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) →
+        <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room a a_1 → Prop}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {fields rest : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {info : Lean.Compiler.LCNF.CtorInfo}
+  (before : <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room s (fields ++ rest)) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout.below">CertiLean.EndToEnd.OwnedLayout.below</a> before →
+    ∀ (before_ih : motive s (fields ++ rest) before),
+      <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout.below">CertiLean.EndToEnd.OwnedLayout.below</a> ⋯</code></pre></article><article id="d-CertiLean.EndToEnd.OwnedLayout.below.push" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OwnedLayout.below.push"><code>CertiLean.EndToEnd.OwnedLayout.below.push</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/OwnedPlacement.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.OwnedLayout.below.push {closures : Bool} {room : Nat}
+  {motive :
+    (a : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) →
+      (a_1 : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) →
+        <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room a a_1 → Prop}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {vs extra : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {obj : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>} {rc : Int32}
+  (before : <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room s vs)
+  (object : <a href="api-CertiLean.EndToEnd.Closing.Counted.Placement.html#d-CertiLean.EndToEnd.OpaqueObject">CertiLean.EndToEnd.OpaqueObject</a> obj rc)
+  (count :
+    obj.header.references = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount.stuck">CertiLean.Runtime.RefCount.stuck</a> ∨
+      ∃ n,
+        obj.header.references = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount.singleThreaded">CertiLean.Runtime.RefCount.singleThreaded</a> n ∧
+          n + room &lt; 2 ^ 31)
+  (added :
+    ∀ (v : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      v ∈ extra →
+        v = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> s.next ∧
+          obj.header.references = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.RefCount.stuck">CertiLean.Runtime.RefCount.stuck</a>) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout.below">CertiLean.EndToEnd.OwnedLayout.below</a> before →
+    ∀ (before_ih : motive s vs before), <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout.below">CertiLean.EndToEnd.OwnedLayout.below</a> ⋯</code></pre></article><article id="d-CertiLean.EndToEnd.OwnedLayout.below.roots" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OwnedLayout.below.roots"><code>CertiLean.EndToEnd.OwnedLayout.below.roots</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/OwnedPlacement.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.OwnedLayout.below.roots {closures : Bool} {room : Nat}
+  {motive :
+    (a : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) →
+      (a_1 : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) →
+        <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room a a_1 → Prop}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {code : Lean.Name → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {w : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {m : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {vs : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (built : <a href="api-CertiLean.EndToEnd.Closing.Closure.RootsReached.html#d-CertiLean.EndToEnd.ClosureRootsReached">CertiLean.EndToEnd.ClosureRootsReached</a> program code closures w s m vs) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout.below">CertiLean.EndToEnd.OwnedLayout.below</a> ⋯</code></pre></article><article id="d-CertiLean.EndToEnd.OwnedLayout.below.scalar" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OwnedLayout.below.scalar"><code>CertiLean.EndToEnd.OwnedLayout.below.scalar</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/OwnedPlacement.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.OwnedLayout.below.scalar {closures : Bool} {room : Nat}
+  {motive :
+    (a : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) →
+      (a_1 : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) →
+        <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room a a_1 → Prop}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {vs : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {v : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (before : <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room s vs)
+  (scalar : ∀ (a : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>), v ≠ <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> a) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout.below">CertiLean.EndToEnd.OwnedLayout.below</a> before →
+    ∀ (before_ih : motive s vs before), <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout.below">CertiLean.EndToEnd.OwnedLayout.below</a> ⋯</code></pre></article><article id="d-CertiLean.EndToEnd.OwnedLayout.below.sub" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OwnedLayout.below.sub"><code>CertiLean.EndToEnd.OwnedLayout.below.sub</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/OwnedPlacement.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.OwnedLayout.below.sub {closures : Bool} {room : Nat}
+  {motive :
+    (a : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) →
+      (a_1 : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) →
+        <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room a a_1 → Prop}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {vs ws : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  (before : <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room s vs)
+  (fewer :
+    ∀ (v : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>),
+      List.count v ws ≤ List.count v vs) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout.below">CertiLean.EndToEnd.OwnedLayout.below</a> before →
+    ∀ (before_ih : motive s vs before), <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout.below">CertiLean.EndToEnd.OwnedLayout.below</a> ⋯</code></pre></article><details class="api-generated"><summary>Generated declarations <code>2</code></summary><article id="d-CertiLean.EndToEnd.OwnedLayout.below" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OwnedLayout.below"><code>CertiLean.EndToEnd.OwnedLayout.below</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/OwnedPlacement.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.OwnedLayout.below {closures : Bool} {room : Nat}
+  {motive :
+    (a : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) →
+      (a_1 : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) →
+        <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room a a_1 → Prop}
+  {a✝ : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {a✝¹ : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  (t : <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room a✝ a✝¹) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.OwnedLayout.brecOn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.OwnedLayout.brecOn"><code>CertiLean.EndToEnd.OwnedLayout.brecOn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Counted/OwnedPlacement.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.OwnedLayout.brecOn {closures : Bool} {room : Nat}
+  {motive :
+    (a : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) →
+      (a_1 : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>) →
+        <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room a a_1 → Prop}
+  {a✝ : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {a✝¹ : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  (t : <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room a✝ a✝¹)
+  (F_1 :
+    ∀ (a : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (a_1 : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+      (t : <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout">CertiLean.EndToEnd.OwnedLayout</a> closures room a a_1),
+      <a href="api-CertiLean.EndToEnd.Closing.Counted.OwnedPlacement.html#d-CertiLean.EndToEnd.OwnedLayout.below">CertiLean.EndToEnd.OwnedLayout.below</a> t → motive a a_1 t) :
+  motive a✝ a✝¹ t</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

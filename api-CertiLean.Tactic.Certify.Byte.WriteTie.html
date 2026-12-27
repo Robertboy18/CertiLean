@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Tactic.Certify.Byte.WriteTie · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Tactic.Certify.Byte.WriteTie · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Tactic">CertiLean.Tactic</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Byte/WriteTie.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Tactic.Certify.Byte.WriteTie</code></h1>
+<div class="api-import"><code>import CertiLean.Tactic.Certify.Byte.WriteTie</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The memory invariant for byte array writes</h3><p>The read invariant describes the initialized prefix of every byte array.
+For unmarked buffers the count and capacity also agree, and a nonpersistent
+buffer has the permissions required for modification and release.</p></div><div class="api-edges"><details><summary>Imports <code>5</code></summary><ul><li><a href="api-CertiLean.Contract.Byte.ArrayGrow.html"><code>CertiLean.Contract.Byte.ArrayGrow</code></a></li><li><a href="api-CertiLean.Contract.ObjectTie.html"><code>CertiLean.Contract.ObjectTie</code></a></li><li><a href="api-CertiLean.Runtime.RefCount.Leaf.html"><code>CertiLean.Runtime.RefCount.Leaf</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Byte.ArrayCall.html"><code>CertiLean.Tactic.Certify.Byte.ArrayCall</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.Tactic.Certify.Byte.WriteMove.html"><code>CertiLean.Tactic.Certify.Byte.WriteMove</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Certify.ByteWrite.Layout">Tactic.Certify.ByteWrite.Layout</a></li><li><a href="#d-CertiLean.Tactic.Certify.ByteWrite.Layout.agrees">Tactic.Certify.ByteWrite.Layout.agrees</a></li><li><a href="#d-CertiLean.Tactic.Certify.ByteWrite.Tied">Tactic.Certify.ByteWrite.Tied</a></li><li><a href="#d-CertiLean.Tactic.Certify.ByteWrite.keeps">Tactic.Certify.ByteWrite.keeps</a></li><li><a href="#d-CertiLean.Tactic.Certify.ByteWrite.replace">Tactic.Certify.ByteWrite.replace</a></li></ul></details></div>
+<article id="d-CertiLean.Tactic.Certify.ByteWrite.Layout" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ByteWrite.Layout"><code>CertiLean.Tactic.Certify.ByteWrite.Layout</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Byte/WriteTie.lean#L33-L36">Source ↗</a></h2><div class="lean-doc"><p>The allocation metadata of each unmarked byte buffer, including persistent arrays.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ByteWrite.Layout (o : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>)
+  (m : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (b : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>) : Prop</code></pre></article><article id="d-CertiLean.Tactic.Certify.ByteWrite.Layout.agrees" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ByteWrite.Layout.agrees"><code>CertiLean.Tactic.Certify.ByteWrite.Layout.agrees</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Byte/WriteTie.lean#L38-L43">Source ↗</a></h2><div class="lean-doc"><p>A change confined to other blocks preserves the allocation metadata.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ByteWrite.Layout.agrees {o : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>}
+  {m out : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {b : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (layout : <a href="api-CertiLean.Tactic.Certify.Byte.WriteTie.html#d-CertiLean.Tactic.Certify.ByteWrite.Layout">CertiLean.Tactic.Certify.ByteWrite.Layout</a> o m b) (same : m.AgreesAt out b) :
+  <a href="api-CertiLean.Tactic.Certify.Byte.WriteTie.html#d-CertiLean.Tactic.Certify.ByteWrite.Layout">CertiLean.Tactic.Certify.ByteWrite.Layout</a> o out b</code></pre></article><article id="d-CertiLean.Tactic.Certify.ByteWrite.Tied" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ByteWrite.Tied"><code>CertiLean.Tactic.Certify.ByteWrite.Tied</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Byte/WriteTie.lean#L45-L48">Source ↗</a></h2><div class="lean-doc"><p>The writes read no big integers. Their invariant is independent of the ghost.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ByteWrite.Tied :
+  <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      (allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>) →
+        (state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) →
+          (m : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) → Prop</code></pre></article><article id="d-CertiLean.Tactic.Certify.ByteWrite.keeps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ByteWrite.keeps"><code>CertiLean.Tactic.Certify.ByteWrite.keeps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Byte/WriteTie.lean#L50-L55">Source ↗</a></h2><div class="lean-doc"><p>Both parts of the invariant obey the call frame laws.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ByteWrite.keeps
+  (ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>)
+  (entry : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>) :
+  <a href="api-CertiLean.Simulation.Contract.RouteLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.TieKeeps">CertiLean.CompCert.V318.Concrete.Runtime.TieKeeps</a> ids
+    (<a href="api-CertiLean.Tactic.Certify.Byte.WriteTie.html#d-CertiLean.Tactic.Certify.ByteWrite.Tied">CertiLean.Tactic.Certify.ByteWrite.Tied</a> ghost entry)</code></pre></article><article id="d-CertiLean.Tactic.Certify.ByteWrite.replace" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ByteWrite.replace"><code>CertiLean.Tactic.Certify.ByteWrite.replace</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Byte/WriteTie.lean#L57-L109">Source ↗</a></h2><div class="lean-doc"><p>A write replacing only the initialized bytes of its destination preserves the world,
+the reserved blocks, and the invariant needed for the next call.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ByteWrite.replace
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry alloc : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {m out : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {dst : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>} {o : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.HeapObject">CertiLean.Runtime.HeapObject</a>} {c : Nat}
+  {ys zs : List UInt8}
+  (rel :
+    <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved alloc s
+      m)
+  (tie : <a href="api-CertiLean.Tactic.Certify.Byte.WriteTie.html#d-CertiLean.Tactic.Certify.ByteWrite.Tied">CertiLean.Tactic.Certify.ByteWrite.Tied</a> ghost entry alloc s m)
+  (found : s.heap dst = Option.some o)
+  (old : o.payload = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> 1 ys.length c ys)
+  (valid :
+    <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>
+      (s.replaceObject dst
+        { header := o.header,
+          payload := <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> 1 zs.length c zs }))
+  (held :
+    CertiLean.Source.Claim.byteArrayRep.holds out zs
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> (alloc.embedding.toBlock dst)
+        <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>))
+  (frame :
+    <a href="api-CertiLean.Contract.Byte.ArrayWrite.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ByteWrite.Frame">CertiLean.CompCert.V318.Concrete.Runtime.Contract.ByteWrite.Frame</a> m out
+      (alloc.embedding.toBlock dst)) :
+  have final :=
+    s.replaceObject dst
+      { header := o.header,
+        payload := <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Payload.scalarArray">CertiLean.Runtime.Payload.scalarArray</a> 1 zs.length c zs };
+  <a href="api-CertiLean.Simulation.Concrete.Call.Frame.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesReservedBlocks</a> reserved m out ∧
+    <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> ids reserved alloc
+        final out ∧
+      <a href="api-CertiLean.Tactic.Certify.Byte.WriteTie.html#d-CertiLean.Tactic.Certify.ByteWrite.Tied">CertiLean.Tactic.Certify.ByteWrite.Tied</a> ghost entry alloc final out</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.Rows.Nat.ArithCountedModule · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.Rows.Nat.ArithCountedModule · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/ArithCountedModule.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.Rows.Nat.ArithCountedModule</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.Rows.Nat.ArithCountedModule</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The contract module route with count steps and the Nat arithmetic of <code>lean.h</code></h3><p>The contract module route with count steps (<a href="api-CertiLean.Contract.Counted.Module.html"><code>CertiLean.Contract.Counted.Module</code></a>) closes
+the calls of a module whose bodies increment the objects they return; the calls of the Nat
+arithmetic of <code>lean.h</code> refine under the counts (<code>NatArithRun.callsRefineAt_selected_withCounts</code>).
+This file joins them, for every module and every selection of kinds:</p><p>* <code>EndToEnd.CountedNatArithModuleCallRefines</code>: <code>CountedContractModuleCallRefinesOver</code> at the base
+  runtime <code>NatArithRun.extend (dispatcher program)</code> and <code>dispatcherIds</code>;
+  <code>EndToEnd.HeaderCountedNatArithModuleCallRefines</code> the same at the base runtime of
+  <code>HeaderNatArithModuleCallRefines</code>;
+* <code>Closing.Input.CalleeEntryReady.countedNatArithPrimitivesRefineAt</code>: the primitive calls of such
+  a module, the Nat arithmetic included, refine under the counts and the tie at every ghost of the
+  route (<code>MpzGhost.Route</code>);
+* <code>Closing.Input.CalleeEntryReady.countedNatArithModuleCallRefinesOver_linked</code>: for every base
+  runtime with the adapted <code>lean_is_scalar</code>, if every declaration of the module is certified at
+  <code>counted = true</code> at <code>ContractLayer.extend (NatArithRun.extend base ghost) ghost</code> over
+  <code>Closing.Input.contractModuleFunctionsNat</code> at the ghost <code>MpzGhost.withWord entry entryHeap</code> of
+  every entry world and entry heap, and every body passes <code>ContractLine.checkCounted</code>, then every
+  member refines under the closed calls of the module, the counts and the contracts, those of
+  <code>Contract.NatArith.family</code> included.</p><p>It holds for every program.</p></div><div class="api-edges"><details><summary>Imports <code>7</code></summary><ul><li><a href="api-CertiLean.Contract.Counted.Module.html"><code>CertiLean.Contract.Counted.Module</code></a></li><li><a href="api-CertiLean.Contract.Rows.Nat.ArithCounted.html"><code>CertiLean.Contract.Rows.Nat.ArithCounted</code></a></li><li><a href="api-CertiLean.Contract.Rows.Nat.ArithModule.html"><code>CertiLean.Contract.Rows.Nat.ArithModule</code></a></li><li><a href="api-CertiLean.Source.Extern.html"><code>CertiLean.Source.Extern</code></a></li><li><code>Init</code></li><li><code>Init.Meta.Defs</code></li><li><code>Init.Prelude</code></li></ul></details><details><summary>Imported by <code>6</code></summary><ul><li><a href="api-CertiLean.Contract.Rows.Nat.ArithDropsModule.html"><code>CertiLean.Contract.Rows.Nat.ArithDropsModule</code></a></li><li><a href="api-CertiLean.Contract.Rows.Nat.ArithFieldsModule.html"><code>CertiLean.Contract.Rows.Nat.ArithFieldsModule</code></a></li><li><a href="api-CertiLean.Contract.Rows.Nat.ArithOnceModule.html"><code>CertiLean.Contract.Rows.Nat.ArithOnceModule</code></a></li><li><a href="api-CertiLean.EndToEnd.Certify.ContractArrayModule.html"><code>CertiLean.EndToEnd.Certify.ContractArrayModule</code></a></li><li><a href="api-CertiLean.Tactic.Certify.ContractModule.Profile.html"><code>CertiLean.Tactic.Certify.ContractModule.Profile</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Route.Tables.html"><code>CertiLean.Tactic.Certify.Route.Tables</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.CountedNatArithModuleCallRefines">EndToEnd.CountedNatArithModuleCallRefines</a></li><li><a href="#d-CertiLean.EndToEnd.HeaderCountedNatArithModuleCallRefines">EndToEnd.HeaderCountedNatArithModuleCallRefines</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedNatArithPrimitivesRefineAtAnd">EndToEnd.Closing.Input.CalleeEntryReady.countedNatArithPrimitivesRefineAtAnd</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedNatArithPrimitivesRefineAt">EndToEnd.Closing.Input.CalleeEntryReady.countedNatArithPrimitivesRefineAt</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedNatArithModuleCallRefinesOver_linked">EndToEnd.Closing.Input.CalleeEntryReady.countedNatArithModuleCallRefinesOver_linked</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.CountedNatArithModuleCallRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedNatArithModuleCallRefines"><code>CertiLean.EndToEnd.CountedNatArithModuleCallRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/ArithCountedModule.lean#L56-L62">Source ↗</a></h2><div class="lean-doc"><p><code>NatArithModuleCallRefines</code> under the counts: <code>CountedContractModuleCallRefinesOver</code> at the
+base runtime <code>NatArithRun.extend (dispatcher program)</code> and <code>dispatcherIds</code>, so its runs are at
+<code>natArithRuntime program entry entryHeap</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.CountedNatArithModuleCallRefines
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.HeaderCountedNatArithModuleCallRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.HeaderCountedNatArithModuleCallRefines"><code>CertiLean.EndToEnd.HeaderCountedNatArithModuleCallRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/ArithCountedModule.lean#L64-L72">Source ↗</a></h2><div class="lean-doc"><p><code>HeaderNatArithModuleCallRefines</code> under the counts: <code>CountedContractModuleCallRefinesOver</code> at
+the base runtime of <code>HeaderNatArithModuleCallRefines</code>, so its runs are at
+<code>headerNatArithRuntime program entry entryHeap</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.HeaderCountedNatArithModuleCallRefines
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedNatArithPrimitivesRefineAtAnd" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedNatArithPrimitivesRefineAtAnd"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedNatArithPrimitivesRefineAtAnd</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/ArithCountedModule.lean#L78-L129">Source ↗</a></h2><div class="lean-doc"><p>**The primitive calls of a module with count steps refine at every ghost of the route beside
+every tie with the laws of the Nat arithmetic.** For every runtime <code>runtime</code> with the adapted
+<code>lean_is_scalar</code> (<code>isScalar</code>) that includes the contracts of the layer and of
+<code>Contract.NatArith.family</code> at a ghost of the route <code>ghost</code> at the entry world <code>entry</code>
+(<code>contracts</code>, <code>natContracts</code>; <code>MpzGhost.Route</code>), every selection of contracts and list
+<code>natSelected</code> of kinds whose slices are in <code>input.program</code> (<code>sliced</code>, <code>natSliced</code>), every module
+<code>members</code> that declares no modeled extern (<code>notExtern</code>) and every tie <code>tie</code> with the laws
+<code>NatArithRun.NatArithKeepsNext</code>, the calls of the modeled externs refine over
+<code>input.contractModuleFunctionsNat members links selection false intIds natSelected</code> under
+<code>WithCounts 0 (MpzTied ghost entry ∧ tie)</code>: <code>CalleeEntryReady.countedModulePrimitivesRefineAt_of</code>
+(the tie of the ghost by <code>MpzTied.of_preservesExistingBlocks</code>, its law by the frame law and the
+law <code>NatArithKeeps.keeps</code> of <code>tie</code>) joined with
+<code>NatArithRun.callsRefineAt_selected_withCountsAnd</code> (<code>CallsRefineAt.or</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedNatArithPrimitivesRefineAtAnd
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  {members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  (links : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="api-CertiLean.Simulation.Concrete.Call.ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (isScalar :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  {selection : <a href="api-CertiLean.Contract.Closing.html#d-CertiLean.EndToEnd.Closing.ContractSelection">CertiLean.EndToEnd.Closing.ContractSelection</a>}
+  (sliced : selection.Slices input.program)
+  {intIds : <a href="api-CertiLean.Runtime.Header.Inline.Nat.ToIntDefinitions.html#d-CertiLean.EmitC.NatToIntClight.Identifiers">CertiLean.EmitC.NatToIntClight.Identifiers</a>}
+  {natSelected : List <a href="api-CertiLean.Runtime.Header.Inline.Nat.ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>}
+  (natSliced :
+    ∀ (kind : <a href="api-CertiLean.Runtime.Header.Inline.Nat.ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>),
+      kind ∈ natSelected → <a href="api-CertiLean.Contract.Rows.Nat.ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.Slice">CertiLean.Tactic.Header.NatArithRun.Slice</a> input.program kind)
+  (notExtern :
+    ∀ (member : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members → ¬member.declaration.name ∈ <a href="api-CertiLean.Source.Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  [route : ghost.Route entry]
+  (contracts :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.layerRegistry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.layerRegistry</a> runtime ghost)
+  (natContracts :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.family.entries runtime
+      ghost)
+  {tie :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (laws : <a href="api-CertiLean.Contract.Rows.Nat.ArithCounted.html#d-CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext">CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext</a> tie) :
+  <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a>
+    (<a href="api-CertiLean.Contract.Counted.Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0 fun allocation state memory =&gt;
+      <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost entry allocation state
+          memory ∧
+        tie allocation state memory)
+    input.program runtime projectionIds
+    (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)
+    (input.contractModuleFunctionsNat members links selection Bool.false intIds
+      natSelected)
+    CertiLean.Source.Model.prims.call</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedNatArithPrimitivesRefineAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedNatArithPrimitivesRefineAt"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedNatArithPrimitivesRefineAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/ArithCountedModule.lean#L131-L165">Source ↗</a></h2><div class="lean-doc"><p>**The primitive calls of a module with count steps refine at every ghost of the route.** For every
+base runtime <code>base</code> with the adapted <code>lean_is_scalar</code> (<code>isScalar</code>), every selection of contracts
+and list <code>natSelected</code> of kinds whose slices are in <code>input.program</code> (<code>sliced</code>, <code>natSliced</code>), every
+module <code>members</code> that declares no modeled extern (<code>notExtern</code>) and every ghost of the route
+<code>ghost</code> at the entry world <code>entry</code> (<code>MpzGhost.Route</code>), the calls of the modeled externs refine
+over <code>input.contractModuleFunctionsNat members links selection false intIds natSelected</code> under
+<code>WithCounts 0 (MpzTied ghost entry)</code> at `ContractLayer.extend (NatArithRun.extend base ghost)
+ghost<code>: </code>CalleeEntryReady.countedNatArithPrimitivesRefineAtAnd` at the tie that always holds
+(<code>NatArithRun.NatArithKeeps.trivial.next</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedNatArithPrimitivesRefineAt
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  {members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  (links : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="api-CertiLean.Simulation.Concrete.Call.ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  {base : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (isScalar : <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> base)
+  {selection : <a href="api-CertiLean.Contract.Closing.html#d-CertiLean.EndToEnd.Closing.ContractSelection">CertiLean.EndToEnd.Closing.ContractSelection</a>}
+  (sliced : selection.Slices input.program)
+  {intIds : <a href="api-CertiLean.Runtime.Header.Inline.Nat.ToIntDefinitions.html#d-CertiLean.EmitC.NatToIntClight.Identifiers">CertiLean.EmitC.NatToIntClight.Identifiers</a>}
+  {natSelected : List <a href="api-CertiLean.Runtime.Header.Inline.Nat.ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>}
+  (natSliced :
+    ∀ (kind : <a href="api-CertiLean.Runtime.Header.Inline.Nat.ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>),
+      kind ∈ natSelected → <a href="api-CertiLean.Contract.Rows.Nat.ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.Slice">CertiLean.Tactic.Header.NatArithRun.Slice</a> input.program kind)
+  (notExtern :
+    ∀ (member : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members → ¬member.declaration.name ∈ <a href="api-CertiLean.Source.Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  [route : ghost.Route entry] :
+  <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.CallsRefineAt</a>
+    (<a href="api-CertiLean.Contract.Counted.Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+      (<a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost entry))
+    input.program
+    (<a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend</a>
+      (<a href="api-CertiLean.Contract.Rows.Nat.ArithRoute.html#d-CertiLean.Tactic.Header.NatArithRun.extend">CertiLean.Tactic.Header.NatArithRun.extend</a> base ghost) ghost)
+    projectionIds (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)
+    (input.contractModuleFunctionsNat members links selection Bool.false intIds
+      natSelected)
+    CertiLean.Source.Model.prims.call</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedNatArithModuleCallRefinesOver_linked" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedNatArithModuleCallRefinesOver_linked"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedNatArithModuleCallRefinesOver_linked</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/ArithCountedModule.lean#L167-L226">Source ↗</a></h2><div class="lean-doc"><p>**The members of a module with count steps refine under the closed calls of the module, the
+counts and the contracts, the Nat arithmetic of <code>lean.h</code> included (compiler IR → C refinement under the
+contract scope and the contracts of <code>Contract.NatArith.family</code>), at every base runtime.**</p><p>The premises of <code>CalleeEntryReady.countedContractModuleCallRefinesTied_linked</code> at a base runtime
+<code>base</code> with the adapted <code>lean_is_scalar</code> (<code>isScalar</code>), with a list <code>natSelected</code> of kinds whose
+slices are in <code>input.program</code> (<code>natSliced</code>), and every declaration of the module certified at
+<code>counted = true</code> at <code>ContractLayer.extend (NatArithRun.extend base ghost) ghost</code> over the function
+map <code>input.contractModuleFunctionsNat members links selection false intIds natSelected</code> at the
+ghost <code>MpzGhost.withWord entry entryHeap</code> of every entry world and entry heap (<code>callees</code>), give
+<code>CountedContractModuleCallRefinesOver (NatArithRun.extend base)</code> for every declaration of the
+module. It is <code>countedModuleCallRefinesOver</code>, whose primitive calls are
+<code>CalleeEntryReady.countedNatArithPrimitivesRefineAt</code> at <code>MpzGhost.withWord entry entryHeap</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedNatArithModuleCallRefinesOver_linked
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  {members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  (links : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="api-CertiLean.Simulation.Concrete.Call.ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  {base : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  (isScalar : <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> base)
+  {selection : <a href="api-CertiLean.Contract.Closing.html#d-CertiLean.EndToEnd.Closing.ContractSelection">CertiLean.EndToEnd.Closing.ContractSelection</a>}
+  (sliced : selection.Slices input.program)
+  {intIds : <a href="api-CertiLean.Runtime.Header.Inline.Nat.ToIntDefinitions.html#d-CertiLean.EmitC.NatToIntClight.Identifiers">CertiLean.EmitC.NatToIntClight.Identifiers</a>}
+  {natSelected : List <a href="api-CertiLean.Runtime.Header.Inline.Nat.ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>}
+  (natSliced :
+    ∀ (kind : <a href="api-CertiLean.Runtime.Header.Inline.Nat.ArithDefinitions.html#d-CertiLean.EmitC.NatArithClight.Kind">CertiLean.EmitC.NatArithClight.Kind</a>),
+      kind ∈ natSelected → <a href="api-CertiLean.Contract.Rows.Nat.ArithRun.html#d-CertiLean.Tactic.Header.NatArithRun.Slice">CertiLean.Tactic.Header.NatArithRun.Slice</a> input.program kind)
+  (callees :
+    ∀ (entry : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+      (entryHeap : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Heap">CertiLean.Runtime.Heap</a>)
+      (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members →
+        ∃ callee,
+          callee.declaration = d ∧
+            callee.baseContext = input.resolved.context input.runtime ∧
+              input.contractModuleFunctionsNat members links selection Bool.false intIds
+                    natSelected d.name =
+                  Option.some callee.lowered.function ∧
+                <a href="api-CertiLean.Simulation.Concrete.Body.Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt</a>
+                  input.programCertificate input.program
+                  (<a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend</a>
+                    (<a href="api-CertiLean.Contract.Rows.Nat.ArithRoute.html#d-CertiLean.Tactic.Header.NatArithRun.extend">CertiLean.Tactic.Header.NatArithRun.extend</a> base
+                      (<a href="api-CertiLean.Simulation.Contract.BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry
+                        entryHeap))
+                    (<a href="api-CertiLean.Simulation.Contract.BigSizeToInt.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.withWord</a> entry
+                      entryHeap))
+                  projectionIds
+                  (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)
+                  (CertiLean.Source.Model.prims.withPartialApply
+                    (<a href="api-CertiLean.Runtime.PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a>
+                      (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)))
+                  (input.contractModuleFunctionsNat members links selection Bool.false
+                    intIds natSelected)
+                  callee Bool.true [] callee.code)
+  (notExtern :
+    ∀ (member : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members → ¬member.declaration.name ∈ <a href="api-CertiLean.Source.Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  {checked : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {excluded : List Lean.Name}
+  (lines :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members →
+        ∀ (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          d.value = Lean.Compiler.LCNF.DeclValue.code code →
+            <a href="api-CertiLean.Simulation.Contract.CountedLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.checkCounted">CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.checkCounted</a> excluded
+                checked code =
+              Bool.true)
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (member : declaration ∈ List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (value : declaration.value = Lean.Compiler.LCNF.DeclValue.code code)
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (mapped :
+    input.contractModuleFunctionsNat members links selection Bool.false intIds natSelected
+        declaration.name =
+      Option.some function) :
+  <a href="api-CertiLean.Contract.Counted.Module.html#d-CertiLean.EndToEnd.CountedContractModuleCallRefinesOver">CertiLean.EndToEnd.CountedContractModuleCallRefinesOver</a>
+    (<a href="api-CertiLean.Contract.Rows.Nat.ArithRoute.html#d-CertiLean.Tactic.Header.NatArithRun.extend">CertiLean.Tactic.Header.NatArithRun.extend</a> base) input.program projectionIds
+    (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members) function declaration
+    code</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

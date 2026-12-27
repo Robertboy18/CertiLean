@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Init.Sequence · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Init.Sequence · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Init/Sequence.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Init.Sequence</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Init.Sequence</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Statement prefixes in sequence</h3><p>The local statements of a module initializer are the statements of its declarations, one list
+after another (<code>InitializationClight.localStatements</code>). <code>StatementPrefixExecution.append</code> runs two
+statement prefixes in sequence, in every Clight model: the first before the Clight statements of
+the second and the suffix, then the second before the suffix. The lowering of the concatenated
+Surface-C statements is the concatenation of the two lowerings, and the traces are those of the
+first prefix, then those of the second.</p><p><code>InitializationClight.DirectInitializationsRun</code> records the runs of the direct initializations
+<code>name = initializer();</code> of a list of statics, each from the hypotheses of
+<code>InitializationClight.directInitializePrefix</code> at the state the earlier ones leave;
+<code>DirectInitializationsRun.statementPrefix</code> makes them one statement prefix before every Clight
+suffix that is not <code>skip</code>.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.Simulation.Init.DirectInitialize.html"><code>CertiLean.Simulation.Init.DirectInitialize</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Closing.Init.Sequence.html"><code>CertiLean.EndToEnd.Closing.Init.Sequence</code></a></li><li><a href="api-CertiLean.Simulation.Init.DirectLocals.html"><code>CertiLean.Simulation.Init.DirectLocals</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EmitC.SemanticBridge.StatementPrefixExecution.append">EmitC.SemanticBridge.StatementPrefixExecution.append</a></li><li><a href="#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun">EmitC.InitializationClight.DirectInitializationsRun</a></li><li><a href="#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.nil">EmitC.InitializationClight.DirectInitializationsRun.nil</a></li><li><a href="#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.cons">EmitC.InitializationClight.DirectInitializationsRun.cons</a></li><li><a href="#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.statementPrefix">EmitC.InitializationClight.DirectInitializationsRun.statementPrefix</a></li><li><a href="#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below.cons">EmitC.InitializationClight.DirectInitializationsRun.below.cons</a></li><li><a href="#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below.nil">EmitC.InitializationClight.DirectInitializationsRun.below.nil</a></li></ul></details></div>
+<article id="d-CertiLean.EmitC.SemanticBridge.StatementPrefixExecution.append" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.SemanticBridge.StatementPrefixExecution.append"><code>CertiLean.EmitC.SemanticBridge.StatementPrefixExecution.append</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Init/Sequence.lean#L34-L65">Source ↗</a></h2><div class="lean-doc"><p>The statement prefix <code>first ++ second</code> before the Clight suffix <code>clightSuffix</code>, from the
+prefix <code>first</code> before the Clight statements of <code>rest</code> and <code>clightSuffix</code>, and the prefix <code>rest</code> of
+<code>second</code> before <code>clightSuffix</code>, from the lowering state, environments and memory where <code>first</code>
+ends.</p></div><pre class="type"><code>CertiLean.EmitC.SemanticBridge.StatementPrefixExecution.append
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {initialLoweringState middleLoweringState finalLoweringState :
+    <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {functionEntry : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {continuation : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  {initialLocals middleLocals finalLocals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {initialTemps middleTemps finalTemps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {initialMemory middleMemory finalMemory : model.Memory}
+  {first second : List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  {clightSuffix : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  (rest :
+    <a href="api-CertiLean.Simulation.Block.Prefix.html#d-CertiLean.EmitC.SemanticBridge.StatementPrefixExecution">CertiLean.EmitC.SemanticBridge.StatementPrefixExecution</a> model clightContext
+      middleLoweringState finalLoweringState functionEntry function continuation
+      middleLocals middleTemps middleMemory finalLocals finalTemps finalMemory second
+      clightSuffix)
+  (firstPrefix :
+    <a href="api-CertiLean.Simulation.Block.Prefix.html#d-CertiLean.EmitC.SemanticBridge.StatementPrefixExecution">CertiLean.EmitC.SemanticBridge.StatementPrefixExecution</a> model clightContext
+      initialLoweringState middleLoweringState functionEntry function continuation
+      initialLocals initialTemps initialMemory middleLocals middleTemps middleMemory first
+      (rest.clightStatements ++ clightSuffix)) :
+  <a href="api-CertiLean.Simulation.Block.Prefix.html#d-CertiLean.EmitC.SemanticBridge.StatementPrefixExecution">CertiLean.EmitC.SemanticBridge.StatementPrefixExecution</a> model clightContext
+    initialLoweringState finalLoweringState functionEntry function continuation
+    initialLocals initialTemps initialMemory finalLocals finalTemps finalMemory
+    (first ++ second) clightSuffix</code></pre></article><article id="d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun"><code>CertiLean.EmitC.InitializationClight.DirectInitializationsRun</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Init/Sequence.lean#L74-L121">Source ↗</a></h2><div class="lean-doc"><p>The direct initializations <code>name = initializer();</code> of <code>statics</code> (each a global name, its Surface-C
+type and its initializer), in order, ran in the frame of <code>caller</code> with the locals <code>locals</code>, from
+the lowering state <code>state</code>, the temporaries <code>temps</code> and the memory <code>memory</code> to <code>final</code>,
+<code>finalTemps</code> and <code>finalMemory</code>: each from the hypotheses of <code>directInitializePrefix</code> (the names and
+the type resolved, the next fresh temporary, the resolved call of the initializer and its run, the
+l-value of the global, the cast and the assignment of the result) at the state that the earlier
+ones leave.</p></div><pre class="type"><code>CertiLean.EmitC.InitializationClight.DirectInitializationsRun
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  (clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>)
+  (functionEntry : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model)
+  (caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (continuation : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model)
+  (locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model) :
+  List (String × <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SType">CertiLean.EmitC.Direct.SType</a> × String) →
+    <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a> →
+      <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model →
+        model.Memory →
+          <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a> →
+            <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model →
+              model.Memory → Prop</code></pre></article><article id="d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.nil" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.nil"><code>CertiLean.EmitC.InitializationClight.DirectInitializationsRun.nil</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Init/Sequence.lean#L88-L91">Source ↗</a></h2><div class="lean-doc"><p>No direct initialization.</p></div><pre class="type"><code>CertiLean.EmitC.InitializationClight.DirectInitializationsRun.nil
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {functionEntry : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  {caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {continuation : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  (state : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>)
+  (temps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model)
+  (memory : model.Memory) :
+  <a href="api-CertiLean.Simulation.Init.Sequence.html#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun">CertiLean.EmitC.InitializationClight.DirectInitializationsRun</a> clightContext
+    functionEntry caller continuation locals [] state temps memory state temps memory</code></pre></article><article id="d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.cons" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.cons"><code>CertiLean.EmitC.InitializationClight.DirectInitializationsRun.cons</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Init/Sequence.lean#L92-L121">Source ↗</a></h2><div class="lean-doc"><p>The direct initialization of <code>name</code> by <code>initializer</code>, then those of <code>statics</code>.</p></div><pre class="type"><code>CertiLean.EmitC.InitializationClight.DirectInitializationsRun.cons
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {functionEntry : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  {caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {continuation : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {statics : List (String × <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SType">CertiLean.EmitC.Direct.SType</a> × String)}
+  {state final : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {temps finalTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory called stored finalMemory : model.Memory} {name initializer : String}
+  {type : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SType">CertiLean.EmitC.Direct.SType</a>}
+  {identifier initIdentifier temporary : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {clightType : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>} {block : model.Block}
+  {offset : model.Offset} {bitfield : model.Bitfield} {word converted : model.Value}
+  {initTraces : List model.Trace} (nonvoid : type ≠ <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType.void">CertiLean.EmitC.Surface.CType.void</a>)
+  (nameIdentifier : clightContext.identifier name = Option.some identifier)
+  (initializerIdentifier :
+    clightContext.identifier initializer = Option.some initIdentifier)
+  (typeTranslation :
+    <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.ofType">CertiLean.EmitC.ToClight.ofType</a> clightContext type = Except.ok clightType)
+  (fresh : clightContext.freshIdentifier state.nextFresh = Option.some temporary)
+  (target :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.GeneratedMainSimulation.ResolvedGlobalCallTarget">CertiLean.EmitC.GeneratedMainSimulation.ResolvedGlobalCallTarget</a> model locals temps
+      memory initIdentifier [] clightType
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.defaultCallingConvention">CertiLean.CompCert.V318.Clight.defaultCallingConvention</a>)
+  (run :
+    ∀ (next : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model),
+      <a href="api-CertiLean.CompCert.V318.Semantics.Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a> model functionEntry
+        (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a> target.calledFunction []
+          (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.call">CertiLean.CompCert.V318.ClightSemantics.Continuation.call</a>
+            (Option.some temporary) caller locals temps next)
+          memory)
+        initTraces
+        (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> caller
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> next locals
+          (temps.set temporary word) called))
+  (lvalue :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalLValue">CertiLean.CompCert.V318.ClightSemantics.EvalLValue</a> model locals
+      (temps.set temporary word) called
+      (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr.variable">CertiLean.CompCert.V318.Clight.Expr.variable</a> identifier clightType) block offset
+      bitfield)
+  (cast : model.cast word clightType clightType called = Option.some converted)
+  (assign : model.assign clightType called block offset bitfield converted stored)
+  (rest :
+    <a href="api-CertiLean.Simulation.Init.Sequence.html#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun">CertiLean.EmitC.InitializationClight.DirectInitializationsRun</a> clightContext
+      functionEntry caller continuation locals statics
+      (<a href="api-CertiLean.Simulation.Init.DirectInitialize.html#d-CertiLean.EmitC.InitializationClight.afterDirectInitialize">CertiLean.EmitC.InitializationClight.afterDirectInitialize</a> state temporary
+        clightType)
+      (temps.set temporary word) stored final finalTemps finalMemory) :
+  <a href="api-CertiLean.Simulation.Init.Sequence.html#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun">CertiLean.EmitC.InitializationClight.DirectInitializationsRun</a> clightContext
+    functionEntry caller continuation locals ((name, type, initializer) :: statics) state
+    temps memory final finalTemps finalMemory</code></pre></article><article id="d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.statementPrefix" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.statementPrefix"><code>CertiLean.EmitC.InitializationClight.DirectInitializationsRun.statementPrefix</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Init/Sequence.lean#L123-L150">Source ↗</a></h2><div class="lean-doc"><p>The direct initializations of <code>statics</code>, run (<code>DirectInitializationsRun</code>), are the statement
+prefix of their statements <code>name = initializer();</code> before every Clight suffix <code>suffix</code> that is not
+<code>skip</code>, in every Clight model: each by <code>directInitializePrefix</code>, in sequence by
+<code>SemanticBridge.StatementPrefixExecution.append</code>.</p></div><pre class="type"><code>CertiLean.EmitC.InitializationClight.DirectInitializationsRun.statementPrefix
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {functionEntry : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  {caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {continuation : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {statics : List (String × <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SType">CertiLean.EmitC.Direct.SType</a> × String)}
+  {state final : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {temps finalTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory finalMemory : model.Memory}
+  (runs :
+    <a href="api-CertiLean.Simulation.Init.Sequence.html#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun">CertiLean.EmitC.InitializationClight.DirectInitializationsRun</a> clightContext
+      functionEntry caller continuation locals statics state temps memory final finalTemps
+      finalMemory)
+  {suffix : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  (suffixNotSkip :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.sourceSeq">CertiLean.CompCert.V318.Clight.Statement.sourceSeq</a> suffix ≠
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a>) :
+  Nonempty
+    (<a href="api-CertiLean.Simulation.Block.Prefix.html#d-CertiLean.EmitC.SemanticBridge.StatementPrefixExecution">CertiLean.EmitC.SemanticBridge.StatementPrefixExecution</a> model clightContext state
+      final functionEntry caller continuation locals temps memory locals finalTemps
+      finalMemory
+      (<a href="api-CertiLean.ToClight.Init.html#d-CertiLean.EmitC.InitializationClight.statementsToSurface">CertiLean.EmitC.InitializationClight.statementsToSurface</a>
+        (List.map
+          (fun static =&gt;
+            <a href="api-CertiLean.ToClight.Init.html#d-CertiLean.EmitC.InitializationClight.directInitialize">CertiLean.EmitC.InitializationClight.directInitialize</a> static.fst
+              static.snd.fst static.snd.snd)
+          statics))
+      suffix)</code></pre></article><article id="d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below.cons" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below.cons"><code>CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below.cons</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Init/Sequence.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below.cons
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {functionEntry : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  {caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {continuation : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {motive :
+    (a : List (String × <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SType">CertiLean.EmitC.Direct.SType</a> × String)) →
+      (a_1 : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>) →
+        (a_2 : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model) →
+          (a_3 : model.Memory) →
+            (a_4 : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>) →
+              (a_5 : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model) →
+                (a_6 : model.Memory) →
+                  <a href="api-CertiLean.Simulation.Init.Sequence.html#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun">CertiLean.EmitC.InitializationClight.DirectInitializationsRun</a>
+                      clightContext functionEntry caller continuation locals a a_1 a_2 a_3
+                      a_4 a_5 a_6 →
+                    Prop}
+  {statics : List (String × <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SType">CertiLean.EmitC.Direct.SType</a> × String)}
+  {state final : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {temps finalTemps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {memory called stored finalMemory : model.Memory} {name initializer : String}
+  {type : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SType">CertiLean.EmitC.Direct.SType</a>}
+  {identifier initIdentifier temporary : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {clightType : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>} {block : model.Block}
+  {offset : model.Offset} {bitfield : model.Bitfield} {word converted : model.Value}
+  {initTraces : List model.Trace} (nonvoid : type ≠ <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType.void">CertiLean.EmitC.Surface.CType.void</a>)
+  (nameIdentifier : clightContext.identifier name = Option.some identifier)
+  (initializerIdentifier :
+    clightContext.identifier initializer = Option.some initIdentifier)
+  (typeTranslation :
+    <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.ofType">CertiLean.EmitC.ToClight.ofType</a> clightContext type = Except.ok clightType)
+  (fresh : clightContext.freshIdentifier state.nextFresh = Option.some temporary)
+  (target :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.GeneratedMainSimulation.ResolvedGlobalCallTarget">CertiLean.EmitC.GeneratedMainSimulation.ResolvedGlobalCallTarget</a> model locals temps
+      memory initIdentifier [] clightType
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.defaultCallingConvention">CertiLean.CompCert.V318.Clight.defaultCallingConvention</a>)
+  (run :
+    ∀ (next : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model),
+      <a href="api-CertiLean.CompCert.V318.Semantics.Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a> model functionEntry
+        (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a> target.calledFunction []
+          (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation.call">CertiLean.CompCert.V318.ClightSemantics.Continuation.call</a>
+            (Option.some temporary) caller locals temps next)
+          memory)
+        initTraces
+        (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.executing">CertiLean.CompCert.V318.ClightSemantics.State.executing</a> caller
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> next locals
+          (temps.set temporary word) called))
+  (lvalue :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.EvalLValue">CertiLean.CompCert.V318.ClightSemantics.EvalLValue</a> model locals
+      (temps.set temporary word) called
+      (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr.variable">CertiLean.CompCert.V318.Clight.Expr.variable</a> identifier clightType) block offset
+      bitfield)
+  (cast : model.cast word clightType clightType called = Option.some converted)
+  (assign : model.assign clightType called block offset bitfield converted stored)
+  (rest :
+    <a href="api-CertiLean.Simulation.Init.Sequence.html#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun">CertiLean.EmitC.InitializationClight.DirectInitializationsRun</a> clightContext
+      functionEntry caller continuation locals statics
+      (<a href="api-CertiLean.Simulation.Init.DirectInitialize.html#d-CertiLean.EmitC.InitializationClight.afterDirectInitialize">CertiLean.EmitC.InitializationClight.afterDirectInitialize</a> state temporary
+        clightType)
+      (temps.set temporary word) stored final finalTemps finalMemory) :
+  <a href="api-CertiLean.Simulation.Init.Sequence.html#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below">CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below</a> rest →
+    ∀
+      (rest_ih :
+        motive statics
+          (<a href="api-CertiLean.Simulation.Init.DirectInitialize.html#d-CertiLean.EmitC.InitializationClight.afterDirectInitialize">CertiLean.EmitC.InitializationClight.afterDirectInitialize</a> state temporary
+            clightType)
+          (temps.set temporary word) stored final finalTemps finalMemory rest),
+      <a href="api-CertiLean.Simulation.Init.Sequence.html#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below">CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below</a> ⋯</code></pre></article><article id="d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below.nil" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below.nil"><code>CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below.nil</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Init/Sequence.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below.nil
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {functionEntry : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  {caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {continuation : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {motive :
+    (a : List (String × <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SType">CertiLean.EmitC.Direct.SType</a> × String)) →
+      (a_1 : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>) →
+        (a_2 : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model) →
+          (a_3 : model.Memory) →
+            (a_4 : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>) →
+              (a_5 : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model) →
+                (a_6 : model.Memory) →
+                  <a href="api-CertiLean.Simulation.Init.Sequence.html#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun">CertiLean.EmitC.InitializationClight.DirectInitializationsRun</a>
+                      clightContext functionEntry caller continuation locals a a_1 a_2 a_3
+                      a_4 a_5 a_6 →
+                    Prop}
+  (state : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>)
+  (temps : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model)
+  (memory : model.Memory) :
+  <a href="api-CertiLean.Simulation.Init.Sequence.html#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below">CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below</a> ⋯</code></pre></article><details class="api-generated"><summary>Generated declarations <code>2</code></summary><article id="d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below"><code>CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Init/Sequence.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {functionEntry : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  {caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {continuation : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {motive :
+    (a : List (String × <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SType">CertiLean.EmitC.Direct.SType</a> × String)) →
+      (a_1 : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>) →
+        (a_2 : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model) →
+          (a_3 : model.Memory) →
+            (a_4 : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>) →
+              (a_5 : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model) →
+                (a_6 : model.Memory) →
+                  <a href="api-CertiLean.Simulation.Init.Sequence.html#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun">CertiLean.EmitC.InitializationClight.DirectInitializationsRun</a>
+                      clightContext functionEntry caller continuation locals a a_1 a_2 a_3
+                      a_4 a_5 a_6 →
+                    Prop}
+  {a✝ : List (String × <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SType">CertiLean.EmitC.Direct.SType</a> × String)}
+  {a✝¹ : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {a✝² : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {a✝³ : model.Memory} {a✝⁴ : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {a✝⁵ : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {a✝⁶ : model.Memory}
+  (t :
+    <a href="api-CertiLean.Simulation.Init.Sequence.html#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun">CertiLean.EmitC.InitializationClight.DirectInitializationsRun</a> clightContext
+      functionEntry caller continuation locals a✝ a✝¹ a✝² a✝³ a✝⁴ a✝⁵ a✝⁶) :
+  Prop</code></pre></article><article id="d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.brecOn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.brecOn"><code>CertiLean.EmitC.InitializationClight.DirectInitializationsRun.brecOn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Init/Sequence.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.InitializationClight.DirectInitializationsRun.brecOn
+  {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {functionEntry : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.FunctionEntry">CertiLean.CompCert.V318.ClightSemantics.FunctionEntry</a> model}
+  {caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {continuation : <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a> model}
+  {locals : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a> model}
+  {motive :
+    (a : List (String × <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SType">CertiLean.EmitC.Direct.SType</a> × String)) →
+      (a_1 : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>) →
+        (a_2 : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model) →
+          (a_3 : model.Memory) →
+            (a_4 : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>) →
+              (a_5 : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model) →
+                (a_6 : model.Memory) →
+                  <a href="api-CertiLean.Simulation.Init.Sequence.html#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun">CertiLean.EmitC.InitializationClight.DirectInitializationsRun</a>
+                      clightContext functionEntry caller continuation locals a a_1 a_2 a_3
+                      a_4 a_5 a_6 →
+                    Prop}
+  {a✝ : List (String × <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SType">CertiLean.EmitC.Direct.SType</a> × String)}
+  {a✝¹ : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {a✝² : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {a✝³ : model.Memory} {a✝⁴ : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {a✝⁵ : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model}
+  {a✝⁶ : model.Memory}
+  (t :
+    <a href="api-CertiLean.Simulation.Init.Sequence.html#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun">CertiLean.EmitC.InitializationClight.DirectInitializationsRun</a> clightContext
+      functionEntry caller continuation locals a✝ a✝¹ a✝² a✝³ a✝⁴ a✝⁵ a✝⁶)
+  (F_1 :
+    ∀ (a : List (String × <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SType">CertiLean.EmitC.Direct.SType</a> × String))
+      (a_1 : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>)
+      (a_2 : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model)
+      (a_3 : model.Memory) (a_4 : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>)
+      (a_5 : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a> model)
+      (a_6 : model.Memory)
+      (t :
+        <a href="api-CertiLean.Simulation.Init.Sequence.html#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun">CertiLean.EmitC.InitializationClight.DirectInitializationsRun</a> clightContext
+          functionEntry caller continuation locals a a_1 a_2 a_3 a_4 a_5 a_6),
+      <a href="api-CertiLean.Simulation.Init.Sequence.html#d-CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below">CertiLean.EmitC.InitializationClight.DirectInitializationsRun.below</a> t →
+        motive a a_1 a_2 a_3 a_4 a_5 a_6 t) :
+  motive a✝ a✝¹ a✝² a✝³ a✝⁴ a✝⁵ a✝⁶ t</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

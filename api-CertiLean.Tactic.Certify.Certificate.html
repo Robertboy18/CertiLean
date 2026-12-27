@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Tactic.Certify.Certificate · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Tactic.Certify.Certificate · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Tactic">CertiLean.Tactic</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Certificate.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Tactic.Certify.Certificate</code></h1>
+<div class="api-import"><code>import CertiLean.Tactic.Certify.Certificate</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3><code>certilean_certificate</code>: the certificate lemmas of an end-to-end example</h3><p>Every example under <code>EndToEnd</code> states the same lemmas about the run of the pipeline on its
+recorded module: the function section of <code>resolved</code> is <code>functionSection</code>, <code>Clight.build</code> gives
+<code>sections</code>, the typed sections render to the initialization text, the checked program is the
+assembled one, the emitter produces <code>definition</code>, and so on. <code>certilean_certificate kind</code>
+generates one of them in the current namespace, under its usual name, from the names every
+example defines (<code>resolved</code>, <code>runtime</code>, <code>functionSection</code>, <code>moduleName</code>, <code>environment</code>,
+<code>initializationText</code>, <code>evaluation</code>, <code>recording</code>, <code>valid</code>, <code>checked</code>, <code>programCertificate</code>,
+<code>internalDeclaration</code>, <code>definition</code>, <code>information</code>, <code>clightContext</code>, <code>lowered</code>, <code>identifier</code>).
+Each statement is proved by the kernel: by <code>decide +kernel</code> on the success of one computation,
+by <code>rfl</code> or <code>kernel_rfl</code>, or by <code>eq_okValue</code> / <code>eq_ok_some_get</code> when the right side is defined
+as the value of a computation the kernel has shown to succeed (the generator reads the
+definition to choose); <code>valid</code> and <code>function_mem</code> follow by <code>evaluate_valid</code> from
+<code>evaluation_eq</code> (of <code>kernel_eval evaluation</code>) and by <code>mem_of_lookup</code> from a lookup, and
+<code>render_eq</code> of an example with an <code>evaluation</code> from <code>valid</code>. No proof evaluates anything
+outside the kernel. The command ends with <code>#assert_axioms</code> on the theorems it adds.</p><p>The kinds, with the declarations each one adds:</p><p>* <code>emit_eq</code>: <code>resolved.emit runtime = .ok functionSection</code>;
+* <code>initializationText_eq</code>: `Initialization.initializationAndMainText moduleName environment
+  resolved.localDeclarations = .ok initializationText`;
+* <code>build_eq</code>: the definition <code>sections</code> (the checked value of `Clight.build moduleName
+  environment resolved.localDeclarations<code>) and </code>Clight.build … = .ok sections`;
+* <code>render_eq</code>: for an example with an <code>evaluation</code> (the run of <code>evaluate</code> on <code>recording</code>),
+  <code>kernel_eval sections</code> of <code>Clight.build</code> on <code>recording</code> and `evaluation.sections.render =
+  recording.initializationText<code>, from </code>valid<code> (</code>EntryCheck.Render.render_eq_of_valid<code>); otherwise </code>kernel_value initializationProgram`,
+  <code>sections_entryPoint : sections.entryPoint = none</code> and <code>sections.render = initializationText</code>;
+* <code>checks (facts := t)</code>: <code>evaluation.Checks t recording</code>, from <code>render_eq</code> and two kernel
+  decisions (<code>t</code> is <code>Config.lp64Facts</code> when omitted);
+* <code>checked_input</code>: <code>checked.input = programCertificate.program</code>;
+* <code>definition_eq (declaration := d) (definition := c)</code>:
+  <code>Direct.emitFunctionDefinition (resolved.context runtime) d = .ok (some c)</code>;
+* <code>requireFunction_eq (declaration := d) (information := i)</code>:
+  <code>Direct.requireFunction (resolved.context runtime) d.name = .ok i</code>;
+* <code>valid (config := g)</code>: <code>evaluation.Valid g recording</code>, from <code>evaluation_eq</code> (<code>g</code> is
+  <code>Config.lp64</code> when omitted);
+* <code>lowered_eq (definition := f) (lowered := l)</code>:
+  <code>ToClight.lowerFunction clightContext f {} = .ok l</code>;
+* <code>lookup_identifier (identifier := x) (lowered := l)</code>:
+  <code>checked.input.definitions.lookup x = some (.function (.internal l.function))</code>;
+* <code>function_mem (identifier := x) (lowered := l) (lookup := h)</code>:
+  <code>(x, .function (.internal l.function)) ∈ checked.input.definitions</code>, from the lookup <code>h</code>;
+* <code>value_eq (declaration := d) (code := b)</code>: <code>d.value = .code b</code>, by <code>kernel_rfl</code>;
+* <code>namesNodup (lowered := l)</code>: `((l.function.parameters ++ l.function.variables).map
+  Prod.fst).Nodup`;
+* <code>definitions_length (length := n)</code>: <code>evaluation.definitions.length = n</code>;
+* <code>declaration_mem (declaration := d) (function := f)</code>: `d ∈
+  resolved.internalized.declarations.toList<code>, from </code>valid.stages.definitions_emitted f` when
+  <code>f</code> (an identifier unfolding to an element of <code>evaluation.definitions</code>) is given, otherwise as
+  the element of a one-element list or by <code>simp</code> with <code>resolved</code>;
+* <code>emitJoinPoints_eq (context := c) (code := b)</code>: <code>Direct.emitJoinPoints c b = .ok []</code>;
+* <code>localType (context := c) (fvar := x) (type := t)</code>: <code>c.localType x = some t</code>;
+* <code>parametersChecked (context := c) (state := s) (declaration := d) (lowered := l)</code>:
+  <code>parametersReady c s.locals d.params.toList l.function.parameters = true</code>;
+* <code>identifiersChecked (state := s)</code>: <code>identifiersAgree s = true</code>;
+* <code>startState_identifiers (state := s)</code>:
+  <code>ToClight.State.SourceIdentifiersAgree LP64ClightContext.context s</code>, from the check
+  <code>identifiersAgree s</code> (<code>sourceIdentifiersAgree_of_check</code>);
+* <code>compatibility (context := c) (declaration := d)</code>:
+  <code>RuntimeRefinement.NatLiteralTargetCompatibility c LP64ClightContext.context</code>, from
+  <code>programNatLiteralTargetCompatibilityAtDeclaration programCertificate</code>;
+* <code>startState_locals (state := s) (binding := p)</code>: <code>s.locals = [p]</code>;
+* <code>parameterLookup (parameter := x) (state := s) (binding := p) (locals := e)</code>:
+  <code>ToClight.findLocal? x s.locals = some p</code>, from <code>e : s.locals = [p]</code>;
+* <code>parameterTypeTranslation (type := t) (binding := p)</code>:
+  <code>ToClight.ofType LP64ClightContext.context t = .ok p.type</code>;
+* <code>lowered_variables (lowered := l) (variables := v)</code>: <code>l.function.variables = v</code>;
+* <code>lowered_parameters (lowered := l) (parameters := ps)</code>: <code>l.function.parameters = ps</code>;
+* <code>params_eq (declaration := d) (parameters := ps)</code>: <code>d.params = ps</code>;
+* <code>directContext_target (context := c)</code>: <code>c.target = Surface.TargetModel.lp64</code>;
+* <code>selfCallsReady (context := c) (code := b)</code>: `Readiness.CodeSelfCallsReady c.currentFunction
+  c.currentParameters.toList b<code>, from </code>ToImpureReadiness.checkCode_sound` and the kernel&#x27;s run of
+  the check <code>checkCode (codeFuel b + 1)</code>;
+* <code>globalsCovered (context := c) (globals := g) (information := i)</code>:
+  <code>Readiness.ContextCoversGlobals c g</code> for the global information <code>g</code> of one function, by
+  <code>ContextCoversGlobals.ofSingleFunction</code> at its resolved information <code>i</code>, whose signature types
+  <code>Closing.signatureCheck</code> accepts in the kernel;
+* <code>prelude_nodup (header := h) (numbers := r) (numbers_eq := e)</code>: the LP64 CompCert helpers
+  and <code>h</code> define distinct names, by the kernel&#x27;s test of their numbers <code>r</code> (<code>e</code> states that
+  they are the numbers of those names), or by <code>identifiers_nodup</code> when neither <code>r</code>, <code>e</code> nor
+  <code>reservedNumbers_eq</code> is given or defined;
+* <code>lowered_disjoint (header := h) (numbers := r) (numbers_eq := e)</code>: no name of <code>strings</code> or of
+  the lowered definitions of <code>clight</code> is a name of the LP64 CompCert helpers or of <code>h</code>, by the
+  kernel&#x27;s test of their numbers against <code>r</code>.</p><p>With <code>(function := f)</code>, <code>lowered_eq</code> states instead `ToClight.lowerFunction clightContext
+f.definition f.stringTable = .ok l<code>, from </code>valid.stages.definitions_emitted f`.</p><p><code>d</code>, <code>c</code> and <code>i</code> default to <code>internalDeclaration</code>, <code>definition</code> and <code>information</code> (<code>c</code> to
+<code>directContext</code> for <code>emitJoinPoints_eq</code>, <code>localType</code>, <code>parametersChecked</code>, <code>compatibility</code>,
+<code>directContext_target</code>, <code>selfCallsReady</code> and <code>globalsCovered</code>,
+<code>d</code> to <code>declaration</code> for <code>parametersChecked</code> and <code>compatibility</code>), and <code>f</code>, <code>x</code>, <code>l</code>, <code>h</code>, <code>b</code>
+and <code>s</code> to <code>definition</code>, <code>identifier</code>, <code>lowered</code>, <code>lookup_identifier</code>, <code>code</code> and <code>startState</code>
+(<code>x</code> to <code>parameterName</code> for <code>parameterLookup</code>), <code>p</code>, <code>e</code> and <code>v</code> to <code>parameterBinding</code>,
+<code>startState_locals</code> and <code>[]</code>; <code>localType</code> needs <code>x</code> and <code>t</code>, <code>parameterTypeTranslation</code> needs
+<code>t</code> and <code>definitions_length</code> needs <code>n</code>;
+<code>(name := n)</code> renames the theorem, and a doc comment before the command replaces the generated
+docstring of the theorem. The statements are elaborated in the namespace of the command, so each
+name means the example&#x27;s own declaration.</p><p>The definition kinds add the definitions of the same names that the lemmas read; where an
+example has an <code>evaluation</code> (and <code>valid</code>), the value is read off the checked run, otherwise it is
+the value the kernel checks step by step:</p><p>* <code>resolved</code>: <code>valid.section</code>, or the function section of <code>environment</code>, <code>declaration</code>,
+  <code>internalDeclaration</code>, <code>locals</code> and <code>information</code>;
+* <code>runtime</code>: the abbreviation <code>recording.runtime</code>;
+* <code>declarationNames</code>: <code>recording.declarationNames</code>;
+* <code>functionSection</code> and <code>initializationText</code>: the values of <code>resolved.emit runtime</code> and of
+  <code>Initialization.initializationAndMainText moduleName environment resolved.localDeclarations</code>
+  (empty on an error, which <code>emit_eq</code> and <code>initializationText_eq</code> exclude);
+* <code>output</code>: <code>evaluation.output recording</code>, or the envelope around <code>functionSection</code> and
+  <code>initializationText</code>;
+* <code>translationUnit (moduleName := m) (declarationNames := n) (context := c)</code>: the
+  <code>Pipeline.GeneratedCTranslationUnitCertificate m n output resolved runtime c</code>, from <code>valid</code> or
+  by <code>.ofChecks</code> from <code>emit_eq</code> and <code>initializationText_eq</code>;
+* <code>functionSectionCertificate</code>: <code>translationUnit.envelope.functionSection</code>;
+* <code>unit</code>: <code>sections</code> with the function section of <code>translationUnit</code>;
+* <code>clight</code>: the <code>Clight.Certificate</code> of <code>translationUnit</code>, from <code>loweredUnit</code> and
+  <code>loweredUnit_eq</code> when the example defines them, otherwise by <code>.ofChecks</code>;
+* <code>strings</code>: the string globals of <code>clight.lowered</code> in their order;
+* `programCertificate (moduleName := m) (declarationNames := n) (context := c) (header := h)
+  (main := e) (facts := t)<code>: </code>valid.programCertificate t checks<code>; for an example with </code>strings`,
+  <code>Program.assembled</code> of the LP64 helpers, <code>h</code>, <code>clight.lowered</code> and <code>strings</code>; otherwise by
+  <code>.ofChecks clight</code>;
+* <code>assembled</code>: <code>programCertificate.program</code>;
+* <code>checked (facts := t)</code>: <code>valid.program t checks</code>, or the checked `Concrete.checkProgram
+  assembled`;
+* <code>function (index := k)</code>: the element <code>k</code> of <code>evaluation.definitions</code>;
+* <code>definition</code>: the C definition <code>Direct.emitFunctionDefinition</code> produces for
+  <code>internalDeclaration</code>;
+* <code>lowered (function := f)</code>: <code>f.lowered</code>, or the checked `ToClight.lowerFunction clightContext
+  definition {}`;
+* <code>identifier (definition := c)</code>: <code>LP64ClightContext.sourceIdentifier c.name</code>;
+* <code>directContext (declaration := d)</code>: the emitter context
+  <code>FunctionContext.forDeclaration (resolved.context runtime) d</code>;
+* <code>information (declaration := d)</code>: the checked value of
+  <code>Direct.requireFunction (resolved.context runtime) d.name</code> (<code>d</code> defaults to <code>declaration</code>);
+* <code>declaration</code>: <code>function.declaration</code>;
+* <code>parameterBinding (sourceName := x) (type := t)</code>: the variable binding of the C name <code>x</code> with
+  the Clight type <code>t</code>; <code>x</code> and <code>t</code> default to <code>parameterName</code> and <code>uint8Type</code>;
+* <code>parameterLowering (definition := c) (stringTable := s)</code>: the checked lowering of the
+  parameters of <code>c</code> by <code>ToClight.addParameter clightContext</code> from the string table <code>s</code>;
+* <code>startState (lowering := p)</code>: <code>p.2</code>;
+* <code>body (context := x) (code := b)</code>: the checked value of <code>Direct.emitCode x b</code>;
+* <code>bodyLowering (body := b) (state := t)</code>: the checked `ToClight.lowerStatements clightContext
+  [b]<code> from </code>t`;
+* `placement (model := M) (definition := c) (stringTable := s) (body := b) (code := q)
+  (context := x) (lowered := l) (lowering := p) (state := t) (statements := u)
+  (lowered_eq := e)<code>: the </code>EmittedFunctionStartPlacement x q clightContext l continuation` of a
+  body that starts the function at <code>_start</code>, for every continuation of <code>M runtime</code> (of every
+  model when <code>M</code> is omitted): <code>c</code> with the parameters of <code>p</code> lowered from <code>s</code> to the state <code>t</code>,
+  the body <code>b</code> lowered from <code>t</code> by <code>u</code>, and `e : ToClight.lowerFunction clightContext c s = .ok
+  l<code>. In </code>startState<code>, </code>body<code>, </code>bodyLowering<code> and </code>placement<code>, </code>x<code>, </code>l<code>, </code>p<code>, </code>t<code>, </code>u<code> and </code>e`
+  default to <code>directContext</code>, <code>lowered</code>, <code>parameterLowering</code>, <code>startState</code>, <code>bodyLowering</code> and
+  <code>lowered_eq</code>, so an example with several functions generates each one&#x27;s placement under its
+  own names;
+* `functionNames (code := q) (declaration := d) (context := x) (lowered := l) (placement := p)
+  (information := i) (requireFunction_eq := r) (value_eq := v) (definition_eq := e)`: the
+  <code>EmittedFunctionNameCertificate</code> of <code>x</code> and <code>l.function</code> for every runtime and continuation of
+  <code>clightModel checked runtime</code>: the body <code>q</code> at <code>p</code>, the base context <code>resolved.context runtime</code>
+  at the example&#x27;s own <code>runtime</code>, the declaration <code>d</code> with the information <code>i</code>, and the
+  emitter&#x27;s facts <code>r</code>, <code>v</code> and <code>e</code> about them; <code>x</code>, <code>l</code>, <code>p</code>, <code>i</code>, <code>r</code>, <code>v</code> and <code>e</code> default to
+  <code>directContext</code>, <code>lowered</code>, <code>placement</code>, <code>information</code>, <code>requireFunction_eq</code>, <code>value_eq</code> and
+  <code>definition_eq</code>;
+* <code>programEnvironment (declaration := d)</code>: the `ErasedLetProgramEnvironment programCertificate
+  checked runtime d directContext lowered.function<code>, from </code>checked_input<code> and </code>functionNames`;
+* <code>closedPrimitives (declaration := d)</code>: <code>Source.Model.prims.closeCalls [d]</code>;
+* <code>entryState (parameter := x)</code>: the source state `(objectSource o).1.write x.fvarId
+  (objectSource o).2<code> for </code>o : Option UInt32`;
+* `callee (code := q) (context := x) (declaration := d) (information := i) (lowered := l)
+  (placement := p) (state := s) ...<code>: the </code>GeneratedCallee checked runtime`, for every runtime,
+  of a function with the body <code>q</code> placed at <code>_start</code> (<code>p .stop</code>), no partial application and no
+  partial application local, its base context <code>resolved.context runtime</code> at the example&#x27;s own
+  <code>runtime</code>. Its readiness facts come from the function section <code>f</code> at <code>declaration_mem</code> and
+  <code>value_eq</code>; its parameter origins and facts from one kernel evaluation of
+  <code>Closing.calleeParametersCheck x s d l.function.parameters</code> (no parameter is void, each one is
+  a scalar or an object parameter), which needs the module <code>EndToEnd.Closing.CalleeParameters</code>;
+  <code>ready</code> is the compiler readiness of <code>q</code> over all the parameters of <code>d</code>. The other keys are
+  <code>joinPoints</code>, <code>requireFunction_eq</code>, <code>value_eq</code>, <code>definition_eq</code>, <code>functionSection</code>,
+  <code>declaration_mem</code>, <code>selfCallsReady</code>, <code>globals</code>, <code>globalsCovered</code>, <code>ready</code> and
+  <code>loweringIdentifiers</code>, each defaulting to the example&#x27;s declaration of that name, with <code>x</code>,
+  <code>d</code>, <code>i</code>, <code>l</code>, <code>p</code>, <code>s</code>, <code>f</code> and <code>ready</code> defaulting to <code>directContext</code>, <code>declaration</code>,
+  <code>information</code>, <code>lowered</code>, <code>placement</code>, <code>startState</code>, <code>translationUnit.envelope.functionSection</code>
+  and <code>codeReady</code>, and <code>loweringIdentifiers</code> to `sourceIdentifiersAgree_of_check
+  identifiersChecked`.</p><p><code>m</code>, <code>n</code> and <code>c</code> default to <code>moduleName</code>, <code>declarationNames</code> and <code>clightContext</code>, <code>h</code>, <code>e</code> and
+<code>t</code> to <code>Config.lp64Facts.header</code>, <code>Config.lp64.main</code> (<a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main"><code>main</code></a> without <code>valid</code>) and
+<code>Config.lp64Facts</code>, <code>k</code> to <code>0</code> and <code>c</code> of <code>identifier</code> to <code>definition</code>; <code>d</code> defaults to
+<code>internalDeclaration</code> (to <code>declaration</code> for <code>closedPrimitives</code>), <code>c</code> of <code>parameterLowering</code> and
+<code>placement</code> to <code>definition</code>, <code>s</code> to the empty string table, <code>b</code> to <code>body</code> and <code>x</code> to
+<code>parameter</code>; <code>b</code> of <code>body</code> and <code>q</code> default to <code>code</code>; <code>g</code> and <code>i</code> of <code>globalsCovered</code> default
+to <code>globals</code> and <code>information</code>; <code>h</code>, <code>r</code> and <code>e</code> of <code>prelude_nodup</code> and <code>lowered_disjoint</code>
+default to <code>header</code>, <code>reservedNumbers</code> and <code>reservedNumbers_eq</code>.</p></div><div class="api-edges"><details><summary>Imports <code>7</code></summary><ul><li><a href="api-CertiLean.Base.Kernel.Evaluation.html"><code>CertiLean.Base.Kernel.Evaluation</code></a></li><li><a href="api-CertiLean.CompCert.V318.IdentifierNodup.html"><code>CertiLean.CompCert.V318.IdentifierNodup</code></a></li><li><a href="api-CertiLean.EndToEnd.EntryCheck.Render.html"><code>CertiLean.EndToEnd.EntryCheck.Render</code></a></li><li><a href="api-CertiLean.EndToEnd.Evaluation.html"><code>CertiLean.EndToEnd.Evaluation</code></a></li><li><a href="api-CertiLean.Tactic.Axioms.html"><code>CertiLean.Tactic.Axioms</code></a></li><li><code>Init</code></li><li><code>Lean</code></li></ul></details><details><summary>Imported by <code>16</code></summary><ul><li><a href="api-CertiLean.html"><code>CertiLean</code></a></li><li><a href="api-CertiLeanExamples.CallChain.Certificate.html"><code>CertiLeanExamples.CallChain.Certificate</code></a></li><li><a href="api-CertiLeanExamples.DropExport.Certificate.html"><code>CertiLeanExamples.DropExport.Certificate</code></a></li><li><a href="api-CertiLeanExamples.EmptyByte.Certificate.html"><code>CertiLeanExamples.EmptyByte.Certificate</code></a></li><li><a href="api-CertiLeanExamples.ExitSeven.Certificate.html"><code>CertiLeanExamples.ExitSeven.Certificate</code></a></li><li><a href="api-CertiLeanExamples.FieldOf.Certificate.html"><code>CertiLeanExamples.FieldOf.Certificate</code></a></li><li><a href="api-CertiLeanExamples.FlipLoop.Certificate.html"><code>CertiLeanExamples.FlipLoop.Certificate</code></a></li><li><a href="api-CertiLeanExamples.GetOr0.html"><code>CertiLeanExamples.GetOr0</code></a></li><li><a href="api-CertiLeanExamples.IsSome.html"><code>CertiLeanExamples.IsSome</code></a></li><li><a href="api-CertiLeanExamples.JoinLit.Certificate.html"><code>CertiLeanExamples.JoinLit.Certificate</code></a></li><li><a href="api-CertiLeanExamples.KeepOpt.Certificate.html"><code>CertiLeanExamples.KeepOpt.Certificate</code></a></li><li><a href="api-CertiLeanExamples.MkPair32.Certificate.html"><code>CertiLeanExamples.MkPair32.Certificate</code></a></li><li><a href="api-CertiLeanExamples.PairWith.Certificate.html"><code>CertiLeanExamples.PairWith.Certificate</code></a></li><li><a href="api-CertiLeanExamples.ShiftLoop.Certificate.html"><code>CertiLeanExamples.ShiftLoop.Certificate</code></a></li><li><a href="api-CertiLeanExamples.ToneOf.Certificate.html"><code>CertiLeanExamples.ToneOf.Certificate</code></a></li><li><a href="api-CertiLeanExamples.WrapOf.Certificate.html"><code>CertiLeanExamples.WrapOf.Certificate</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.eq_ok_some_get">EndToEnd.eq_ok_some_get</a></li><li><a href="#d-CertiLean.EndToEnd.certificateArgument">EndToEnd.certificateArgument</a></li><li><a href="#d-CertiLean.EndToEnd.certileanCertificate">EndToEnd.certileanCertificate</a></li><li><a href="#d-CertiLean.EndToEnd.Certificate.definitionValue%3F">EndToEnd.Certificate.definitionValue?</a></li><li><a href="#d-CertiLean.EndToEnd.Certificate.isOkValue">EndToEnd.Certificate.isOkValue</a></li><li><a href="#d-CertiLean.EndToEnd.Certificate.isOkValueGet">EndToEnd.Certificate.isOkValueGet</a></li><li><a href="#d-CertiLean.EndToEnd.Certificate.text">EndToEnd.Certificate.text</a></li><li><a href="#d-CertiLean.EndToEnd.Certificate.named">EndToEnd.Certificate.named</a></li><li><a href="#d-CertiLean.EndToEnd.Certificate.identifier">EndToEnd.Certificate.identifier</a></li><li><a href="#d-CertiLean.EndToEnd.Certificate.declare">EndToEnd.Certificate.declare</a></li><li><a href="#d-CertiLean.EndToEnd.Certificate.kinds">EndToEnd.Certificate.kinds</a></li><li><a href="#d-CertiLean.EndToEnd.Certificate.defined">EndToEnd.Certificate.defined</a></li><li><a href="#d-CertiLean.EndToEnd.Certificate.generateDefinition">EndToEnd.Certificate.generateDefinition</a></li><li><a href="#d-CertiLean.EndToEnd.Certificate.generate">EndToEnd.Certificate.generate</a></li><li><a href="#d-CertiLean.EndToEnd.elabCertiLeanCertificate">EndToEnd.elabCertiLeanCertificate</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.eq_ok_some_get" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.eq_ok_some_get"><code>CertiLean.EndToEnd.eq_ok_some_get</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Certificate.lean#L225-L233">Source ↗</a></h2><div class="lean-doc"><p>A computation of an optional value that the kernel has shown to succeed with <code>some</code>: it
+returns the value <code>Option.get</code> takes out of its <code>okValue</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.eq_ok_some_get {ε α : Type} (result : Except ε (Option α))
+  (succeeds : result.isOk = Bool.true)
+  (present : (<a href="api-CertiLean.Base.Kernel.Evaluation.html#d-CertiLean.EndToEnd.okValue">CertiLean.EndToEnd.okValue</a> result succeeds).isSome = Bool.true) :
+  result =
+    Except.ok (Option.some ((<a href="api-CertiLean.Base.Kernel.Evaluation.html#d-CertiLean.EndToEnd.okValue">CertiLean.EndToEnd.okValue</a> result succeeds).get present))</code></pre></article><article id="d-CertiLean.EndToEnd.certificateArgument" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.certificateArgument"><code>CertiLean.EndToEnd.certificateArgument</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Certificate.lean#L235-L236">Source ↗</a></h2><div class="lean-doc"><p>One named argument <code>(key := value)</code> of <code>certilean_certificate</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.certificateArgument : Lean.ParserDescr</code></pre></article><article id="d-CertiLean.EndToEnd.certileanCertificate" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.certileanCertificate"><code>CertiLean.EndToEnd.certileanCertificate</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Certificate.lean#L238-L244">Source ↗</a></h2><div class="lean-doc"><p><code>certilean_certificate kind (key := value)*</code> adds the certificate lemma <code>kind</code> of the example of
+the current namespace; the module docstring of <a href="api-CertiLean.Tactic.Certify.Certificate.html"><code>CertiLean.Tactic.Certify.Certificate</code></a> lists
+the kinds, their statements and their arguments.</p></div><pre class="type"><code>CertiLean.EndToEnd.certileanCertificate : Lean.ParserDescr</code></pre></article><article id="d-CertiLean.EndToEnd.Certificate.definitionValue?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Certificate.definitionValue%3F"><code>CertiLean.EndToEnd.Certificate.definitionValue?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Certificate.lean#L248-L255">Source ↗</a></h2><div class="lean-doc"><p>The value of the constant <code>term</code> names, when it is an identifier of a definition.</p></div><pre class="type"><code>CertiLean.EndToEnd.Certificate.definitionValue? (term : Lean.Syntax.Term) :
+  Lean.Elab.Command.CommandElabM (Option Lean.Expr)</code></pre></article><article id="d-CertiLean.EndToEnd.Certificate.isOkValue" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Certificate.isOkValue"><code>CertiLean.EndToEnd.Certificate.isOkValue</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Certificate.lean#L257-L260">Source ↗</a></h2><div class="lean-doc"><p>Whether <code>value</code> is <code>okValue r h</code>, with <code>r</code> an application of <code>head</code> when given.</p></div><pre class="type"><code>CertiLean.EndToEnd.Certificate.isOkValue (value : Lean.Expr)
+  (head? : Option Lean.Name := Option.none) : Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Certificate.isOkValueGet" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Certificate.isOkValueGet"><code>CertiLean.EndToEnd.Certificate.isOkValueGet</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Certificate.lean#L262-L264">Source ↗</a></h2><div class="lean-doc"><p>Whether <code>value</code> is <code>(okValue r h).get h&#x27;</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Certificate.isOkValueGet (value : Lean.Expr) : Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Certificate.text" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Certificate.text"><code>CertiLean.EndToEnd.Certificate.text</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Certificate.lean#L266-L268">Source ↗</a></h2><div class="lean-doc"><p>The source text of <code>term</code>, for a generated docstring.</p></div><pre class="type"><code>CertiLean.EndToEnd.Certificate.text (term : Lean.Syntax.Term) : String</code></pre></article><article id="d-CertiLean.EndToEnd.Certificate.named" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Certificate.named"><code>CertiLean.EndToEnd.Certificate.named</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Certificate.lean#L270-L272">Source ↗</a></h2><div class="lean-doc"><p>The identifier <code>name</code>, unhygienic, so that it means the example&#x27;s own declaration.</p></div><pre class="type"><code>CertiLean.EndToEnd.Certificate.named (name : Lean.Name) : Lean.Syntax.Ident</code></pre></article><article id="d-CertiLean.EndToEnd.Certificate.identifier" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Certificate.identifier"><code>CertiLean.EndToEnd.Certificate.identifier</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Certificate.lean#L274-L278">Source ↗</a></h2><div class="lean-doc"><p>The argument <code>term</code> as an identifier, for <code>unfold</code>; an error if it is not one.</p></div><pre class="type"><code>CertiLean.EndToEnd.Certificate.identifier (term : Lean.Syntax.Term) :
+  Lean.Elab.Command.CommandElabM Lean.Syntax.Ident</code></pre></article><article id="d-CertiLean.EndToEnd.Certificate.declare" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Certificate.declare"><code>CertiLean.EndToEnd.Certificate.declare</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Certificate.lean#L280-L288">Source ↗</a></h2><div class="lean-doc"><p>Elaborate <code>command</code>, the declaration <code>name</code> of the current namespace, and give it the
+docstring <code>doc</code>; return its full name.</p></div><pre class="type"><code>CertiLean.EndToEnd.Certificate.declare (name : Lean.Name) (doc : String)
+  (command : Lean.TSyntax `command) : Lean.Elab.Command.CommandElabM Lean.Name</code></pre></article><article id="d-CertiLean.EndToEnd.Certificate.kinds" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Certificate.kinds"><code>CertiLean.EndToEnd.Certificate.kinds</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Certificate.lean#L290-L333">Source ↗</a></h2><div class="lean-doc"><p>The kinds of <code>certilean_certificate</code> and the argument keys each one takes.</p></div><pre class="type"><code>CertiLean.EndToEnd.Certificate.kinds : List (Lean.Name × List Lean.Name)</code></pre></article><article id="d-CertiLean.EndToEnd.Certificate.defined" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Certificate.defined"><code>CertiLean.EndToEnd.Certificate.defined</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Certificate.lean#L335-L338">Source ↗</a></h2><div class="lean-doc"><p>Whether the current namespace defines <code>name</code>: the definition kinds read it to choose the
+form of an example (one evaluated by <code>evaluate</code>, with <code>valid</code>, or one checked step by step).</p></div><pre class="type"><code>CertiLean.EndToEnd.Certificate.defined (name : Lean.Name) :
+  Lean.Elab.Command.CommandElabM Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Certificate.generateDefinition" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Certificate.generateDefinition"><code>CertiLean.EndToEnd.Certificate.generateDefinition</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Certificate.lean#L341-L748">Source ↗</a></h2><div class="lean-doc"><p>Add the definition <code>kind</code> under the name <code>name</code>, with the docstring <code>doc?</code> when given, reading
+the arguments from <code>argument?</code>; return the declarations added. The quotations are unhygienic:
+every name in a generated definition means what it means at the command, as it did in the
+definitions the kinds replace.</p></div><pre class="type"><code>CertiLean.EndToEnd.Certificate.generateDefinition (kind name : Lean.Name)
+  (doc? : Option String) (argument? : Lean.Name → Option Lean.Syntax.Term) :
+  Lean.Elab.Command.CommandElabM (Array Lean.Name)</code></pre></article><article id="d-CertiLean.EndToEnd.Certificate.generate" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Certificate.generate"><code>CertiLean.EndToEnd.Certificate.generate</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Certificate.lean#L750-L1155">Source ↗</a></h2><div class="lean-doc"><p>Add the lemma <code>kind</code> under the name <code>name</code>, with the docstring <code>doc?</code> when given, reading the
+arguments from <code>argument?</code>; return the theorems added.</p></div><pre class="type"><code>CertiLean.EndToEnd.Certificate.generate (kind name : Lean.Name) (doc? : Option String)
+  (argument? : Lean.Name → Option Lean.Syntax.Term) :
+  Lean.Elab.Command.CommandElabM (Array Lean.Name)</code></pre></article><article id="d-CertiLean.EndToEnd.elabCertiLeanCertificate" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.elabCertiLeanCertificate"><code>CertiLean.EndToEnd.elabCertiLeanCertificate</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Tactic/Certify/Certificate.lean#L1160-L1191">Source ↗</a></h2><div class="lean-doc"><p>The elaborator of <code>certilean_certificate kind (key := value)*</code>: it requires <code>kind</code> to be a known kind
+and each key to be <code>name</code> or an argument of <code>kind</code>, adds the lemma <code>kind</code> under the given <code>name</code> (by
+default <code>kind</code>) with the given docstring (<code>generate</code>), and checks the axioms of the added theorems
+against <code>Tactic.Axioms.defaultAllowed</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.elabCertiLeanCertificate : Lean.Elab.Command.CommandElab</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

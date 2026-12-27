@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.CalleeJoins · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.CalleeJoins · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/CalleeJoins.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.CalleeJoins</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.CalleeJoins</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The counted route of bodies with join points</h3><p><code>CalleeJoinsReady</code> (<code>Heap/CalleeJoins.lean</code>) certifies the counted run of a body with join
+points, jumps, <code>if</code>s on a byte, and calls of other functions, scalar literals and nonpersistent
+increments before them, under the empty join environment of the body. This module closes it at
+the generated function of a declaration.</p><p>* <code>CalleeJoinsReady.partialApplicationsReady</code>: a ready body creates no partial application.
+* <code>CalleeJoinsReady.selfCallsReady_of_check</code>: a body that <code>CalleeJoinsReady.check</code> accepts, with a
+  <code>let</code> check that accepts only full applications of other functions, makes no self call.
+* <code>CalleeJoinsReady.codeReady_of_joinLexicalCheck</code>: a ready body that passes
+  <code>Closing.joinLexicalCheck</code> is ready (<code>CodeReady</code>); <code>codeReady_of_joinLexicalCheck_parameters</code> is
+  the same from the scope of the parameters.</p><p>* <code>Closing.Input.ownershipHeader</code>: the header of an input has the ownership certificate of the
+  increment declarations.</p><p>* <code>Closing.Input.CalleeEntryReady.joinsCountedRefines_facts</code>: for a declaration with the entry
+  facts <code>CalleeEntryReady</code> and the facts of its callee (no self call, no partial application, a
+  ready body, at most <code>closureMaxArgs</code> parameters, none void), whose body is <code>CalleeJoinsReady</code>
+  over the function map of the declaration linked with header-table functions
+  (<code>Input.linkedFunctions</code>), the Clight function of the declaration refines the body from every
+  caller memory with <code>CountsReady 0</code> (<code>EntryCountedRefines</code> at headroom 0, compiler IR → C refinement).</p><p>* <code>Closing.Input.CalleeEntryReady.joinsCountedRefines_linked</code>: the same for a body with the static
+  facts <code>JoinStepsBody</code>, which give the facts of its callee.</p><p>* <code>Closing.Input.CalleeEntryReady.joinsCountedRefines_check</code>: the same at a body that the kernel
+  check <code>CalleeJoinsReady.check</code> accepts with the call <code>let</code>s of <code>JoinCallStep.check</code>.</p><p>* <code>Closing.Input.CalleeEntryReady.joinsCountedRefines_ready</code>: <code>joinsCountedRefines_facts</code> at a body
+  that <code>CalleeJoinsReady.check</code> accepts with the call <code>let</code>s of <code>JoinCallStep.check</code> and that is
+  ready (<code>CodeReady</code>), without <code>JoinBodyReady.check</code>, so with increments at <code>counted = true</code>.</p><p>* <code>Closing.Input.CalleeEntryReady.joinsCountedRefines_lexical</code>: the same at a body that passes
+  <code>Closing.joinLexicalCheck</code> from its parameters, in place of <code>CodeReady</code>.</p><p>* <code>Closing.Input.calleeJoinsBodyWith</code> and <code>Closing.Input.CalleeEntryReady.joinsCountedRefines_profile</code>:
+  the Boolean check of such a body at <code>counted = true</code> over the arities <code>lineArity</code>, and the
+  closing theorem at it.</p></div><div class="lean-doc"><h3>Self calls and partial applications of ready bodies</h3></div><div class="api-edges"><details><summary>Imports <code>5</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Closing.Counted.html"><code>CertiLean.EndToEnd.Closing.Counted</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.Joined.Callee.html"><code>CertiLean.EndToEnd.Closing.Joined.Callee</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoinsCheck.html"><code>CertiLean.Simulation.Concrete.Heap.CalleeJoinsCheck</code></a></li><li><code>Init</code></li><li><code>Lean.Compiler.LCNF.Basic</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.Tactic.Certify.Counted.Joins.html"><code>CertiLean.Tactic.Certify.Counted.Joins</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.partialApplicationsReady">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.partialApplicationsReady</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAt_selfCallsReady">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAt_selfCallsReady</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAltsAt_selfCallsReady">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAltsAt_selfCallsReady</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.selfCallsReady_of_check">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.selfCallsReady_of_check</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.codeReady_of_joinLexicalCheck">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.codeReady_of_joinLexicalCheck</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.codeReady_of_joinLexicalCheck_parameters">CompCert.V318.Concrete.Runtime.CalleeJoinsReady.codeReady_of_joinLexicalCheck_parameters</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.ownershipHeader">EndToEnd.Closing.Input.ownershipHeader</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_facts">EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_facts</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_linked">EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_linked</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_check">EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_check</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_ready">EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_ready</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_lexical">EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_lexical</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.calleeJoinsBodyWith">EndToEnd.Closing.Input.calleeJoinsBodyWith</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_profile">EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_profile</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.partialApplicationsReady" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.partialApplicationsReady"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.partialApplicationsReady</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/CalleeJoins.lean#L75-L112">Source ↗</a></h2><div class="lean-doc"><p>A <code>CalleeJoinsReady</code> body creates no partial application and has no function-local
+partial-application obligation: its <code>let</code>s are scalar literals and full applications, and its
+other nodes are join declarations, jumps, increments, returns, <code>unreach</code> and <code>cases</code> blocks of
+such codes. For every ready body.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.partialApplicationsReady
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted free : Bool}
+  {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (ready :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+      functions directContext function counted free env code) :
+  (∀ {model : <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.Model">CertiLean.CompCert.V318.ClightSemantics.Model</a>}
+      {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+      {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>},
+      Nonempty
+        (<a href="api-CertiLean.Simulation.Lexical.Ready.html#d-CertiLean.EmitC.Simulation.PartialApplicationReadiness.CodeReady">CertiLean.EmitC.Simulation.PartialApplicationReadiness.CodeReady</a> model context
+          clightContext code)) ∧
+    ∀ {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+      {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+      {caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>},
+      Nonempty
+        (<a href="api-CertiLean.Simulation.Lexical.Ready.html#d-CertiLean.EmitC.Simulation.PartialApplicationLocalReadiness.CodeReady">CertiLean.EmitC.Simulation.PartialApplicationLocalReadiness.CodeReady</a> context
+          clightContext caller code)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAt_selfCallsReady" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAt_selfCallsReady"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAt_selfCallsReady</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/CalleeJoins.lean#L119-L159">Source ↗</a></h2><div class="lean-doc"><p>A code that <code>checkAt step directContext counted free joins</code> accepts makes no self call of
+<code>currentFunction</code>, when every <code>let</code> that <code>step</code> accepts is a full application of another function
+(<code>stepShape</code>), as every <code>let</code> that <code>JoinCallStep.check</code> accepts is (<code>JoinCallStep.fap</code>). For every
+code, <code>let</code> check and join list.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAt_selfCallsReady
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>} {counted : Bool}
+  {step : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  {currentFunction : Lean.Name}
+  {currentParameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  (stepShape :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      step declaration = Bool.true →
+        ∃ name arguments,
+          declaration.value =
+              Lean.Compiler.LCNF.LetValue.fap name arguments
+                CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAt_selfCallsReady._proof_1 ∧
+            name ≠ currentFunction)
+  (free : Bool)
+  (joins : List (Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure))
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAt">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAt</a> step directContext
+        counted free joins code =
+      Bool.true →
+    <a href="api-CertiLean.EmitC.Ready.Basic.html#d-CertiLean.EmitC.Readiness.CodeSelfCallsReady">CertiLean.EmitC.Readiness.CodeSelfCallsReady</a> currentFunction currentParameters code</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAltsAt_selfCallsReady" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAltsAt_selfCallsReady"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAltsAt_selfCallsReady</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/CalleeJoins.lean#L161-L185">Source ↗</a></h2><div class="lean-doc"><p>Every alternative that <code>checkAltsAt step directContext counted joins</code> accepts makes no self
+call of <code>currentFunction</code>, under <code>stepShape</code> of <code>checkAt_selfCallsReady</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAltsAt_selfCallsReady
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>} {counted : Bool}
+  {step : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  {currentFunction : Lean.Name}
+  {currentParameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  (stepShape :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      step declaration = Bool.true →
+        ∃ name arguments,
+          declaration.value =
+              Lean.Compiler.LCNF.LetValue.fap name arguments
+                CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAt_selfCallsReady._proof_1 ∧
+            name ≠ currentFunction)
+  (joins : List (Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure))
+  (alternatives : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAltsAt">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAltsAt</a> step directContext
+        counted joins alternatives =
+      Bool.true →
+    ∀ (alternative : Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure),
+      alternative ∈ alternatives →
+        <a href="api-CertiLean.EmitC.Ready.Basic.html#d-CertiLean.EmitC.Readiness.CodeSelfCallsReady">CertiLean.EmitC.Readiness.CodeSelfCallsReady</a> currentFunction currentParameters
+          alternative.getCode</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.selfCallsReady_of_check" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.selfCallsReady_of_check"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.selfCallsReady_of_check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/CalleeJoins.lean#L189-L196">Source ↗</a></h2><div class="lean-doc"><p>A code that <code>check step directContext counted</code> accepts makes no self call of
+<code>currentFunction</code>, under <code>stepShape</code> of <code>checkAt_selfCallsReady</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.selfCallsReady_of_check
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>} {counted : Bool}
+  {step : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  {currentFunction : Lean.Name}
+  {currentParameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  (stepShape :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      step declaration = Bool.true →
+        ∃ name arguments,
+          declaration.value =
+              Lean.Compiler.LCNF.LetValue.fap name arguments
+                CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAt_selfCallsReady._proof_1 ∧
+            name ≠ currentFunction)
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (checked :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.check">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.check</a> step directContext
+        counted code =
+      Bool.true) :
+  <a href="api-CertiLean.EmitC.Ready.Basic.html#d-CertiLean.EmitC.Readiness.CodeSelfCallsReady">CertiLean.EmitC.Readiness.CodeSelfCallsReady</a> currentFunction currentParameters code</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.codeReady_of_joinLexicalCheck" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.codeReady_of_joinLexicalCheck"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.codeReady_of_joinLexicalCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/CalleeJoins.lean#L198-L320">Source ↗</a></h2><div class="lean-doc"><p><code>Closing.joinLexicalCheck</code> is sound for <code>CalleeJoinsReady</code> bodies: from a scope whose used
+variables are in <code>seen</code>, which binds the variables of <code>bound</code> and declares the join points of
+<code>joins</code> with their arities, a ready body that passes the check over <code>functionArity</code> is ready
+(<code>CodeReady</code>) with the tags of <code>root</code> and the arities <code>functionArity</code>. For every ready body.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.codeReady_of_joinLexicalCheck
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted : Bool}
+  {root : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {functionArity : Lean.Name → Option Nat} {free : Bool} {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (ready :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+      functions directContext function counted free env code)
+  {scope : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.Scope">CertiLean.Scope</a>} {seen bound : List Lean.FVarId}
+  {joins : List (Lean.FVarId × Nat)} :
+  (∀ (fvarId : Lean.FVarId), scope.used fvarId → fvarId ∈ seen) →
+    (∀ (fvarId : Lean.FVarId), fvarId ∈ bound → scope.variables fvarId) →
+      (∀ (join : Lean.FVarId × Nat), join ∈ joins → scope.joins join.fst join.snd) →
+        <a href="api-CertiLean.EndToEnd.Closing.Joins.html#d-CertiLean.EndToEnd.Closing.joinLexicalCheck">CertiLean.EndToEnd.Closing.joinLexicalCheck</a> root functionArity seen bound joins
+              code =
+            Bool.true →
+          <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.CodeReady">CertiLean.CodeReady</a> (<a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.bodyGlobals">CertiLean.EndToEnd.bodyGlobals</a> root functionArity)
+            <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> scope code</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.codeReady_of_joinLexicalCheck_parameters" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.codeReady_of_joinLexicalCheck_parameters"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.codeReady_of_joinLexicalCheck_parameters</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/CalleeJoins.lean#L322-L340">Source ↗</a></h2><div class="lean-doc"><p>A ready body that passes <code>Closing.joinLexicalCheck</code> over <code>functionArity</code> from its parameters
+is ready (<code>CodeReady</code>) from the scope of its parameters. For every ready body.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.codeReady_of_joinLexicalCheck_parameters
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>} {counted : Bool}
+  {root : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {functionArity : Lean.Name → Option Nat} {free : Bool} {env : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (ready :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> program primitives P
+      functions directContext function counted free env code)
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  (checked :
+    <a href="api-CertiLean.EndToEnd.Closing.Joins.html#d-CertiLean.EndToEnd.Closing.joinLexicalCheck">CertiLean.EndToEnd.Closing.joinLexicalCheck</a> root functionArity
+        (List.map (fun x =&gt; x.fvarId) parameters)
+        (List.map (fun x =&gt; x.fvarId) parameters) [] code =
+      Bool.true) :
+  <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.CodeReady">CertiLean.CodeReady</a> (<a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.bodyGlobals">CertiLean.EndToEnd.bodyGlobals</a> root functionArity)
+    <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> (CertiLean.Scope.empty.addParams parameters) code</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.ownershipHeader" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.ownershipHeader"><code>CertiLean.EndToEnd.Closing.Input.ownershipHeader</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/CalleeJoins.lean#L363-L385">Source ↗</a></h2><div class="lean-doc"><p>The header <code>input.header</code> has the ownership certificate of <code>lean_inc</code>, <code>lean_inc_ref</code>,
+<code>lean_inc_n</code> and <code>lean_inc_ref_n</code>: that of the header of <code>Config.lp64WithFacts input.inlineClosure</code>
+(<code>EndToEnd.lp64OwnershipHeader</code>, <code>EndToEnd.inlineOwnershipHeader</code>), moved to its filtered header
+(<code>withoutDefined</code>), which keeps the four names since the lowered definitions define no header
+declaration outside <code>definableHeaderNames</code> (<code>input.definable</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.ownershipHeader
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  Nonempty
+    (<a href="api-CertiLean.Runtime.Header.Extern.html#d-CertiLean.EmitC.OwnershipHeaderClight.HeaderBoundaryCertificate">CertiLean.EmitC.OwnershipHeaderClight.HeaderBoundaryCertificate</a>
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> input.header)</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_facts" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_facts"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_facts</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/CalleeJoins.lean#L387-L461">Source ↗</a></h2><div class="lean-doc"><p>**The counted route of a body with join points from the facts of its callee, for all programs.**</p><p>For an input whose <code>CalleeEntryReady</code> holds, whose body makes no self call (<code>selfCallsReady</code>), has
+no function-local partial-application obligation (<code>localsReady</code>) and is ready (<code>codeReady</code>) with
+globals <code>bodyGlobals</code> that the emitter context covers (<code>globalsCovered</code>), whose declaration has at
+most <code>closureMaxArgs</code> parameters (<code>unboxed</code>), none of the void type (<code>nonvoid</code>), and a list <code>links</code>
+of extern names with Clight functions (<code>Header.ExternLink</code>): if the body is <code>CalleeJoinsReady</code>
+under the empty join environment over the declaration alone as the module and the function map
+<code>input.linkedFunctions links</code> and the top-half primitives with the partial applications at the
+arities <code>globals</code>, for either value of <code>counted</code> and <code>free</code>, then the Clight function
+<code>input.function</code> refines the body from every caller memory with <code>CountsReady 0</code>
+(<code>EntryCountedRefines</code> at headroom 0 and <code>globals</code>). The calls of the body are primitive calls
+(<code>Source.closedCall_prim</code>), and those of the linked names are counted runs at headroom 0 that keep
+the counts of the caller (<code>Header.countedCallsRefine_externLinks</code>); the literals are those of the
+top-half primitives (<code>prims_withPartialApply_literalRefinement</code>), and the increments, at headroom 0,
+ask no room and use the reference-count layer of <code>EndToEnd.dispatcher input.program</code> and the
+ownership header of the input (<code>ownershipHeader</code>); the body runs by
+<code>CalleeJoinsReady.countedClightCallReturn</code> at the callee <code>CalleeEntryReady.joinedCallee</code> of these
+facts.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_facts
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  (selfCallsReady :
+    <a href="api-CertiLean.EmitC.Ready.Basic.html#d-CertiLean.EmitC.Readiness.CodeSelfCallsReady">CertiLean.EmitC.Readiness.CodeSelfCallsReady</a> input.directContext.currentFunction
+      input.directContext.currentParameters.toList input.code)
+  (localsReady :
+    <a href="api-CertiLean.Simulation.Lexical.Ready.html#d-CertiLean.EmitC.Simulation.PartialApplicationLocalReadiness.Environment">CertiLean.EmitC.Simulation.PartialApplicationLocalReadiness.Environment</a>
+      input.directContext <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> input.lowered.function
+      <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> input.code)
+  (bodyGlobals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>)
+  (globalsCovered :
+    <a href="api-CertiLean.EmitC.Ready.Basic.html#d-CertiLean.EmitC.Readiness.ContextCoversGlobals">CertiLean.EmitC.Readiness.ContextCoversGlobals</a> input.directContext bodyGlobals)
+  (codeReady :
+    <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.CodeReady">CertiLean.CodeReady</a> bodyGlobals <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>
+      (CertiLean.Scope.empty.addParams
+        (List.filter (fun parameter =&gt; !parameter.type.isVoid)
+          input.declaration.params.toList))
+      input.code)
+  (unboxed :
+    input.declaration.params.size ≤ (input.resolved.context input.runtime).closureMaxArgs)
+  (nonvoid :
+    ∀ (parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure),
+      parameter ∈ input.parameters → parameter.type.isVoid = Bool.false)
+  (links : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="api-CertiLean.Simulation.Concrete.Call.ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  {globals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>} {counted free : Bool}
+  (joins :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> input.program
+      (CertiLean.Source.Model.prims.withPartialApply globals) [input.declaration]
+      (input.linkedFunctions links) input.directContext input.function counted free
+      <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> input.code) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.html#d-CertiLean.EndToEnd.EntryCountedRefines">CertiLean.EndToEnd.EntryCountedRefines</a> input.program input.function input.declaration
+    input.code 0 globals</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_linked" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_linked"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_linked</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/CalleeJoins.lean#L464-L524">Source ↗</a></h2><div class="lean-doc"><p>**A body with join points and calls refines from callers with the counts (compiler IR → C refinement), for all
+programs.**</p><p>For an input whose <code>CalleeEntryReady</code> holds, whose body <code>input.code</code> has the static facts
+<code>JoinStepsBody extraCheck functionArity</code> (the join points, jumps, parameters and <code>let</code>s that
+<code>CalleeEntryReady.joinStepsCallee</code> asks, with the <code>let</code>s of <code>extraCheck</code> full applications of
+functions other than the current one, projections, unboxings or field reads by <code>extraShape</code>, and the
+globals of <code>functionArity</code> covered by the emitter context), and a list <code>links</code> of extern names with
+Clight functions (<code>Header.ExternLink</code>): if the body is <code>CalleeJoinsReady</code> under the empty join
+environment over the declaration alone as the module and the function map `input.linkedFunctions
+links<code> and the top-half primitives with the partial applications at the arities </code>globals`, for
+either value of <code>counted</code> and <code>free</code>, then the Clight function <code>input.function</code> refines the body
+from every caller memory with <code>CountsReady 0</code> (<code>EntryCountedRefines</code> at headroom 0 and <code>globals</code>):
+<code>CalleeEntryReady.joinsCountedRefines_facts</code> at the facts of the body from <code>JoinBodyReady.check</code>
+(<code>selfCallsReady_of_joinBodyReady</code>, <code>partialApplicationsReady_of_joinBodyReady</code>) and from
+<code>joinLexicalCheck</code> (<code>codeReady_of_joinLexicalCheck_parameters</code>), those of
+<code>CalleeEntryReady.joinStepsCallee</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_linked
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  {extraCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  {functionArity : Lean.Name → Option Nat}
+  (body : input.JoinStepsBody extraCheck functionArity)
+  {extraStep : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Prop}
+  (extraSound :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      extraCheck declaration = Bool.true → extraStep declaration)
+  (extraShape :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      extraStep declaration →
+        (∃ name arguments,
+            declaration.value =
+                Lean.Compiler.LCNF.LetValue.fap name arguments
+                  CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAt_selfCallsReady._proof_1 ∧
+              name ≠ input.directContext.currentFunction) ∨
+          (∃ index objectId,
+              declaration.value =
+                Lean.Compiler.LCNF.LetValue.oproj index objectId
+                  CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAt_selfCallsReady._proof_1) ∨
+            (∃ valueId,
+                declaration.value =
+                  Lean.Compiler.LCNF.LetValue.unbox valueId
+                    CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAt_selfCallsReady._proof_1) ∨
+              (∃ wordIndex offset objectId,
+                  declaration.value =
+                    Lean.Compiler.LCNF.LetValue.sproj wordIndex offset objectId
+                      CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAt_selfCallsReady._proof_1) ∨
+                ∃ index objectId,
+                  declaration.value =
+                    Lean.Compiler.LCNF.LetValue.uproj index objectId
+                      CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAt_selfCallsReady._proof_1)
+  (covered :
+    <a href="api-CertiLean.EmitC.Ready.Basic.html#d-CertiLean.EmitC.Readiness.ContextCoversGlobals">CertiLean.EmitC.Readiness.ContextCoversGlobals</a> input.directContext
+      (<a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.bodyGlobals">CertiLean.EndToEnd.bodyGlobals</a> (<a href="api-CertiLean.EndToEnd.Closing.Joins.html#d-CertiLean.EndToEnd.Closing.joinTagRoot">CertiLean.EndToEnd.Closing.joinTagRoot</a> input.code)
+        functionArity))
+  (links : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="api-CertiLean.Simulation.Concrete.Call.ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  {globals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>} {counted free : Bool}
+  (joins :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoins.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady</a> input.program
+      (CertiLean.Source.Model.prims.withPartialApply globals) [input.declaration]
+      (input.linkedFunctions links) input.directContext input.function counted free
+      <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> input.code) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.html#d-CertiLean.EndToEnd.EntryCountedRefines">CertiLean.EndToEnd.EntryCountedRefines</a> input.program input.function input.declaration
+    input.code 0 globals</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_check" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_check"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/CalleeJoins.lean#L526-L564">Source ↗</a></h2><div class="lean-doc"><p><code>CalleeEntryReady.joinsCountedRefines_linked</code> at a body that <code>CalleeJoinsReady.check</code> accepts, for
+either value of <code>counted</code>, with the call <code>let</code>s that <code>JoinCallStep.check</code> accepts under a profile
+<code>profile</code> at the top-half primitives with the partial applications at the arities <code>globals</code> and a
+call table <code>module</code> over the function map <code>input.linkedFunctions links</code>
+(<code>CalleeJoinsReady.of_check</code>, <code>JoinCallStep.check_sound</code>): the Clight function <code>input.function</code>
+refines the body from every caller memory with <code>CountsReady 0</code> (<code>EntryCountedRefines</code> at headroom
+0 and <code>globals</code>, compiler IR → C refinement). For every such input, list of links, profile, call table and body.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_check
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  {extraCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  {functionArity : Lean.Name → Option Nat}
+  (body : input.JoinStepsBody extraCheck functionArity)
+  {extraStep : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Prop}
+  (extraSound :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      extraCheck declaration = Bool.true → extraStep declaration)
+  (extraShape :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      extraStep declaration →
+        (∃ name arguments,
+            declaration.value =
+                Lean.Compiler.LCNF.LetValue.fap name arguments
+                  CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAt_selfCallsReady._proof_1 ∧
+              name ≠ input.directContext.currentFunction) ∨
+          (∃ index objectId,
+              declaration.value =
+                Lean.Compiler.LCNF.LetValue.oproj index objectId
+                  CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAt_selfCallsReady._proof_1) ∨
+            (∃ valueId,
+                declaration.value =
+                  Lean.Compiler.LCNF.LetValue.unbox valueId
+                    CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAt_selfCallsReady._proof_1) ∨
+              (∃ wordIndex offset objectId,
+                  declaration.value =
+                    Lean.Compiler.LCNF.LetValue.sproj wordIndex offset objectId
+                      CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAt_selfCallsReady._proof_1) ∨
+                ∃ index objectId,
+                  declaration.value =
+                    Lean.Compiler.LCNF.LetValue.uproj index objectId
+                      CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.checkAt_selfCallsReady._proof_1)
+  (covered :
+    <a href="api-CertiLean.EmitC.Ready.Basic.html#d-CertiLean.EmitC.Readiness.ContextCoversGlobals">CertiLean.EmitC.Readiness.ContextCoversGlobals</a> input.directContext
+      (<a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.bodyGlobals">CertiLean.EndToEnd.bodyGlobals</a> (<a href="api-CertiLean.EndToEnd.Closing.Joins.html#d-CertiLean.EndToEnd.Closing.joinTagRoot">CertiLean.EndToEnd.Closing.joinTagRoot</a> input.code)
+        functionArity))
+  (links : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="api-CertiLean.Simulation.Concrete.Call.ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  {globals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  (profile :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Validate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile">CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile</a> input.program runtime
+      projectionIds runtimeHeader (CertiLean.Source.Model.prims.withPartialApply globals))
+  (module :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Table.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyModule">CertiLean.CompCert.V318.Concrete.Runtime.BodyModule</a> input.program
+      (input.linkedFunctions links))
+  {counted : Bool}
+  (checked :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.check">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.check</a>
+        (<a href="api-CertiLean.Simulation.Concrete.Jump.Calls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep.check">CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep.check</a> profile module
+          [input.declaration] input.directContext input.function)
+        input.directContext counted input.code =
+      Bool.true) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.html#d-CertiLean.EndToEnd.EntryCountedRefines">CertiLean.EndToEnd.EntryCountedRefines</a> input.program input.function input.declaration
+    input.code 0 globals</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_ready" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_ready"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_ready</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/CalleeJoins.lean#L566-L613">Source ↗</a></h2><div class="lean-doc"><p><code>CalleeEntryReady.joinsCountedRefines_facts</code> at a body that <code>CalleeJoinsReady.check</code> accepts, for
+either value of <code>counted</code>, with the call <code>let</code>s that <code>JoinCallStep.check</code> accepts under a profile
+<code>profile</code> at the top-half primitives with the partial applications at the arities <code>globals</code> and a
+call table <code>module</code> over the function map <code>input.linkedFunctions links</code>: such a body is
+<code>CalleeJoinsReady</code> (<code>CalleeJoinsReady.of_check</code>), makes no self call
+(<code>CalleeJoinsReady.selfCallsReady_of_check</code>, as a call <code>let</code> of <code>JoinCallStep</code> calls another
+function, <code>JoinCallStep.fap</code>) and creates no partial application
+(<code>CalleeJoinsReady.partialApplicationsReady</code>). So when the body is also ready (<code>codeReady</code>) with
+globals <code>bodyGlobals</code> that the emitter context covers (<code>globalsCovered</code>) and the declaration has at
+most <code>closureMaxArgs</code> parameters (<code>unboxed</code>), none of the void type (<code>nonvoid</code>), the Clight
+function <code>input.function</code> refines the body from every caller memory with <code>CountsReady 0</code>
+(<code>EntryCountedRefines</code> at headroom 0 and <code>globals</code>, compiler IR → C refinement). Unlike
+<code>CalleeEntryReady.joinsCountedRefines_check</code>, the body need not pass <code>JoinBodyReady.check</code>, so it
+may increment (at <code>counted = true</code>). For every such input, list of links, profile, call table and
+body.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_ready
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  (bodyGlobals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>)
+  (globalsCovered :
+    <a href="api-CertiLean.EmitC.Ready.Basic.html#d-CertiLean.EmitC.Readiness.ContextCoversGlobals">CertiLean.EmitC.Readiness.ContextCoversGlobals</a> input.directContext bodyGlobals)
+  (codeReady :
+    <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.CodeReady">CertiLean.CodeReady</a> bodyGlobals <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>
+      (CertiLean.Scope.empty.addParams input.parameters) input.code)
+  (unboxed :
+    input.declaration.params.size ≤ (input.resolved.context input.runtime).closureMaxArgs)
+  (nonvoid :
+    ∀ (parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure),
+      parameter ∈ input.parameters → parameter.type.isVoid = Bool.false)
+  (links : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="api-CertiLean.Simulation.Concrete.Call.ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  {globals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  (profile :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Validate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile">CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile</a> input.program runtime
+      projectionIds runtimeHeader (CertiLean.Source.Model.prims.withPartialApply globals))
+  (module :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Table.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyModule">CertiLean.CompCert.V318.Concrete.Runtime.BodyModule</a> input.program
+      (input.linkedFunctions links))
+  {counted : Bool}
+  (checked :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.check">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.check</a>
+        (<a href="api-CertiLean.Simulation.Concrete.Jump.Calls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep.check">CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep.check</a> profile module
+          [input.declaration] input.directContext input.function)
+        input.directContext counted input.code =
+      Bool.true) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.html#d-CertiLean.EndToEnd.EntryCountedRefines">CertiLean.EndToEnd.EntryCountedRefines</a> input.program input.function input.declaration
+    input.code 0 globals</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_lexical" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_lexical"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_lexical</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/CalleeJoins.lean#L615-L648">Source ↗</a></h2><div class="lean-doc"><p><code>joinsCountedRefines_ready</code> at a body that passes <code>Closing.joinLexicalCheck</code> over
+<code>functionArity</code> from its parameters, with the globals of the constructor tags of the body
+(<code>bodyGlobals (joinTagRoot input.code) functionArity</code>) covered by the emitter context: every
+premise past the entry facts is a kernel check or a fact of the header. For every declaration.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_lexical
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  {functionArity : Lean.Name → Option Nat}
+  (covered :
+    <a href="api-CertiLean.EmitC.Ready.Basic.html#d-CertiLean.EmitC.Readiness.ContextCoversGlobals">CertiLean.EmitC.Readiness.ContextCoversGlobals</a> input.directContext
+      (<a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.bodyGlobals">CertiLean.EndToEnd.bodyGlobals</a> (<a href="api-CertiLean.EndToEnd.Closing.Joins.html#d-CertiLean.EndToEnd.Closing.joinTagRoot">CertiLean.EndToEnd.Closing.joinTagRoot</a> input.code)
+        functionArity))
+  (lexical :
+    <a href="api-CertiLean.EndToEnd.Closing.Joins.html#d-CertiLean.EndToEnd.Closing.joinLexicalCheck">CertiLean.EndToEnd.Closing.joinLexicalCheck</a>
+        (<a href="api-CertiLean.EndToEnd.Closing.Joins.html#d-CertiLean.EndToEnd.Closing.joinTagRoot">CertiLean.EndToEnd.Closing.joinTagRoot</a> input.code) functionArity
+        (List.map (fun x =&gt; x.fvarId) input.parameters)
+        (List.map (fun x =&gt; x.fvarId) input.parameters) [] input.code =
+      Bool.true)
+  (unboxed :
+    input.declaration.params.size ≤ (input.resolved.context input.runtime).closureMaxArgs)
+  (nonvoid :
+    ∀ (parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure),
+      parameter ∈ input.parameters → parameter.type.isVoid = Bool.false)
+  (links : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="api-CertiLean.Simulation.Concrete.Call.ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  {globals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  (profile :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Validate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile">CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile</a> input.program runtime
+      projectionIds runtimeHeader (CertiLean.Source.Model.prims.withPartialApply globals))
+  (module :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Table.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyModule">CertiLean.CompCert.V318.Concrete.Runtime.BodyModule</a> input.program
+      (input.linkedFunctions links))
+  {counted : Bool}
+  (checked :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.CalleeJoinsCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.check">CertiLean.CompCert.V318.Concrete.Runtime.CalleeJoinsReady.check</a>
+        (<a href="api-CertiLean.Simulation.Concrete.Jump.Calls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep.check">CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep.check</a> profile module
+          [input.declaration] input.directContext input.function)
+        input.directContext counted input.code =
+      Bool.true) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.html#d-CertiLean.EndToEnd.EntryCountedRefines">CertiLean.EndToEnd.EntryCountedRefines</a> input.program input.function input.declaration
+    input.code 0 globals</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.calleeJoinsBodyWith" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.calleeJoinsBodyWith"><code>CertiLean.EndToEnd.Closing.Input.calleeJoinsBodyWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/CalleeJoins.lean#L651-L667">Source ↗</a></h2><div class="lean-doc"><p>The Boolean check of a body on the counted route with join points, which the kernel
+evaluates: <code>CalleeJoinsReady.check</code> with the call <code>let</code>s of <code>JoinCallStep.check profile module</code> at
+<code>counted = true</code>, <code>joinLexicalCheck</code> over <code>lineArity</code> from the parameters, <code>unboxedCheck</code> and
+<code>nonvoidCheck</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.calleeJoinsBodyWith
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) {globals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (profile :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Validate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile">CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile</a> input.program runtime
+      projectionIds runtimeHeader (CertiLean.Source.Model.prims.withPartialApply globals))
+  (module : <a href="api-CertiLean.Simulation.Concrete.Body.Table.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyModule">CertiLean.CompCert.V318.Concrete.Runtime.BodyModule</a> input.program functions) :
+  Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_profile" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_profile"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_profile</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/CalleeJoins.lean#L669-L687">Source ↗</a></h2><div class="lean-doc"><p><code>joinsCountedRefines_lexical</code> at a body that <code>calleeJoinsBodyWith</code> accepts, at the call
+table of the declaration linked with header-table functions: the Clight function of the
+declaration refines the body from every caller memory with <code>CountsReady 0</code>, with one kernel
+evaluation past the entry facts. For every declaration, profile and call table.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinsCountedRefines_profile
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  (links : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="api-CertiLean.Simulation.Concrete.Call.ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  {globals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  (profile :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Validate.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile">CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile</a> input.program runtime
+      projectionIds runtimeHeader (CertiLean.Source.Model.prims.withPartialApply globals))
+  (module :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Table.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyModule">CertiLean.CompCert.V318.Concrete.Runtime.BodyModule</a> input.program
+      (input.linkedFunctions links))
+  (checked : input.calleeJoinsBodyWith profile module = Bool.true) :
+  <a href="api-CertiLean.EndToEnd.Closing.Counted.html#d-CertiLean.EndToEnd.EntryCountedRefines">CertiLean.EndToEnd.EntryCountedRefines</a> input.program input.function input.declaration
+    input.code 0 globals</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Data.DecExternalCalls · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Data.DecExternalCalls · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/DecExternalCalls.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Data.DecExternalCalls</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Data.DecExternalCalls</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Reference-count paths of an internal decrement with an external heap helper</h3></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Data.DecExternal.html"><code>CertiLean.Simulation.Concrete.Data.DecExternal</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Body.Ready.html"><code>CertiLean.Simulation.Concrete.Body.Ready</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.Counted.Release.html"><code>CertiLean.Simulation.Concrete.Heap.Counted.Release</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader">CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.mk">CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.names">CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.names</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.scalar">CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.scalar</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.helper">CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.helper</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.callFresh">CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.callFresh</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.scalarFresh">CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.scalarFresh</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.helperFresh">CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.helperFresh</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.run">CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.run</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.retained">CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.retained</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.stored">CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.stored</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.released">CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.released</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.shared">CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.shared</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/DecExternalCalls.lean#L20-L30">Source ↗</a></h2><div class="lean-doc"><p>Dependencies of the internal <code>lean_dec</code> when the unit supplies the body
+of that function and leaves <code>lean_dec_ref</code> to the reference-count runtime.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers">CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.mk"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/DecExternalCalls.lean#L22">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.mk
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers">CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers</a>}
+  (<a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> : (List.map Prod.fst program.input.definitions).Nodup)
+  (scalar :
+    (ids.isScalar,
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.Runtime.Header.Release.html#d-CertiLean.EmitC.CtorReleaseHeaderClight.isScalarFundef">CertiLean.EmitC.CtorReleaseHeaderClight.isScalarFundef</a> ids)) ∈
+      program.input.definitions)
+  (helper :
+    (ids.decRef,
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.Simulation.Concrete.Data.DecExternal.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.RefCount.decRefExternalFundef">CertiLean.EmitC.GeneratedMain.Clight1Execution.RefCount.decRefExternalFundef</a>
+            ids
+            (<a href="api-CertiLean.Simulation.Concrete.Main.DecRef.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRefRuntimeLayer.external">CertiLean.CompCert.V318.Concrete.Runtime.DecRefRuntimeLayer.external</a>
+              <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>))) ∈
+      program.input.definitions)
+  (callFresh : ids.projection.callTemporary ≠ ids.projection.objectParameter)
+  (scalarFresh : ids.isScalar ≠ ids.projection.objectParameter)
+  (helperFresh : ids.decRef ≠ ids.projection.objectParameter) :
+  <a href="api-CertiLean.Simulation.Concrete.Data.DecExternalCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader</a> program ids</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.names" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.names"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.names</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/DecExternalCalls.lean#L23">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.names
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers">CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers</a>}
+  (self : <a href="api-CertiLean.Simulation.Concrete.Data.DecExternalCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader</a> program ids) :
+  (List.map Prod.fst program.input.definitions).Nodup</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.scalar" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.scalar"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.scalar</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/DecExternalCalls.lean#L24">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.scalar
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers">CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers</a>}
+  (self : <a href="api-CertiLean.Simulation.Concrete.Data.DecExternalCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader</a> program ids) :
+  (ids.isScalar,
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.Runtime.Header.Release.html#d-CertiLean.EmitC.CtorReleaseHeaderClight.isScalarFundef">CertiLean.EmitC.CtorReleaseHeaderClight.isScalarFundef</a> ids)) ∈
+    program.input.definitions</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.helper" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.helper"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.helper</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/DecExternalCalls.lean#L25">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.helper
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers">CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers</a>}
+  (self : <a href="api-CertiLean.Simulation.Concrete.Data.DecExternalCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader</a> program ids) :
+  (ids.decRef,
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.Simulation.Concrete.Data.DecExternal.html#d-CertiLean.EmitC.GeneratedMain.Clight1Execution.RefCount.decRefExternalFundef">CertiLean.EmitC.GeneratedMain.Clight1Execution.RefCount.decRefExternalFundef</a> ids
+          (<a href="api-CertiLean.Simulation.Concrete.Main.DecRef.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRefRuntimeLayer.external">CertiLean.CompCert.V318.Concrete.Runtime.DecRefRuntimeLayer.external</a>
+            <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>))) ∈
+    program.input.definitions</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.callFresh" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.callFresh"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.callFresh</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/DecExternalCalls.lean#L28">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.callFresh
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers">CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers</a>}
+  (self : <a href="api-CertiLean.Simulation.Concrete.Data.DecExternalCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader</a> program ids) :
+  ids.projection.callTemporary ≠ ids.projection.objectParameter</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.scalarFresh" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.scalarFresh"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.scalarFresh</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/DecExternalCalls.lean#L29">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.scalarFresh
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers">CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers</a>}
+  (self : <a href="api-CertiLean.Simulation.Concrete.Data.DecExternalCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader</a> program ids) :
+  ids.isScalar ≠ ids.projection.objectParameter</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.helperFresh" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.helperFresh"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.helperFresh</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/DecExternalCalls.lean#L30">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.helperFresh
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers">CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers</a>}
+  (self : <a href="api-CertiLean.Simulation.Concrete.Data.DecExternalCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader</a> program ids) :
+  ids.decRef ≠ ids.projection.objectParameter</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.run" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.run"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.run</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/DecExternalCalls.lean#L37-L59">Source ↗</a></h2><div class="lean-doc"><p>Run a heap decrement once the reference-count layer justifies the
+effect underneath the temporary allocation of the function parameter.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.run
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers">CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  (header : <a href="api-CertiLean.Simulation.Concrete.Data.DecExternalCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader</a> program ids)
+  (scalar :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  (counts :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes</a> runtime)
+  {released : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (frontier : released.nextBlock = memory.nextBlock)
+  (drop :
+    ∀ (inner : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      memory.PreservesExistingBlocks inner →
+        ∃ dropped,
+          <a href="api-CertiLean.Simulation.Concrete.Layers.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRefRuntimeLayer.Release">CertiLean.CompCert.V318.Concrete.Runtime.DecRefRuntimeLayer.Release</a> inner block
+              dropped ∧
+            released.PreservesExistingBlocks dropped ∧
+              dropped.nextBlock = inner.nextBlock ∧
+                ∀ (other : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                  ¬memory.validBlock other → inner.AgreesAt dropped other) :
+  <a href="api-CertiLean.Simulation.Concrete.Data.Decrement.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.PointerRun">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.PointerRun</a> program runtime ids block
+    memory released</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.retained" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.retained"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.retained</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/DecExternalCalls.lean#L61-L71">Source ↗</a></h2><div class="lean-doc"><p>A persistent or stopped count keeps its value and needs no write.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.retained
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers">CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {rc : Int32}
+  (header : <a href="api-CertiLean.Simulation.Concrete.Data.DecExternalCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader</a> program ids)
+  (scalar :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  (counts :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes</a> runtime)
+  (valid : memory.validBlock block)
+  (count :
+    <a href="api-CertiLean.Simulation.Concrete.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt</a> memory block
+      <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a> rc)
+  (keep : <a href="api-CertiLean.Runtime.RefCount.Machine.html#d-CertiLean.Runtime.RcModel.decRef">CertiLean.Runtime.RcModel.decRef</a> rc = Option.some rc) :
+  <a href="api-CertiLean.Simulation.Concrete.Data.Decrement.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.PointerRun">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.PointerRun</a> program runtime ids block
+    memory memory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.stored" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.stored"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.stored</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/DecExternalCalls.lean#L73-L89">Source ↗</a></h2><div class="lean-doc"><p>A nonfinal decrement stores the same count as the source step.
+This covers both the fast and the shared-count paths.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.stored
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers">CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {rc rc&#x27; : Int32}
+  (header : <a href="api-CertiLean.Simulation.Concrete.Data.DecExternalCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader</a> program ids)
+  (scalar :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  (counts :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes</a> runtime)
+  (valid : memory.validBlock block)
+  (count :
+    <a href="api-CertiLean.Simulation.Concrete.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt</a> memory block
+      <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a> rc)
+  (dec : <a href="api-CertiLean.Runtime.RefCount.Machine.html#d-CertiLean.Runtime.RcModel.decRef">CertiLean.Runtime.RcModel.decRef</a> rc = Option.some rc&#x27;) (changed : rc&#x27; ≠ rc)
+  {later : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (write :
+    memory.store <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int32">CertiLean.CompCert.V318.Clight.MemoryChunk.int32</a> block 0
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> rc&#x27;.toUInt32) =
+      Option.some later) :
+  <a href="api-CertiLean.Simulation.Concrete.Data.Decrement.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.PointerRun">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.PointerRun</a> program runtime ids block
+    memory later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.released" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.released"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.released</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/DecExternalCalls.lean#L91-L107">Source ↗</a></h2><div class="lean-doc"><p>A final decrement uses the framed cold-release witness provided for a
+big number or a constructor with kept fields.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.released
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers">CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {rc : Int32}
+  (header : <a href="api-CertiLean.Simulation.Concrete.Data.DecExternalCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader</a> program ids)
+  (scalar :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  (counts :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes</a> runtime)
+  (valid : memory.validBlock block)
+  (count :
+    <a href="api-CertiLean.Simulation.Concrete.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt</a> memory block
+      <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a> rc)
+  (cold : ¬1 &lt; rc) (nonzero : rc ≠ 0)
+  {later : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (frontier : later.nextBlock = memory.nextBlock)
+  (release :
+    ∀ (inner : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      memory.PreservesExistingBlocks inner →
+        ∃ dropped,
+          <a href="api-CertiLean.Simulation.Concrete.Layers.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.ColdRelease">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.ColdRelease</a> inner
+              block dropped ∧
+            later.PreservesExistingBlocks dropped ∧
+              dropped.nextBlock = inner.nextBlock ∧
+                ∀ (other : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+                  ¬memory.validBlock other → inner.AgreesAt dropped other) :
+  <a href="api-CertiLean.Simulation.Concrete.Data.Decrement.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.PointerRun">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.PointerRun</a> program runtime ids block
+    memory later</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.shared" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.shared"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.shared</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Data/DecExternalCalls.lean#L109-L123">Source ↗</a></h2><div class="lean-doc"><p>The positive-count callback of the nonfinal source simulation.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader.shared
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers">CertiLean.EmitC.CtorReleaseHeaderClight.Identifiers</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {rc : Int32}
+  (header : <a href="api-CertiLean.Simulation.Concrete.Data.DecExternalCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.ExternalHeader</a> program ids)
+  (scalar :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  (counts :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes</a> runtime)
+  {storedMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (valid : memory.validBlock block)
+  (count :
+    <a href="api-CertiLean.Simulation.Concrete.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt</a> memory block
+      <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a> rc)
+  (above : 1 &lt; rc)
+  (write :
+    memory.store <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int32">CertiLean.CompCert.V318.Clight.MemoryChunk.int32</a> block 0
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> (rc - 1).toUInt32) =
+      Option.some storedMemory) :
+  <a href="api-CertiLean.Simulation.Concrete.Data.Decrement.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.PointerRun">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.PointerRun</a> program runtime ids block
+    memory storedMemory</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

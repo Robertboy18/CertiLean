@@ -1,0 +1,746 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Locals.Params · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Locals.Params · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Locals.Params</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Locals.Params</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Generated locals of join and function parameters</h3><p><code>declareVariables</code> emits every declared join parameter as an uninitialized
+automatic local before the executable basic block. This module connects that declaration
+pass to the exact local expression selected by <code>Direct.parameterExpression</code> and the
+internalized local resolver, in three layers. <code>GeneratedJoinParameterLocal</code>
+holds the generated local alone, <code>GeneratedJoinParameterVariableLocal</code> adds
+automatic-variable membership, and <code>JoinParameterLocal</code> adds resolver
+readiness. Each layer has a boundary over a whole parameter list and is transported
+through lowering that preserves local lookups. <code>EmittedCodeLowering</code> theorems supply
+them for every join on the declaration-producing spine, and
+<code>EmittedFunctionDeclaredJoinCorePlacement</code> theorems supply them for the parameters of a
+certified join label.</p><p><code>FunctionParameterLocal</code> and its boundary do the same for the current Lean
+function&#x27;s parameters, which are either Clight function parameters or, at a boxed entry,
+automatic locals initialized from <code>_args</code>. All certificates are compiler-only, and
+runtime values are attached later at the jump and entry boundaries.</p></div><div class="lean-doc"><h3>Generated locals for join parameters</h3><p><code>declareVariables</code> emits every declared join parameter as a
+uninitialized automatic local before lowering the executable basic block.
+This module connects that real declaration pass to the exact local expression
+later selected by <code>Direct.parameterExpression</code> and the internalized local
+resolver.</p><p>The certificates here contain compiler computations only. Function
+allocation, target memory, and runtime value correspondence are attached at
+the later jump-execution boundary.</p></div><div class="lean-doc"><h3>Generated locals for current function parameters</h3><p>Current Lean function parameters have two representations:</p><p>* ordinary parameters are Clight function parameters;
+* boxed-entry parameters are automatic locals initialized from <code>_args</code>.</p><p>Both representations resolve through the same generated-local machinery at
+the emitted body entry. This module records that compiler-only fact together
+with membership in the checked Clight function. Runtime allocation and memory
+contents remain separate entry invariants.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="api-CertiLean.Simulation.Block.Locals.html"><code>CertiLean.Simulation.Block.Locals</code></a></li><li><a href="api-CertiLean.ToClight.Code.html"><code>CertiLean.ToClight.Code</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>4</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Jump.Setup.html"><code>CertiLean.Simulation.Concrete.Jump.Setup</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.SelfTail.BufferedAssigned.html"><code>CertiLean.Simulation.Concrete.SelfTail.BufferedAssigned</code></a></li><li><a href="api-CertiLean.Simulation.Entry.Params.html"><code>CertiLean.Simulation.Entry.Params</code></a></li><li><a href="api-CertiLean.Simulation.Locals.Store.html"><code>CertiLean.Simulation.Locals.Store</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">EmitC.Simulation.GeneratedJoinParameterLocal</a></li><li><a href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.mk">EmitC.Simulation.GeneratedJoinParameterLocal.mk</a></li><li><a href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.destinationName">EmitC.Simulation.GeneratedJoinParameterLocal.destinationName</a></li><li><a href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.destinationSurfaceType">EmitC.Simulation.GeneratedJoinParameterLocal.destinationSurfaceType</a></li><li><a href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.generatedLocal">EmitC.Simulation.GeneratedJoinParameterLocal.generatedLocal</a></li><li><a href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.parameterEmission">EmitC.Simulation.GeneratedJoinParameterLocal.parameterEmission</a></li><li><a href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal">EmitC.Simulation.GeneratedJoinParameterVariableLocal</a></li><li><a href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.mk">EmitC.Simulation.GeneratedJoinParameterVariableLocal.mk</a></li><li><a href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.toGeneratedJoinParameterLocal">EmitC.Simulation.GeneratedJoinParameterVariableLocal.toGeneratedJoinParameterLocal</a></li><li><a href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.variableMember">EmitC.Simulation.GeneratedJoinParameterVariableLocal.variableMember</a></li><li><a href="#d-CertiLean.EmitC.Simulation.JoinParameterLocal">EmitC.Simulation.JoinParameterLocal</a></li><li><a href="#d-CertiLean.EmitC.Simulation.JoinParameterLocal.mk">EmitC.Simulation.JoinParameterLocal.mk</a></li><li><a href="#d-CertiLean.EmitC.Simulation.JoinParameterLocal.toGeneratedJoinParameterLocal">EmitC.Simulation.JoinParameterLocal.toGeneratedJoinParameterLocal</a></li><li><a href="#d-CertiLean.EmitC.Simulation.JoinParameterLocal.parameterLocalEmission">EmitC.Simulation.JoinParameterLocal.parameterLocalEmission</a></li><li><a href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocalBoundary">EmitC.Simulation.GeneratedJoinParameterLocalBoundary</a></li><li><a href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary">EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary</a></li><li><a href="#d-CertiLean.EmitC.Simulation.JoinParameterLocalBoundary">EmitC.Simulation.JoinParameterLocalBoundary</a></li><li><a href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.rebaseLoweringState">EmitC.Simulation.GeneratedJoinParameterLocal.rebaseLoweringState</a></li><li><a href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.rebaseLoweringState">EmitC.Simulation.GeneratedJoinParameterVariableLocal.rebaseLoweringState</a></li><li><a href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocalBoundary.rebaseLoweringState">EmitC.Simulation.GeneratedJoinParameterLocalBoundary.rebaseLoweringState</a></li><li><a href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary.toGenerated">EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary.toGenerated</a></li><li><a href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary.rebaseLoweringState">EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary.rebaseLoweringState</a></li><li><a href="#d-CertiLean.EmitC.Simulation.JoinParameterLocal.ofGenerated">EmitC.Simulation.JoinParameterLocal.ofGenerated</a></li><li><a href="#d-CertiLean.EmitC.Simulation.JoinParameterLocal.rebaseLoweringState">EmitC.Simulation.JoinParameterLocal.rebaseLoweringState</a></li><li><a href="#d-CertiLean.EmitC.Simulation.JoinParameterLocalBoundary.ofGenerated">EmitC.Simulation.JoinParameterLocalBoundary.ofGenerated</a></li><li><a href="#d-CertiLean.EmitC.Simulation.EmittedCodeLowering.declaredJoinParameterVariableLocals">EmitC.Simulation.EmittedCodeLowering.declaredJoinParameterVariableLocals</a></li><li><a href="#d-CertiLean.EmitC.Simulation.FunctionParameterLocal">EmitC.Simulation.FunctionParameterLocal</a></li><li><a href="#d-CertiLean.EmitC.Simulation.FunctionParameterLocal.mk">EmitC.Simulation.FunctionParameterLocal.mk</a></li><li><a href="#d-CertiLean.EmitC.Simulation.FunctionParameterLocal.toJoinParameterLocal">EmitC.Simulation.FunctionParameterLocal.toJoinParameterLocal</a></li><li><a href="#d-CertiLean.EmitC.Simulation.FunctionParameterLocal.functionMember">EmitC.Simulation.FunctionParameterLocal.functionMember</a></li><li><a href="#d-CertiLean.EmitC.Simulation.FunctionParameterLocalBoundary">EmitC.Simulation.FunctionParameterLocalBoundary</a></li><li><a href="#d-CertiLean.EmitC.Simulation.FunctionParameterLocal.ofParameterLocal">EmitC.Simulation.FunctionParameterLocal.ofParameterLocal</a></li><li><a href="#d-CertiLean.EmitC.Simulation.FunctionParameterLocal.rebaseLoweringState">EmitC.Simulation.FunctionParameterLocal.rebaseLoweringState</a></li><li><a href="#d-CertiLean.EmitC.Simulation.FunctionParameterLocalBoundary.rebaseLoweringState">EmitC.Simulation.FunctionParameterLocalBoundary.rebaseLoweringState</a></li></ul></details></div>
+<article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L55-L74">Source ↗</a></h2><div class="lean-doc"><p>The exact generated local and parameter expression produced for one
+join parameter.</p><p>This first layer contains only facts derived from declaration lowering and
+<code>Direct.parameterExpression</code>. It deliberately does not assume that the
+internalized local resolver is ready.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal
+  (clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>)
+  (loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>)
+  (parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure) : Type</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.mk"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L63">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.mk
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (destinationName : String) (destinationSurfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>)
+  (generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      loweringState destinationSurfaceType destinationName)
+  (parameterEmission :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.parameterExpression">CertiLean.EmitC.Direct.parameterExpression</a> parameter =
+      Except.ok
+        (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> destinationName destinationSurfaceType)) :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+    parameter</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.destinationName" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.destinationName"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.destinationName</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L67">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.destinationName
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (self :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+      parameter) :
+  String</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.destinationSurfaceType" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.destinationSurfaceType"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.destinationSurfaceType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L68">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.destinationSurfaceType
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (self :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+      parameter) :
+  <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a></code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.generatedLocal" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.generatedLocal"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.generatedLocal</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L69">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.generatedLocal
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (self :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+      parameter) :
+  <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+    loweringState self.destinationSurfaceType self.destinationName</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.parameterEmission" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.parameterEmission"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.parameterEmission</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L72">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.parameterEmission
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (self :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+      parameter) :
+  <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.parameterExpression">CertiLean.EmitC.Direct.parameterExpression</a> parameter =
+    Except.ok
+      (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> self.destinationName
+        self.destinationSurfaceType)</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L76-L94">Source ↗</a></h2><div class="lean-doc"><p>One generated join-parameter local together with its exact membership in the
+automatic-variable list produced by declaration lowering.</p><p>This stronger layer is retained at declaration sites so later jump execution
+can connect the selected destination to the complete generated Clight
+function. Ordinary lexical-local consumers can continue to use
+<code>GeneratedJoinParameterLocal</code>.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal
+  (clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>)
+  (loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>)
+  (parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure) : Type</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.mk"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L85">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.mk
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (toGeneratedJoinParameterLocal :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+      parameter)
+  (variableMember :
+    (toGeneratedJoinParameterLocal.generatedLocal.binding.identifier,
+        toGeneratedJoinParameterLocal.generatedLocal.binding.type) ∈
+      loweringState.variables) :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal</a> clightContext
+    loweringState parameter</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.toGeneratedJoinParameterLocal" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.toGeneratedJoinParameterLocal"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.toGeneratedJoinParameterLocal</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L85-L94">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.toGeneratedJoinParameterLocal
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (self :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal</a> clightContext
+      loweringState parameter) :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+    parameter</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.variableMember" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.variableMember"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.variableMember</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L92">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.variableMember
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (self :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal</a> clightContext
+      loweringState parameter) :
+  (self.generatedLocal.binding.identifier, self.generatedLocal.binding.type) ∈
+    loweringState.variables</code></pre></article><article id="d-CertiLean.EmitC.Simulation.JoinParameterLocal" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.JoinParameterLocal"><code>CertiLean.EmitC.Simulation.JoinParameterLocal</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L96-L110">Source ↗</a></h2><div class="lean-doc"><p>The exact generated local selected by both parameter emission and the
+internalized local resolver of the emitter.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.JoinParameterLocal
+  (directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>)
+  (loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>)
+  (parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure) : Type</code></pre></article><article id="d-CertiLean.EmitC.Simulation.JoinParameterLocal.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.JoinParameterLocal.mk"><code>CertiLean.EmitC.Simulation.JoinParameterLocal.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L100">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.JoinParameterLocal.mk
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (toGeneratedJoinParameterLocal :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+      parameter)
+  (parameterLocalEmission :
+    directContext.local parameter.fvarId =
+      Except.ok
+        (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> toGeneratedJoinParameterLocal.destinationName
+          toGeneratedJoinParameterLocal.destinationSurfaceType)) :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.JoinParameterLocal">CertiLean.EmitC.Simulation.JoinParameterLocal</a> directContext clightContext loweringState
+    parameter</code></pre></article><article id="d-CertiLean.EmitC.Simulation.JoinParameterLocal.toGeneratedJoinParameterLocal" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.JoinParameterLocal.toGeneratedJoinParameterLocal"><code>CertiLean.EmitC.Simulation.JoinParameterLocal.toGeneratedJoinParameterLocal</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L100-L110">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.JoinParameterLocal.toGeneratedJoinParameterLocal
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (self :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.JoinParameterLocal">CertiLean.EmitC.Simulation.JoinParameterLocal</a> directContext clightContext
+      loweringState parameter) :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+    parameter</code></pre></article><article id="d-CertiLean.EmitC.Simulation.JoinParameterLocal.parameterLocalEmission" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.JoinParameterLocal.parameterLocalEmission"><code>CertiLean.EmitC.Simulation.JoinParameterLocal.parameterLocalEmission</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L108">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.JoinParameterLocal.parameterLocalEmission
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (self :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.JoinParameterLocal">CertiLean.EmitC.Simulation.JoinParameterLocal</a> directContext clightContext
+      loweringState parameter) :
+  directContext.local parameter.fvarId =
+    Except.ok
+      (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> self.destinationName
+        self.destinationSurfaceType)</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocalBoundary" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocalBoundary"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocalBoundary</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L112-L123">Source ↗</a></h2><div class="lean-doc"><p>Generated destinations for every parameter of one declared join,
+before internalized-local resolver readiness is attached.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocalBoundary
+  (clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>)
+  (loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>)
+  (parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) : Prop</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L125-L136">Source ↗</a></h2><div class="lean-doc"><p>Generated destinations and automatic-variable membership for every
+parameter of one declared join.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary
+  (clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>)
+  (loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>)
+  (parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) : Prop</code></pre></article><article id="d-CertiLean.EmitC.Simulation.JoinParameterLocalBoundary" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.JoinParameterLocalBoundary"><code>CertiLean.EmitC.Simulation.JoinParameterLocalBoundary</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L138-L150">Source ↗</a></h2><div class="lean-doc"><p>Compiler-generated destinations selected by the internalized local
+resolver for every parameter of one declared join.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.JoinParameterLocalBoundary
+  (directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>)
+  (loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>)
+  (parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) : Prop</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.rebaseLoweringState" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.rebaseLoweringState"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.rebaseLoweringState</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L154-L179">Source ↗</a></h2><div class="lean-doc"><p>Transport one exact generated join-parameter local through lowering that
+preserves its checked local lookup.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.rebaseLoweringState
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {initialState finalState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (preserves :
+    ∀ {name : String} {binding : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.LocalBinding">CertiLean.EmitC.ToClight.LocalBinding</a>},
+      <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.findLocal%3F">CertiLean.EmitC.ToClight.findLocal?</a> name initialState.locals = Option.some binding →
+        <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.findLocal%3F">CertiLean.EmitC.ToClight.findLocal?</a> name finalState.locals = Option.some binding)
+  (certificate :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext initialState
+      parameter) :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext finalState
+    parameter</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.rebaseLoweringState" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.rebaseLoweringState"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.rebaseLoweringState</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L185-L210">Source ↗</a></h2><div class="lean-doc"><p>Transport one generated join-parameter variable through lowering that
+preserves both its checked local lookup and automatic-variable membership.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.rebaseLoweringState
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {initialState finalState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (preservesLocal :
+    ∀ {name : String} {binding : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.LocalBinding">CertiLean.EmitC.ToClight.LocalBinding</a>},
+      <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.findLocal%3F">CertiLean.EmitC.ToClight.findLocal?</a> name initialState.locals = Option.some binding →
+        <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.findLocal%3F">CertiLean.EmitC.ToClight.findLocal?</a> name finalState.locals = Option.some binding)
+  (preservesVariable :
+    ∀
+      {item :
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>},
+      item ∈ initialState.variables → item ∈ finalState.variables)
+  (certificate :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal</a> clightContext
+      initialState parameter) :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal</a> clightContext finalState
+    parameter</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocalBoundary.rebaseLoweringState" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocalBoundary.rebaseLoweringState"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocalBoundary.rebaseLoweringState</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L216-L236">Source ↗</a></h2><div class="lean-doc"><p>Transport every generated join-parameter destination through one lowering
+state change that preserves existing local lookups.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocalBoundary.rebaseLoweringState
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {initialState finalState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  (preserves :
+    ∀ {name : String} {binding : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.LocalBinding">CertiLean.EmitC.ToClight.LocalBinding</a>},
+      <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.findLocal%3F">CertiLean.EmitC.ToClight.findLocal?</a> name initialState.locals = Option.some binding →
+        <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.findLocal%3F">CertiLean.EmitC.ToClight.findLocal?</a> name finalState.locals = Option.some binding)
+  (locals :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocalBoundary">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocalBoundary</a> clightContext
+      initialState parameters) :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocalBoundary">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocalBoundary</a> clightContext finalState
+    parameters</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary.toGenerated" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary.toGenerated"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary.toGenerated</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L242-L255">Source ↗</a></h2><div class="lean-doc"><p>Forget automatic-variable membership while retaining exact destinations.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary.toGenerated
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  (locals :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary">CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary</a> clightContext
+      loweringState parameters) :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocalBoundary">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocalBoundary</a> clightContext
+    loweringState parameters</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary.rebaseLoweringState" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary.rebaseLoweringState"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary.rebaseLoweringState</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L257-L281">Source ↗</a></h2><div class="lean-doc"><p>Transport every generated join-parameter variable through a lowering-state
+change preserving local lookups and automatic-variable membership.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary.rebaseLoweringState
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {initialState finalState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  (preservesLocal :
+    ∀ {name : String} {binding : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.LocalBinding">CertiLean.EmitC.ToClight.LocalBinding</a>},
+      <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.findLocal%3F">CertiLean.EmitC.ToClight.findLocal?</a> name initialState.locals = Option.some binding →
+        <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.findLocal%3F">CertiLean.EmitC.ToClight.findLocal?</a> name finalState.locals = Option.some binding)
+  (preservesVariable :
+    ∀
+      {item :
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>},
+      item ∈ initialState.variables → item ∈ finalState.variables)
+  (locals :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary">CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary</a> clightContext
+      initialState parameters) :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary">CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary</a> clightContext
+    finalState parameters</code></pre></article><article id="d-CertiLean.EmitC.Simulation.JoinParameterLocal.ofGenerated" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.JoinParameterLocal.ofGenerated"><code>CertiLean.EmitC.Simulation.JoinParameterLocal.ofGenerated</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L287-L305">Source ↗</a></h2><div class="lean-doc"><p>Attach the checked internalized-local resolver equality to a generated
+join-parameter destination.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.JoinParameterLocal.ofGenerated
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (generated :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+      parameter)
+  (ready : <a href="api-CertiLean.EmitC.Ready.Names.html#d-CertiLean.EmitC.NameReadiness.ParameterResolverReady">CertiLean.EmitC.NameReadiness.ParameterResolverReady</a> directContext parameter) :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.JoinParameterLocal">CertiLean.EmitC.Simulation.JoinParameterLocal</a> directContext clightContext loweringState
+    parameter</code></pre></article><article id="d-CertiLean.EmitC.Simulation.JoinParameterLocal.rebaseLoweringState" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.JoinParameterLocal.rebaseLoweringState"><code>CertiLean.EmitC.Simulation.JoinParameterLocal.rebaseLoweringState</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L307-L328">Source ↗</a></h2><div class="lean-doc"><p>Transport one exact join-parameter local through lowering that preserves its
+checked generated-local lookup.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.JoinParameterLocal.rebaseLoweringState
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {initialState finalState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (preserves :
+    ∀ {name : String} {binding : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.LocalBinding">CertiLean.EmitC.ToClight.LocalBinding</a>},
+      <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.findLocal%3F">CertiLean.EmitC.ToClight.findLocal?</a> name initialState.locals = Option.some binding →
+        <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.findLocal%3F">CertiLean.EmitC.ToClight.findLocal?</a> name finalState.locals = Option.some binding)
+  (certificate :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.JoinParameterLocal">CertiLean.EmitC.Simulation.JoinParameterLocal</a> directContext clightContext initialState
+      parameter) :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.JoinParameterLocal">CertiLean.EmitC.Simulation.JoinParameterLocal</a> directContext clightContext finalState
+    parameter</code></pre></article><article id="d-CertiLean.EmitC.Simulation.JoinParameterLocalBoundary.ofGenerated" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.JoinParameterLocalBoundary.ofGenerated"><code>CertiLean.EmitC.Simulation.JoinParameterLocalBoundary.ofGenerated</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L334-L354">Source ↗</a></h2><div class="lean-doc"><p>Attach resolver readiness to every generated destination in one join
+parameter list.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.JoinParameterLocalBoundary.ofGenerated
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  (generated :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocalBoundary">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocalBoundary</a> clightContext
+      loweringState parameters)
+  (ready :
+    <a href="api-CertiLean.EmitC.Ready.Names.html#d-CertiLean.EmitC.NameReadiness.JoinParametersResolverReady">CertiLean.EmitC.NameReadiness.JoinParametersResolverReady</a> directContext parameters) :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.JoinParameterLocalBoundary">CertiLean.EmitC.Simulation.JoinParameterLocalBoundary</a> directContext clightContext
+    loweringState parameters</code></pre></article><article id="d-CertiLean.EmitC.Simulation.EmittedCodeLowering.declaredJoinParameterVariableLocals" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.EmittedCodeLowering.declaredJoinParameterVariableLocals"><code>CertiLean.EmitC.Simulation.EmittedCodeLowering.declaredJoinParameterVariableLocals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L360-L423">Source ↗</a></h2><div class="lean-doc"><p>The real declaration prefix of a successfully lowered code body
+contains an exact generated local and automatic-variable membership for every
+parameter of every declared join on its declaration-producing spine.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.EmittedCodeLowering.declaredJoinParameterVariableLocals
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {surfaceBody : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>}
+  {initialState finalState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {clightBody : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  (lowering :
+    <a href="api-CertiLean.ToClight.Code.html#d-CertiLean.EmitC.Simulation.EmittedCodeLowering">CertiLean.EmitC.Simulation.EmittedCodeLowering</a> directContext clightContext code
+      surfaceBody initialState finalState clightBody)
+  {target : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure}
+  (spine : <a href="api-CertiLean.EmitC.Inversion.html#d-CertiLean.EmitC.SemanticBridge.DeclaredJoinOnSpine">CertiLean.EmitC.SemanticBridge.DeclaredJoinOnSpine</a> directContext target code) :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary">CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocalBoundary</a> clightContext
+    lowering.basicInitialState target.params.toList</code></pre></article><article id="d-CertiLean.EmitC.Simulation.FunctionParameterLocal" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.FunctionParameterLocal"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L448-L463">Source ↗</a></h2><div class="lean-doc"><p>The exact generated local selected for one current Lean function parameter,
+together with its occurrence in the checked Clight function.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal
+  (directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>)
+  (function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>)
+  (parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure) : Type</code></pre></article><article id="d-CertiLean.EmitC.Simulation.FunctionParameterLocal.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.FunctionParameterLocal.mk"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L452">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal.mk
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (toJoinParameterLocal :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.JoinParameterLocal">CertiLean.EmitC.Simulation.JoinParameterLocal</a> directContext clightContext
+      loweringState parameter)
+  (functionMember :
+    (toJoinParameterLocal.generatedLocal.binding.identifier,
+        toJoinParameterLocal.generatedLocal.binding.type) ∈
+      function.parameters ++ function.variables) :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.FunctionParameterLocal">CertiLean.EmitC.Simulation.FunctionParameterLocal</a> directContext clightContext function
+    loweringState parameter</code></pre></article><article id="d-CertiLean.EmitC.Simulation.FunctionParameterLocal.toJoinParameterLocal" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.FunctionParameterLocal.toJoinParameterLocal"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal.toJoinParameterLocal</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L452-L463">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal.toJoinParameterLocal
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (self :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.FunctionParameterLocal">CertiLean.EmitC.Simulation.FunctionParameterLocal</a> directContext clightContext function
+      loweringState parameter) :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.JoinParameterLocal">CertiLean.EmitC.Simulation.JoinParameterLocal</a> directContext clightContext loweringState
+    parameter</code></pre></article><article id="d-CertiLean.EmitC.Simulation.FunctionParameterLocal.functionMember" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.FunctionParameterLocal.functionMember"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal.functionMember</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L461">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal.functionMember
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (self :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.FunctionParameterLocal">CertiLean.EmitC.Simulation.FunctionParameterLocal</a> directContext clightContext function
+      loweringState parameter) :
+  (self.generatedLocal.binding.identifier, self.generatedLocal.binding.type) ∈
+    function.parameters ++ function.variables</code></pre></article><article id="d-CertiLean.EmitC.Simulation.FunctionParameterLocalBoundary" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.FunctionParameterLocalBoundary"><code>CertiLean.EmitC.Simulation.FunctionParameterLocalBoundary</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L465-L478">Source ↗</a></h2><div class="lean-doc"><p>Checked-Clight destinations for every current Lean function parameter
+in the selected list.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.FunctionParameterLocalBoundary
+  (directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>)
+  (function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>)
+  (parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)) : Prop</code></pre></article><article id="d-CertiLean.EmitC.Simulation.FunctionParameterLocal.ofParameterLocal" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.FunctionParameterLocal.ofParameterLocal"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal.ofParameterLocal</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L482-L501">Source ↗</a></h2><div class="lean-doc"><p>Attach checked-function membership to an exact generated parameter local.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal.ofParameterLocal
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (parameterLocal :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.JoinParameterLocal">CertiLean.EmitC.Simulation.JoinParameterLocal</a> directContext clightContext
+      loweringState parameter)
+  (functionMember :
+    (parameterLocal.generatedLocal.binding.identifier,
+        parameterLocal.generatedLocal.binding.type) ∈
+      function.parameters ++ function.variables) :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.FunctionParameterLocal">CertiLean.EmitC.Simulation.FunctionParameterLocal</a> directContext clightContext function
+    loweringState parameter</code></pre></article><article id="d-CertiLean.EmitC.Simulation.FunctionParameterLocal.rebaseLoweringState" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.FunctionParameterLocal.rebaseLoweringState"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal.rebaseLoweringState</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L503-L524">Source ↗</a></h2><div class="lean-doc"><p>Transport one current-parameter destination through lowering that preserves
+its exact local lookup.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal.rebaseLoweringState
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {initialState finalState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (preserves :
+    ∀ {name : String} {binding : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.LocalBinding">CertiLean.EmitC.ToClight.LocalBinding</a>},
+      <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.findLocal%3F">CertiLean.EmitC.ToClight.findLocal?</a> name initialState.locals = Option.some binding →
+        <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.findLocal%3F">CertiLean.EmitC.ToClight.findLocal?</a> name finalState.locals = Option.some binding)
+  (certificate :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.FunctionParameterLocal">CertiLean.EmitC.Simulation.FunctionParameterLocal</a> directContext clightContext function
+      initialState parameter) :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.FunctionParameterLocal">CertiLean.EmitC.Simulation.FunctionParameterLocal</a> directContext clightContext function
+    finalState parameter</code></pre></article><article id="d-CertiLean.EmitC.Simulation.FunctionParameterLocalBoundary.rebaseLoweringState" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.FunctionParameterLocalBoundary.rebaseLoweringState"><code>CertiLean.EmitC.Simulation.FunctionParameterLocalBoundary.rebaseLoweringState</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean#L530-L552">Source ↗</a></h2><div class="lean-doc"><p>Transport every current-function parameter destination through lowering that
+preserves existing local lookups.</p></div><pre class="type"><code>CertiLean.EmitC.Simulation.FunctionParameterLocalBoundary.rebaseLoweringState
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {initialState finalState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameters : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  (preserves :
+    ∀ {name : String} {binding : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.LocalBinding">CertiLean.EmitC.ToClight.LocalBinding</a>},
+      <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.findLocal%3F">CertiLean.EmitC.ToClight.findLocal?</a> name initialState.locals = Option.some binding →
+        <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.findLocal%3F">CertiLean.EmitC.ToClight.findLocal?</a> name finalState.locals = Option.some binding)
+  (locals :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.FunctionParameterLocalBoundary">CertiLean.EmitC.Simulation.FunctionParameterLocalBoundary</a> directContext clightContext
+      function initialState parameters) :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.FunctionParameterLocalBoundary">CertiLean.EmitC.Simulation.FunctionParameterLocalBoundary</a> directContext clightContext
+    function finalState parameters</code></pre></article><details class="api-generated"><summary>Generated declarations <code>20</code></summary><article id="d-CertiLean.EmitC.Simulation.FunctionParameterLocal.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.FunctionParameterLocal.ctorIdx"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal.ctorIdx
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.FunctionParameterLocal">CertiLean.EmitC.Simulation.FunctionParameterLocal</a> directContext clightContext function
+      loweringState parameter →
+    Nat</code></pre></article><article id="d-CertiLean.EmitC.Simulation.FunctionParameterLocal.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.FunctionParameterLocal.mk.inj"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal.mk.inj
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  {toJoinParameterLocal :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.JoinParameterLocal">CertiLean.EmitC.Simulation.JoinParameterLocal</a> directContext clightContext
+      loweringState parameter}
+  {functionMember :
+    (toJoinParameterLocal.generatedLocal.binding.identifier,
+        toJoinParameterLocal.generatedLocal.binding.type) ∈
+      function.parameters ++ function.variables}
+  {toJoinParameterLocal✝ :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.JoinParameterLocal">CertiLean.EmitC.Simulation.JoinParameterLocal</a> directContext clightContext
+      loweringState parameter}
+  {functionMember✝ :
+    (toJoinParameterLocal✝.generatedLocal.binding.identifier,
+        toJoinParameterLocal✝.generatedLocal.binding.type) ∈
+      function.parameters ++ function.variables} :
+  { toJoinParameterLocal := toJoinParameterLocal, functionMember := functionMember } =
+      { toJoinParameterLocal := toJoinParameterLocal✝,
+        functionMember := functionMember✝ } →
+    toJoinParameterLocal = toJoinParameterLocal✝</code></pre></article><article id="d-CertiLean.EmitC.Simulation.FunctionParameterLocal.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.FunctionParameterLocal.mk.injEq"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal.mk.injEq
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (toJoinParameterLocal :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.JoinParameterLocal">CertiLean.EmitC.Simulation.JoinParameterLocal</a> directContext clightContext
+      loweringState parameter)
+  (functionMember :
+    (toJoinParameterLocal.generatedLocal.binding.identifier,
+        toJoinParameterLocal.generatedLocal.binding.type) ∈
+      function.parameters ++ function.variables)
+  (toJoinParameterLocal✝ :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.JoinParameterLocal">CertiLean.EmitC.Simulation.JoinParameterLocal</a> directContext clightContext
+      loweringState parameter)
+  (functionMember✝ :
+    (toJoinParameterLocal✝.generatedLocal.binding.identifier,
+        toJoinParameterLocal✝.generatedLocal.binding.type) ∈
+      function.parameters ++ function.variables) :
+  ({ toJoinParameterLocal := toJoinParameterLocal, functionMember := functionMember } =
+      { toJoinParameterLocal := toJoinParameterLocal✝,
+        functionMember := functionMember✝ }) =
+    (toJoinParameterLocal = toJoinParameterLocal✝)</code></pre></article><article id="d-CertiLean.EmitC.Simulation.FunctionParameterLocal.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.FunctionParameterLocal.mk.sizeOf_spec"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal.mk.sizeOf_spec
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (toJoinParameterLocal :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.JoinParameterLocal">CertiLean.EmitC.Simulation.JoinParameterLocal</a> directContext clightContext
+      loweringState parameter)
+  (functionMember :
+    (toJoinParameterLocal.generatedLocal.binding.identifier,
+        toJoinParameterLocal.generatedLocal.binding.type) ∈
+      function.parameters ++ function.variables) :
+  SizeOf.sizeOf
+      { toJoinParameterLocal := toJoinParameterLocal, functionMember := functionMember } =
+    1 + SizeOf.sizeOf toJoinParameterLocal + SizeOf.sizeOf functionMember</code></pre></article><article id="d-CertiLean.EmitC.Simulation.FunctionParameterLocal.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.FunctionParameterLocal.noConfusionType"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.FunctionParameterLocal.noConfusionType.{u} (P : Sort u)
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (t :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.FunctionParameterLocal">CertiLean.EmitC.Simulation.FunctionParameterLocal</a> directContext clightContext function
+      loweringState parameter)
+  {directContext&#x27; : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext&#x27; : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {function&#x27; : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {loweringState&#x27; : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter&#x27; : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (t&#x27; :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.FunctionParameterLocal">CertiLean.EmitC.Simulation.FunctionParameterLocal</a> directContext&#x27; clightContext&#x27;
+      function&#x27; loweringState&#x27; parameter&#x27;) :
+  Sort u</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.ctorIdx"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.ctorIdx
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+      parameter →
+    Nat</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.mk.inj"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.mk.inj
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  {destinationName : String} {destinationSurfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>}
+  {generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      loweringState destinationSurfaceType destinationName}
+  {parameterEmission :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.parameterExpression">CertiLean.EmitC.Direct.parameterExpression</a> parameter =
+      Except.ok
+        (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> destinationName destinationSurfaceType)}
+  {destinationName✝ : String} {destinationSurfaceType✝ : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>}
+  {generatedLocal✝ :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      loweringState destinationSurfaceType✝ destinationName✝}
+  {parameterEmission✝ :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.parameterExpression">CertiLean.EmitC.Direct.parameterExpression</a> parameter =
+      Except.ok
+        (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> destinationName✝ destinationSurfaceType✝)} :
+  { destinationName := destinationName, destinationSurfaceType := destinationSurfaceType,
+        generatedLocal := generatedLocal, parameterEmission := parameterEmission } =
+      { destinationName := destinationName✝,
+        destinationSurfaceType := destinationSurfaceType✝,
+        generatedLocal := generatedLocal✝, parameterEmission := parameterEmission✝ } →
+    destinationName = destinationName✝ ∧
+      destinationSurfaceType = destinationSurfaceType✝ ∧ generatedLocal ≍ generatedLocal✝</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.mk.injEq"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.mk.injEq
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (destinationName : String) (destinationSurfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>)
+  (generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      loweringState destinationSurfaceType destinationName)
+  (parameterEmission :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.parameterExpression">CertiLean.EmitC.Direct.parameterExpression</a> parameter =
+      Except.ok
+        (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> destinationName destinationSurfaceType))
+  (destinationName✝ : String) (destinationSurfaceType✝ : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>)
+  (generatedLocal✝ :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      loweringState destinationSurfaceType✝ destinationName✝)
+  (parameterEmission✝ :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.parameterExpression">CertiLean.EmitC.Direct.parameterExpression</a> parameter =
+      Except.ok
+        (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> destinationName✝ destinationSurfaceType✝)) :
+  ({ destinationName := destinationName, destinationSurfaceType := destinationSurfaceType,
+        generatedLocal := generatedLocal, parameterEmission := parameterEmission } =
+      { destinationName := destinationName✝,
+        destinationSurfaceType := destinationSurfaceType✝,
+        generatedLocal := generatedLocal✝, parameterEmission := parameterEmission✝ }) =
+    (destinationName = destinationName✝ ∧
+      destinationSurfaceType = destinationSurfaceType✝ ∧ generatedLocal ≍ generatedLocal✝)</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.mk.sizeOf_spec"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.mk.sizeOf_spec
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (destinationName : String) (destinationSurfaceType : <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType">CertiLean.EmitC.Surface.CType</a>)
+  (generatedLocal :
+    <a href="api-CertiLean.Simulation.Block.Locals.html#d-CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate">CertiLean.EmitC.SemanticBridge.GeneratedLocalBindingCertificate</a> clightContext
+      loweringState destinationSurfaceType destinationName)
+  (parameterEmission :
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.parameterExpression">CertiLean.EmitC.Direct.parameterExpression</a> parameter =
+      Except.ok
+        (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> destinationName destinationSurfaceType)) :
+  SizeOf.sizeOf
+      { destinationName := destinationName,
+        destinationSurfaceType := destinationSurfaceType,
+        generatedLocal := generatedLocal, parameterEmission := parameterEmission } =
+    1 + SizeOf.sizeOf destinationName + SizeOf.sizeOf destinationSurfaceType +
+        SizeOf.sizeOf generatedLocal +
+      SizeOf.sizeOf parameterEmission</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.noConfusionType"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal.noConfusionType.{u} (P : Sort u)
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (t :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+      parameter)
+  {clightContext&#x27; : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState&#x27; : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter&#x27; : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (t&#x27; :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext&#x27; loweringState&#x27;
+      parameter&#x27;) :
+  Sort u</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.ctorIdx"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.ctorIdx
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal</a> clightContext
+      loweringState parameter →
+    Nat</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.mk.inj"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.mk.inj
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  {toGeneratedJoinParameterLocal :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+      parameter}
+  {variableMember :
+    (toGeneratedJoinParameterLocal.generatedLocal.binding.identifier,
+        toGeneratedJoinParameterLocal.generatedLocal.binding.type) ∈
+      loweringState.variables}
+  {toGeneratedJoinParameterLocal✝ :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+      parameter}
+  {variableMember✝ :
+    (toGeneratedJoinParameterLocal✝.generatedLocal.binding.identifier,
+        toGeneratedJoinParameterLocal✝.generatedLocal.binding.type) ∈
+      loweringState.variables} :
+  { toGeneratedJoinParameterLocal := toGeneratedJoinParameterLocal,
+        variableMember := variableMember } =
+      { toGeneratedJoinParameterLocal := toGeneratedJoinParameterLocal✝,
+        variableMember := variableMember✝ } →
+    toGeneratedJoinParameterLocal = toGeneratedJoinParameterLocal✝</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.mk.injEq"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.mk.injEq
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (toGeneratedJoinParameterLocal :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+      parameter)
+  (variableMember :
+    (toGeneratedJoinParameterLocal.generatedLocal.binding.identifier,
+        toGeneratedJoinParameterLocal.generatedLocal.binding.type) ∈
+      loweringState.variables)
+  (toGeneratedJoinParameterLocal✝ :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+      parameter)
+  (variableMember✝ :
+    (toGeneratedJoinParameterLocal✝.generatedLocal.binding.identifier,
+        toGeneratedJoinParameterLocal✝.generatedLocal.binding.type) ∈
+      loweringState.variables) :
+  ({ toGeneratedJoinParameterLocal := toGeneratedJoinParameterLocal,
+        variableMember := variableMember } =
+      { toGeneratedJoinParameterLocal := toGeneratedJoinParameterLocal✝,
+        variableMember := variableMember✝ }) =
+    (toGeneratedJoinParameterLocal = toGeneratedJoinParameterLocal✝)</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.mk.sizeOf_spec"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.mk.sizeOf_spec
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (toGeneratedJoinParameterLocal :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+      parameter)
+  (variableMember :
+    (toGeneratedJoinParameterLocal.generatedLocal.binding.identifier,
+        toGeneratedJoinParameterLocal.generatedLocal.binding.type) ∈
+      loweringState.variables) :
+  SizeOf.sizeOf
+      { toGeneratedJoinParameterLocal := toGeneratedJoinParameterLocal,
+        variableMember := variableMember } =
+    1 + SizeOf.sizeOf toGeneratedJoinParameterLocal + SizeOf.sizeOf variableMember</code></pre></article><article id="d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.noConfusionType"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal.noConfusionType.{u}
+  (P : Sort u) {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (t :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal</a> clightContext
+      loweringState parameter)
+  {clightContext&#x27; : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState&#x27; : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter&#x27; : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (t&#x27; :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterVariableLocal</a> clightContext&#x27;
+      loweringState&#x27; parameter&#x27;) :
+  Sort u</code></pre></article><article id="d-CertiLean.EmitC.Simulation.JoinParameterLocal.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.JoinParameterLocal.ctorIdx"><code>CertiLean.EmitC.Simulation.JoinParameterLocal.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.JoinParameterLocal.ctorIdx
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.JoinParameterLocal">CertiLean.EmitC.Simulation.JoinParameterLocal</a> directContext clightContext loweringState
+      parameter →
+    Nat</code></pre></article><article id="d-CertiLean.EmitC.Simulation.JoinParameterLocal.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.JoinParameterLocal.mk.inj"><code>CertiLean.EmitC.Simulation.JoinParameterLocal.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.JoinParameterLocal.mk.inj
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  {toGeneratedJoinParameterLocal :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+      parameter}
+  {parameterLocalEmission :
+    directContext.local parameter.fvarId =
+      Except.ok
+        (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> toGeneratedJoinParameterLocal.destinationName
+          toGeneratedJoinParameterLocal.destinationSurfaceType)}
+  {toGeneratedJoinParameterLocal✝ :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+      parameter}
+  {parameterLocalEmission✝ :
+    directContext.local parameter.fvarId =
+      Except.ok
+        (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> toGeneratedJoinParameterLocal✝.destinationName
+          toGeneratedJoinParameterLocal✝.destinationSurfaceType)} :
+  { toGeneratedJoinParameterLocal := toGeneratedJoinParameterLocal,
+        parameterLocalEmission := parameterLocalEmission } =
+      { toGeneratedJoinParameterLocal := toGeneratedJoinParameterLocal✝,
+        parameterLocalEmission := parameterLocalEmission✝ } →
+    toGeneratedJoinParameterLocal = toGeneratedJoinParameterLocal✝</code></pre></article><article id="d-CertiLean.EmitC.Simulation.JoinParameterLocal.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.JoinParameterLocal.mk.injEq"><code>CertiLean.EmitC.Simulation.JoinParameterLocal.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.JoinParameterLocal.mk.injEq
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (toGeneratedJoinParameterLocal :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+      parameter)
+  (parameterLocalEmission :
+    directContext.local parameter.fvarId =
+      Except.ok
+        (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> toGeneratedJoinParameterLocal.destinationName
+          toGeneratedJoinParameterLocal.destinationSurfaceType))
+  (toGeneratedJoinParameterLocal✝ :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+      parameter)
+  (parameterLocalEmission✝ :
+    directContext.local parameter.fvarId =
+      Except.ok
+        (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> toGeneratedJoinParameterLocal✝.destinationName
+          toGeneratedJoinParameterLocal✝.destinationSurfaceType)) :
+  ({ toGeneratedJoinParameterLocal := toGeneratedJoinParameterLocal,
+        parameterLocalEmission := parameterLocalEmission } =
+      { toGeneratedJoinParameterLocal := toGeneratedJoinParameterLocal✝,
+        parameterLocalEmission := parameterLocalEmission✝ }) =
+    (toGeneratedJoinParameterLocal = toGeneratedJoinParameterLocal✝)</code></pre></article><article id="d-CertiLean.EmitC.Simulation.JoinParameterLocal.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.JoinParameterLocal.mk.sizeOf_spec"><code>CertiLean.EmitC.Simulation.JoinParameterLocal.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.JoinParameterLocal.mk.sizeOf_spec
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (toGeneratedJoinParameterLocal :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal">CertiLean.EmitC.Simulation.GeneratedJoinParameterLocal</a> clightContext loweringState
+      parameter)
+  (parameterLocalEmission :
+    directContext.local parameter.fvarId =
+      Except.ok
+        (<a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Expr.local">CertiLean.EmitC.Surface.Expr.local</a> toGeneratedJoinParameterLocal.destinationName
+          toGeneratedJoinParameterLocal.destinationSurfaceType)) :
+  SizeOf.sizeOf
+      { toGeneratedJoinParameterLocal := toGeneratedJoinParameterLocal,
+        parameterLocalEmission := parameterLocalEmission } =
+    1 + SizeOf.sizeOf toGeneratedJoinParameterLocal + SizeOf.sizeOf parameterLocalEmission</code></pre></article><article id="d-CertiLean.EmitC.Simulation.JoinParameterLocal.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.Simulation.JoinParameterLocal.noConfusionType"><code>CertiLean.EmitC.Simulation.JoinParameterLocal.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Locals/Params.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.Simulation.JoinParameterLocal.noConfusionType.{u} (P : Sort u)
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (t :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.JoinParameterLocal">CertiLean.EmitC.Simulation.JoinParameterLocal</a> directContext clightContext
+      loweringState parameter)
+  {directContext&#x27; : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {clightContext&#x27; : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {loweringState&#x27; : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  {parameter&#x27; : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  (t&#x27; :
+    <a href="api-CertiLean.Simulation.Locals.Params.html#d-CertiLean.EmitC.Simulation.JoinParameterLocal">CertiLean.EmitC.Simulation.JoinParameterLocal</a> directContext&#x27; clightContext&#x27;
+      loweringState&#x27; parameter&#x27;) :
+  Sort u</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

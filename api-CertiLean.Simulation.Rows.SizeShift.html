@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Rows.SizeShift · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Rows.SizeShift · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Rows.SizeShift</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Rows.SizeShift</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The shifts of <code>size_t</code> and <code>ptrdiff_t</code> in <code>lean.h</code></h3><p><code>lean.h</code> reduces the shift amount of <code>USize</code> and <code>ISize</code> modulo <code>sizeof(T) * 8</code>
+(<code>Runtime.Header.Inline.SizeShift</code>): <code>lean_usize_shift_left</code> and <code>lean_usize_shift_right</code> return
+<code>a &lt;&lt; (b % (sizeof(size_t) * 8))</code> and <code>a &gt;&gt; (b % (sizeof(size_t) * 8))</code>
+(<code>UIntHeaderClight.sizeShiftLeft</code>, <code>sizeShiftRight</code>), and <code>lean_isize_shift_right</code> and
+<code>lean_isize_shift_left</code> keep <code>sizeof(ptrdiff_t) * 8</code> in the temporary <code>size</code> and take the amount
+<code>(((ptrdiff_t)a2 % size) + size) % size</code> (<code>SignedHeaderClight.sizeShiftRight</code>,
+<code>sizeShiftLeft</code>). The header checker evaluates <code>sizeof(T)</code> to the size of <code>T</code> in the concrete
+model (<code>evalExpr?</code>, <code>Concrete.sizeOf</code>): <code>8</code> at <code>long</code> and <code>unsigned long</code> (<code>sizeOf_long</code>), so
+<code>sizeof(T) * 8</code> is <code>64</code> on the LP64 targets.</p><p>* <code>UIntType.computes_sizeShiftLeft</code>, <code>UIntType.computes_sizeShiftRight</code>: the bodies of <code>size_t</code>
+  on the <code>size_t</code> words of <code>a b : USize</code> return the word of <code>USize.shiftLeft a b</code> (of
+  <code>USize.shiftRight a b</code>), when <code>System.Platform.numBits = 64</code>. The Lean shifts reduce the
+  amount modulo <code>System.Platform.numBits</code> (<code>USize.toUInt64_shiftLeft_of_numBits</code>,
+  <code>USize.toUInt64_shiftRight_of_numBits</code>), the body modulo <code>64</code>; the whole-body run
+  <code>sizeShift_exec</code> proves the body. The header rows
+  <code>USize.computes_shiftLeft</code> and <code>computes_shiftRight</code> of <code>Tactic.Header.USize</code> are their
+  instances, from the table of <code>Tactic.Header.Generate</code>.
+* <code>ISize.computes_sizeShiftRight</code>, <code>ISize.computes_sizeShiftLeft</code>: the bodies of <code>ptrdiff_t</code> on
+  the <code>uint64_t</code> words of <code>a b : Int64</code> return the word of <code>Int64.shiftRight a b</code> (of
+  <code>Int64.shiftLeft a b</code>), for distinct parameters and temporaries (<code>header_size_shift</code> for the
+  side conditions; the whole-body runs <code>sizeShiftRight_exec</code> and <code>sizeShiftLeft_exec</code> prove the
+  bodies). On 64-bit targets <code>ISize.toInt64</code> commutes with the
+  shifts (<code>ISize.toInt64_shiftRight</code>, <code>ISize.toInt64_shiftLeft</code>), so the header rows
+  <code>ISize.computes_shiftRight</code> and <code>ISize.computes_shiftLeft</code> are these theorems at <code>a.toInt64</code>
+  and <code>b.toInt64</code> (<code>ISize.computes_word_of_toInt64</code>), under the premise
+  <code>System.Platform.numBits = 64</code>.</p><p>The 4 bodies are entries of the lowering table <code>UIntHeaderClight.definitions</code> and the 4 rows are
+rows of <code>Source.Header.rowTable</code>: the <code>USize</code> rows from <code>Tactic.Header.Generate.operations</code>, the
+<code>ISize</code> rows from <code>Tactic.Header.Generate.signedShiftRows</code>.</p><p>The proofs of the 4 bodies are split into lemmas. The lemmas are of four kinds, and not all of
+them are steps of a body:
+* word identities, which do not mention the model: <code>UIntType.sizeBits_toBitVec</code>,
+  <code>ISize.shiftRight_word</code>, and <code>ISize.signedRem?_sizeBits</code>, <code>ISize.amount_toNat</code>,
+  <code>ISize.toUInt64_shiftLeft</code> and <code>ISize.toUInt64_shiftRight</code> of <code>Simulation.Rows.SignedShift</code>;
+* operations of the concrete model: one in each of <code>SizeShift.sizeOf_long</code> (<code>sizeof</code>),
+  <code>UIntType.binary_mul_sizeBits</code>, <code>UIntType.binary_mod_sizeBits</code>, and <code>ISize.binary_shiftLeft_long</code>
+  and <code>ISize.binary_shiftRight_long</code> of <code>SignedShift</code> (shared with the <code>Int64</code> rows), and five in
+  <code>ISize.amount_steps</code> (three casts of <code>Checked.cast_steps</code>, an addition and a remainder);
+* runs of statements of a body: one assignment (<code>ISize.lhs_exec</code>), two assignments
+  (<code>ISize.amount_exec</code>), the reads of the temporaries they leave (<code>ISize.shiftRight_temps</code>) and the
+  return statement of <code>lean_isize_shift_right</code> (<code>ISize.shiftRight_return_step</code> at any words,
+  <code>ISize.shiftRight_return_exec</code> at those of the body);
+* whole-body runs, which chain the lemmas above: <code>UIntType.sizeShift_exec</code>,
+  <code>ISize.sizeShiftRight_exec</code> and <code>ISize.sizeShiftLeft_exec</code>.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.Simulation.Rows.SignedShift.html"><code>CertiLean.Simulation.Rows.SignedShift</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>3</code></summary><ul><li><a href="api-CertiLean.Contract.Rows.Nat.Shift.html"><code>CertiLean.Contract.Rows.Nat.Shift</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.Route.CellWord.html"><code>CertiLean.EndToEnd.Closing.Route.CellWord</code></a></li><li><a href="api-CertiLean.Simulation.Rows.USize.html"><code>CertiLean.Simulation.Rows.USize</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Header.SizeShift.sizeOf_long">Tactic.Header.SizeShift.sizeOf_long</a></li><li><a href="#d-CertiLean.Tactic.Header.USize.toUInt64_shiftLeft_of_numBits">Tactic.Header.USize.toUInt64_shiftLeft_of_numBits</a></li><li><a href="#d-CertiLean.Tactic.Header.USize.toUInt64_shiftRight_of_numBits">Tactic.Header.USize.toUInt64_shiftRight_of_numBits</a></li><li><a href="#d-CertiLean.Tactic.Header.ISize.toInt64_shiftRight">Tactic.Header.ISize.toInt64_shiftRight</a></li><li><a href="#d-CertiLean.Tactic.Header.ISize.toInt64_shiftLeft">Tactic.Header.ISize.toInt64_shiftLeft</a></li><li><a href="#d-tacticHeader_size_shift">tacticHeader_size_shift</a></li><li><a href="#d-CertiLean.Tactic.Header.UIntType.sizeBits_toBitVec">Tactic.Header.UIntType.sizeBits_toBitVec</a></li><li><a href="#d-CertiLean.Tactic.Header.UIntType.binary_mul_sizeBits">Tactic.Header.UIntType.binary_mul_sizeBits</a></li><li><a href="#d-CertiLean.Tactic.Header.UIntType.binary_mod_sizeBits">Tactic.Header.UIntType.binary_mod_sizeBits</a></li><li><a href="#d-CertiLean.Tactic.Header.UIntType.sizeShift_exec">Tactic.Header.UIntType.sizeShift_exec</a></li><li><a href="#d-CertiLean.Tactic.Header.UIntType.computes_sizeShiftLeft">Tactic.Header.UIntType.computes_sizeShiftLeft</a></li><li><a href="#d-CertiLean.Tactic.Header.UIntType.computes_sizeShiftRight">Tactic.Header.UIntType.computes_sizeShiftRight</a></li><li><a href="#d-CertiLean.Tactic.Header.ISize.amount_steps">Tactic.Header.ISize.amount_steps</a></li><li><a href="#d-CertiLean.Tactic.Header.ISize.amount_exec">Tactic.Header.ISize.amount_exec</a></li><li><a href="#d-CertiLean.Tactic.Header.ISize.lhs_exec">Tactic.Header.ISize.lhs_exec</a></li><li><a href="#d-CertiLean.Tactic.Header.ISize.shiftRight_temps">Tactic.Header.ISize.shiftRight_temps</a></li><li><a href="#d-CertiLean.Tactic.Header.ISize.shiftRight_return_step">Tactic.Header.ISize.shiftRight_return_step</a></li><li><a href="#d-CertiLean.Tactic.Header.ISize.shiftRight_word">Tactic.Header.ISize.shiftRight_word</a></li><li><a href="#d-CertiLean.Tactic.Header.ISize.shiftRight_return_exec">Tactic.Header.ISize.shiftRight_return_exec</a></li><li><a href="#d-CertiLean.Tactic.Header.ISize.sizeShiftRight_exec">Tactic.Header.ISize.sizeShiftRight_exec</a></li><li><a href="#d-CertiLean.Tactic.Header.ISize.sizeShiftLeft_exec">Tactic.Header.ISize.sizeShiftLeft_exec</a></li><li><a href="#d-CertiLean.Tactic.Header.ISize.computes_sizeShiftRight">Tactic.Header.ISize.computes_sizeShiftRight</a></li><li><a href="#d-CertiLean.Tactic.Header.ISize.computes_sizeShiftLeft">Tactic.Header.ISize.computes_sizeShiftLeft</a></li><li><a href="#d-CertiLean.Tactic.Header.ISize.computes_shiftRight">Tactic.Header.ISize.computes_shiftRight</a></li><li><a href="#d-CertiLean.Tactic.Header.ISize.computes_shiftLeft">Tactic.Header.ISize.computes_shiftLeft</a></li></ul></details></div>
+<article id="d-CertiLean.Tactic.Header.SizeShift.sizeOf_long" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.SizeShift.sizeOf_long"><code>CertiLean.Tactic.Header.SizeShift.sizeOf_long</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L76-L80">Source ↗</a></h2><div class="lean-doc"><p><code>sizeof(long)</code> and <code>sizeof(unsigned long)</code> are the <code>size_t</code> <code>8</code> in the concrete model.</p></div><pre class="type"><code>CertiLean.Tactic.Header.SizeShift.sizeOf_long
+  (environment : <a href="api-CertiLean.CompCert.V318.Concrete.Layout.html#d-CertiLean.CompCert.V318.Concrete.CompositeEnvironment">CertiLean.CompCert.V318.Concrete.CompositeEnvironment</a>)
+  (signedness : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>)
+  (attr : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Attr">CertiLean.CompCert.V318.Clight.Attr</a>) :
+  <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.integer64Value">CertiLean.CompCert.V318.Concrete.integer64Value</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Layout.html#d-CertiLean.CompCert.V318.Concrete.sizeOf">CertiLean.CompCert.V318.Concrete.sizeOf</a> environment
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a> signedness attr)) =
+    <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> 8</code></pre></article><article id="d-CertiLean.Tactic.Header.USize.toUInt64_shiftLeft_of_numBits" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.USize.toUInt64_shiftLeft_of_numBits"><code>CertiLean.Tactic.Header.USize.toUInt64_shiftLeft_of_numBits</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L86-L104">Source ↗</a></h2><div class="lean-doc"><p>On 64-bit targets the <code>UInt64</code> of <code>USize.shiftLeft a b</code> is the shift of the <code>UInt64</code>s,
+modulo <code>64</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.USize.toUInt64_shiftLeft_of_numBits
+  (numBits : System.Platform.numBits = 64) (a b : USize) :
+  (a.shiftLeft b).toUInt64 = a.toUInt64.shiftLeft b.toUInt64</code></pre></article><article id="d-CertiLean.Tactic.Header.USize.toUInt64_shiftRight_of_numBits" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.USize.toUInt64_shiftRight_of_numBits"><code>CertiLean.Tactic.Header.USize.toUInt64_shiftRight_of_numBits</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L106-L115">Source ↗</a></h2><div class="lean-doc"><p>On 64-bit targets the <code>UInt64</code> of <code>USize.shiftRight a b</code> is the logical shift of the
+<code>UInt64</code>s, modulo <code>64</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.USize.toUInt64_shiftRight_of_numBits
+  (numBits : System.Platform.numBits = 64) (a b : USize) :
+  (a.shiftRight b).toUInt64 = a.toUInt64.shiftRight b.toUInt64</code></pre></article><article id="d-CertiLean.Tactic.Header.ISize.toInt64_shiftRight" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.ISize.toInt64_shiftRight"><code>CertiLean.Tactic.Header.ISize.toInt64_shiftRight</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L121-L130">Source ↗</a></h2><div class="lean-doc"><p>On 64-bit targets <code>ISize.toInt64</code> commutes with the arithmetic shift (the core library states
+the shifts of <code>ISize</code> on <code>ISize.toBitVec64</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.ISize.toInt64_shiftRight (numBits : System.Platform.numBits = 64)
+  (a b : ISize) : (a.shiftRight b).toInt64 = a.toInt64.shiftRight b.toInt64</code></pre></article><article id="d-CertiLean.Tactic.Header.ISize.toInt64_shiftLeft" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.ISize.toInt64_shiftLeft"><code>CertiLean.Tactic.Header.ISize.toInt64_shiftLeft</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L132-L142">Source ↗</a></h2><div class="lean-doc"><p>On 64-bit targets <code>ISize.toInt64</code> commutes with the shift. The last step is
+<code>BitVec.signExtend_eq</code> only: a plain <code>simp</code> also rewrites <code>x &lt;&lt;&lt; y</code> to <code>x &lt;&lt;&lt; y.toNat</code>
+(<code>BitVec.shiftLeft_eq&#x27;</code>), a conversion between the two <code>HShiftLeft</code> instances.</p></div><pre class="type"><code>CertiLean.Tactic.Header.ISize.toInt64_shiftLeft (numBits : System.Platform.numBits = 64)
+  (a b : ISize) : (a.shiftLeft b).toInt64 = a.toInt64.shiftLeft b.toInt64</code></pre></article><article id="d-tacticHeader_size_shift" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-tacticHeader_size_shift"><code>tacticHeader_size_shift</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L152-L165">Source ↗</a></h2><div class="lean-doc"><p>Reduce <code>Computes program runtime (SignedHeaderClight.sizeShiftRight ..) [a, b] v</code> or
+<code>Computes program runtime (SignedHeaderClight.sizeShiftLeft ..) [a, b] v</code> on the <code>uint64_t</code> words
+of <code>a b : Int64</code> to the run of the body (<code>computes_of_execStmt?</code>), with the distinctness of the
+parameters and of the temporaries (both ways) in the context: it proves the side conditions on the
+parameters and leaves the goal <code>∀ memory temps, execStmt? .. = some (.returned v)</code>, which
+<code>ISize.sizeShiftRight_exec</code> and <code>ISize.sizeShiftLeft_exec</code> prove one step at a time.</p></div><pre class="type"><code>tacticHeader_size_shift : Lean.ParserDescr</code></pre></article><article id="d-CertiLean.Tactic.Header.UIntType.sizeBits_toBitVec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.UIntType.sizeBits_toBitVec"><code>CertiLean.Tactic.Header.UIntType.sizeBits_toBitVec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L177-L195">Source ↗</a></h2><div class="lean-doc"><p><code>sizeof(size_t) * 8</code> in the words: the <code>unsigned long</code> <code>8</code> times the <code>int</code> <code>8</code> widened to <code>long</code>
+is <code>64</code>, through <code>toNat</code> (<code>toNat_toBitVec_bits</code>, <code>mod_two_pow_of_lt</code>), without evaluating <code>2 ^ 32</code>
+or <code>2 ^ 64</code>: <code>rewrite</code>, not <code>rw</code>, whose closing
+<code>rfl</code> would decide <code>8 * 8 % 2 ^ 64 = 64</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.UIntType.sizeBits_toBitVec :
+  UInt64.toBitVec 8 *
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word32.toLong">CertiLean.CompCert.V318.Concrete.Word32.toLong</a>
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.signed">CertiLean.CompCert.V318.Clight.Signedness.signed</a> 8).toBitVec =
+    UInt64.toBitVec 64</code></pre></article><article id="d-CertiLean.Tactic.Header.UIntType.binary_mul_sizeBits" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.UIntType.binary_mul_sizeBits"><code>CertiLean.Tactic.Header.UIntType.binary_mul_sizeBits</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L197-L204">Source ↗</a></h2><div class="lean-doc"><p>The number of bits <code>sizeof(size_t) * 8</code> of <code>UIntHeaderClight.sizeBits</code> in the concrete model:
+the <code>size_t</code> <code>8</code> (<code>SizeShift.sizeOf_long</code>) times the <code>int</code> <code>8</code>, the <code>unsigned long</code> <code>64</code>
+(<code>sizeBits_toBitVec</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.UIntType.binary_mul_sizeBits
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory) :
+  (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).binary
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.BinaryOperation.mul">CertiLean.CompCert.V318.Clight.BinaryOperation.mul</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> 8)
+      <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> 8)
+      <a href="api-CertiLean.Runtime.Header.Inline.UInt.html#d-CertiLean.EmitC.UIntHeaderClight.intType">CertiLean.EmitC.UIntHeaderClight.intType</a> memory =
+    Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> 64)</code></pre></article><article id="d-CertiLean.Tactic.Header.UIntType.binary_mod_sizeBits" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.UIntType.binary_mod_sizeBits"><code>CertiLean.Tactic.Header.UIntType.binary_mod_sizeBits</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L206-L213">Source ↗</a></h2><div class="lean-doc"><p>The shift amount <code>b % (sizeof(size_t) * 8)</code> of a <code>size_t</code> in the concrete model, the number of
+bits the <code>unsigned long</code> <code>64</code> (<code>binary_mul_sizeBits</code>): the word <code>b % 64</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.UIntType.binary_mod_sizeBits
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>} (b : UInt64)
+  (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory) :
+  (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).binary
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.BinaryOperation.mod">CertiLean.CompCert.V318.Clight.BinaryOperation.mod</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> b)
+      <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> 64)
+      <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a> memory =
+    Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> (b % 64))</code></pre></article><article id="d-CertiLean.Tactic.Header.UIntType.sizeShift_exec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.UIntType.sizeShift_exec"><code>CertiLean.Tactic.Header.UIntType.sizeShift_exec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L215-L245">Source ↗</a></h2><div class="lean-doc"><p>The run of the body <code>return a1 OP (a2 % (sizeof(size_t) * 8));</code> of <code>lean_usize_shift_left</code> and
+<code>lean_usize_shift_right</code> (<code>UIntHeaderClight.sizeShift</code>) on the <code>size_t</code> words of <code>a</code> and <code>b</code>, one
+step at a time, as <code>shift_exec_uint64</code>: <code>sizeof(size_t)</code> by <code>SizeShift.sizeOf_long</code>, the amount by
+<code>binary_mul_sizeBits</code> and <code>binary_mod_sizeBits</code>, the shift by <code>hv</code> (the return cast is the
+identity). It replaces the whole-body <code>simp</code> of <code>header_computes</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.UIntType.sizeShift_exec
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {first second : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>} (distinct : first ≠ second)
+  (operation : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.BinaryOperation">CertiLean.CompCert.V318.Clight.BinaryOperation</a>) (a b : USize) (v : UInt64)
+  (hv :
+    ∀ (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory),
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).binary operation
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> a.toUInt64)
+          <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> (b.toUInt64 % 64))
+          <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a> memory =
+        Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> v))
+  (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory)
+  (temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Eval.html#d-CertiLean.Runtime.Header.Inline.execStmt%3F">CertiLean.Runtime.Header.Inline.execStmt?</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+      (<a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.parameterValue%3F">CertiLean.Runtime.Header.Inline.parameterValue?</a>
+        (<a href="api-CertiLean.Runtime.Header.Inline.SizeShift.html#d-CertiLean.EmitC.UIntHeaderClight.sizeShift">CertiLean.EmitC.UIntHeaderClight.sizeShift</a> operation first second).parameters
+        [<a href="api-CertiLean.Simulation.Rows.Unsigned.html#d-CertiLean.Tactic.Header.UIntType.value">CertiLean.Tactic.Header.UIntType.value</a> <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Kind.usize">CertiLean.EmitC.OfNatClight.Kind.usize</a> a,
+          <a href="api-CertiLean.Simulation.Rows.Unsigned.html#d-CertiLean.Tactic.Header.UIntType.value">CertiLean.Tactic.Header.UIntType.value</a> <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Kind.usize">CertiLean.EmitC.OfNatClight.Kind.usize</a>
+            b])
+      (<a href="api-CertiLean.Runtime.Header.Inline.SizeShift.html#d-CertiLean.EmitC.UIntHeaderClight.sizeShift">CertiLean.EmitC.UIntHeaderClight.sizeShift</a> operation first second).returnType
+      memory (<a href="api-CertiLean.Runtime.Header.Inline.SizeShift.html#d-CertiLean.EmitC.UIntHeaderClight.sizeShift">CertiLean.EmitC.UIntHeaderClight.sizeShift</a> operation first second).body
+      temps =
+    Option.some
+      (<a href="api-CertiLean.Runtime.Header.Inline.Eval.html#d-CertiLean.Runtime.Header.Inline.Outcome.returned">CertiLean.Runtime.Header.Inline.Outcome.returned</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> v))</code></pre></article><article id="d-CertiLean.Tactic.Header.UIntType.computes_sizeShiftLeft" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.UIntType.computes_sizeShiftLeft"><code>CertiLean.Tactic.Header.UIntType.computes_sizeShiftLeft</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L247-L264">Source ↗</a></h2><div class="lean-doc"><p><code>lean_usize_shift_left</code> on <code>a</code> and <code>b</code> returns <code>USize.shiftLeft a b</code>, when
+<code>System.Platform.numBits = 64</code>: the body <code>return a &lt;&lt; (b % (sizeof(size_t) * 8));</code> of <code>size_t</code>
+(<code>UIntHeaderClight.sizeShiftLeft</code>), one step at a time (<code>sizeShift_exec</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.UIntType.computes_sizeShiftLeft
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {first second : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (numBits : System.Platform.numBits = 64) (distinct : first ≠ second) (a b : USize) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program runtime
+    (<a href="api-CertiLean.Runtime.Header.Inline.SizeShift.html#d-CertiLean.EmitC.UIntHeaderClight.sizeShiftLeft">CertiLean.EmitC.UIntHeaderClight.sizeShiftLeft</a> first second)
+    [<a href="api-CertiLean.Simulation.Rows.Unsigned.html#d-CertiLean.Tactic.Header.UIntType.value">CertiLean.Tactic.Header.UIntType.value</a> <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Kind.usize">CertiLean.EmitC.OfNatClight.Kind.usize</a> a,
+      <a href="api-CertiLean.Simulation.Rows.Unsigned.html#d-CertiLean.Tactic.Header.UIntType.value">CertiLean.Tactic.Header.UIntType.value</a> <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Kind.usize">CertiLean.EmitC.OfNatClight.Kind.usize</a> b]
+    (<a href="api-CertiLean.Simulation.Rows.Unsigned.html#d-CertiLean.Tactic.Header.UIntType.value">CertiLean.Tactic.Header.UIntType.value</a> <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Kind.usize">CertiLean.EmitC.OfNatClight.Kind.usize</a>
+      (a.shiftLeft b))</code></pre></article><article id="d-CertiLean.Tactic.Header.UIntType.computes_sizeShiftRight" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.UIntType.computes_sizeShiftRight"><code>CertiLean.Tactic.Header.UIntType.computes_sizeShiftRight</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L266-L283">Source ↗</a></h2><div class="lean-doc"><p><code>lean_usize_shift_right</code> on <code>a</code> and <code>b</code> returns <code>USize.shiftRight a b</code>, when
+<code>System.Platform.numBits = 64</code>: the body <code>return a &gt;&gt; (b % (sizeof(size_t) * 8));</code> of <code>size_t</code>
+(<code>UIntHeaderClight.sizeShiftRight</code>), one step at a time (<code>sizeShift_exec</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.UIntType.computes_sizeShiftRight
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {first second : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (numBits : System.Platform.numBits = 64) (distinct : first ≠ second) (a b : USize) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program runtime
+    (<a href="api-CertiLean.Runtime.Header.Inline.SizeShift.html#d-CertiLean.EmitC.UIntHeaderClight.sizeShiftRight">CertiLean.EmitC.UIntHeaderClight.sizeShiftRight</a> first second)
+    [<a href="api-CertiLean.Simulation.Rows.Unsigned.html#d-CertiLean.Tactic.Header.UIntType.value">CertiLean.Tactic.Header.UIntType.value</a> <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Kind.usize">CertiLean.EmitC.OfNatClight.Kind.usize</a> a,
+      <a href="api-CertiLean.Simulation.Rows.Unsigned.html#d-CertiLean.Tactic.Header.UIntType.value">CertiLean.Tactic.Header.UIntType.value</a> <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Kind.usize">CertiLean.EmitC.OfNatClight.Kind.usize</a> b]
+    (<a href="api-CertiLean.Simulation.Rows.Unsigned.html#d-CertiLean.Tactic.Header.UIntType.value">CertiLean.Tactic.Header.UIntType.value</a> <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Kind.usize">CertiLean.EmitC.OfNatClight.Kind.usize</a>
+      (a.shiftRight b))</code></pre></article><article id="d-CertiLean.Tactic.Header.ISize.amount_steps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.ISize.amount_steps"><code>CertiLean.Tactic.Header.ISize.amount_steps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L297-L316">Source ↗</a></h2><div class="lean-doc"><p>The steps of the shift amount <code>(((ptrdiff_t)a2 % size) + size) % size</code> and of the casts of
+<code>lean_isize_shift_right</code> and <code>lean_isize_shift_left</code> in the concrete model: the casts between
+<code>unsigned long</code> and <code>long</code>, and of <code>unsigned long</code> to itself, keep the word (<code>Checked.cast_steps</code>);
+<code>x + y</code> at <code>long</code> is <code>FixedWord.add x y</code>; <code>x % 64</code> at <code>long</code> is <code>x.srem 64</code> (<code>signedRem?_sizeBits</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.ISize.amount_steps
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>} (x y : UInt64)
+  (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory) :
+  (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> x)
+        <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a>
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.signed">CertiLean.CompCert.V318.Clight.Signedness.signed</a>
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.noAttr">CertiLean.CompCert.V318.Clight.noAttr</a>)
+        memory =
+      Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> x) ∧
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> x)
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a>
+            <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.signed">CertiLean.CompCert.V318.Clight.Signedness.signed</a>
+            <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.noAttr">CertiLean.CompCert.V318.Clight.noAttr</a>)
+          <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a> memory =
+        Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> x) ∧
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> x)
+            <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a>
+            <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint64Type">CertiLean.EmitC.ScalarClight.uint64Type</a> memory =
+          Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> x) ∧
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).binary
+              <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.BinaryOperation.add">CertiLean.CompCert.V318.Clight.BinaryOperation.add</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> x)
+              (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a>
+                <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.signed">CertiLean.CompCert.V318.Clight.Signedness.signed</a>
+                <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.noAttr">CertiLean.CompCert.V318.Clight.noAttr</a>)
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> y)
+              (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a>
+                <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.signed">CertiLean.CompCert.V318.Clight.Signedness.signed</a>
+                <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.noAttr">CertiLean.CompCert.V318.Clight.noAttr</a>)
+              memory =
+            Option.some
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.FixedWord.add">CertiLean.CompCert.V318.Concrete.FixedWord.add</a> x y)) ∧
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).binary
+              <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.BinaryOperation.mod">CertiLean.CompCert.V318.Clight.BinaryOperation.mod</a>
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> x)
+              (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a>
+                <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.signed">CertiLean.CompCert.V318.Clight.Signedness.signed</a>
+                <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.noAttr">CertiLean.CompCert.V318.Clight.noAttr</a>)
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> 64)
+              (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType.long">CertiLean.CompCert.V318.Clight.CType.long</a>
+                <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.signed">CertiLean.CompCert.V318.Clight.Signedness.signed</a>
+                <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.noAttr">CertiLean.CompCert.V318.Clight.noAttr</a>)
+              memory =
+            Option.some
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word64.ofBits">CertiLean.CompCert.V318.Concrete.Word64.ofBits</a>
+                  (x.toBitVec.srem (UInt64.toBitVec 64))))</code></pre></article><article id="d-CertiLean.Tactic.Header.ISize.amount_exec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.ISize.amount_exec"><code>CertiLean.Tactic.Header.ISize.amount_exec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L318-L356">Source ↗</a></h2><div class="lean-doc"><p>The steps `ptrdiff_t size = sizeof(ptrdiff_t) * 8; ptrdiff_t rhs = (((ptrdiff_t)a2 % size) +
+size) % size;<code> of </code>lean_isize_shift_right<code> and </code>lean_isize_shift_left`, before any statement
+<code>rest</code>, when the variable <code>second</code> reads the <code>size_t</code> word <code>b</code>: <code>size</code> is the <code>long</code> <code>64</code>
+(<code>SizeShift.sizeOf_long</code>, <code>UIntType.binary_mul_sizeBits</code>) and <code>rhs</code> the amount
+<code>((b % 64) + 64) % 64</code> (<code>amount_steps</code>), whose number is <code>amount_toNat</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.ISize.amount_exec
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {second size rhs : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value)
+  (b : UInt64)
+  (hb :
+    var second CertiLean.EmitC.UIntHeaderClight.Width.usize.type =
+      Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> b))
+  (returnType : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory)
+  (rest : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>)
+  (temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Eval.html#d-CertiLean.Runtime.Header.Inline.execStmt%3F">CertiLean.Runtime.Header.Inline.execStmt?</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) var returnType memory
+      ((<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.setTemp">CertiLean.CompCert.V318.Clight.Statement.setTemp</a> size
+            (<a href="api-CertiLean.Runtime.Header.Inline.SignedCompare.html#d-CertiLean.EmitC.SignedHeaderClight.lift">CertiLean.EmitC.SignedHeaderClight.lift</a>
+              (<a href="api-CertiLean.Runtime.Header.Inline.SizeShift.html#d-CertiLean.EmitC.UIntHeaderClight.sizeBits">CertiLean.EmitC.UIntHeaderClight.sizeBits</a>
+                <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>)
+              <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>)).sequence
+        ((<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.setTemp">CertiLean.CompCert.V318.Clight.Statement.setTemp</a> rhs
+              (<a href="api-CertiLean.Runtime.Header.Inline.SizeShift.html#d-CertiLean.EmitC.SignedHeaderClight.sizeShiftAmount">CertiLean.EmitC.SignedHeaderClight.sizeShiftAmount</a> second size)).sequence
+          rest))
+      temps =
+    <a href="api-CertiLean.Runtime.Header.Inline.Eval.html#d-CertiLean.Runtime.Header.Inline.execStmt%3F">CertiLean.Runtime.Header.Inline.execStmt?</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) var returnType memory
+      rest
+      ((temps.set size (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> 64)).set rhs
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word64.ofBits">CertiLean.CompCert.V318.Concrete.Word64.ofBits</a>
+            ((<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.FixedWord.add">CertiLean.CompCert.V318.Concrete.FixedWord.add</a>
+                    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word64.ofBits">CertiLean.CompCert.V318.Concrete.Word64.ofBits</a>
+                      (b.toBitVec.srem (UInt64.toBitVec 64)))
+                    64).toBitVec.srem
+              (UInt64.toBitVec 64)))))</code></pre></article><article id="d-CertiLean.Tactic.Header.ISize.lhs_exec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.ISize.lhs_exec"><code>CertiLean.Tactic.Header.ISize.lhs_exec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L358-L379">Source ↗</a></h2><div class="lean-doc"><p>The step <code>ptrdiff_t lhs = (ptrdiff_t)a1;</code> of <code>lean_isize_shift_right</code>, before any statement
+<code>rest</code>, when the variable <code>first</code> reads the <code>size_t</code> word <code>a</code>: the cast of <code>unsigned long</code> to
+<code>long</code> keeps the word (<code>amount_steps</code>), so <code>lhs</code> is the <code>long</code> <code>a</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.ISize.lhs_exec
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {first lhs : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value)
+  (a : UInt64)
+  (ha :
+    var first CertiLean.EmitC.UIntHeaderClight.Width.usize.type =
+      Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> a))
+  (returnType : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>)
+  (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory)
+  (rest : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>)
+  (temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Eval.html#d-CertiLean.Runtime.Header.Inline.execStmt%3F">CertiLean.Runtime.Header.Inline.execStmt?</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) var returnType memory
+      ((<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.setTemp">CertiLean.CompCert.V318.Clight.Statement.setTemp</a> lhs
+            (<a href="api-CertiLean.Runtime.Header.Inline.SignedCompare.html#d-CertiLean.EmitC.SignedHeaderClight.lift">CertiLean.EmitC.SignedHeaderClight.lift</a>
+              ((<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr.variable">CertiLean.CompCert.V318.Clight.Expr.variable</a> first
+                    CertiLean.EmitC.UIntHeaderClight.Width.usize.type).cast
+                <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>)
+              <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>)).sequence
+        rest)
+      temps =
+    <a href="api-CertiLean.Runtime.Header.Inline.Eval.html#d-CertiLean.Runtime.Header.Inline.execStmt%3F">CertiLean.Runtime.Header.Inline.execStmt?</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) var returnType memory
+      rest (temps.set lhs (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> a))</code></pre></article><article id="d-CertiLean.Tactic.Header.ISize.shiftRight_temps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.ISize.shiftRight_temps"><code>CertiLean.Tactic.Header.ISize.shiftRight_temps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L381-L393">Source ↗</a></h2><div class="lean-doc"><p>The temporaries after the steps of <code>lhs_exec</code> and <code>amount_exec</code>: <code>lhs</code> reads <code>x</code> (it is neither
+<code>rhs</code> nor <code>size</code>, <code>ite_eq_right</code>) and <code>rhs</code> reads <code>y</code> (<code>ite_eq_left</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.ISize.shiftRight_temps
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {lhs size rhs : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>} (distinctLhsSize : lhs ≠ size)
+  (distinctLhsRhs : lhs ≠ rhs)
+  (temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+  (x y z : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value) :
+  ((temps.set lhs x).set size z).set rhs y lhs = Option.some x ∧
+    ((temps.set lhs x).set size z).set rhs y rhs = Option.some y</code></pre></article><article id="d-CertiLean.Tactic.Header.ISize.shiftRight_return_step" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.ISize.shiftRight_return_step"><code>CertiLean.Tactic.Header.ISize.shiftRight_return_step</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L395-L421">Source ↗</a></h2><div class="lean-doc"><p>The step <code>return (size_t)(lhs &gt;&gt; rhs);</code> of <code>lean_isize_shift_right</code> from any temporaries at
+which <code>lhs</code> reads the <code>long</code> word <code>x</code> and <code>rhs</code> the <code>long</code> word <code>y</code> below <code>64</code>: the arithmetic shift
+(<code>binary_shiftRight_long</code>), then the casts to <code>unsigned long</code> (<code>amount_steps</code>), which keep the word.
+The words are variables here, so no step computes a word.</p></div><pre class="type"><code>CertiLean.Tactic.Header.ISize.shiftRight_return_step
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {lhs rhs : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value)
+  (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory)
+  (x y : UInt64) (h : y.toBitVec.toNat &lt; 64)
+  (temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+  (hl : temps lhs = Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> x))
+  (hr : temps rhs = Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> y)) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Eval.html#d-CertiLean.Runtime.Header.Inline.execStmt%3F">CertiLean.Runtime.Header.Inline.execStmt?</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) var
+      CertiLean.EmitC.UIntHeaderClight.Width.usize.type memory
+      (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.return">CertiLean.CompCert.V318.Clight.Statement.return</a>
+        (Option.some
+          ((<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr.binary">CertiLean.CompCert.V318.Clight.Expr.binary</a>
+                <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.BinaryOperation.shiftRight">CertiLean.CompCert.V318.Clight.BinaryOperation.shiftRight</a>
+                (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr.tempVariable">CertiLean.CompCert.V318.Clight.Expr.tempVariable</a> lhs
+                  <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>)
+                (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr.tempVariable">CertiLean.CompCert.V318.Clight.Expr.tempVariable</a> rhs
+                  <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>)
+                (<a href="api-CertiLean.Runtime.Header.Inline.SignedBitwise.html#d-CertiLean.EmitC.SignedHeaderClight.promoted">CertiLean.EmitC.SignedHeaderClight.promoted</a>
+                  <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>)).cast
+            CertiLean.EmitC.UIntHeaderClight.Width.usize.type)))
+      temps =
+    Option.some
+      (<a href="api-CertiLean.Runtime.Header.Inline.Eval.html#d-CertiLean.Runtime.Header.Inline.Outcome.returned">CertiLean.Runtime.Header.Inline.Outcome.returned</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word64.ofBits">CertiLean.CompCert.V318.Concrete.Word64.ofBits</a>
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.FixedWidth.signedShiftRight">CertiLean.CompCert.V318.Concrete.FixedWidth.signedShiftRight</a> x.toBitVec
+              y.toBitVec.toNat))))</code></pre></article><article id="d-CertiLean.Tactic.Header.ISize.shiftRight_word" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.ISize.shiftRight_word"><code>CertiLean.Tactic.Header.ISize.shiftRight_word</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L423-L430">Source ↗</a></h2><div class="lean-doc"><p>The word of the shift of <code>a</code> by the amount <code>((b % 64) + 64) % 64</code> of <code>amount_exec</code> is the word
+of <code>Int64.shiftRight a b</code> (<code>amount_toNat</code>, <code>toUInt64_shiftRight</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.ISize.shiftRight_word (a b : Int64) :
+  <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word64.ofBits">CertiLean.CompCert.V318.Concrete.Word64.ofBits</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.FixedWidth.signedShiftRight">CertiLean.CompCert.V318.Concrete.FixedWidth.signedShiftRight</a> a.toUInt64.toBitVec
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word64.ofBits">CertiLean.CompCert.V318.Concrete.Word64.ofBits</a>
+              ((<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.FixedWord.add">CertiLean.CompCert.V318.Concrete.FixedWord.add</a>
+                      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word64.ofBits">CertiLean.CompCert.V318.Concrete.Word64.ofBits</a>
+                        (b.toUInt64.toBitVec.srem (UInt64.toBitVec 64)))
+                      64).toBitVec.srem
+                (UInt64.toBitVec 64))).toBitVec.toNat) =
+    (a.shiftRight b).toUInt64</code></pre></article><article id="d-CertiLean.Tactic.Header.ISize.shiftRight_return_exec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.ISize.shiftRight_return_exec"><code>CertiLean.Tactic.Header.ISize.shiftRight_return_exec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L432-L456">Source ↗</a></h2><div class="lean-doc"><p>The step <code>return (size_t)(lhs &gt;&gt; rhs);</code> of <code>lean_isize_shift_right</code> after the steps of
+<code>lhs_exec</code> and <code>amount_exec</code>: <code>lhs</code> reads the word of <code>a</code> and <code>rhs</code> the amount at the word of <code>b</code>
+(<code>shiftRight_temps</code>), the step is <code>shiftRight_return_step</code> at these words, below <code>64</code> by
+<code>amount_toNat</code>, and its word that of <code>Int64.shiftRight a b</code> (<code>shiftRight_word</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.ISize.shiftRight_return_exec
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {lhs size rhs : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>} (distinctLhsSize : lhs ≠ size)
+  (distinctLhsRhs : lhs ≠ rhs)
+  (var :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> →
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a> →
+        Option (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Value)
+  (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory)
+  (a b : Int64)
+  (temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Eval.html#d-CertiLean.Runtime.Header.Inline.execStmt%3F">CertiLean.Runtime.Header.Inline.execStmt?</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) var
+      CertiLean.EmitC.UIntHeaderClight.Width.usize.type memory
+      (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.return">CertiLean.CompCert.V318.Clight.Statement.return</a>
+        (Option.some
+          ((<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr.binary">CertiLean.CompCert.V318.Clight.Expr.binary</a>
+                <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.BinaryOperation.shiftRight">CertiLean.CompCert.V318.Clight.BinaryOperation.shiftRight</a>
+                (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr.tempVariable">CertiLean.CompCert.V318.Clight.Expr.tempVariable</a> lhs
+                  <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>)
+                (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr.tempVariable">CertiLean.CompCert.V318.Clight.Expr.tempVariable</a> rhs
+                  <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>)
+                (<a href="api-CertiLean.Runtime.Header.Inline.SignedBitwise.html#d-CertiLean.EmitC.SignedHeaderClight.promoted">CertiLean.EmitC.SignedHeaderClight.promoted</a>
+                  <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>)).cast
+            CertiLean.EmitC.UIntHeaderClight.Width.usize.type)))
+      (((temps.set lhs (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> a.toUInt64)).set size
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> 64)).set
+        rhs
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word64.ofBits">CertiLean.CompCert.V318.Concrete.Word64.ofBits</a>
+            ((<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.FixedWord.add">CertiLean.CompCert.V318.Concrete.FixedWord.add</a>
+                    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word64.ofBits">CertiLean.CompCert.V318.Concrete.Word64.ofBits</a>
+                      (b.toUInt64.toBitVec.srem (UInt64.toBitVec 64)))
+                    64).toBitVec.srem
+              (UInt64.toBitVec 64))))) =
+    Option.some
+      (<a href="api-CertiLean.Runtime.Header.Inline.Eval.html#d-CertiLean.Runtime.Header.Inline.Outcome.returned">CertiLean.Runtime.Header.Inline.Outcome.returned</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> (a.shiftRight b).toUInt64))</code></pre></article><article id="d-CertiLean.Tactic.Header.ISize.sizeShiftRight_exec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.ISize.sizeShiftRight_exec"><code>CertiLean.Tactic.Header.ISize.sizeShiftRight_exec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L458-L479">Source ↗</a></h2><div class="lean-doc"><p>The run of the body of <code>lean_isize_shift_right</code> (<code>SignedHeaderClight.sizeShiftRight</code>) on the
+<code>uint64_t</code> words of <code>a b : Int64</code>, one step at a time: <code>lhs</code> is the word of <code>a</code> (<code>lhs_exec</code>),
+<code>size</code> and <code>rhs</code> the steps of <code>amount_exec</code>, and the shift of <code>lhs</code> by <code>rhs</code> the word of
+<code>Int64.shiftRight a b</code> (<code>binary_shiftRight_long</code>, <code>amount_toNat</code>, <code>toUInt64_shiftRight</code>). It
+replaces the whole-body <code>simp</code> of <code>header_size_shift</code>, whose <code>decide := true</code> put literals of
+<code>2 ^ 64</code> into the proof.</p></div><pre class="type"><code>CertiLean.Tactic.Header.ISize.sizeShiftRight_exec
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {first second lhs size rhs : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (distinct : first ≠ second) (distinctLhsSize : lhs ≠ size) (distinctLhsRhs : lhs ≠ rhs)
+  (a b : Int64)
+  (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory)
+  (temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Eval.html#d-CertiLean.Runtime.Header.Inline.execStmt%3F">CertiLean.Runtime.Header.Inline.execStmt?</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+      (<a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.parameterValue%3F">CertiLean.Runtime.Header.Inline.parameterValue?</a>
+        (<a href="api-CertiLean.Runtime.Header.Inline.SizeShift.html#d-CertiLean.EmitC.SignedHeaderClight.sizeShiftRight">CertiLean.EmitC.SignedHeaderClight.sizeShiftRight</a> first second lhs size
+            rhs).parameters
+        [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> a.toUInt64,
+          <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> b.toUInt64])
+      (<a href="api-CertiLean.Runtime.Header.Inline.SizeShift.html#d-CertiLean.EmitC.SignedHeaderClight.sizeShiftRight">CertiLean.EmitC.SignedHeaderClight.sizeShiftRight</a> first second lhs size
+          rhs).returnType
+      memory
+      (<a href="api-CertiLean.Runtime.Header.Inline.SizeShift.html#d-CertiLean.EmitC.SignedHeaderClight.sizeShiftRight">CertiLean.EmitC.SignedHeaderClight.sizeShiftRight</a> first second lhs size rhs).body
+      temps =
+    Option.some
+      (<a href="api-CertiLean.Runtime.Header.Inline.Eval.html#d-CertiLean.Runtime.Header.Inline.Outcome.returned">CertiLean.Runtime.Header.Inline.Outcome.returned</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> (a.shiftRight b).toUInt64))</code></pre></article><article id="d-CertiLean.Tactic.Header.ISize.sizeShiftLeft_exec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.ISize.sizeShiftLeft_exec"><code>CertiLean.Tactic.Header.ISize.sizeShiftLeft_exec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L481-L511">Source ↗</a></h2><div class="lean-doc"><p>The run of the body of <code>lean_isize_shift_left</code> (<code>SignedHeaderClight.sizeShiftLeft</code>) on the
+<code>uint64_t</code> words of <code>a b : Int64</code>, one step at a time: <code>size</code> and <code>rhs</code> the steps of
+<code>amount_exec</code>, and the shift of <code>a</code> by <code>rhs</code> the word of <code>Int64.shiftLeft a b</code>
+(<code>binary_shiftLeft_long</code>, <code>amount_toNat</code>, <code>toUInt64_shiftLeft</code>). It replaces the whole-body
+<code>simp</code> of <code>header_size_shift</code>, whose <code>decide := true</code> put literals of <code>2 ^ 64</code> into the proof
+.</p></div><pre class="type"><code>CertiLean.Tactic.Header.ISize.sizeShiftLeft_exec
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {first second size rhs : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (distinct : first ≠ second) (a b : Int64)
+  (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory)
+  (temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Eval.html#d-CertiLean.Runtime.Header.Inline.execStmt%3F">CertiLean.Runtime.Header.Inline.execStmt?</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+      (<a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.parameterValue%3F">CertiLean.Runtime.Header.Inline.parameterValue?</a>
+        (<a href="api-CertiLean.Runtime.Header.Inline.SizeShift.html#d-CertiLean.EmitC.SignedHeaderClight.sizeShiftLeft">CertiLean.EmitC.SignedHeaderClight.sizeShiftLeft</a> first second size
+            rhs).parameters
+        [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> a.toUInt64,
+          <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> b.toUInt64])
+      (<a href="api-CertiLean.Runtime.Header.Inline.SizeShift.html#d-CertiLean.EmitC.SignedHeaderClight.sizeShiftLeft">CertiLean.EmitC.SignedHeaderClight.sizeShiftLeft</a> first second size rhs).returnType
+      memory (<a href="api-CertiLean.Runtime.Header.Inline.SizeShift.html#d-CertiLean.EmitC.SignedHeaderClight.sizeShiftLeft">CertiLean.EmitC.SignedHeaderClight.sizeShiftLeft</a> first second size rhs).body
+      temps =
+    Option.some
+      (<a href="api-CertiLean.Runtime.Header.Inline.Eval.html#d-CertiLean.Runtime.Header.Inline.Outcome.returned">CertiLean.Runtime.Header.Inline.Outcome.returned</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> (a.shiftLeft b).toUInt64))</code></pre></article><article id="d-CertiLean.Tactic.Header.ISize.computes_sizeShiftRight" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.ISize.computes_sizeShiftRight"><code>CertiLean.Tactic.Header.ISize.computes_sizeShiftRight</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L513-L526">Source ↗</a></h2><div class="lean-doc"><p>The body of <code>lean_isize_shift_right</code> on the <code>uint64_t</code> words of <code>a b : Int64</code> returns the word
+of <code>Int64.shiftRight a b</code>, the arithmetic shift of <code>a</code> by <code>b</code> modulo <code>64</code>
+(<code>SignedHeaderClight.sizeShiftRight</code>): the side conditions by <code>header_size_shift</code>, the body by
+<code>sizeShiftRight_exec</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.ISize.computes_sizeShiftRight
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {first second lhs size rhs : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (distinct : first ≠ second) (distinctLhsSize : lhs ≠ size) (distinctLhsRhs : lhs ≠ rhs)
+  (distinctSizeRhs : size ≠ rhs) (a b : Int64) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program runtime
+    (<a href="api-CertiLean.Runtime.Header.Inline.SizeShift.html#d-CertiLean.EmitC.SignedHeaderClight.sizeShiftRight">CertiLean.EmitC.SignedHeaderClight.sizeShiftRight</a> first second lhs size rhs)
+    [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> a.toUInt64,
+      <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> b.toUInt64]
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> (a.shiftRight b).toUInt64)</code></pre></article><article id="d-CertiLean.Tactic.Header.ISize.computes_sizeShiftLeft" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.ISize.computes_sizeShiftLeft"><code>CertiLean.Tactic.Header.ISize.computes_sizeShiftLeft</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L528-L539">Source ↗</a></h2><div class="lean-doc"><p>The body of <code>lean_isize_shift_left</code> on the <code>uint64_t</code> words of <code>a b : Int64</code> returns the word
+of <code>Int64.shiftLeft a b</code>, the shift of <code>a</code> by <code>b</code> modulo <code>64</code>
+(<code>SignedHeaderClight.sizeShiftLeft</code>): the side conditions by <code>header_size_shift</code>, the body by
+<code>sizeShiftLeft_exec</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.ISize.computes_sizeShiftLeft
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {first second size rhs : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (distinct : first ≠ second) (distinctSizeRhs : size ≠ rhs) (a b : Int64) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program runtime
+    (<a href="api-CertiLean.Runtime.Header.Inline.SizeShift.html#d-CertiLean.EmitC.SignedHeaderClight.sizeShiftLeft">CertiLean.EmitC.SignedHeaderClight.sizeShiftLeft</a> first second size rhs)
+    [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> a.toUInt64,
+      <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> b.toUInt64]
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> (a.shiftLeft b).toUInt64)</code></pre></article><article id="d-CertiLean.Tactic.Header.ISize.computes_shiftRight" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.ISize.computes_shiftRight"><code>CertiLean.Tactic.Header.ISize.computes_shiftRight</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L541-L553">Source ↗</a></h2><div class="lean-doc"><p><code>lean_isize_shift_right</code> on the bits of <code>a</code> and <code>b</code> returns the bits of
+<code>ISize.shiftRight a b</code>, the arithmetic shift of <code>a</code> by <code>b</code> modulo <code>sizeof(ptrdiff_t) * 8</code>, when
+<code>System.Platform.numBits = 64</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.ISize.computes_shiftRight
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {first second lhs size rhs : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (numBits : System.Platform.numBits = 64) (distinct : first ≠ second)
+  (distinctLhsSize : lhs ≠ size) (distinctLhsRhs : lhs ≠ rhs)
+  (distinctSizeRhs : size ≠ rhs) (a b : ISize) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program runtime
+    (<a href="api-CertiLean.Runtime.Header.Inline.SizeShift.html#d-CertiLean.EmitC.SignedHeaderClight.sizeShiftRight">CertiLean.EmitC.SignedHeaderClight.sizeShiftRight</a> first second lhs size rhs)
+    [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> a.toUSize.toUInt64,
+      <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> b.toUSize.toUInt64]
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> (a.shiftRight b).toUSize.toUInt64)</code></pre></article><article id="d-CertiLean.Tactic.Header.ISize.computes_shiftLeft" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.ISize.computes_shiftLeft"><code>CertiLean.Tactic.Header.ISize.computes_shiftLeft</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Rows/SizeShift.lean#L555-L565">Source ↗</a></h2><div class="lean-doc"><p><code>lean_isize_shift_left</code> on the bits of <code>a</code> and <code>b</code> returns the bits of
+<code>ISize.shiftLeft a b</code>, the shift of <code>a</code> by <code>b</code> modulo <code>sizeof(ptrdiff_t) * 8</code>, when
+<code>System.Platform.numBits = 64</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.ISize.computes_shiftLeft
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {first second size rhs : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (numBits : System.Platform.numBits = 64) (distinct : first ≠ second)
+  (distinctSizeRhs : size ≠ rhs) (a b : ISize) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program runtime
+    (<a href="api-CertiLean.Runtime.Header.Inline.SizeShift.html#d-CertiLean.EmitC.SignedHeaderClight.sizeShiftLeft">CertiLean.EmitC.SignedHeaderClight.sizeShiftLeft</a> first second size rhs)
+    [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> a.toUSize.toUInt64,
+      <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> b.toUSize.toUInt64]
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> (a.shiftLeft b).toUSize.toUInt64)</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

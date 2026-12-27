@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Claim.ImageCall · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Claim.ImageCall · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Claim.ImageCall</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Claim.ImageCall</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Lean source → C correctness on arguments read from a heap image, in every runtime interface</h3><p>The closed-call route to total correctness (<code>Source.Claim.ClosedCall</code>) with a scalar result for a call whose
+arguments are scalars and values of a heap image (<code>Concrete.Runtime.HeapImage</code>: constructor
+objects allocated in order in the caller&#x27;s memory, whose source state has object <code>i</code> at the
+source address <code>i</code>), so that the Lean value of each object argument is read back from the image:</p><p>* <code>ImageArgument</code>: a scalar, or a value of the image (<code>Concrete.Runtime.ImageValue</code>: a tagged
+  value <code>lean_box(n)</code> or a pointer to one of its objects), with its source value, its Clight value
+  given the pointers to the objects, and its well-formedness;
+  <code>argumentsRelation_imageArguments</code>: a world in which the source value of every well-formed image
+  value is represented by its Clight value relates the arguments to their Clight values;
+  <code>ImageValue.generatedValueType_source</code>: the source value of an image value has every type of
+  generated type <code>lean_object *</code>; <code>HeapImage.cast_target</code>: the cast from <code>lean_object *</code> to
+  <code>lean_object *</code> fixes the Clight value of a well-formed image value;
+* <code>imageInputs</code>: the inputs that build the image of <code>a</code> in the caller&#x27;s memory, from every memory,
+  and pass the Clight values of the arguments of <code>a</code>;
+* <code>totalCorrect_of_imageCallRuns</code>: let the Clight function be in a set closed under calls into
+  itself and into external functions with functional calls, the images be well-formed, the
+  arguments well-formed among their objects and fixed by the casts to its parameter types. If for
+  every <code>a</code> the source call on the source values of the arguments from the source state of the
+  image has a <code>ClightCallRun</code> of the function with the result <code>res (f a)</code>, total correctness holds over
+  <code>clightSystem</code> for <code>imageInputs</code> and <code>clightOutputs</code> on <code>scalarValue ∘ res</code>. The call is entered
+  in the world of <code>HeapImage.exists_stateRelation</code>;
+* <code>totalCorrect_of_closedBody_images</code>: the same from the refinement of the body of one
+  declaration of a closed module and the readback equation of the declaration from the source
+  state of the image;
+* <code>Closing.Input.CalleeEntryReady.totalCorrect_of_images</code>: the callee route with header-table
+  functions or narrow conversions linked to it (<code>Header.ExternLink</code>), from the body validation at a
+  runtime interface and projection identifiers
+  (<code>Closing.Input.CalleeEntryReady.callRuns_linked_at</code>), over a set of Clight functions closed
+  under calls with no external function. With the body validation of the profile
+  <code>Concrete.Runtime.BodyProfile.everyRuntime</code> it holds in every runtime interface
+  (<code>Tactic.Certify.calleeImageTotalTheorem?</code>).</p><p>Each theorem holds for every runtime interface.</p></div><div class="lean-doc"><h3>Image values at the parameters of a generated function</h3></div><div class="lean-doc"><h3>Arguments read from a heap image</h3></div><div class="lean-doc"><h3>Total correctness</h3></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Claim.ObjectCall.html"><code>CertiLean.EndToEnd.Claim.ObjectCall</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.Tactic.Certify.Total.Values.html"><code>CertiLean.Tactic.Certify.Total.Values</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.generatedValueType_source">CompCert.V318.Concrete.Runtime.ImageValue.generatedValueType_source</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.cast_target">CompCert.V318.Concrete.Runtime.HeapImage.cast_target</a></li><li><a href="#d-CertiLean.Source.Claim.ImageArgument">Source.Claim.ImageArgument</a></li><li><a href="#d-CertiLean.Source.Claim.ImageArgument.scalar">Source.Claim.ImageArgument.scalar</a></li><li><a href="#d-CertiLean.Source.Claim.ImageArgument.image">Source.Claim.ImageArgument.image</a></li><li><a href="#d-CertiLean.Source.Claim.ImageArgument.source">Source.Claim.ImageArgument.source</a></li><li><a href="#d-CertiLean.Source.Claim.ImageArgument.clight">Source.Claim.ImageArgument.clight</a></li><li><a href="#d-CertiLean.Source.Claim.ImageArgument.WellFormed">Source.Claim.ImageArgument.WellFormed</a></li><li><a href="#d-CertiLean.Source.Claim.argumentsRelation_imageArguments">Source.Claim.argumentsRelation_imageArguments</a></li><li><a href="#d-CertiLean.Source.Claim.imageInputs">Source.Claim.imageInputs</a></li><li><a href="#d-CertiLean.Source.Claim.totalCorrect_of_imageCallRuns">Source.Claim.totalCorrect_of_imageCallRuns</a></li><li><a href="#d-CertiLean.Source.Claim.totalCorrect_of_closedBody_images">Source.Claim.totalCorrect_of_closedBody_images</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.totalCorrect_of_images">EndToEnd.Closing.Input.CalleeEntryReady.totalCorrect_of_images</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.generatedValueType_source" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.generatedValueType_source"><code>CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.generatedValueType_source</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean#L61-L68">Source ↗</a></h2><div class="lean-doc"><p>The source value of an image value has every type whose generated type is
+<code>lean_object *</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.generatedValueType_source
+  (value : <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue</a>) (type : Lean.Expr)
+  (emission :
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.ofImpureType">CertiLean.EmitC.Direct.ofImpureType</a> type =
+      Except.ok <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType.leanObjectPointer">CertiLean.EmitC.Surface.CType.leanObjectPointer</a>) :
+  <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> value.source type</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.cast_target" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.cast_target"><code>CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.cast_target</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean#L70-L92">Source ↗</a></h2><div class="lean-doc"><p>The cast from <code>lean_object *</code> to <code>lean_object *</code> fixes the Clight value of an image value
+well-formed among the objects of <code>image</code>, at the pointers to the objects of the image built from
+any initial memory, in every memory.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.HeapImage.cast_target
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (image : <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage">CertiLean.CompCert.V318.Concrete.Runtime.HeapImage</a>)
+  (initialMemory memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  {value : <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue</a>}
+  (wellFormed :
+    <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.WellFormed">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.WellFormed</a> (List.length image)
+      value) :
+  (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast
+      (<a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.target">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.target</a>
+        (image.target initialMemory).snd value)
+      (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>)
+      (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>)
+      memory =
+    Option.some
+      (<a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.target">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.target</a>
+        (image.target initialMemory).snd value)</code></pre></article><article id="d-CertiLean.Source.Claim.ImageArgument" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.Source.Claim.ImageArgument"><code>CertiLean.Source.Claim.ImageArgument</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean#L108-L113">Source ↗</a></h2><div class="lean-doc"><p>An argument of a call on a heap image: a scalar, or a value of the image.</p></div><pre class="type"><code>CertiLean.Source.Claim.ImageArgument : Type</code></pre></article><article id="d-CertiLean.Source.Claim.ImageArgument.scalar" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Source.Claim.ImageArgument.scalar"><code>CertiLean.Source.Claim.ImageArgument.scalar</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean#L110-L111">Source ↗</a></h2><div class="lean-doc"><p>The scalar <code>value</code>.</p></div><pre class="type"><code>CertiLean.Source.Claim.ImageArgument.scalar (value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>) :
+  <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument">CertiLean.Source.Claim.ImageArgument</a></code></pre></article><article id="d-CertiLean.Source.Claim.ImageArgument.image" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Source.Claim.ImageArgument.image"><code>CertiLean.Source.Claim.ImageArgument.image</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean#L112-L113">Source ↗</a></h2><div class="lean-doc"><p>The image value <code>value</code>: a tagged value, or a pointer to an object of the image.</p></div><pre class="type"><code>CertiLean.Source.Claim.ImageArgument.image
+  (value : <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue</a>) :
+  <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument">CertiLean.Source.Claim.ImageArgument</a></code></pre></article><article id="d-CertiLean.Source.Claim.ImageArgument.source" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Claim.ImageArgument.source"><code>CertiLean.Source.Claim.ImageArgument.source</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean#L115-L118">Source ↗</a></h2><div class="lean-doc"><p>The source value of an argument on a heap image.</p></div><pre class="type"><code>CertiLean.Source.Claim.ImageArgument.source :
+  <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument">CertiLean.Source.Claim.ImageArgument</a> → <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a></code></pre></article><article id="d-CertiLean.Source.Claim.ImageArgument.clight" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Claim.ImageArgument.clight"><code>CertiLean.Source.Claim.ImageArgument.clight</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean#L120-L124">Source ↗</a></h2><div class="lean-doc"><p>The Clight value of an argument on a heap image, given the pointers <code>objects</code> to the objects
+of the image: <code>scalarValue</code> of a scalar, and <code>ImageValue.target</code> of an image value.</p></div><pre class="type"><code>CertiLean.Source.Claim.ImageArgument.clight
+  (objects : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument">CertiLean.Source.Claim.ImageArgument</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a></code></pre></article><article id="d-CertiLean.Source.Claim.ImageArgument.WellFormed" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Claim.ImageArgument.WellFormed"><code>CertiLean.Source.Claim.ImageArgument.WellFormed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean#L126-L130">Source ↗</a></h2><div class="lean-doc"><p>An argument on a heap image of <code>objects</code> objects is well-formed: an image value is
+well-formed among them (<code>ImageValue.WellFormed</code>).</p></div><pre class="type"><code>CertiLean.Source.Claim.ImageArgument.WellFormed (objects : Nat) :
+  <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument">CertiLean.Source.Claim.ImageArgument</a> → Prop</code></pre></article><article id="d-CertiLean.Source.Claim.argumentsRelation_imageArguments" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.argumentsRelation_imageArguments"><code>CertiLean.Source.Claim.argumentsRelation_imageArguments</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean#L132-L149">Source ↗</a></h2><div class="lean-doc"><p>A world in which the source value of every image value well-formed among <code>objects</code> objects is
+represented by its Clight value at the pointers <code>pointers</code> relates well-formed arguments on the
+image to their Clight values.</p></div><pre class="type"><code>CertiLean.Source.Claim.argumentsRelation_imageArguments
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>} {objects : Nat}
+  {pointers : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (values :
+    ∀ (value : <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue</a>),
+      <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.WellFormed">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.WellFormed</a> objects value →
+        allocation.ValueRelation value.source
+          (<a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.target">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue.target</a> pointers value))
+  (arguments : List <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument">CertiLean.Source.Claim.ImageArgument</a>) :
+  (∀ (argument : <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument">CertiLean.Source.Claim.ImageArgument</a>),
+      argument ∈ arguments →
+        <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.WellFormed">CertiLean.Source.Claim.ImageArgument.WellFormed</a> objects argument) →
+    allocation.ArgumentsRelation
+      (List.map <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.source">CertiLean.Source.Claim.ImageArgument.source</a> arguments)
+      (List.map (<a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.clight">CertiLean.Source.Claim.ImageArgument.clight</a> pointers) arguments)</code></pre></article><article id="d-CertiLean.Source.Claim.imageInputs" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Claim.imageInputs"><code>CertiLean.Source.Claim.imageInputs</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean#L151-L157">Source ↗</a></h2><div class="lean-doc"><p>The inputs that build the heap image <code>image a</code> in the caller&#x27;s memory, from every memory, and
+pass the Clight values of the arguments <code>args a</code> at the pointers to its objects.</p></div><pre class="type"><code>CertiLean.Source.Claim.imageInputs {A : Type}
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (image : A → <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage">CertiLean.CompCert.V318.Concrete.Runtime.HeapImage</a>)
+  (args : A → List <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument">CertiLean.Source.Claim.ImageArgument</a>) :
+  <a href="api-CertiLean.Source.Claim.html#d-CertiLean.Source.Claim.Inputs">CertiLean.Source.Claim.Inputs</a> A (<a href="api-CertiLean.Source.Claim.html#d-CertiLean.Source.Claim.ClightCall">CertiLean.Source.Claim.ClightCall</a> program runtime)</code></pre></article><article id="d-CertiLean.Source.Claim.totalCorrect_of_imageCallRuns" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.totalCorrect_of_imageCallRuns"><code>CertiLean.Source.Claim.totalCorrect_of_imageCallRuns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean#L161-L213">Source ↗</a></h2><div class="lean-doc"><p>**Lean source → C correctness for calls on a heap image, from call runs.** Let the set <code>S</code> of Clight
+functions be closed under calls into itself and into the external functions of <code>E</code>
+(<code>ClightSemantics.ExternalCallsClosed</code>) with functional external calls, <code>function</code> be in <code>S</code>,
+every image <code>image a</code> be well-formed, every argument of <code>args a</code> be well-formed among its objects,
+and the Clight values of the arguments, at the pointers to the objects of the image built from
+every memory, be fixed by the casts to the parameter types of <code>function</code> in every memory. If for
+every <code>a</code> the source call on the source values of <code>args a</code> from the source state of <code>image a</code>
+(<code>HeapImage.source</code>) has a <code>ClightCallRun</code> of <code>function</code> that returns the scalar <code>res (f a)</code>, and
+<code>scalarValue ∘ res</code> is injective, then every execution of <code>clightSystem</code> from a call on the image
+of <code>a</code> built in any memory (<code>imageInputs</code>) with a call continuation ends, and it ends with
+<code>scalarValue (res (f a))</code>. The source call is entered in the world of
+<code>HeapImage.exists_stateRelation</code>, keeping no caller block.</p></div><pre class="type"><code>CertiLean.Source.Claim.totalCorrect_of_imageCallRuns {A B : Type}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {S : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a> → Prop}
+  {E : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a> → Prop}
+  {callee : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a> → Bool}
+  (closed :
+    <a href="api-CertiLean.CompCert.V318.Semantics.DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalCallsClosed">CertiLean.CompCert.V318.ClightSemantics.ExternalCallsClosed</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program runtime) S E
+      callee)
+  (functional :
+    <a href="api-CertiLean.CompCert.V318.Semantics.DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional">CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) E)
+  (hfunction : S function)
+  {image : A → <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage">CertiLean.CompCert.V318.Concrete.Runtime.HeapImage</a>}
+  (wellFormed : ∀ (a : A), (image a).WellFormed)
+  {args : A → List <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument">CertiLean.Source.Claim.ImageArgument</a>}
+  (argumentsWellFormed :
+    ∀ (a : A) (argument : <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument">CertiLean.Source.Claim.ImageArgument</a>),
+      argument ∈ args a →
+        <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.WellFormed">CertiLean.Source.Claim.ImageArgument.WellFormed</a> (List.length (image a)) argument)
+  {res : B → <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  (inj :
+    ∀ (b b&#x27; : B),
+      <a href="api-CertiLean.EndToEnd.Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (res b) = <a href="api-CertiLean.EndToEnd.Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (res b&#x27;) →
+        b = b&#x27;)
+  {f : A → B}
+  (casted :
+    ∀ (a : A) (memory initialMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted">CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted</a> program runtime memory
+        (List.map Prod.snd function.parameters)
+        (List.map
+          (<a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.clight">CertiLean.Source.Claim.ImageArgument.clight</a>
+            ((image a).target initialMemory).snd)
+          (args a)))
+  (runs :
+    ∀ (a : A),
+      ∃ finalState resultTyped,
+        <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRun">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRun</a> program runtime
+          projectionIds function resultTyped
+          (List.map <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.source">CertiLean.Source.Claim.ImageArgument.source</a> (args a)) (image a).source
+          finalState (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> (res (f a)))) :
+  <a href="api-CertiLean.Source.Claim.html#d-CertiLean.Source.Claim.TotalCorrect">CertiLean.Source.Claim.TotalCorrect</a>
+    (<a href="api-CertiLean.Source.Claim.html#d-CertiLean.Source.Claim.clightSystem">CertiLean.Source.Claim.clightSystem</a> program runtime function)
+    ((<a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.imageInputs">CertiLean.Source.Claim.imageInputs</a> program runtime image args).atCalls ⋯)
+    (<a href="api-CertiLean.Source.Claim.html#d-CertiLean.Source.Claim.clightOutputs">CertiLean.Source.Claim.clightOutputs</a> program runtime
+      (fun b =&gt; <a href="api-CertiLean.EndToEnd.Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (res b)) inj)
+    f</code></pre></article><article id="d-CertiLean.Source.Claim.totalCorrect_of_closedBody_images" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.totalCorrect_of_closedBody_images"><code>CertiLean.Source.Claim.totalCorrect_of_closedBody_images</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean#L215-L294">Source ↗</a></h2><div class="lean-doc"><p>**Lean source → C correctness for a body of a closed module on a heap image, from its refinement.** Let
+every terminating run of the body <code>code</code> in the model of <code>Model.prims.closeCalls P</code>, entered from
+a state <code>state</code> on arguments of the parameter types of <code>declaration</code> bound in the frame
+<code>Model.enter state</code>, be a <code>ClightCallRun</code> of <code>function</code> from <code>state</code> to
+<code>Model.leave state bodyState</code> (<code>ModuleCallRefinesAt.allArguments</code> gives it without a void
+parameter). Let <code>declaration</code> be a declaration of <code>P</code>
+with the body <code>code</code>, the set <code>S</code> of Clight functions be closed under calls into itself and into
+the external functions of <code>E</code> with functional external calls, <code>function</code> be in <code>S</code>, and the
+bodies of <code>P</code> have lexically scoped join points. If the images <code>image a</code> are well-formed, the
+arguments <code>args a</code> are well-formed among their objects, have the parameter types of
+<code>declaration</code> and Clight values fixed by the casts to the parameter types of <code>function</code>, and for
+every <code>a</code> the denotation of <code>declaration</code> (<code>Readback.declDenote</code>) under the closed summaries of
+<code>P</code> over <code>closeCallsSummaries P</code> at some fuel answers the call on the source values of <code>args a</code>
+from the source state of <code>image a</code> with the scalar <code>res (f a)</code> (the readback equation), and
+<code>scalarValue ∘ res</code> is injective, then every execution of <code>clightSystem</code> from a call on the image
+of <code>a</code> built in any memory (<code>imageInputs</code>) with a call continuation ends, and it ends with
+<code>scalarValue (res (f a))</code>.</p></div><pre class="type"><code>CertiLean.Source.Claim.totalCorrect_of_closedBody_images {A B : Type}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (refines :
+    ∀ (arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+      (entryState :
+        (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+            (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P
+              <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>)).State)
+      (result :
+        (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+            (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P
+              <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>)).Value)
+      (bodyState :
+        (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+            (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P
+              <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>)).State),
+      <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped">CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped</a> declaration.params.toList
+          arguments →
+        <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a>
+              (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+                (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>))
+              declaration.params.toList arguments (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+            Option.some entryState →
+          <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+              (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+                (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>))
+              <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> entryState code
+              (<a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> result bodyState) →
+            <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRun">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRun</a> program runtime
+              projectionIds function
+              (fun x =&gt;
+                <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> x
+                  declaration.type)
+              arguments state (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state bodyState) result)
+  (mem : declaration ∈ P)
+  (value : declaration.value = Lean.Compiler.LCNF.DeclValue.code code)
+  {S : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a> → Prop}
+  {E : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ExternalFunction">CertiLean.CompCert.V318.Clight.ExternalFunction</a> → Prop}
+  {callee : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a> → Bool}
+  (closed :
+    <a href="api-CertiLean.CompCert.V318.Semantics.DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalCallsClosed">CertiLean.CompCert.V318.ClightSemantics.ExternalCallsClosed</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program runtime) S E
+      callee)
+  (functional :
+    <a href="api-CertiLean.CompCert.V318.Semantics.DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional">CertiLean.CompCert.V318.ClightSemantics.ExternalsFunctional</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) E)
+  (hfunction : S function)
+  (joinsScoped :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          d.value = Lean.Compiler.LCNF.DeclValue.code body →
+            <a href="api-CertiLean.Source.Guard.html#d-CertiLean.Source.Guard.scopedOk">CertiLean.Source.Guard.scopedOk</a> [] body = Bool.true)
+  {image : A → <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage">CertiLean.CompCert.V318.Concrete.Runtime.HeapImage</a>}
+  (wellFormed : ∀ (a : A), (image a).WellFormed)
+  {args : A → List <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument">CertiLean.Source.Claim.ImageArgument</a>}
+  (argumentsWellFormed :
+    ∀ (a : A) (argument : <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument">CertiLean.Source.Claim.ImageArgument</a>),
+      argument ∈ args a →
+        <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.WellFormed">CertiLean.Source.Claim.ImageArgument.WellFormed</a> (List.length (image a)) argument)
+  {res : B → <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  (inj :
+    ∀ (b b&#x27; : B),
+      <a href="api-CertiLean.EndToEnd.Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (res b) = <a href="api-CertiLean.EndToEnd.Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (res b&#x27;) →
+        b = b&#x27;)
+  {f : A → B}
+  (typed :
+    ∀ (a : A),
+      <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped">CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped</a> declaration.params.toList
+        (List.map <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.source">CertiLean.Source.Claim.ImageArgument.source</a> (args a)))
+  (casted :
+    ∀ (a : A) (memory initialMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted">CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted</a> program runtime memory
+        (List.map Prod.snd function.parameters)
+        (List.map
+          (<a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.clight">CertiLean.Source.Claim.ImageArgument.clight</a>
+            ((image a).target initialMemory).snd)
+          (args a)))
+  (readback :
+    ∀ (a : A),
+      ∃ n,
+        Option.map Prod.snd
+            (<a href="api-CertiLean.Source.Readback.html#d-CertiLean.Source.Readback.declDenote">CertiLean.Source.Readback.declDenote</a>
+              (<a href="api-CertiLean.Source.Readback.html#d-CertiLean.Source.Readback.closedSummaries">CertiLean.Source.Readback.closedSummaries</a> P
+                (<a href="api-CertiLean.EndToEnd.Claim.ScalarCall.html#d-CertiLean.Source.Claim.closeCallsSummaries">CertiLean.Source.Claim.closeCallsSummaries</a> P)
+                <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> n)
+              <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> declaration
+              (List.map <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.source">CertiLean.Source.Claim.ImageArgument.source</a> (args a))
+              (image a).source) =
+          Option.some (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> (res (f a)))) :
+  <a href="api-CertiLean.Source.Claim.html#d-CertiLean.Source.Claim.TotalCorrect">CertiLean.Source.Claim.TotalCorrect</a>
+    (<a href="api-CertiLean.Source.Claim.html#d-CertiLean.Source.Claim.clightSystem">CertiLean.Source.Claim.clightSystem</a> program runtime function)
+    ((<a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.imageInputs">CertiLean.Source.Claim.imageInputs</a> program runtime image args).atCalls ⋯)
+    (<a href="api-CertiLean.Source.Claim.html#d-CertiLean.Source.Claim.clightOutputs">CertiLean.Source.Claim.clightOutputs</a> program runtime
+      (fun b =&gt; <a href="api-CertiLean.EndToEnd.Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (res b)) inj)
+    f</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.totalCorrect_of_images" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.totalCorrect_of_images"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.totalCorrect_of_images</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean#L310-L367">Source ↗</a></h2><div class="lean-doc"><p>**Lean source → C correctness for the callee route on a heap image, at a runtime interface.** For an
+input whose <code>CalleeEntryReady</code> holds, the facts <code>body</code> of its body (<code>CalleeBody</code>), a list <code>links</code>
+of extern names with Clight functions, each the function of the table body of its name
+or of its narrow conversion (<code>Header.ExternLink</code>), a set <code>S</code> of Clight functions that holds
+<code>input.function</code> (<code>hfunction</code>) and is closed under the calls of the callee predicate <code>callee</code> with
+no external function (<code>closed</code>), and a body with lexically scoped join points (<code>bodyScoped</code>), the
+body validation at the runtime interface <code>runtime</code> and the projection identifiers <code>projectionIds</code>
+over the function map <code>input.linkedFunctions links</code> (<code>bodyReady</code>) gives the refinement there
+(<code>CalleeEntryReady.callRuns_linked_at</code>), and with well-formed images <code>image a</code>, arguments
+<code>args a</code> well-formed among their objects, of the parameter types of the declaration and with Clight
+values fixed by the casts, and the readback equation of the declaration from the source state of the
+image, total correctness in <code>runtime</code> on the image of <code>a</code> built in any memory
+(<code>totalCorrect_of_closedBody_images</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.totalCorrect_of_images
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {A B : Type} (ready : input.CalleeEntryReady)
+  (body : input.CalleeBody)
+  (links : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="api-CertiLean.Simulation.Concrete.Call.ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  (runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (bodyReady :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReady</a> input.programCertificate
+      input.program runtime projectionIds [input.declaration]
+      (CertiLean.Source.Model.prims.withPartialApply
+        (<a href="api-CertiLean.Runtime.PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> [input.declaration]))
+      (input.linkedFunctions links) (ready.callee body input.program runtime) input.code)
+  {S : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a> → Prop}
+  {callee : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a> → Bool}
+  (closed :
+    <a href="api-CertiLean.CompCert.V318.Semantics.DeterministicExternal.html#d-CertiLean.CompCert.V318.ClightSemantics.ExternalCallsClosed">CertiLean.CompCert.V318.ClightSemantics.ExternalCallsClosed</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> input.program runtime)
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> input.program runtime) S
+      (fun x =&gt; False) callee)
+  (hfunction : S input.function)
+  (bodyScoped : <a href="api-CertiLean.Source.Guard.html#d-CertiLean.Source.Guard.scopedOk">CertiLean.Source.Guard.scopedOk</a> [] input.code = Bool.true)
+  {image : A → <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.HeapImage">CertiLean.CompCert.V318.Concrete.Runtime.HeapImage</a>}
+  (wellFormed : ∀ (a : A), (image a).WellFormed)
+  {args : A → List <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument">CertiLean.Source.Claim.ImageArgument</a>}
+  (argumentsWellFormed :
+    ∀ (a : A) (argument : <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument">CertiLean.Source.Claim.ImageArgument</a>),
+      argument ∈ args a →
+        <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.WellFormed">CertiLean.Source.Claim.ImageArgument.WellFormed</a> (List.length (image a)) argument)
+  {res : B → <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  (inj :
+    ∀ (b b&#x27; : B),
+      <a href="api-CertiLean.EndToEnd.Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (res b) = <a href="api-CertiLean.EndToEnd.Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (res b&#x27;) →
+        b = b&#x27;)
+  {f : A → B}
+  (typed :
+    ∀ (a : A),
+      <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped">CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped</a>
+        input.declaration.params.toList
+        (List.map <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.source">CertiLean.Source.Claim.ImageArgument.source</a> (args a)))
+  (casted :
+    ∀ (a : A) (memory initialMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted">CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted</a> input.program runtime
+        memory (List.map Prod.snd input.function.parameters)
+        (List.map
+          (<a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.clight">CertiLean.Source.Claim.ImageArgument.clight</a>
+            ((image a).target initialMemory).snd)
+          (args a)))
+  (readback :
+    ∀ (a : A),
+      ∃ n,
+        Option.map Prod.snd
+            (<a href="api-CertiLean.Source.Readback.html#d-CertiLean.Source.Readback.declDenote">CertiLean.Source.Readback.declDenote</a>
+              (<a href="api-CertiLean.Source.Readback.html#d-CertiLean.Source.Readback.closedSummaries">CertiLean.Source.Readback.closedSummaries</a> [input.declaration]
+                (<a href="api-CertiLean.EndToEnd.Claim.ScalarCall.html#d-CertiLean.Source.Claim.closeCallsSummaries">CertiLean.Source.Claim.closeCallsSummaries</a> [input.declaration])
+                <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> n)
+              <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> input.declaration
+              (List.map <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.source">CertiLean.Source.Claim.ImageArgument.source</a> (args a))
+              (image a).source) =
+          Option.some (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> (res (f a)))) :
+  <a href="api-CertiLean.Source.Claim.html#d-CertiLean.Source.Claim.TotalCorrect">CertiLean.Source.Claim.TotalCorrect</a>
+    (<a href="api-CertiLean.Source.Claim.html#d-CertiLean.Source.Claim.clightSystem">CertiLean.Source.Claim.clightSystem</a> input.program runtime input.function)
+    ((<a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.imageInputs">CertiLean.Source.Claim.imageInputs</a> input.program runtime image args).atCalls ⋯)
+    (<a href="api-CertiLean.Source.Claim.html#d-CertiLean.Source.Claim.clightOutputs">CertiLean.Source.Claim.clightOutputs</a> input.program runtime
+      (fun b =&gt; <a href="api-CertiLean.EndToEnd.Returns.html#d-CertiLean.EndToEnd.scalarValue">CertiLean.EndToEnd.scalarValue</a> (res b)) inj)
+    f</code></pre></article><details class="api-generated"><summary>Generated declarations <code>9</code></summary><article id="d-CertiLean.Source.Claim.ImageArgument.ctorElimType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Claim.ImageArgument.ctorElimType"><code>CertiLean.Source.Claim.ImageArgument.ctorElimType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Claim.ImageArgument.ctorElimType.{u}
+  {motive : <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument">CertiLean.Source.Claim.ImageArgument</a> → Sort u} (ctorIdx : Nat) :
+  Sort (max 1 u)</code></pre></article><article id="d-CertiLean.Source.Claim.ImageArgument.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Claim.ImageArgument.ctorIdx"><code>CertiLean.Source.Claim.ImageArgument.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Claim.ImageArgument.ctorIdx : <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument">CertiLean.Source.Claim.ImageArgument</a> → Nat</code></pre></article><article id="d-CertiLean.Source.Claim.ImageArgument.image.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.ImageArgument.image.inj"><code>CertiLean.Source.Claim.ImageArgument.image.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Claim.ImageArgument.image.inj
+  {value value✝ : <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue</a>} :
+  <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.image">CertiLean.Source.Claim.ImageArgument.image</a> value =
+      <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.image">CertiLean.Source.Claim.ImageArgument.image</a> value✝ →
+    value = value✝</code></pre></article><article id="d-CertiLean.Source.Claim.ImageArgument.image.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.ImageArgument.image.injEq"><code>CertiLean.Source.Claim.ImageArgument.image.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Claim.ImageArgument.image.injEq
+  (value value✝ : <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue</a>) :
+  (<a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.image">CertiLean.Source.Claim.ImageArgument.image</a> value =
+      <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.image">CertiLean.Source.Claim.ImageArgument.image</a> value✝) =
+    (value = value✝)</code></pre></article><article id="d-CertiLean.Source.Claim.ImageArgument.image.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.ImageArgument.image.sizeOf_spec"><code>CertiLean.Source.Claim.ImageArgument.image.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Claim.ImageArgument.image.sizeOf_spec
+  (value : <a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ImageValue">CertiLean.CompCert.V318.Concrete.Runtime.ImageValue</a>) :
+  SizeOf.sizeOf (<a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.image">CertiLean.Source.Claim.ImageArgument.image</a> value) =
+    1 + SizeOf.sizeOf value</code></pre></article><article id="d-CertiLean.Source.Claim.ImageArgument.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Claim.ImageArgument.noConfusionType"><code>CertiLean.Source.Claim.ImageArgument.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Claim.ImageArgument.noConfusionType.{u} (P : Sort u)
+  (t t&#x27; : <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument">CertiLean.Source.Claim.ImageArgument</a>) : Sort u</code></pre></article><article id="d-CertiLean.Source.Claim.ImageArgument.scalar.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.ImageArgument.scalar.inj"><code>CertiLean.Source.Claim.ImageArgument.scalar.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Claim.ImageArgument.scalar.inj
+  {value value✝ : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>} :
+  <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.scalar">CertiLean.Source.Claim.ImageArgument.scalar</a> value =
+      <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.scalar">CertiLean.Source.Claim.ImageArgument.scalar</a> value✝ →
+    value = value✝</code></pre></article><article id="d-CertiLean.Source.Claim.ImageArgument.scalar.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.ImageArgument.scalar.injEq"><code>CertiLean.Source.Claim.ImageArgument.scalar.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Claim.ImageArgument.scalar.injEq
+  (value value✝ : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>) :
+  (<a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.scalar">CertiLean.Source.Claim.ImageArgument.scalar</a> value =
+      <a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.scalar">CertiLean.Source.Claim.ImageArgument.scalar</a> value✝) =
+    (value = value✝)</code></pre></article><article id="d-CertiLean.Source.Claim.ImageArgument.scalar.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Claim.ImageArgument.scalar.sizeOf_spec"><code>CertiLean.Source.Claim.ImageArgument.scalar.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Claim/ImageCall.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Claim.ImageArgument.scalar.sizeOf_spec
+  (value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>) :
+  SizeOf.sizeOf (<a href="api-CertiLean.EndToEnd.Claim.ImageCall.html#d-CertiLean.Source.Claim.ImageArgument.scalar">CertiLean.Source.Claim.ImageArgument.scalar</a> value) =
+    1 + SizeOf.sizeOf value</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

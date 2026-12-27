@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.Array.Get · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.Array.Get · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.Array.Get</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.Array.Get</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The contracts of <code>lean_array_fget_borrowed</code>, <code>lean_array_uget_borrowed</code>,
+<code>lean_array_get_borrowed</code> and the reads that own their result</h3><p><code>Array.getInternalBorrowed</code> is <code>lean_array_fget_borrowed</code> (lean.h:1112-1114), a static inline
+function of <code>lean.h</code> whose body the LP64 header does not hold, so a program that calls it through
+its prototype calls an external. It returns slot <code>lean_unbox(i)</code> of <code>m_data</code>
+(<code>lean_array_get_core</code>, lean.h:1055) without incrementing its count: the result is borrowed from
+the array. This module states its calls as a contract, in the style of <code>Contract.Entry</code>: on a
+pointer to an array object and the scalar object of an index below its size, the call leaves the
+memory unchanged and returns the word of the slot of the index.</p><p>* <code>ArrayGetBorrowed</code>: the calls that the contract admits.
+* <code>arrayGetBorrowedEntry</code>: the registry entry of
+  <code>lean_object * lean_array_fget_borrowed(lean_object *, lean_object *)</code>.
+* <code>arrayGetBorrowedModel</code>, <code>arrayGetBorrowed_model</code>: a model implementation that reads the slot
+  at <code>arrayDataOffset + 8 * (word / 2)</code>, and its non-vacuity: on every array object whose slots
+  hold its <code>size</code> elements and every index below <code>size</code> the model returns a result that the rule
+  admits. For every memory and every array object.
+* The contract row of <code>arrayGetBorrowedEntry</code> for <code>Array.getInternalBorrowed</code>
+  (<code>@[contract_row]</code>), from which the table of the <code>Array</code> calls is generated.
+* <code>ArrayUgetBorrowed</code>, <code>arrayUgetBorrowedEntry</code>, <code>arrayUgetBorrowedModel</code>,
+  <code>arrayUgetBorrowed_model</code> and the contract row for <code>Array.ugetBorrowed</code>: the same for
+  <code>lean_array_uget_borrowed</code> (lean.h:1104-1106), whose index is a raw <code>size_t</code> word <code>w</code> (no
+  <code>lean_unbox</code>): the slot at <code>arrayDataOffset + 8 * w.toNat</code>, for every array object and every
+  word below its size.
+* <code>ArrayGetBangBorrowed</code>, <code>arrayGetBangBorrowedEntry</code>, <code>arrayGetBangBorrowedModel</code>,
+  <code>arrayGetBangBorrowed_model</code> and the contract row for <code>Array.get!InternalBorrowed</code>: the same for
+  <code>lean_array_get_borrowed</code> (lean.h:1133-1146), whose first argument is the default value: in
+  bounds it reads the slot as <code>lean_array_fget_borrowed</code> does on the other two arguments, for every
+  default value; a call out of bounds (which increments the default value and panics) is outside
+  the contract.
+* <code>ArrayGetOwned</code>, <code>arrayFgetEntry</code>, <code>arrayUgetEntry</code>, <code>arrayGetOwnedModel</code>,
+  <code>arrayGetOwned_model</code> and the contract rows for <code>Array.getInternal</code> and <code>Array.uget</code>: the reads
+  <code>lean_array_fget</code> and <code>lean_array_uget</code> (lean.h:1099-1110), which add one to the count of the
+  element and give it to the caller.
+* <code>ArrayGetBang</code>, <code>arrayGetBangEntry</code>, <code>arrayGetBangModel</code>, <code>arrayGetBang_model</code> and the contract
+  row for <code>Array.get!Internal</code>: the same for <code>lean_array_get</code> (lean.h:1118-1131), whose first
+  argument is the default value, which a call in bounds does not read; a call out of bounds is
+  outside the contract.</p></div><div class="lean-doc"><p>The contract row of <code>lean_array_fget_borrowed</code>: the entry <code>arrayGetBorrowedEntry</code>, met by
+<code>arrayGetBorrowedModel</code> (<code>arrayGetBorrowed_model</code>), for <code>Array.getInternalBorrowed</code>.</p></div><div class="lean-doc"><p>The contract row of <code>lean_array_uget_borrowed</code>: the entry <code>arrayUgetBorrowedEntry</code>, met by
+<code>arrayUgetBorrowedModel</code> (<code>arrayUgetBorrowed_model</code>), for <code>Array.ugetBorrowed</code>.</p></div><div class="lean-doc"><p>The contract row of <code>lean_array_get_borrowed</code>: the entry <code>arrayGetBangBorrowedEntry</code>, met by
+<code>arrayGetBangBorrowedModel</code> (<code>arrayGetBangBorrowed_model</code>), for <code>Array.get!InternalBorrowed</code>.</p></div><div class="lean-doc"><p>The contract rows of <code>lean_array_fget</code> and <code>lean_array_uget</code>: the entries <code>arrayFgetEntry</code>
+and <code>arrayUgetEntry</code>, met by <code>arrayGetOwnedModel</code> (<code>arrayGetOwned_model</code>), for
+<code>Array.getInternal</code> and <code>Array.uget</code>.</p></div><div class="lean-doc"><p>The contract row of <code>lean_array_get</code>: the entry <code>arrayGetBangEntry</code>, met by
+<code>arrayGetBangModel</code> (<code>arrayGetBang_model</code>), for <code>Array.get!Internal</code>.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="api-CertiLean.Simulation.Contract.html"><code>CertiLean.Simulation.Contract</code></a></li><li><a href="api-CertiLean.Source.Claim.ArrayRep.html"><code>CertiLean.Source.Claim.ArrayRep</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>8</code></summary><ul><li><a href="api-CertiLean.Contract.Array.Set.html"><code>CertiLean.Contract.Array.Set</code></a></li><li><a href="api-CertiLean.Contract.Certify.ArrayCall.html"><code>CertiLean.Contract.Certify.ArrayCall</code></a></li><li><a href="api-CertiLean.Contract.Registry.html"><code>CertiLean.Contract.Registry</code></a></li><li><a href="api-CertiLean.Contract.Rows.ArrayGet.html"><code>CertiLean.Contract.Rows.ArrayGet</code></a></li><li><a href="api-CertiLean.Contract.RunsBeside.html"><code>CertiLean.Contract.RunsBeside</code></a></li><li><a href="api-CertiLean.Contract.ThunkGet.html"><code>CertiLean.Contract.ThunkGet</code></a></li><li><a href="api-CertiLean.EndToEnd.ReplayArray.html"><code>CertiLean.EndToEnd.ReplayArray</code></a></li><li><a href="api-CertiLean.EndToEnd.ReplayArrayList.html"><code>CertiLean.EndToEnd.ReplayArrayList</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetBorrowed">CompCert.V318.Concrete.Runtime.Contract.ArrayGetBorrowed</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedEntry">CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedEntry</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel">CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowed_model">CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowed_model</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayUgetBorrowed">CompCert.V318.Concrete.Runtime.Contract.ArrayUgetBorrowed</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowedEntry">CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowedEntry</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowedModel">CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowedModel</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowed_model">CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowed_model</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetBangBorrowed">CompCert.V318.Concrete.Runtime.Contract.ArrayGetBangBorrowed</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangBorrowedEntry">CompCert.V318.Concrete.Runtime.Contract.arrayGetBangBorrowedEntry</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangBorrowedModel">CompCert.V318.Concrete.Runtime.Contract.arrayGetBangBorrowedModel</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangBorrowed_model">CompCert.V318.Concrete.Runtime.Contract.arrayGetBangBorrowed_model</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.IncrementWord">CompCert.V318.Concrete.Runtime.Contract.IncrementWord</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetOwned">CompCert.V318.Concrete.Runtime.Contract.ArrayGetOwned</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayFgetEntry">CompCert.V318.Concrete.Runtime.Contract.arrayFgetEntry</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetEntry">CompCert.V318.Concrete.Runtime.Contract.arrayUgetEntry</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel">CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwned_model">CompCert.V318.Concrete.Runtime.Contract.arrayGetOwned_model</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetBang">CompCert.V318.Concrete.Runtime.Contract.ArrayGetBang</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangEntry">CompCert.V318.Concrete.Runtime.Contract.arrayGetBangEntry</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangModel">CompCert.V318.Concrete.Runtime.Contract.arrayGetBangModel</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBang_model">CompCert.V318.Concrete.Runtime.Contract.arrayGetBang_model</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetBorrowed" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetBorrowed"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetBorrowed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L63-L72">Source ↗</a></h2><div class="lean-doc"><p>The calls of <code>lean_object * lean_array_fget_borrowed(b_lean_obj_arg a, b_lean_obj_arg i)</code>
+that the contract admits: <code>a</code> points to offset 0 of an array object of size <code>size</code> and capacity
+<code>capacity</code> (<code>ArrayFields</code>), <code>i</code> is the scalar object of an index below <code>size</code> (<code>taggedWord</code>,
+<code>lean_box</code>); the final memory is the memory and the result is the word of slot <code>index</code> of
+<code>m_data</code>, unchanged (no count is incremented).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetBorrowed
+  (arguments : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (result : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (finalMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedEntry" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedEntry"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedEntry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L74-L82">Source ↗</a></h2><div class="lean-doc"><p>The registry entry of <code>lean_object * lean_array_fget_borrowed(lean_object *, lean_object *)</code>,
+with the rule <code>ArrayGetBorrowed</code> at every ghost.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedEntry :
+  <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L84-L91">Source ↗</a></h2><div class="lean-doc"><p>A model implementation of <code>lean_array_fget_borrowed</code>: on a pointer to an array and a word it
+reads the slot at <code>arrayDataOffset + 8 * (word / 2)</code> (<code>lean_unbox</code>) and returns it; the memory is
+unchanged.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> →
+    Option
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> ×
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowed_model" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowed_model"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowed_model</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L93-L117">Source ↗</a></h2><div class="lean-doc"><p>**NON-VACUITY of <code>ArrayGetBorrowed</code>.** On every array object (<code>ArrayFields</code>) whose slots hold
+its <code>size</code> elements (<code>ArraySlots</code>) and every index below <code>size</code>, the model implementation
+<code>arrayGetBorrowedModel</code> returns a result and a final memory, and the rule admits them.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowed_model
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {size capacity index : Nat}
+  {elements : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (fields : <a href="api-CertiLean.Source.Claim.ArrayRep.html#d-CertiLean.Source.Claim.ArrayFields">CertiLean.Source.Claim.ArrayFields</a> memory block size capacity)
+  (slots : <a href="api-CertiLean.Source.Claim.ArrayRep.html#d-CertiLean.Source.Claim.ArraySlots">CertiLean.Source.Claim.ArraySlots</a> memory block elements)
+  (length : elements.length = size) (below : index &lt; size) :
+  ∃ result finalMemory,
+    <a href="api-CertiLean.Contract.Array.Get.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel">CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel</a> memory
+          [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+              <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>,
+            <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+              (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> index)] =
+        Option.some (result, finalMemory) ∧
+      <a href="api-CertiLean.Contract.Array.Get.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetBorrowed">CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetBorrowed</a>
+        [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+            <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>,
+          <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+            (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> index)]
+        memory result finalMemory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayUgetBorrowed" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayUgetBorrowed"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayUgetBorrowed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L124-L133">Source ↗</a></h2><div class="lean-doc"><p>The calls of <code>b_lean_obj_res lean_array_uget_borrowed(b_lean_obj_arg a, size_t i)</code> that the
+contract admits: <code>a</code> points to offset 0 of an array object of size <code>size</code> and capacity <code>capacity</code>
+(<code>ArrayFields</code>), <code>i</code> is the word of an index below <code>size</code> (no boxing); the final memory is the
+memory and the result is the word of slot <code>index.toNat</code> of <code>m_data</code>, unchanged (no count is
+incremented).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayUgetBorrowed
+  (arguments : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (result : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (finalMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowedEntry" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowedEntry"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowedEntry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L135-L143">Source ↗</a></h2><div class="lean-doc"><p>The registry entry of <code>lean_object * lean_array_uget_borrowed(lean_object *, size_t)</code>, with
+the rule <code>ArrayUgetBorrowed</code> at every ghost.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowedEntry :
+  <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowedModel" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowedModel"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowedModel</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L145-L151">Source ↗</a></h2><div class="lean-doc"><p>A model implementation of <code>lean_array_uget_borrowed</code>: on a pointer to an array and a word it
+reads the slot at <code>arrayDataOffset + 8 * word.toNat</code> and returns it; the memory is unchanged.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowedModel
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> →
+    Option
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> ×
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowed_model" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowed_model"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowed_model</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L153-L168">Source ↗</a></h2><div class="lean-doc"><p>**NON-VACUITY of <code>ArrayUgetBorrowed</code>.** On every array object (<code>ArrayFields</code>) whose slots hold
+its <code>size</code> elements (<code>ArraySlots</code>) and every word <code>index</code> with <code>index.toNat &lt; size</code>, the model
+implementation <code>arrayUgetBorrowedModel</code> returns a result and a final memory, and the rule admits
+them.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowed_model
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {size capacity : Nat}
+  {elements : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} {index : UInt64}
+  (fields : <a href="api-CertiLean.Source.Claim.ArrayRep.html#d-CertiLean.Source.Claim.ArrayFields">CertiLean.Source.Claim.ArrayFields</a> memory block size capacity)
+  (slots : <a href="api-CertiLean.Source.Claim.ArrayRep.html#d-CertiLean.Source.Claim.ArraySlots">CertiLean.Source.Claim.ArraySlots</a> memory block elements)
+  (length : elements.length = size) (below : index.toNat &lt; size) :
+  ∃ result finalMemory,
+    <a href="api-CertiLean.Contract.Array.Get.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowedModel">CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowedModel</a> memory
+          [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+              <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>,
+            <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> index] =
+        Option.some (result, finalMemory) ∧
+      <a href="api-CertiLean.Contract.Array.Get.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayUgetBorrowed">CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayUgetBorrowed</a>
+        [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+            <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>,
+          <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> index]
+        memory result finalMemory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetBangBorrowed" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetBangBorrowed"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetBangBorrowed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L175-L182">Source ↗</a></h2><div class="lean-doc"><p>The calls of
+<code>lean_object * lean_array_get_borrowed(b_lean_obj_arg d, b_lean_obj_arg a, b_lean_obj_arg i)</code> that
+the contract admits: <code>d</code> is any value and the calls on <code>a</code> and <code>i</code> are those of
+<code>lean_array_fget_borrowed</code> (<code>ArrayGetBorrowed</code>): the index is below the size of the array, the final
+memory is the memory and the result is the word of the slot of the index, unchanged.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetBangBorrowed
+  (arguments : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (result : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (finalMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangBorrowedEntry" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangBorrowedEntry"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangBorrowedEntry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L184-L194">Source ↗</a></h2><div class="lean-doc"><p>The registry entry of
+<code>lean_object * lean_array_get_borrowed(lean_object *, lean_object *, lean_object *)</code>, with the
+rule <code>ArrayGetBangBorrowed</code> at every ghost.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangBorrowedEntry :
+  <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangBorrowedModel" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangBorrowedModel"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangBorrowedModel</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L196-L200">Source ↗</a></h2><div class="lean-doc"><p>A model implementation of <code>lean_array_get_borrowed</code>: on a default value and the other
+arguments it runs <code>arrayGetBorrowedModel</code> on the other arguments.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangBorrowedModel
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> →
+    Option
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> ×
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangBorrowed_model" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangBorrowed_model"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangBorrowed_model</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L202-L217">Source ↗</a></h2><div class="lean-doc"><p>**NON-VACUITY of <code>ArrayGetBangBorrowed</code>.** For every default value, on every array object
+(<code>ArrayFields</code>) whose slots hold its <code>size</code> elements (<code>ArraySlots</code>) and every index below <code>size</code>,
+the model implementation <code>arrayGetBangBorrowedModel</code> returns a result and a final memory, and the
+rule admits them: <code>arrayGetBorrowed_model</code> on the other arguments.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangBorrowed_model
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {default : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {size capacity index : Nat}
+  {elements : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (fields : <a href="api-CertiLean.Source.Claim.ArrayRep.html#d-CertiLean.Source.Claim.ArrayFields">CertiLean.Source.Claim.ArrayFields</a> memory block size capacity)
+  (slots : <a href="api-CertiLean.Source.Claim.ArrayRep.html#d-CertiLean.Source.Claim.ArraySlots">CertiLean.Source.Claim.ArraySlots</a> memory block elements)
+  (length : elements.length = size) (below : index &lt; size) :
+  ∃ result finalMemory,
+    <a href="api-CertiLean.Contract.Array.Get.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangBorrowedModel">CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangBorrowedModel</a> memory
+          [default,
+            <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+              <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>,
+            <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+              (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> index)] =
+        Option.some (result, finalMemory) ∧
+      <a href="api-CertiLean.Contract.Array.Get.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetBangBorrowed">CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetBangBorrowed</a>
+        [default,
+          <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+            <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>,
+          <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+            (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> index)]
+        memory result finalMemory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.IncrementWord" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.IncrementWord"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.IncrementWord</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L224-L232">Source ↗</a></h2><div class="lean-doc"><p>The memory effect of <code>lean_inc(o)</code> (lean.h:748) on the object word <code>o</code>, by the two cases of
+the runtime&#x27;s <code>lean_inc</code> (<code>RefCountRuntimeLayer.Call.taggedInc</code> and <code>.heapInc</code>): a tagged scalar
+word (<code>lean_is_scalar</code>) leaves the memory unchanged, and a pointer to offset 0 of a block runs
+<code>lean_inc_ref_n(o, 1)</code> (<code>lean_inc_ref</code>, lean.h:734) on its <code>m_rc</code> field
+(<code>RefCountRuntimeLayer.IncrementMemory</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.IncrementWord
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (word : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (finalMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetOwned" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetOwned"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetOwned</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L234-L247">Source ↗</a></h2><div class="lean-doc"><p>The calls of <code>lean_object * lean_array_fget(b_lean_obj_arg a, b_lean_obj_arg i)</code>
+(lean.h:1108) and of <code>lean_object * lean_array_uget(b_lean_obj_arg a, size_t i)</code> (lean.h:1099)
+that the contract admits, at the word <code>word</code> of the indices (<code>taggedWord</code>, <code>lean_box</code>, for
+<code>lean_array_fget</code>, which unboxes it; <code>UInt64.ofNat</code> for <code>lean_array_uget</code>): <code>a</code> points to offset
+0 of an array object of size <code>size</code> and capacity <code>capacity</code> (<code>ArrayFields</code>), <code>i</code> is the word of
+an index below <code>size</code>; the result is the word of slot <code>index</code> of <code>m_data</code>
+(<code>lean_array_get_core</code>) and the final memory is that of <code>lean_inc</code> on it (<code>IncrementWord</code>): the
+caller owns the result.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetOwned (word : Nat → UInt64)
+  (arguments : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (result : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (finalMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayFgetEntry" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayFgetEntry"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayFgetEntry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L249-L257">Source ↗</a></h2><div class="lean-doc"><p>The registry entry of <code>lean_object * lean_array_fget(lean_object *, lean_object *)</code>, with the
+rule <code>ArrayGetOwned taggedWord</code> at every ghost.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayFgetEntry :
+  <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetEntry" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetEntry"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetEntry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L259-L267">Source ↗</a></h2><div class="lean-doc"><p>The registry entry of <code>lean_object * lean_array_uget(lean_object *, size_t)</code>, with the rule
+<code>ArrayGetOwned UInt64.ofNat</code> at every ghost.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetEntry :
+  <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L269-L285">Source ↗</a></h2><div class="lean-doc"><p>A model implementation of <code>lean_array_fget</code> and <code>lean_array_uget</code> at the read-back <code>unword</code>
+of the index words: on a pointer to an array and a word <code>w</code> it reads the slot at
+<code>arrayDataOffset + 8 * unword w</code>; on a pointer slot it stores the count <code>incRefN rc 1</code> of the
+<code>m_rc</code> field <code>rc</code> of its block (<code>lean_inc_ref</code>), on any other slot it leaves the memory
+unchanged, and it returns the slot.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel
+  (unword : UInt64 → Nat) (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> →
+    Option
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> ×
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwned_model" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwned_model"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwned_model</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L287-L333">Source ↗</a></h2><div class="lean-doc"><p>**NON-VACUITY of <code>ArrayGetOwned</code>.** At every word <code>word</code> of the indices that <code>unword</code> reads
+back below <code>Source.Model.bound</code> (<code>unboxed</code>), on every array object (<code>ArrayFields</code>) whose slots
+hold its <code>size</code> elements (<code>ArraySlots</code>) and every index below <code>size</code> whose element is a tagged
+scalar word or a pointer to offset 0 of a block with a readable and writable <code>m_rc</code> field, the
+model implementation <code>arrayGetOwnedModel unword</code> returns a result and a final memory, and the
+rule admits them.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwned_model
+  {word : Nat → UInt64} {unword : UInt64 → Nat}
+  (unboxed : ∀ (i : Nat), i &lt; <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.bound">CertiLean.Source.Model.bound</a> → unword (word i) = i)
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {size capacity index : Nat}
+  {elements : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (fields : <a href="api-CertiLean.Source.Claim.ArrayRep.html#d-CertiLean.Source.Claim.ArrayFields">CertiLean.Source.Claim.ArrayFields</a> memory block size capacity)
+  (slots : <a href="api-CertiLean.Source.Claim.ArrayRep.html#d-CertiLean.Source.Claim.ArraySlots">CertiLean.Source.Claim.ArraySlots</a> memory block elements)
+  (length : elements.length = size) (below : index &lt; size)
+  (object :
+    (∃ w,
+        elements[index]? = Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> w) ∧
+          w % 2 = 1) ∨
+      ∃ element rc,
+        elements[index]? =
+            Option.some
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> element
+                <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>) ∧
+          <a href="api-CertiLean.Simulation.Concrete.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt</a> memory element
+              <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a> rc ∧
+            memory.validAccess <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int32">CertiLean.CompCert.V318.Clight.MemoryChunk.int32</a> element 0
+                <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.Permission.writable">CertiLean.CompCert.V318.Concrete.Memory.Permission.writable</a> =
+              Bool.true) :
+  ∃ result finalMemory,
+    <a href="api-CertiLean.Contract.Array.Get.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel">CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel</a> unword memory
+          [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+              <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>,
+            <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> (word index)] =
+        Option.some (result, finalMemory) ∧
+      <a href="api-CertiLean.Contract.Array.Get.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetOwned">CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetOwned</a> word
+        [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+            <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>,
+          <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> (word index)]
+        memory result finalMemory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetBang" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetBang"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetBang</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L341-L350">Source ↗</a></h2><div class="lean-doc"><p>The calls of
+<code>lean_object * lean_array_get(b_lean_obj_arg d, b_lean_obj_arg a, b_lean_obj_arg i)</code>
+(lean.h:1118-1131) that the contract admits: <code>d</code> is any value and the calls on <code>a</code> and <code>i</code> are those
+of <code>lean_array_fget</code> (<code>ArrayGetOwned taggedWord</code>). In bounds the C body is
+<code>lean_array_uget(a, lean_unbox(i))</code>, which does not read <code>d</code>; a call out of bounds, which increments
+the default value and panics, is outside the contract.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetBang
+  (arguments : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (result : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (finalMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangEntry" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangEntry"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangEntry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L352-L362">Source ↗</a></h2><div class="lean-doc"><p>The registry entry of
+<code>lean_object * lean_array_get(lean_object *, lean_object *, lean_object *)</code>, with the rule
+<code>ArrayGetBang</code> at every ghost.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangEntry :
+  <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Entry</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangModel" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangModel"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangModel</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L364-L368">Source ↗</a></h2><div class="lean-doc"><p>A model implementation of <code>lean_array_get</code>: on a default value and the other arguments it runs
+<code>arrayGetOwnedModel</code> on the other arguments, whose index word it unboxes (<code>lean_unbox</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangModel
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> →
+    Option
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> ×
+        <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBang_model" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBang_model"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBang_model</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean#L370-L395">Source ↗</a></h2><div class="lean-doc"><p>**NON-VACUITY of <code>ArrayGetBang</code>.** For every default value, on every array object
+(<code>ArrayFields</code>) whose slots hold its <code>size</code> elements (<code>ArraySlots</code>) and every index below <code>size</code>
+whose element is a tagged scalar word or a pointer to offset 0 of a block with a readable and
+writable <code>m_rc</code> field, the model implementation <code>arrayGetBangModel</code> returns a result and a final
+memory, and the rule admits them: <code>arrayGetOwned_model</code> on the other arguments.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBang_model
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {default : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {size capacity index : Nat}
+  {elements : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (fields : <a href="api-CertiLean.Source.Claim.ArrayRep.html#d-CertiLean.Source.Claim.ArrayFields">CertiLean.Source.Claim.ArrayFields</a> memory block size capacity)
+  (slots : <a href="api-CertiLean.Source.Claim.ArrayRep.html#d-CertiLean.Source.Claim.ArraySlots">CertiLean.Source.Claim.ArraySlots</a> memory block elements)
+  (length : elements.length = size) (below : index &lt; size)
+  (object :
+    (∃ w,
+        elements[index]? = Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> w) ∧
+          w % 2 = 1) ∨
+      ∃ element rc,
+        elements[index]? =
+            Option.some
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> element
+                <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>) ∧
+          <a href="api-CertiLean.Simulation.Concrete.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt</a> memory element
+              <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a> rc ∧
+            memory.validAccess <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int32">CertiLean.CompCert.V318.Clight.MemoryChunk.int32</a> element 0
+                <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.Permission.writable">CertiLean.CompCert.V318.Concrete.Memory.Permission.writable</a> =
+              Bool.true) :
+  ∃ result finalMemory,
+    <a href="api-CertiLean.Contract.Array.Get.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangModel">CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBangModel</a> memory
+          [default,
+            <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+              <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>,
+            <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+              (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> index)] =
+        Option.some (result, finalMemory) ∧
+      <a href="api-CertiLean.Contract.Array.Get.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetBang">CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayGetBang</a>
+        [default,
+          <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+            <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>,
+          <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+            (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> index)]
+        memory result finalMemory</code></pre></article><details class="api-generated"><summary>Generated declarations <code>8</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel.eq_def"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel.eq_def
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (x✝ : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  <a href="api-CertiLean.Contract.Array.Get.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel">CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel</a> memory x✝ =
+    match x✝ with
+    |
+    [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block offset,
+        <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> word] =&gt;
+      Option.map (fun result =&gt; (result, memory))
+        (memory.load <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block
+          ↑(<a href="api-CertiLean.Source.Claim.ArrayRep.html#d-CertiLean.Source.Claim.arrayDataOffset">CertiLean.Source.Claim.arrayDataOffset</a> + 8 * (word.toNat / 2)))
+    | x =&gt; Option.none</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel.match_1.congr_eq_1.{u_1}
+  (motive : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Sort u_1)
+  (x✝ : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (h_1 :
+    (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>) →
+      (offset : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>) →
+        (word : UInt64) →
+          motive
+            [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block offset,
+              <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> word])
+  (h_2 : (x : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) → motive x)
+  (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>)
+  (offset✝ : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>) (word : UInt64)
+  (heq_1 :
+    x✝ =
+      [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block offset✝,
+        <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> word]) :
+  (match x✝ with
+    |
+    [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block offset,
+        <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> word] =&gt;
+      h_1 block offset word
+    | x =&gt; h_2 x) ≍
+    h_1 block offset✝ word</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetBorrowedModel.match_1.congr_eq_2.{u_1}
+  (motive : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Sort u_1)
+  (x✝ : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (h_1 :
+    (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>) →
+      (offset : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>) →
+        (word : UInt64) →
+          motive
+            [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block offset,
+              <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> word])
+  (h_2 : (x : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) → motive x)
+  (x✝¹ : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) (heq_1 : x✝ = x✝¹) :
+  (∀ (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>)
+      (offset : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>) (word : UInt64),
+      x✝¹ =
+          [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block offset,
+            <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> word] →
+        False) →
+    (match x✝ with
+      |
+      [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block offset,
+          <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> word] =&gt;
+        h_1 block offset word
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel.eq_def"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel.eq_def
+  (unword : UInt64 → Nat) (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (x✝ : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  <a href="api-CertiLean.Contract.Array.Get.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel">CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel</a> unword memory x✝ =
+    match x✝ with
+    |
+    [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block offset,
+        <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> w] =&gt;
+      match
+        memory.load <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block
+          ↑(<a href="api-CertiLean.Source.Claim.ArrayRep.html#d-CertiLean.Source.Claim.arrayDataOffset">CertiLean.Source.Claim.arrayDataOffset</a> + 8 * unword w) with
+      | Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> element offset) =&gt;
+        (<a href="api-CertiLean.Simulation.Concrete.Layers.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.countAt%3F">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.countAt?</a> memory
+              element).bind
+          fun rc =&gt;
+          Option.map
+            (fun finalMemory =&gt;
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> element offset,
+                finalMemory))
+            (memory.store <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int32">CertiLean.CompCert.V318.Clight.MemoryChunk.int32</a> element 0
+              (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a>
+                (<a href="api-CertiLean.Runtime.RefCount.Machine.html#d-CertiLean.Runtime.RcModel.incRefN">CertiLean.Runtime.RcModel.incRefN</a> rc 1).toUInt32))
+      | Option.some result =&gt; Option.some (result, memory)
+      | Option.none =&gt; Option.none
+    | x =&gt; Option.none</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel.match_1.congr_eq_1.{u_1}
+  (motive : Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Sort u_1)
+  (x✝ : Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (h_1 :
+    (element : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>) →
+      (offset : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>) →
+        motive
+          (Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> element offset)))
+  (h_2 : (result : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) → motive (Option.some result))
+  (h_3 : Unit → motive Option.none) (element : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>)
+  (offset : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>)
+  (heq_1 :
+    x✝ = Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> element offset)) :
+  (match x✝ with
+    | Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> element offset) =&gt;
+      h_1 element offset
+    | Option.some result =&gt; h_2 result
+    | Option.none =&gt; h_3 ()) ≍
+    h_1 element offset</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel.match_1.congr_eq_2.{u_1}
+  (motive : Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Sort u_1)
+  (x✝ : Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (h_1 :
+    (element : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>) →
+      (offset : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>) →
+        motive
+          (Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> element offset)))
+  (h_2 : (result : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) → motive (Option.some result))
+  (h_3 : Unit → motive Option.none) (result : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (heq_1 : x✝ = Option.some result) :
+  (∀ (element : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>)
+      (offset : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>),
+      result = <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> element offset → False) →
+    (match x✝ with
+      | Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> element offset) =&gt;
+        h_1 element offset
+      | Option.some result =&gt; h_2 result
+      | Option.none =&gt; h_3 ()) ≍
+      h_2 result</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel.match_1.congr_eq_3"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayGetOwnedModel.match_1.congr_eq_3.{u_1}
+  (motive : Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Sort u_1)
+  (x✝ : Option <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>)
+  (h_1 :
+    (element : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>) →
+      (offset : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>) →
+        motive
+          (Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> element offset)))
+  (h_2 : (result : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) → motive (Option.some result))
+  (h_3 : Unit → motive Option.none) (heq_1 : x✝ = Option.none) :
+  (match x✝ with
+    | Option.some (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> element offset) =&gt;
+      h_1 element offset
+    | Option.some result =&gt; h_2 result
+    | Option.none =&gt; h_3 ()) ≍
+    h_3 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowedModel.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowedModel.eq_def"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowedModel.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Array/Get.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowedModel.eq_def
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (x✝ : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  <a href="api-CertiLean.Contract.Array.Get.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowedModel">CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayUgetBorrowedModel</a> memory x✝ =
+    match x✝ with
+    |
+    [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block offset,
+        <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> word] =&gt;
+      Option.map (fun result =&gt; (result, memory))
+        (memory.load <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block
+          ↑(<a href="api-CertiLean.Source.Claim.ArrayRep.html#d-CertiLean.Source.Claim.arrayDataOffset">CertiLean.Source.Claim.arrayDataOffset</a> + 8 * word.toNat))
+    | x =&gt; Option.none</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

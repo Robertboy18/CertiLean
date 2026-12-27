@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Ground.Refines · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Ground.Refines · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Ground/Refines.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Ground.Refines</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Ground.Refines</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The pointer global of a ground declaration refines its body</h3><p>A simple ground declaration has no C function: its C is a pointer global to a static object
+graph. <code>GroundRefines program cName globals P name functions</code> relates that global to the impure
+body of <code>name</code> in <code>P</code>: in the initial memory of <code>program</code>, the block of the pointer global <code>cName</code>
+holds at offset 0 a word that represents a ground value <code>V</code> (<code>Global.GroundRepresents</code>), and every
+run of the body of <code>name</code> in the closed source semantics of <code>P</code>, from a state whose heap lies below
+its next address, returns a value that is <code>V</code> in its final heap (<code>GroundSource</code>), when <code>globals</code>
+gives every function that <code>functions</code> names the arity that <code>functions</code> gives it (<code>FunctionsAgree</code>).
+<code>functions</code> maps the function of a closure value of the body to the C name and arity of its C
+function; it is <code>fun _ =&gt; none</code> (the default) when no value of <code>V</code> is a closure.</p><p>* <code>GroundRefines.of_source</code>: the two facts at the same <code>V</code> give <code>GroundRefines</code>.</p><p>It holds for every program, pointer global, declaration list and name.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="api-CertiLean.Program.Ground.Represents.html"><code>CertiLean.Program.Ground.Represents</code></a></li><li><a href="api-CertiLean.Simulation.Ground.SourceCalls.html"><code>CertiLean.Simulation.Ground.SourceCalls</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Closing.Ground.Functions.html"><code>CertiLean.EndToEnd.Closing.Ground.Functions</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Ground.html"><code>CertiLean.Tactic.Certify.Ground</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EmitC.ToClight.GroundRefines">EmitC.ToClight.GroundRefines</a></li><li><a href="#d-CertiLean.EmitC.ToClight.GroundRefines.of_source">EmitC.ToClight.GroundRefines.of_source</a></li></ul></details></div>
+<article id="d-CertiLean.EmitC.ToClight.GroundRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.GroundRefines"><code>CertiLean.EmitC.ToClight.GroundRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Ground/Refines.lean#L39-L53">Source ↗</a></h2><div class="lean-doc"><p><code>GroundRefines program cName globals P name functions</code>: the initial memory of <code>program</code> exists, and
+in it the block of the pointer global <code>cName</code> holds at offset 0 a word that represents a ground
+value that every run of the impure body of <code>name</code> in the closed source semantics of <code>P</code> returns
+(<code>GroundSource globals P name</code>, at <code>functions</code>).</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.GroundRefines
+  (program : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>) (cName : String)
+  (globals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)) (name : Lean.Name)
+  (functions : Lean.Name → Option (String × Nat) := fun x =&gt; Option.none) : Prop</code></pre></article><article id="d-CertiLean.EmitC.ToClight.GroundRefines.of_source" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ToClight.GroundRefines.of_source"><code>CertiLean.EmitC.ToClight.GroundRefines.of_source</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Ground/Refines.lean#L55-L70">Source ↗</a></h2><div class="lean-doc"><p>A pointer global that represents <code>ground</code> in the initial memory of <code>program</code>, for a body of
+<code>name</code> whose runs return <code>ground</code>, refines that body.</p></div><pre class="type"><code>CertiLean.EmitC.ToClight.GroundRefines.of_source
+  {program : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>} {cName : String}
+  {globals : <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.GlobalInfo">CertiLean.GlobalInfo</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)} {name : Lean.Name}
+  {ground : <a href="api-CertiLean.Program.Ground.Represents.html#d-CertiLean.EmitC.ToClight.GroundValue">CertiLean.EmitC.ToClight.GroundValue</a>}
+  {functions : Lean.Name → Option (String × Nat)}
+  (represents :
+    ∃ memory,
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a> program = Option.some memory ∧
+        ∃ block word,
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Global.ofProgram">CertiLean.CompCert.V318.Concrete.Global.ofProgram</a> program).findSymbol
+                (<a href="api-CertiLean.Runtime.Lowering.LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> cName) =
+              Option.some block ∧
+            memory.load <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int64">CertiLean.CompCert.V318.Clight.MemoryChunk.int64</a> block 0 =
+                Option.some word ∧
+              <a href="api-CertiLean.Program.Ground.Represents.html#d-CertiLean.CompCert.V318.Concrete.Global.GroundRepresents">CertiLean.CompCert.V318.Concrete.Global.GroundRepresents</a> memory
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Global.ofProgram">CertiLean.CompCert.V318.Concrete.Global.ofProgram</a> program) word ground)
+  (source : <a href="api-CertiLean.Simulation.Ground.SourceCalls.html#d-CertiLean.EmitC.ToClight.GroundSource">CertiLean.EmitC.ToClight.GroundSource</a> globals P name ground functions) :
+  <a href="api-CertiLean.Simulation.Ground.Refines.html#d-CertiLean.EmitC.ToClight.GroundRefines">CertiLean.EmitC.ToClight.GroundRefines</a> program cName globals P name functions</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

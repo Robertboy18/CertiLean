@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Heap.Int.Builder · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Heap.Int.Builder · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Heap.Int.Builder</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Heap.Int.Builder</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Ownership and increment room at arithmetic constructor calls</h3><p>A straight-line builder reads borrowed statics and computes integer fields.
+Each arithmetic result owns a reference, including the retained-input branch
+of remainders by zero. The final allocation moves the references into the
+constructor while preserving every caller token.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Heap.Covered.LeafCheck.html"><code>CertiLean.Simulation.Concrete.Heap.Covered.LeafCheck</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.RetainedSuffix.html"><code>CertiLean.Simulation.Concrete.Heap.RetainedSuffix</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Heap.Int.BuilderCall.html"><code>CertiLean.Simulation.Concrete.Heap.Int.BuilderCall</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending">CompCert.V318.Concrete.Runtime.IntBuilder.Pending</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.mk">CompCert.V318.Concrete.Runtime.IntBuilder.Pending.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.leaf">CompCert.V318.Concrete.Runtime.IntBuilder.Pending.leaf</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.fits">CompCert.V318.Concrete.Runtime.IntBuilder.Pending.fits</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.big">CompCert.V318.Concrete.Runtime.IntBuilder.Pending.big</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.boxed">CompCert.V318.Concrete.Runtime.IntBuilder.Pending.boxed</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.borrow">CompCert.V318.Concrete.Runtime.IntBuilder.Pending.borrow</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.arith">CompCert.V318.Concrete.Runtime.IntBuilder.Pending.arith</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built">CompCert.V318.Concrete.Runtime.IntBuilder.Built</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.mk">CompCert.V318.Concrete.Runtime.IntBuilder.Built.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.numeric">CompCert.V318.Concrete.Runtime.IntBuilder.Built.numeric</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.leaf">CompCert.V318.Concrete.Runtime.IntBuilder.Built.leaf</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.fits">CompCert.V318.Concrete.Runtime.IntBuilder.Built.fits</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.finish">CompCert.V318.Concrete.Runtime.IntBuilder.Pending.finish</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check">CompCert.V318.Concrete.Runtime.IntBuilder.check</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Calls">CompCert.V318.Concrete.Runtime.IntBuilder.Calls</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.sound">CompCert.V318.Concrete.Runtime.IntBuilder.sound</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.calls_closed">CompCert.V318.Concrete.Runtime.IntBuilder.calls_closed</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.moveLocals">CompCert.V318.Concrete.Runtime.IntBuilder.moveLocals</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.closedCall">CompCert.V318.Concrete.Runtime.IntBuilder.closedCall</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.write">CompCert.V318.Concrete.Runtime.IntBuilder.Built.write</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.afterTemporary">CompCert.V318.Concrete.Runtime.IntBuilder.Built.afterTemporary</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.withCountsOfFit">CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.withCountsOfFit</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L31-L37">Source ↗</a></h2><div class="lean-doc"><p>Ownership, count room and numeric payloads at the intermediate bindings.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending (owned : List Lean.FVarId)
+  (frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (room : Nat) (s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.mk"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L32">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.mk {owned : List Lean.FVarId}
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {room : Nat} {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (leaf : <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Prim.html#d-CertiLean.Runtime.LeafCovered">CertiLean.Runtime.LeafCovered</a> (List.filterMap s.read owned ++ frame) s)
+  (fits : <a href="api-CertiLean.Simulation.Concrete.Data.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsFit">CertiLean.CompCert.V318.Concrete.Runtime.CountsFit</a> room s)
+  (big : s.DropsBig owned)
+  (boxed :
+    ∀ (v : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      v ∈ List.filterMap s.read owned →
+        ∀ (scalar : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>),
+          v ≠ <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending</a> owned frame room s</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.leaf" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.leaf"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.leaf</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L34">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.leaf
+  {owned : List Lean.FVarId} {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {room : Nat}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (self :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending</a> owned frame room s) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Prim.html#d-CertiLean.Runtime.LeafCovered">CertiLean.Runtime.LeafCovered</a> (List.filterMap s.read owned ++ frame) s</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.fits" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.fits"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.fits</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L35">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.fits
+  {owned : List Lean.FVarId} {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {room : Nat}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (self :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending</a> owned frame room s) :
+  <a href="api-CertiLean.Simulation.Concrete.Data.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsFit">CertiLean.CompCert.V318.Concrete.Runtime.CountsFit</a> room s</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.big" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.big"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.big</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L36">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.big {owned : List Lean.FVarId}
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {room : Nat} {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (self :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending</a> owned frame room s) :
+  s.DropsBig owned</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.boxed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.boxed"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.boxed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L37">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.boxed
+  {owned : List Lean.FVarId} {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {room : Nat}
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (self : <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending</a> owned frame room s)
+  (v : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) :
+  v ∈ List.filterMap s.read owned →
+    ∀ (scalar : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>), v ≠ <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.borrow" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.borrow"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.borrow</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L42-L51">Source ↗</a></h2><div class="lean-doc"><p>Borrowed statics cannot shadow a local holding a computed field.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.borrow
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {v : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned : List Lean.FVarId}
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {room : Nat} {x : Lean.FVarId}
+  (h : <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending</a> owned frame room s)
+  (fresh : ∀ (y : Lean.FVarId), y ∈ owned → y.name ≠ x.name) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending</a> owned frame room
+    (s.write x v)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.arith" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.arith"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.arith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L53-L91">Source ↗</a></h2><div class="lean-doc"><p>One arithmetic operation can retain one input or allocate a fresh
+big number. Both paths give a boxed result and preserve the prior tokens.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.arith
+  {s t : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {v : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned : List Lean.FVarId}
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {room : Nat} {x : Lean.FVarId}
+  {op : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.IntOp">CertiLean.Source.Model.IntOp</a>} {args : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (h :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending</a> owned frame (room + 1) s)
+  (bound : 1 + room &lt; 2 ^ 31) (fresh : ∀ (y : Lean.FVarId), y ∈ owned → y.name ≠ x.name)
+  (step : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.Prim">CertiLean.Source.Model.Prim</a> op.name args s t v) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending</a> (x :: owned) frame room
+    (t.write x v)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L93-L99">Source ↗</a></h2><div class="lean-doc"><p>The constructor is exclusive and numeric. Its returned reference
+and all of the caller&#x27;s tokens are covered by the current heap counts.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built
+  (frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) (room arity : Nat) (s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (v : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.mk"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L95">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.mk
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {room arity : Nat} {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {v : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} (numeric : s.NumericConstructor arity v)
+  (leaf : <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Prim.html#d-CertiLean.Runtime.LeafCovered">CertiLean.Runtime.LeafCovered</a> (v :: frame) s)
+  (fits : <a href="api-CertiLean.Simulation.Concrete.Data.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsFit">CertiLean.CompCert.V318.Concrete.Runtime.CountsFit</a> room s) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built</a> frame room arity s v</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.numeric" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.numeric"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.numeric</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L97">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.numeric
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {room arity : Nat} {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {v : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built</a> frame room arity s v) :
+  s.NumericConstructor arity v</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.leaf" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.leaf"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.leaf</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L98">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.leaf
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {room arity : Nat} {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {v : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built</a> frame room arity s v) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Prim.html#d-CertiLean.Runtime.LeafCovered">CertiLean.Runtime.LeafCovered</a> (v :: frame) s</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.fits" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.fits"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.fits</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L99">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.fits
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {room arity : Nat} {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {v : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built</a> frame room arity s v) :
+  <a href="api-CertiLean.Simulation.Concrete.Data.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsFit">CertiLean.CompCert.V318.Concrete.Runtime.CountsFit</a> room s</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.finish" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.finish"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.finish</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L101-L135">Source ↗</a></h2><div class="lean-doc"><p>Move the owned references to the object in argument order. The frame
+still owns its tokens even when some addresses coincide with fields.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.finish
+  {s t : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {v : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {owned : List Lean.FVarId}
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {room : Nat} {x : Lean.FVarId}
+  {p : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} {info : Lean.Compiler.LCNF.CtorInfo}
+  {values : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (h : <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending</a> owned frame room s)
+  (bound : 1 + room &lt; 2 ^ 31) (ref : info.isScalar = Bool.false)
+  (eval :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> p) s
+      (List.map Lean.Compiler.LCNF.Arg.fvar owned.reverse) values)
+  (alloc : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.ConstructorAllocation">CertiLean.Runtime.ConstructorAllocation</a> info values s t v) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built</a> frame room owned.length
+    (t.write x v) v</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L137-L155">Source ↗</a></h2><div class="lean-doc"><p>A builder obtains each owned field from an integer operation. Other calls
+must be outside the module and the primitive table, hence can only read a
+stored constant. The final constructor consumes the fields in source order.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (reads : List Lean.Name) (arity : Nat) (owned : List Lean.FVarId) :
+  Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Calls" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Calls"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Calls</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L157-L162">Source ↗</a></h2><div class="lean-doc"><p>For a call outside the declarations of the module, a non-primitive
+name reads a static and an integer operation outside the static table runs
+its ordinary source semantics.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Calls
+  (p : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (reads : List Lean.Name) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.sound"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L164-L218">Source ↗</a></h2><div class="lean-doc"><p>The room not spent by arithmetic calls passes to the caller. Each field
+has a budget of one increment to cover the retained remainder case.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.sound
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {room : Nat} {p : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {reads : List Lean.Name} {arity : Nat} {s : (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> p).State}
+  {j : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {c : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {result : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> p)}
+  (calls : <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Calls">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Calls</a> p P reads)
+  (limit : 1 + (room + arity) &lt; 2 ^ 31)
+  (run : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> p) j s c result)
+  {owned : List Lean.FVarId} :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check</a> P reads arity owned c =
+      Bool.true →
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending</a> owned frame
+        (room + (arity - owned.length)) s →
+      ∀ {v : (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> p).Value} {t : (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> p).State},
+        result = <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult.returned">CertiLean.ExecResult.returned</a> v t →
+          <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built</a> frame room arity t v</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.calls_closed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.calls_closed"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.calls_closed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L221-L240">Source ↗</a></h2><div class="lean-doc"><p>Closing the module cannot affect a call outside it. A warm read has
+no heap action, and outside the stored cells the original primitives run.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.calls_closed
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {reads : List Lean.Name} {stored : Lean.Name → Option <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (storedReads : ∀ (f : Lean.Name), (stored f).isSome = Bool.true → f ∈ reads) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Calls">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Calls</a>
+    (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P
+      (CertiLean.Source.Model.prims.withWarmCells stored))
+    P reads</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.moveLocals" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.moveLocals"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.moveLocals</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L242-L250">Source ↗</a></h2><div class="lean-doc"><p>Changing only the local environment preserves every ownership token.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.moveLocals
+  {s t : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (h : <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Prim.html#d-CertiLean.Runtime.LeafCovered">CertiLean.Runtime.LeafCovered</a> frame s) (heap : t.heap = s.heap)
+  (frontier : t.next = s.next) : <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Prim.html#d-CertiLean.Runtime.LeafCovered">CertiLean.Runtime.LeafCovered</a> frame t</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.closedCall" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.closedCall"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.closedCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L252-L283">Source ↗</a></h2><div class="lean-doc"><p>The actual source call returns a fresh numeric constructor, with the
+caller frame covered and sufficient room for the next <code>room</code> increments.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.closedCall
+  {s t : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {v : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {room : Nat}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {reads : List Lean.Name} {stored : Lean.Name → Option <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (storedReads : ∀ (f : Lean.Name), (stored f).isSome = Bool.true → f ∈ reads)
+  {d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure} (mem : d ∈ P)
+  (unique : (List.map (fun x =&gt; x.name) P).Nodup)
+  (notExtern : ¬d.name ∈ <a href="api-CertiLean.Source.Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>) (unread : ¬d.name ∈ reads)
+  {body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (bodyEq : d.value = Lean.Compiler.LCNF.DeclValue.code body) {arity : Nat}
+  (checked :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check</a> P reads arity [] body =
+      Bool.true)
+  {args : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (call :
+    (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P
+          (CertiLean.Source.Model.prims.withWarmCells stored)).call
+      d.name args s t v)
+  (leaf : <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Prim.html#d-CertiLean.Runtime.LeafCovered">CertiLean.Runtime.LeafCovered</a> frame s)
+  (fits : <a href="api-CertiLean.Simulation.Concrete.Data.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsFit">CertiLean.CompCert.V318.Concrete.Runtime.CountsFit</a> (room + arity) s)
+  (limit : 1 + (room + arity) &lt; 2 ^ 31) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built</a> frame room arity t v</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.write" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.write"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.write</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L287-L296">Source ↗</a></h2><div class="lean-doc"><p>Binding a returned object makes its ownership token available as a
+local. All suffix locals retain their numeric facts at distinct names.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.write
+  {s : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {v : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {room : Nat} {x : Lean.FVarId} {arity : Nat}
+  {drops : List Lean.FVarId}
+  (h : <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built</a> frame room arity s v)
+  (big : s.DropsBig drops) (fresh : ∀ (y : Lean.FVarId), y ∈ drops → y.name ≠ x.name) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.RetainedFields.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Retaining">CertiLean.CompCert.V318.Concrete.Runtime.Retaining</a> x arity 0 drops (s.write x v) ∧
+    <a href="api-CertiLean.Simulation.Concrete.Data.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsFit">CertiLean.CompCert.V318.Concrete.Runtime.CountsFit</a> room (s.write x v)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.afterTemporary" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.afterTemporary"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.afterTemporary</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L298-L314">Source ↗</a></h2><div class="lean-doc"><p>A caller may release a numeric temporary before the first projection.
+Swap its token past the newly allocated parent&#x27;s token, then apply the
+ordinary temporary release rule. The count room survives the decrement.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.afterTemporary
+  {s t : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {v : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {room : Nat} {x : Lean.FVarId} {arity : Nat}
+  {drops : List Lean.FVarId} {temp : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {y : Lean.FVarId}
+  {check : Bool}
+  (h :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built</a> (temp :: frame) room arity s
+      v)
+  (big : s.DropsBig (y :: drops))
+  (fresh : ∀ (z : Lean.FVarId), z ∈ y :: drops → z.name ≠ x.name)
+  (readTemp : s.read y = Option.some temp)
+  (dec :
+    <a href="api-CertiLean.Runtime.Release.html#d-CertiLean.Runtime.ReferenceDecrement">CertiLean.Runtime.ReferenceDecrement</a> temp 1 check Bool.false Option.none (s.write x v)
+      t) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.RetainedFields.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Retaining">CertiLean.CompCert.V318.Concrete.Runtime.Retaining</a> x arity 0 drops t ∧
+    <a href="api-CertiLean.Simulation.Concrete.Data.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsFit">CertiLean.CompCert.V318.Concrete.Runtime.CountsFit</a> room t</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.withCountsOfFit" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.withCountsOfFit"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.withCountsOfFit</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean#L321-L348">Source ↗</a></h2><div class="lean-doc"><p>A source count bound can provide the headroom for a checked segment
+at a call site which supplies only the ordinary count words. This applies
+to <code>BodyModule.retainedFieldsOnDropsWithBase</code> and arbitrary source invariants.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.withCountsOfFit
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="api-CertiLean.ToClight.FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {functionContinuation executionContinuation :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetLocals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {rootAllocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {rootMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {sourceJoins : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {sourceResult : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  {resultRelation :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) →
+      <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+        Prop}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {returnType : Lean.Expr} {room : Nat}
+  {good :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  {fact : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  (recursive :
+    <a href="api-CertiLean.Simulation.Concrete.Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith">CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith</a>
+      (Option.some
+        { reserved := reserved, rootMemory := rootMemory, returnType := returnType })
+      (Option.some fact) program runtime primitives projectionIds context lowered
+      functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      sourceResult resultRelation code [] Option.none
+      [<a href="api-CertiLean.Contract.Counted.Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> room good]) :
+  <a href="api-CertiLean.Simulation.Concrete.Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith">CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith</a>
+    (Option.some
+      { reserved := reserved, rootMemory := rootMemory, returnType := returnType })
+    (Option.some fun s =&gt;
+      fact s ∧ <a href="api-CertiLean.Simulation.Concrete.Data.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsFit">CertiLean.CompCert.V318.Concrete.Runtime.CountsFit</a> room s)
+    program runtime primitives projectionIds context lowered functionContinuation
+    executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+    resultRelation code [] Option.none
+    [<a href="api-CertiLean.Contract.Counted.Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0 good]</code></pre></article><details class="api-generated"><summary>Generated declarations <code>8</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.eq_def"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.eq_def
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (reads : List Lean.Name) (arity : Nat) (owned : List Lean.FVarId)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check</a> P reads arity owned x✝ =
+    match x✝ with
+    | Lean.Compiler.LCNF.Code.let d next =&gt;
+      match d.value with
+      | Lean.Compiler.LCNF.LetValue.fap name args ⋯ =&gt;
+        (Decidable.decide ¬name ∈ List.map (fun x =&gt; x.name) P &amp;&amp;
+            owned.all fun y =&gt; Decidable.decide (y.name ≠ d.fvarId.name)) &amp;&amp;
+          if name ∈ <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.IntOp.names">CertiLean.Source.Model.IntOp.names</a> then
+            Decidable.decide (¬name ∈ reads ∧ owned.length &lt; arity) &amp;&amp;
+              <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check</a> P reads arity
+                (d.fvarId :: owned) next
+          else
+            Decidable.decide ¬name ∈ <a href="api-CertiLean.Source.Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a> &amp;&amp;
+              <a href="api-CertiLean.Simulation.Concrete.Heap.Int.Builder.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check">CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check</a> P reads arity
+                owned next
+      | Lean.Compiler.LCNF.LetValue.ctor info args ⋯ =&gt;
+        match next with
+        | Lean.Compiler.LCNF.Code.return x =&gt;
+          !info.isScalar &amp;&amp;
+              Decidable.decide (x.name = d.fvarId.name ∧ owned.length = arity) &amp;&amp;
+            <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.LeafCheck.html#d-CertiLean.CompCert.V318.Concrete.Runtime.argumentLocals">CertiLean.CompCert.V318.Concrete.Runtime.argumentLocals</a> args.toList ==
+              Option.some owned.reverse
+        | x =&gt; Bool.false
+      | x =&gt; Bool.false
+    | x =&gt; Bool.false</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_2.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_2.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_2.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_2.congr_eq_1.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (next✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 : (x : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return x))
+  (h_2 : (x : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (x : Lean.FVarId) (heq_1 : next✝ = Lean.Compiler.LCNF.Code.return x) :
+  (match next✝ with
+    | Lean.Compiler.LCNF.Code.return x =&gt; h_1 x
+    | x =&gt; h_2 x) ≍
+    h_1 x</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_2.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_2.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_2.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_2.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (next✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 : (x : Lean.FVarId) → motive (Lean.Compiler.LCNF.Code.return x))
+  (h_2 : (x : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) (heq_1 : next✝ = x✝) :
+  (∀ (x : Lean.FVarId), x✝ = Lean.Compiler.LCNF.Code.return x → False) →
+    (match next✝ with
+      | Lean.Compiler.LCNF.Code.return x =&gt; h_1 x
+      | x =&gt; h_2 x) ≍
+      h_2 x✝</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_5.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_5.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_5.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_5.congr_eq_1.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (name : Lean.Name) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap name args ⋯))
+  (h_2 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info args ⋯))
+  (h_3 : (x : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (name : Lean.Name)
+  (args✝ : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.fap name args✝ ⋯) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.fap name args ⋯ =&gt; h_1 name args
+    | Lean.Compiler.LCNF.LetValue.ctor info args ⋯ =&gt; h_2 info args
+    | x =&gt; h_3 x) ≍
+    h_1 name args✝</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_5.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_5.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_5.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_5.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (name : Lean.Name) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap name args ⋯))
+  (h_2 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info args ⋯))
+  (h_3 : (x : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (info : Lean.Compiler.LCNF.CtorInfo)
+  (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.ctor info args ⋯) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.fap name args ⋯ =&gt; h_1 name args
+    | Lean.Compiler.LCNF.LetValue.ctor info args ⋯ =&gt; h_2 info args
+    | x =&gt; h_3 x) ≍
+    h_2 info args</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_5.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_5.congr_eq_3"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_5.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_5.congr_eq_3.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (name : Lean.Name) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap name args ⋯))
+  (h_2 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info args ⋯))
+  (h_3 : (x : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (x✝¹ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = x✝¹) :
+  (∀ (name : Lean.Name)
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)),
+      x✝¹ = Lean.Compiler.LCNF.LetValue.fap name args ⋯ → False) →
+    (∀ (info : Lean.Compiler.LCNF.CtorInfo)
+        (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)),
+        x✝¹ = Lean.Compiler.LCNF.LetValue.ctor info args ⋯ → False) →
+      (match x✝ with
+        | Lean.Compiler.LCNF.LetValue.fap name args ⋯ =&gt; h_1 name args
+        | Lean.Compiler.LCNF.LetValue.ctor info args ⋯ =&gt; h_2 info args
+        | x =&gt; h_3 x) ≍
+        h_3 x✝¹</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_8.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_8.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_8.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_8.congr_eq_1.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (d : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let d next))
+  (h_2 : (x : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (d : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Code.let d next) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.Code.let d next =&gt; h_1 d next
+    | x =&gt; h_2 x) ≍
+    h_1 d next</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_8.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_8.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_8.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Int/Builder.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.check.match_8.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (d : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+      (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive (Lean.Compiler.LCNF.Code.let d next))
+  (h_2 : (x : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (x✝¹ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) (heq_1 : x✝ = x✝¹) :
+  (∀ (d : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+      (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+      x✝¹ = Lean.Compiler.LCNF.Code.let d next → False) →
+    (match x✝ with
+      | Lean.Compiler.LCNF.Code.let d next =&gt; h_1 d next
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

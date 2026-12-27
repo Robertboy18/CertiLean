@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Cases.ObjTagNat · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Cases.ObjTagNat · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Cases/ObjTagNat.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Cases.ObjTagNat</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Cases.ObjTagNat</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3><code>lean_obj_tag_nat</code> under <code>function_entry1</code></h3><p>Lean 4.37 compiles <code>T.ctorIdx</code> of a type with more than one constructor to the extern
+<code>getObjTagNat</code> (<code>lean_obj_tag_nat</code>, lean.h:768, <code>return lean_box(lean_obj_tag(o));</code>).
+This module proves that the Clight1 table body of <code>lean_obj_tag_nat</code>
+(<code>ObjectTagNatClight.objectTagNatFunction</code>, the clightgen output of lean.h for it) runs to its
+return in the concrete CompCert 3.18 model with the <code>lean_is_scalar</code> layer
+(<code>IsScalarRuntimeLayer.extend base</code>), for every program containing the <code>lean_obj_tag</code> slice and
+the Clight1 <code>lean_box</code> (<code>Clight1ObjectTagNatSlice</code>), over every injective naming of its C names
+under which <code>lean_obj_tag</code>, <code>lean_box</code> and <code>lean_object</code> name the header&#x27;s function, the header&#x27;s
+<code>lean_box</code> and the <code>lean_object</code> structure, on two kinds of argument:</p><p>* <code>exists_clight1ObjectTagNatHeapCallee</code>: on a heap object at offset zero whose <code>m_tag</code> byte
+  holds <code>word</code>, it returns the tagged word of <code>word.toNat</code> (<code>lean_box</code> of the tag);
+* <code>exists_clight1ObjectTagNatTaggedCallee</code>: on the tagged word <code>2 * payload + 1</code> of a payload
+  below <code>2^32</code>, it returns its argument.</p><p>In both cases the final memory preserves every block of the entry memory.
+<code>exists_clight1ObjectTagNatCallee</code> joins the two at the world level: on the target value of a
+constructor discriminant (<code>ObjectTagDiscriminant</code>) related in a world of the source state, whose
+case tag (<code>Value.caseTag?</code>, the result of <code>getObjTagNat</code> in the source) is <code>sourceTag</code>, the body
+returns the tagged word of <code>sourceTag</code>, which the world relates to <code>.tagged sourceTag</code>.</p><p>The steps are proved once, in any Clight model, in <code>clight1_objectTagNat_steps</code> (the call of
+<code>lean_obj_tag</code> and then of <code>lean_box</code> on its result). <code>exists_clight1ObjectTagNatExecution</code> runs
+them over any parameter and temporaries for any <code>lean_obj_tag</code> callee, with
+<code>clight1BoxExecution_nonempty</code> for <code>lean_box</code>; <code>exists_clight1ObjectTagNatFunctionExecution</code> is
+that at the table body over a naming, and the two callees above instantiate it with the
+<code>lean_obj_tag</code> callees of <code>Simulation.Concrete.Cases.ObjTag</code>. As there, the only assumption is
+the <code>lean_is_scalar</code> transition of the adapted header (LCF-027).</p><p><code>clight1ObjectTagNatSlice_of_certificate</code> discharges the slice for every LP64 program checked
+against the replacement runtime header (<code>InlineRuntimeHeaderClight.build</code>), with the <code>lean_box</code>
+identifier of the LP64 context; certify&#x27;s naming <code>LP64ClightContext.sourceIdentifier</code> satisfies
+the naming premises (<code>LP64ClightContext.sourceIdentifier_injective</code> and <code>rfl</code>).</p><p><code>Source.Model.objectTag?_eq_some</code> connects the primitive step to the discriminant relation.
+<code>clightCallRun_objectTagNat</code> executes the body on the one argument retained in C. It does not, by
+itself, establish that a compiled caller selects this body or computes its safe Lean definition.</p></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="api-CertiLean.Runtime.Header.Inline.ObjTagNatSteps.html"><code>CertiLean.Runtime.Header.Inline.ObjTagNatSteps</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Call.Module.html"><code>CertiLean.Simulation.Concrete.Call.Module</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Cases.ObjTagSlice.html"><code>CertiLean.Simulation.Concrete.Cases.ObjTagSlice</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>4</code></summary><ul><li><a href="api-CertiLean.html"><code>CertiLean</code></a></li><li><a href="api-CertiLean.Contract.ObjectTagNat.html"><code>CertiLean.Contract.ObjectTagNat</code></a></li><li><a href="api-CertiLean.Contract.Rows.EnumTag.html"><code>CertiLean.Contract.Rows.EnumTag</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Cases.ObjectIndexCaller.html"><code>CertiLean.Simulation.Concrete.Cases.ObjectIndexCaller</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice">CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.mk">CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.objectTag">CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.objectTag</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.boxMember">CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.boxMember</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.leanObjectType">CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.leanObjectType</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.objectTagNatFunction_eq">CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.objectTagNatFunction_eq</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatExecution">CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatExecution</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatFunctionExecution">CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatFunctionExecution</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatHeapCallee">CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatHeapCallee</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatTaggedCallee">CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatTaggedCallee</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatCallee">CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatCallee</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.clight1ObjectTagNatSlice_of_certificate">CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.clight1ObjectTagNatSlice_of_certificate</a></li><li><a href="#d-CertiLean.Source.Model.objectTag%3F_eq_some">Source.Model.objectTag?_eq_some</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.clightCallRun_objectTagNat">CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.clightCallRun_objectTagNat</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.clightCallRunAt_objectTagNat">CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.clightCallRunAt_objectTagNat</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Cases/ObjTagNat.lean#L65-L81">Source ↗</a></h2><div class="lean-doc"><p>The program slice of the Clight1 <code>lean_obj_tag_nat</code>: the <code>lean_obj_tag</code> slice at <code>ids</code>, the
+Clight1 <code>lean_box</code> at <code>boxIds</code> as a definition of the program, and the LP64 <code>lean_object</code> type
+as the structure of <code>ids</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>)
+  (boxIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.Identifiers">CertiLean.EmitC.InitializationHeaderClight.Identifiers</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.mk"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Cases/ObjTagNat.lean#L70">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.mk
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  {boxIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.Identifiers">CertiLean.EmitC.InitializationHeaderClight.Identifiers</a>}
+  (objectTag :
+    <a href="api-CertiLean.Simulation.Concrete.Cases.ObjTag.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagSlice">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagSlice</a>
+      program ids)
+  (boxMember :
+    (boxIds.box,
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+            (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.Clight1.InitializationHeader.boxFunction">CertiLean.EmitC.Clight1.InitializationHeader.boxFunction</a>
+              <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> boxIds))) ∈
+      program.input.definitions)
+  (leanObjectType :
+    CertiLean.EmitC.LP64ClightContext.context.leanObjectType =
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> ids.projection.objectComposite
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.noAttr">CertiLean.CompCert.V318.Clight.noAttr</a>) :
+  <a href="api-CertiLean.Simulation.Concrete.Cases.ObjTagNat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice</a>
+    program ids boxIds</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.objectTag" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.objectTag"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.objectTag</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Cases/ObjTagNat.lean#L73">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.objectTag
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  {boxIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.Identifiers">CertiLean.EmitC.InitializationHeaderClight.Identifiers</a>}
+  (self :
+    <a href="api-CertiLean.Simulation.Concrete.Cases.ObjTagNat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice</a>
+      program ids boxIds) :
+  <a href="api-CertiLean.Simulation.Concrete.Cases.ObjTag.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagSlice">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagSlice</a>
+    program ids</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.boxMember" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.boxMember"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.boxMember</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Cases/ObjTagNat.lean#L74">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.boxMember
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  {boxIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.Identifiers">CertiLean.EmitC.InitializationHeaderClight.Identifiers</a>}
+  (self :
+    <a href="api-CertiLean.Simulation.Concrete.Cases.ObjTagNat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice</a>
+      program ids boxIds) :
+  (boxIds.box,
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a>
+          (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.Clight1.InitializationHeader.boxFunction">CertiLean.EmitC.Clight1.InitializationHeader.boxFunction</a>
+            <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> boxIds))) ∈
+    program.input.definitions</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.leanObjectType" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.leanObjectType"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.leanObjectType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Cases/ObjTagNat.lean#L79">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice.leanObjectType
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  {boxIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.Identifiers">CertiLean.EmitC.InitializationHeaderClight.Identifiers</a>}
+  (self :
+    <a href="api-CertiLean.Simulation.Concrete.Cases.ObjTagNat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice</a>
+      program ids boxIds) :
+  CertiLean.EmitC.LP64ClightContext.context.leanObjectType =
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType.struct">CertiLean.CompCert.V318.Clight.CType.struct</a> ids.projection.objectComposite
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.noAttr">CertiLean.CompCert.V318.Clight.noAttr</a></code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.objectTagNatFunction_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.objectTagNatFunction_eq"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.objectTagNatFunction_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Cases/ObjTagNat.lean#L83-L95">Source ↗</a></h2><div class="lean-doc"><p>The table body of <code>lean_obj_tag_nat</code> over a naming <code>ident</code> under which <code>lean_obj_tag</code>,
+<code>lean_box</code> and <code>lean_object</code> name <code>objectTag</code>, <code>box</code> and <code>object</code> is <code>objectTagNat</code> over those
+identifiers.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.objectTagNatFunction_eq
+  {ident : String → <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {objectTag box object : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (objectTagName : ident &quot;lean_obj_tag&quot; = objectTag) (boxName : ident &quot;lean_box&quot; = box)
+  (objectName : ident &quot;lean_object&quot; = object) :
+  <a href="api-CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions.html#d-CertiLean.EmitC.ObjectTagNatClight.objectTagNatFunction">CertiLean.EmitC.ObjectTagNatClight.objectTagNatFunction</a> ident =
+    <a href="api-CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions.html#d-CertiLean.EmitC.ObjectTagNatClight.objectTagNat">CertiLean.EmitC.ObjectTagNatClight.objectTagNat</a> (ident &quot;o&quot;)
+      (ident <a href="api-CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions.html#d-CertiLean.EmitC.ObjectTagNatClight.tagTemporaryName">CertiLean.EmitC.ObjectTagNatClight.tagTemporaryName</a>)
+      (ident <a href="api-CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions.html#d-CertiLean.EmitC.ObjectTagNatClight.boxTemporaryName">CertiLean.EmitC.ObjectTagNatClight.boxTemporaryName</a>) objectTag box object</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatExecution" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatExecution"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatExecution</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Cases/ObjTagNat.lean#L101-L224">Source ↗</a></h2><div class="lean-doc"><p>The Clight1 <code>lean_obj_tag_nat</code> of a slice, over its parameter and temporaries, from the entry
+memory: the call of <code>lean_obj_tag</code> on <code>objectValue</code> runs as <code>objectTagCallee</code> and returns
+<code>.int tag</code> (<code>tag</code> below <code>2^32</code>), and the run returns the tagged word of <code>tag.toNat</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatExecution
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (base : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  {boxIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.Identifiers">CertiLean.EmitC.InitializationHeaderClight.Identifiers</a>}
+  (slice :
+    <a href="api-CertiLean.Simulation.Concrete.Cases.ObjTagNat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice</a>
+      program ids boxIds)
+  {parameter tagTemporary boxTemporary : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (objectTag_ne : ids.objectTag ≠ parameter) (box_ne : boxIds.box ≠ parameter)
+  {objectValue : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {tag : UInt32}
+  (readback :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.AssignmentReadback">CertiLean.CompCert.V318.ClightSemantics.AssignmentReadback</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+      (<a href="api-CertiLean.Runtime.Header.Inline.ObjectTagDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectTagIdentifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectTagIdentifiers</a>
+          ids).objectPointerType
+      objectValue)
+  (objectCast :
+    ∀ (castMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+              (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a>
+                base)).cast
+          objectValue
+          (<a href="api-CertiLean.Runtime.Header.Inline.ObjectTagDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectTagIdentifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectTagIdentifiers</a>
+              ids).objectPointerType
+          (<a href="api-CertiLean.Runtime.Header.Inline.ObjectTagDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectTagIdentifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectTagIdentifiers</a>
+              ids).objectPointerType
+          castMemory =
+        Option.some objectValue)
+  (objectTagCallee :
+    ∀ (bodyMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+      (locals :
+        <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+            (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)))
+      (temps :
+        <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+            (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))),
+      memory.PreservesExistingBlocks bodyMemory →
+        ∃ tagMemory,
+          Nonempty
+              (<a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution">CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution</a>
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+                  (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a>
+                    base))
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program
+                  (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a>
+                    base))
+                (<a href="api-CertiLean.Runtime.Header.Inline.ObjectTagDefinitions.html#d-CertiLean.EmitC.GeneratedMain.Clight1Header.objectTagFunction">CertiLean.EmitC.GeneratedMain.Clight1Header.objectTagFunction</a> ids)
+                objectValue (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> tag) tagTemporary
+                locals temps bodyMemory tagMemory) ∧
+            bodyMemory.PreservesExistingBlocks tagMemory)
+  (result : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (callerLocals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)))
+  (callerTemps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))) :
+  ∃ finalMemory,
+    Nonempty
+        (<a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution">CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+            (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program
+            (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+          (<a href="api-CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions.html#d-CertiLean.EmitC.ObjectTagNatClight.objectTagNat">CertiLean.EmitC.ObjectTagNatClight.objectTagNat</a> parameter tagTemporary
+            boxTemporary ids.objectTag boxIds.box ids.projection.objectComposite)
+          objectValue
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+            (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> tag.toNat))
+          result callerLocals callerTemps memory finalMemory) ∧
+      memory.PreservesExistingBlocks finalMemory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatFunctionExecution" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatFunctionExecution"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatFunctionExecution</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Cases/ObjTagNat.lean#L226-L282">Source ↗</a></h2><div class="lean-doc"><p>The table body of <code>lean_obj_tag_nat</code> over a naming: <code>exists_clight1ObjectTagNatExecution</code> for
+<code>ObjectTagNatClight.objectTagNatFunction ident</code>, for every injective naming <code>ident</code> of its C names
+under which <code>lean_obj_tag</code>, <code>lean_box</code> and <code>lean_object</code> name the slice&#x27;s <code>lean_obj_tag</code>,
+<code>lean_box</code> and <code>lean_object</code> structure (so neither function is named <code>o</code>, the parameter).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatFunctionExecution
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (base : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  {boxIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.Identifiers">CertiLean.EmitC.InitializationHeaderClight.Identifiers</a>}
+  (slice :
+    <a href="api-CertiLean.Simulation.Concrete.Cases.ObjTagNat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice</a>
+      program ids boxIds)
+  {ident : String → <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (injective : Function.Injective ident)
+  (objectTagName : ident &quot;lean_obj_tag&quot; = ids.objectTag)
+  (boxName : ident &quot;lean_box&quot; = boxIds.box)
+  (objectName : ident &quot;lean_object&quot; = ids.projection.objectComposite)
+  {objectValue : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {tag : UInt32}
+  (readback :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.AssignmentReadback">CertiLean.CompCert.V318.ClightSemantics.AssignmentReadback</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+      (<a href="api-CertiLean.Runtime.Header.Inline.ObjectTagDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectTagIdentifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectTagIdentifiers</a>
+          ids).objectPointerType
+      objectValue)
+  (objectCast :
+    ∀ (castMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+              (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a>
+                base)).cast
+          objectValue
+          (<a href="api-CertiLean.Runtime.Header.Inline.ObjectTagDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectTagIdentifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectTagIdentifiers</a>
+              ids).objectPointerType
+          (<a href="api-CertiLean.Runtime.Header.Inline.ObjectTagDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectTagIdentifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectTagIdentifiers</a>
+              ids).objectPointerType
+          castMemory =
+        Option.some objectValue)
+  (objectTagCallee :
+    ∀ (bodyMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+      (locals :
+        <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+            (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)))
+      (temps :
+        <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+            (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))),
+      memory.PreservesExistingBlocks bodyMemory →
+        ∃ tagMemory,
+          Nonempty
+              (<a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution">CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution</a>
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+                  (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a>
+                    base))
+                (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program
+                  (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a>
+                    base))
+                (<a href="api-CertiLean.Runtime.Header.Inline.ObjectTagDefinitions.html#d-CertiLean.EmitC.GeneratedMain.Clight1Header.objectTagFunction">CertiLean.EmitC.GeneratedMain.Clight1Header.objectTagFunction</a> ids)
+                objectValue (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> tag)
+                (ident <a href="api-CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions.html#d-CertiLean.EmitC.ObjectTagNatClight.tagTemporaryName">CertiLean.EmitC.ObjectTagNatClight.tagTemporaryName</a>) locals temps
+                bodyMemory tagMemory) ∧
+            bodyMemory.PreservesExistingBlocks tagMemory)
+  (result : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (callerLocals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)))
+  (callerTemps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))) :
+  ∃ finalMemory,
+    Nonempty
+        (<a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution">CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+            (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program
+            (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+          (<a href="api-CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions.html#d-CertiLean.EmitC.ObjectTagNatClight.objectTagNatFunction">CertiLean.EmitC.ObjectTagNatClight.objectTagNatFunction</a> ident) objectValue
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+            (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> tag.toNat))
+          result callerLocals callerTemps memory finalMemory) ∧
+      memory.PreservesExistingBlocks finalMemory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatHeapCallee" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatHeapCallee"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatHeapCallee</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Cases/ObjTagNat.lean#L284-L331">Source ↗</a></h2><div class="lean-doc"><p>The Clight1 <code>lean_obj_tag_nat</code> on a heap object: for every program with the slice, every naming
+as in <code>exists_clight1ObjectTagNatFunctionExecution</code>, and every heap object at offset zero whose
+<code>m_tag</code> byte holds <code>word</code>, the table body returns <code>lean_box(word)</code>, the tagged word of
+<code>word.toNat</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatHeapCallee
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (base : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  {boxIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.Identifiers">CertiLean.EmitC.InitializationHeaderClight.Identifiers</a>}
+  (slice :
+    <a href="api-CertiLean.Simulation.Concrete.Cases.ObjTagNat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice</a>
+      program ids boxIds)
+  {ident : String → <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (injective : Function.Injective ident)
+  (objectTagName : ident &quot;lean_obj_tag&quot; = ids.objectTag)
+  (boxName : ident &quot;lean_box&quot; = boxIds.box)
+  (objectName : ident &quot;lean_object&quot; = ids.projection.objectComposite)
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>} {word : UInt32}
+  (valid : memory.validBlock block)
+  (tagRead :
+    <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.dereference">CertiLean.CompCert.V318.Concrete.Memory.dereference</a>
+      <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedIntType">CertiLean.EmitC.ScalarClight.signedIntType</a> memory block
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.ofInt">CertiLean.CompCert.V318.Concrete.Offset.ofInt</a> 4)
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Layout.html#d-CertiLean.CompCert.V318.Concrete.Bitfield.bits">CertiLean.CompCert.V318.Concrete.Bitfield.bits</a>
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize.i32">CertiLean.CompCert.V318.Clight.IntSize.i32</a>
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.unsigned">CertiLean.CompCert.V318.Clight.Signedness.unsigned</a> 24 8)
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> word))
+  (result : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (callerLocals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)))
+  (callerTemps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))) :
+  ∃ finalMemory,
+    Nonempty
+        (<a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution">CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+            (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program
+            (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+          (<a href="api-CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions.html#d-CertiLean.EmitC.ObjectTagNatClight.objectTagNatFunction">CertiLean.EmitC.ObjectTagNatClight.objectTagNatFunction</a> ident)
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> block
+            <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a>)
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+            (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> word.toNat))
+          result callerLocals callerTemps memory finalMemory) ∧
+      memory.PreservesExistingBlocks finalMemory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatTaggedCallee" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatTaggedCallee"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatTaggedCallee</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Cases/ObjTagNat.lean#L333-L373">Source ↗</a></h2><div class="lean-doc"><p>The Clight1 <code>lean_obj_tag_nat</code> on a tagged scalar: for every program with the slice, every
+naming as in <code>exists_clight1ObjectTagNatFunctionExecution</code>, every payload below <code>2^32</code> and every
+memory, the table body returns its argument, the tagged word <code>2 * payload + 1</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatTaggedCallee
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (base : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  {boxIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.Identifiers">CertiLean.EmitC.InitializationHeaderClight.Identifiers</a>}
+  (slice :
+    <a href="api-CertiLean.Simulation.Concrete.Cases.ObjTagNat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice</a>
+      program ids boxIds)
+  {ident : String → <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (injective : Function.Injective ident)
+  (objectTagName : ident &quot;lean_obj_tag&quot; = ids.objectTag)
+  (boxName : ident &quot;lean_box&quot; = boxIds.box)
+  (objectName : ident &quot;lean_object&quot; = ids.projection.objectComposite) {payload : Nat}
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (payload_lt_uint32 : payload &lt; UInt32.size)
+  (result : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (callerLocals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)))
+  (callerTemps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))) :
+  ∃ finalMemory,
+    Nonempty
+        (<a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution">CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+            (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program
+            (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+          (<a href="api-CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions.html#d-CertiLean.EmitC.ObjectTagNatClight.objectTagNatFunction">CertiLean.EmitC.ObjectTagNatClight.objectTagNatFunction</a> ident)
+          (<a href="api-CertiLean.Runtime.Header.ObjTag.html#d-CertiLean.EmitC.LeanObjectTagClight.taggedScalarObjectValue">CertiLean.EmitC.LeanObjectTagClight.taggedScalarObjectValue</a>
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+              (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+            payload)
+          (<a href="api-CertiLean.Runtime.Header.ObjTag.html#d-CertiLean.EmitC.LeanObjectTagClight.taggedScalarObjectValue">CertiLean.EmitC.LeanObjectTagClight.taggedScalarObjectValue</a>
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+              (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+            payload)
+          result callerLocals callerTemps memory finalMemory) ∧
+      memory.PreservesExistingBlocks finalMemory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatCallee" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatCallee"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatCallee</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Cases/ObjTagNat.lean#L375-L445">Source ↗</a></h2><div class="lean-doc"><p>The Clight1 <code>lean_obj_tag_nat</code> on the target value of a constructor discriminant
+(<code>ObjectTagDiscriminant</code>) related in the current world, the call of <code>getObjTagNat</code> on a source
+value whose case tag (<code>Value.caseTag?</code>) is <code>sourceTag</code>: the table body returns the tagged word of
+<code>sourceTag</code>, which the world relates to the source result <code>.tagged sourceTag</code>, with a final memory
+that preserves every block of the entry memory. For a tagged scalar this is
+<code>exists_clight1ObjectTagNatTaggedCallee</code>; for a heap constructor the <code>m_tag</code> read and block
+validity come from the world&#x27;s constructor-heap relation and this is
+<code>exists_clight1ObjectTagNatHeapCallee</code>. Assumes <code>IsScalarRuntimeLayer.Call</code> (LCF-027).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.exists_clight1ObjectTagNatCallee
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (base : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  {boxIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.Identifiers">CertiLean.EmitC.InitializationHeaderClight.Identifiers</a>}
+  (slice :
+    <a href="api-CertiLean.Simulation.Concrete.Cases.ObjTagNat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice</a>
+      program ids boxIds)
+  {ident : String → <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (injective : Function.Injective ident)
+  (objectTagName : ident &quot;lean_obj_tag&quot; = ids.objectTag)
+  (boxName : ident &quot;lean_box&quot; = boxIds.box)
+  (objectName : ident &quot;lean_object&quot; = ids.projection.objectComposite)
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {sourceState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (relation :
+    <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+      reserved allocation sourceState memory)
+  {sourceDiscriminant : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {targetValue : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  (valueRelated : allocation.ValueRelation sourceDiscriminant targetValue)
+  (discriminant :
+    <a href="api-CertiLean.Simulation.Concrete.Cases.ObjTag.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectTagDiscriminant">CertiLean.CompCert.V318.Concrete.Runtime.ObjectTagDiscriminant</a> sourceState
+      sourceDiscriminant)
+  {sourceTag : Nat}
+  (tagRead : sourceDiscriminant.caseTag? sourceState = Option.some sourceTag)
+  (result : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (callerLocals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)))
+  (callerTemps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))) :
+  allocation.ValueRelation (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> sourceTag)
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+        (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> sourceTag)) ∧
+    ∃ finalMemory,
+      Nonempty
+          (<a href="api-CertiLean.CompCert.V318.Semantics.Call.html#d-CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution">CertiLean.EmitC.RuntimeRefinement.InternalCalleeExecution</a>
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+              (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program
+              (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base))
+            (<a href="api-CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions.html#d-CertiLean.EmitC.ObjectTagNatClight.objectTagNatFunction">CertiLean.EmitC.ObjectTagNatClight.objectTagNatFunction</a> ident) targetValue
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+              (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> sourceTag))
+            result callerLocals callerTemps memory finalMemory) ∧
+        memory.PreservesExistingBlocks finalMemory</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.clight1ObjectTagNatSlice_of_certificate" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.clight1ObjectTagNatSlice_of_certificate"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.clight1ObjectTagNatSlice_of_certificate</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Cases/ObjTagNat.lean#L449-L486">Source ↗</a></h2><div class="lean-doc"><p>Every LP64 program checked against the replacement runtime header
+(<code>InlineRuntimeHeaderClight.build</code>) has the <code>lean_obj_tag_nat</code> slice for the generated-main
+identifiers and the header&#x27;s <code>lean_box</code>, which the LP64 context names <code>lean_box</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.clight1ObjectTagNatSlice_of_certificate
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {header : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a> : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (certificate :
+    <a href="api-CertiLean.Program.Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> header <a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a>)
+  (importedInitializationFunctions : List String)
+  (headerBuilt :
+    <a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineRuntimeHeaderClight.build">CertiLean.EmitC.GeneratedMain.InlineRuntimeHeaderClight.build</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> importedInitializationFunctions =
+      Except.ok header) :
+  ∃ boxIds,
+    <a href="api-CertiLean.Runtime.Lowering.LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> &quot;lean_box&quot; = boxIds.box ∧
+      <a href="api-CertiLean.Simulation.Concrete.Cases.ObjTagNat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice</a>
+        (certificate.lp64_headerCheckedProgram importedInitializationFunctions
+          headerBuilt)
+        <a href="api-CertiLean.Simulation.Concrete.Main.Header.html#d-CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers">CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers</a>
+        boxIds</code></pre></article><article id="d-CertiLean.Source.Model.objectTag?_eq_some" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Model.objectTag%3F_eq_some"><code>CertiLean.Source.Model.objectTag?_eq_some</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Cases/ObjTagNat.lean#L488-L521">Source ↗</a></h2><div class="lean-doc"><p>A modeled tag read is exactly a constructor discriminant with that case tag.</p></div><pre class="type"><code>CertiLean.Source.Model.objectTag?_eq_some {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {tag : Nat} :
+  <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.objectTag%3F">CertiLean.Source.Model.objectTag?</a> state value = Option.some tag ↔
+    <a href="api-CertiLean.Simulation.Concrete.Cases.ObjTag.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ObjectTagDiscriminant">CertiLean.CompCert.V318.Concrete.Runtime.ObjectTagDiscriminant</a> state value ∧
+      value.caseTag? state = Option.some tag</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.clightCallRun_objectTagNat" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.clightCallRun_objectTagNat"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.clightCallRun_objectTagNat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Cases/ObjTagNat.lean#L523-L558">Source ↗</a></h2><div class="lean-doc"><p>The header body executes on the one kept argument and returns the boxed tag without changing the source state.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.clightCallRun_objectTagNat
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (base : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  {boxIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.Identifiers">CertiLean.EmitC.InitializationHeaderClight.Identifiers</a>}
+  (slice :
+    <a href="api-CertiLean.Simulation.Concrete.Cases.ObjTagNat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice</a>
+      program ids boxIds)
+  {ident : String → <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (injective : Function.Injective ident)
+  (objectTagName : ident &quot;lean_obj_tag&quot; = ids.objectTag)
+  (boxName : ident &quot;lean_box&quot; = boxIds.box)
+  (objectName : ident &quot;lean_object&quot; = ids.projection.objectComposite)
+  (projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  {resultTyped : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {tag : Nat}
+  (tagged : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.objectTag%3F">CertiLean.Source.Model.objectTag?</a> state value = Option.some tag)
+  (typed : resultTyped (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> tag)) :
+  <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRun">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRun</a> program
+    (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)
+    projectionIds (<a href="api-CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions.html#d-CertiLean.EmitC.ObjectTagNatClight.objectTagNatFunction">CertiLean.EmitC.ObjectTagNatClight.objectTagNatFunction</a> ident)
+    resultTyped [value] state state (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> tag)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.clightCallRunAt_objectTagNat" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.clightCallRunAt_objectTagNat"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.clightCallRunAt_objectTagNat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Cases/ObjTagNat.lean#L560-L602">Source ↗</a></h2><div class="lean-doc"><p>The unary object-tag call preserves every invariant framed by extension of the allocation
+world and preservation of existing target blocks at the unchanged source state.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.clightCallRunAt_objectTagNat
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (base : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  {boxIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.Identifiers">CertiLean.EmitC.InitializationHeaderClight.Identifiers</a>}
+  (slice :
+    <a href="api-CertiLean.Simulation.Concrete.Cases.ObjTagNat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Clight1ObjectTagNatSlice</a>
+      program ids boxIds)
+  {ident : String → <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (injective : Function.Injective ident)
+  (objectTagName : ident &quot;lean_obj_tag&quot; = ids.objectTag)
+  (boxName : ident &quot;lean_box&quot; = boxIds.box)
+  (objectName : ident &quot;lean_object&quot; = ids.projection.objectComposite)
+  (projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  {good :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  {resultTyped : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop} {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {tag : Nat}
+  (keeps :
+    ∀ ⦃reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation laterAllocation :
+        <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃memory laterMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+          reserved allocation state memory →
+        good allocation state memory →
+          allocation.Extends laterAllocation →
+            memory.PreservesExistingBlocks laterMemory →
+              good laterAllocation state laterMemory)
+  (tagged : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.objectTag%3F">CertiLean.Source.Model.objectTag?</a> state value = Option.some tag)
+  (typed : resultTyped (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> tag)) :
+  <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRunAt</a> good program
+    (<a href="api-CertiLean.Simulation.Concrete.IsScalar.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.extend</a> base)
+    projectionIds (<a href="api-CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions.html#d-CertiLean.EmitC.ObjectTagNatClight.objectTagNatFunction">CertiLean.EmitC.ObjectTagNatClight.objectTagNatFunction</a> ident)
+    resultTyped [value] state state (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.tagged">CertiLean.Runtime.Value.tagged</a> tag)</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

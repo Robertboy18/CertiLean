@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.Rows.Int.Arith · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.Rows.Int.Arith · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.Rows.Int.Arith</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.Rows.Int.Arith</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The executions of <code>lean_int_neg</code>, <code>lean_int_add</code>, <code>lean_int_sub</code>, <code>lean_int_mul</code>,
+<code>lean_intN_to_int</code> and <code>lean_intN_of_nat</code> on small <code>Int</code>s</h3><p>The header rows of the <code>Int</code> arithmetic of <code>lean.h</code> (Lean 4.37.0) on scalar objects, for the
+Clight1 bodies of <code>Runtime.Header.Inline.IntArithDefinitions</code> (<code>IntArithClight</code>) and
+<code>Runtime.Header.Inline.OfNatDefinitions</code> (<code>OfNatClight</code>), at every program
+whose call targets are the functions the bodies call and at every runtime that includes the
+adapted <code>lean_is_scalar</code> (<code>IsScalarRuntimeLayer.Includes</code>):</p><p>* <code>computes_scalarToInt64</code>: <code>lean_scalar_to_int64</code> (<code>NatCompareClight.clight1ScalarToIntFunction</code>
+  at <code>int64_t</code>) on every word, and <code>computes_scalarToInt64_of_unboxCall</code> at either header&#x27;s
+  <code>lean_unbox</code>;
+* <code>computes_int64ToInt_small</code>: <code>lean_int64_to_int</code> on the <code>int64_t</code> word of every <code>Int</code> between
+  <code>-2 ^ 31</code> and <code>2 ^ 31</code> (<code>Source.Model.IntSmall</code>) returns its scalar object;
+* <code>computes_intNeg_small</code>: <code>lean_int_neg</code> on the scalar object of <code>a</code> returns that of <code>-a</code> when
+  <code>a</code> and <code>-a</code> are <code>IntSmall</code>, with the inline header&#x27;s <code>lean_unbox</code>;
+  <code>computes_intNeg_small_of_unboxCall</code> states the same with the <code>lean_unbox</code> of either header;
+* <code>computes_intBinary_small</code>: <code>lean_int_add</code>, <code>lean_int_sub</code> and <code>lean_int_mul</code>
+  (<code>IntArithClight.Operation</code>) on the scalar objects of <code>a</code> and <code>b</code> return that of
+  <code>operation.apply a b</code> when <code>a</code>, <code>b</code> and the result are <code>IntSmall</code>, with the inline header&#x27;s
+  <code>lean_unbox</code>; <code>computes_intBinary_small_of_unboxCall</code> states the same with the <code>lean_unbox</code> of
+  either header (<code>Unbox.UnboxCall</code>: the inline body or the external of the contract header);
+* <code>computes_intToInt</code>: <code>lean_int8_to_int</code>, <code>lean_int16_to_int</code> and <code>lean_int32_to_int</code>
+  (<code>IntArithClight.Signed</code>) on the unsigned word of every value <code>x</code> return the scalar object of
+  the <code>Int</code> of <code>x</code>, with no premise on <code>x</code> (<code>toInt_small</code>);
+* <code>computes_intOfNat_small</code>: <code>lean_int8_of_nat</code> to <code>lean_isize_of_nat</code> on the tagged scalar of
+  every <code>n &lt; 2 ^ 63</code> return <code>n</code> modulo the width (<code>Contract.OfNat.resultValue</code>).</p><p>The scalar object of an <code>Int</code> <code>i</code> is <code>taggedWord (intPayload i)</code>, the tagged scalar of its 32-bit
+payload (<code>Source.Model.intPayload</code>), as for <code>Tactic.Header.NatCompare.computes_intDec_small</code>. The
+<code>IntSmall</code> premises are the scope of the rows: they state that the fast path of each function is
+taken and that <code>lean_int64_to_int</code> boxes its result, so no big-number function
+(<code>lean_int_big_neg</code>, <code>lean_int_big_add</code>, <code>lean_int_big_sub</code>, <code>lean_int_big_mul</code>,
+<code>lean_big_int64_to_int</code>) is called; on other arguments the rows say nothing. The rows hold for
+every program and every runtime with these call targets and layer, not for one example. The call
+route takes them at the dispatcher (<code>Tactic.Certify.Calls.intArithDispatcherNodes</code> and
+<code>Tactic.Certify.Calls.intOfNatDispatcherNodes</code>).</p></div><div class="lean-doc"><h3>The <code>int64_t</code> of a small <code>Int</code></h3></div><div class="lean-doc"><h3><code>lean_scalar_to_int64</code> and <code>lean_int64_to_int</code></h3></div><div class="lean-doc"><h3><code>lean_int_neg</code>, <code>lean_int_add</code>, <code>lean_int_sub</code> and <code>lean_int_mul</code></h3></div><div class="lean-doc"><h3>The conversions <code>lean_intN_to_int</code> and <code>lean_intN_of_nat</code></h3></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="api-CertiLean.Contract.Of.Nat.html"><code>CertiLean.Contract.Of.Nat</code></a></li><li><a href="api-CertiLean.Contract.Rows.Nat.Compare.html"><code>CertiLean.Contract.Rows.Nat.Compare</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>6</code></summary><ul><li><a href="api-CertiLean.Contract.Rows.Int.ArithBig.html"><code>CertiLean.Contract.Rows.Int.ArithBig</code></a></li><li><a href="api-CertiLean.Contract.Rows.Int.Emod.html"><code>CertiLean.Contract.Rows.Int.Emod</code></a></li><li><a href="api-CertiLean.Contract.Rows.Int64Sint.html"><code>CertiLean.Contract.Rows.Int64Sint</code></a></li><li><a href="api-CertiLean.Contract.Rows.Nat.Add.html"><code>CertiLean.Contract.Rows.Nat.Add</code></a></li><li><a href="api-CertiLean.Contract.Rows.Nat.Sub.html"><code>CertiLean.Contract.Rows.Nat.Sub</code></a></li><li><a href="api-CertiLean.Tactic.Certify.DispatcherNodes.html"><code>CertiLean.Tactic.Certify.DispatcherNodes</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Header.IntArith.toBitVec_ofNat_emod">Tactic.Header.IntArith.toBitVec_ofNat_emod</a></li><li><a href="#d-CertiLean.Tactic.Header.IntArith.neg_ofNat_emod">Tactic.Header.IntArith.neg_ofNat_emod</a></li><li><a href="#d-CertiLean.Tactic.Header.IntArith.word_ofNat_emod">Tactic.Header.IntArith.word_ofNat_emod</a></li><li><a href="#d-CertiLean.Tactic.Header.IntArith.toInt_ofNat_emod">Tactic.Header.IntArith.toInt_ofNat_emod</a></li><li><a href="#d-CertiLean.Tactic.Header.IntArith.minimum_signedLessEqual">Tactic.Header.IntArith.minimum_signedLessEqual</a></li><li><a href="#d-CertiLean.Tactic.Header.IntArith.signedLessEqual_maximum">Tactic.Header.IntArith.signedLessEqual_maximum</a></li><li><a href="#d-CertiLean.Tactic.Header.IntArith.toNat_boxArgument">Tactic.Header.IntArith.toNat_boxArgument</a></li><li><a href="#d-CertiLean.Tactic.Header.IntArith.computes_scalarToInt64_of_unboxCall">Tactic.Header.IntArith.computes_scalarToInt64_of_unboxCall</a></li><li><a href="#d-CertiLean.Tactic.Header.IntArith.computes_scalarToInt64">Tactic.Header.IntArith.computes_scalarToInt64</a></li><li><a href="#d-CertiLean.Tactic.Header.IntArith.computes_int64ToInt_small">Tactic.Header.IntArith.computes_int64ToInt_small</a></li><li><a href="#d-CertiLean.Tactic.Header.IntArith.computes_intNeg_small_of_unboxCall">Tactic.Header.IntArith.computes_intNeg_small_of_unboxCall</a></li><li><a href="#d-CertiLean.Tactic.Header.IntArith.computes_intNeg_small">Tactic.Header.IntArith.computes_intNeg_small</a></li><li><a href="#d-CertiLean.Tactic.Header.IntArith.computes_intBinary_small_of_unboxCall">Tactic.Header.IntArith.computes_intBinary_small_of_unboxCall</a></li><li><a href="#d-CertiLean.Tactic.Header.IntArith.computes_intBinary_small">Tactic.Header.IntArith.computes_intBinary_small</a></li><li><a href="#d-CertiLean.EmitC.IntArithClight.Signed.Carrier">EmitC.IntArithClight.Signed.Carrier</a></li><li><a href="#d-CertiLean.EmitC.IntArithClight.Signed.width">EmitC.IntArithClight.Signed.width</a></li><li><a href="#d-CertiLean.EmitC.IntArithClight.Signed.unsigned">EmitC.IntArithClight.Signed.unsigned</a></li><li><a href="#d-CertiLean.EmitC.IntArithClight.Signed.toInt">EmitC.IntArithClight.Signed.toInt</a></li><li><a href="#d-CertiLean.Tactic.Header.IntArith.toInt_small">Tactic.Header.IntArith.toInt_small</a></li><li><a href="#d-CertiLean.Tactic.Header.IntArith.cast_long">Tactic.Header.IntArith.cast_long</a></li><li><a href="#d-CertiLean.Tactic.Header.IntArith.computes_intToInt">Tactic.Header.IntArith.computes_intToInt</a></li><li><a href="#d-CertiLean.Tactic.Header.IntArith.computes_intOfNat_small">Tactic.Header.IntArith.computes_intOfNat_small</a></li></ul></details></div>
+<article id="d-CertiLean.Tactic.Header.IntArith.toBitVec_ofNat_emod" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntArith.toBitVec_ofNat_emod"><code>CertiLean.Tactic.Header.IntArith.toBitVec_ofNat_emod</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L72-L78">Source ↗</a></h2><div class="lean-doc"><p>The bits of the <code>int64_t</code> word <code>UInt64.ofNat (i % 2 ^ 64).toNat</code> of an <code>Int</code> <code>i</code> are
+<code>BitVec.ofInt 64 i</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntArith.toBitVec_ofNat_emod (i : Int) :
+  (UInt64.ofNat (i % 2 ^ 64).toNat).toBitVec = BitVec.ofInt 64 i</code></pre></article><article id="d-CertiLean.Tactic.Header.IntArith.neg_ofNat_emod" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntArith.neg_ofNat_emod"><code>CertiLean.Tactic.Header.IntArith.neg_ofNat_emod</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L80-L86">Source ↗</a></h2><div class="lean-doc"><p>A modular word identity: the negation modulo <code>2 ^ 64</code> (<code>UInt64</code> negation) of the 64-bit word
+of <code>i</code> is the word of <code>-i</code>. It is word arithmetic on every <code>Int</code>, not a statement about C; the C
+negation of <code>lean_int_neg</code> meets it in <code>computes_intNeg_small</code>, at a small <code>i</code> and <code>-i</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntArith.neg_ofNat_emod (i : Int) :
+  -UInt64.ofNat (i % 2 ^ 64).toNat = UInt64.ofNat (-i % 2 ^ 64).toNat</code></pre></article><article id="d-CertiLean.Tactic.Header.IntArith.word_ofNat_emod" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntArith.word_ofNat_emod"><code>CertiLean.Tactic.Header.IntArith.word_ofNat_emod</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L88-L107">Source ↗</a></h2><div class="lean-doc"><p>A modular word identity: <code>operation.word</code> (<code>+</code>, <code>-</code> or <code>*</code> modulo <code>2 ^ 64</code> on <code>UInt64</code>) of the
+64-bit words of <code>a</code> and <code>b</code> is the word of <code>operation.apply a b</code>. It is word arithmetic on every
+<code>Int</code>, not a statement about C; the <code>int64_t</code> operation <code>operation.binary</code> of <code>lean_int_add</code>,
+<code>lean_int_sub</code> and <code>lean_int_mul</code> meets it in <code>computes_intBinary_small</code>, at small <code>a</code>, <code>b</code> and
+result.</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntArith.word_ofNat_emod
+  (operation : <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Operation">CertiLean.EmitC.IntArithClight.Operation</a>) (a b : Int) :
+  operation.word (UInt64.ofNat (a % 2 ^ 64).toNat) (UInt64.ofNat (b % 2 ^ 64).toNat) =
+    UInt64.ofNat (operation.apply a b % 2 ^ 64).toNat</code></pre></article><article id="d-CertiLean.Tactic.Header.IntArith.toInt_ofNat_emod" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntArith.toInt_ofNat_emod"><code>CertiLean.Tactic.Header.IntArith.toInt_ofNat_emod</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L109-L115">Source ↗</a></h2><div class="lean-doc"><p>The signed value of the <code>int64_t</code> word of a small <code>i</code> (<code>IntSmall</code>) is <code>i</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntArith.toInt_ofNat_emod {i : Int}
+  (small : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.IntSmall">CertiLean.Source.Model.IntSmall</a> i) :
+  (UInt64.ofNat (i % 2 ^ 64).toNat).toBitVec.toInt = i</code></pre></article><article id="d-CertiLean.Tactic.Header.IntArith.minimum_signedLessEqual" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntArith.minimum_signedLessEqual"><code>CertiLean.Tactic.Header.IntArith.minimum_signedLessEqual</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L117-L129">Source ↗</a></h2><div class="lean-doc"><p><code>LEAN_MIN_SMALL_INT &lt;= n</code> of <code>lean_int64_to_int</code> (the <code>int</code> <code>-2 ^ 31</code>, converted to
+<code>int64_t</code>) holds at the word of a small <code>i</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntArith.minimum_signedLessEqual {i : Int}
+  (small : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.IntSmall">CertiLean.Source.Model.IntSmall</a> i) :
+  <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.FixedWord.signedLessEqual">CertiLean.CompCert.V318.Concrete.FixedWord.signedLessEqual</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word32.toLong">CertiLean.CompCert.V318.Concrete.Word32.toLong</a>
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.signed">CertiLean.CompCert.V318.Clight.Signedness.signed</a> (UInt32.ofNat 2147483648))
+      (UInt64.ofNat (i % 2 ^ 64).toNat) =
+    Bool.true</code></pre></article><article id="d-CertiLean.Tactic.Header.IntArith.signedLessEqual_maximum" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntArith.signedLessEqual_maximum"><code>CertiLean.Tactic.Header.IntArith.signedLessEqual_maximum</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L131-L143">Source ↗</a></h2><div class="lean-doc"><p><code>n &lt;= LEAN_MAX_SMALL_INT</code> of <code>lean_int64_to_int</code> (the <code>int</code> <code>2 ^ 31 - 1</code>, converted to
+<code>int64_t</code>) holds at the word of a small <code>i</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntArith.signedLessEqual_maximum {i : Int}
+  (small : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.IntSmall">CertiLean.Source.Model.IntSmall</a> i) :
+  <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.FixedWord.signedLessEqual">CertiLean.CompCert.V318.Concrete.FixedWord.signedLessEqual</a>
+      (UInt64.ofNat (i % 2 ^ 64).toNat)
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word32.toLong">CertiLean.CompCert.V318.Concrete.Word32.toLong</a>
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.signed">CertiLean.CompCert.V318.Clight.Signedness.signed</a> (UInt32.ofNat 2147483647)) =
+    Bool.true</code></pre></article><article id="d-CertiLean.Tactic.Header.IntArith.toNat_boxArgument" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntArith.toNat_boxArgument"><code>CertiLean.Tactic.Header.IntArith.toNat_boxArgument</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L145-L154">Source ↗</a></h2><div class="lean-doc"><p>The <code>size_t</code> argument <code>(size_t)(unsigned)((int)n)</code> of the call of <code>lean_box</code> in
+<code>lean_int64_to_int</code> at the word <code>n</code> of <code>i</code> is the payload <code>intPayload i</code> of <code>i</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntArith.toNat_boxArgument (i : Int) :
+  (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word32.toLong">CertiLean.CompCert.V318.Concrete.Word32.toLong</a>
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.unsigned">CertiLean.CompCert.V318.Clight.Signedness.unsigned</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word64.lowWord">CertiLean.CompCert.V318.Concrete.Word64.lowWord</a>
+          (UInt64.ofNat (i % 2 ^ 64).toNat))).toNat =
+    <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.intPayload">CertiLean.Source.Model.intPayload</a> i</code></pre></article><article id="d-CertiLean.Tactic.Header.IntArith.computes_scalarToInt64_of_unboxCall" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntArith.computes_scalarToInt64_of_unboxCall"><code>CertiLean.Tactic.Header.IntArith.computes_scalarToInt64_of_unboxCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L161-L177">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_scalar_to_int64</code> on a word, at either header.** In every program whose <code>lean_unbox</code>
+at <code>unbox</code> is the inline header&#x27;s body or the external of the contract header
+(<code>Unbox.UnboxCall</code>), the Clight1 <code>lean_scalar_to_int64</code>
+(<code>NatCompareClight.clight1ScalarToIntFunction</code> at the return type <code>int64_t</code>, lean.h:1961-1967)
+over the <code>lean_object *</code> of <code>headerIds</code> returns, on every word <code>w</code>, the sign extension to 64 bits
+of the low 32 bits of <code>w &gt;&gt;&gt; 1</code> (<code>(int64_t)(int)(unsigned)lean_unbox(a)</code>):
+<code>NatCompare.computes_scalarToIntAt_of_unboxCall</code> at <code>int64_t</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntArith.computes_scalarToInt64_of_unboxCall
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {headerIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  {unbox first temporary : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (unboxCall :
+    <a href="api-CertiLean.Contract.Rows.UnboxCall.html#d-CertiLean.Tactic.Header.Unbox.UnboxCall">CertiLean.Tactic.Header.Unbox.UnboxCall</a> program runtime
+      (<a href="api-CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions.html#d-CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction">CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        unbox first temporary <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>)
+      unbox
+      (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds))
+  (w : UInt64) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program runtime
+    (<a href="api-CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions.html#d-CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction">CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction</a>
+      (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) unbox
+      first temporary <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>)
+    [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> w]
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word32.toLong">CertiLean.CompCert.V318.Concrete.Word32.toLong</a>
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.signed">CertiLean.CompCert.V318.Clight.Signedness.signed</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word64.lowWord">CertiLean.CompCert.V318.Concrete.Word64.lowWord</a> (w &gt;&gt;&gt; 1))))</code></pre></article><article id="d-CertiLean.Tactic.Header.IntArith.computes_scalarToInt64" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntArith.computes_scalarToInt64"><code>CertiLean.Tactic.Header.IntArith.computes_scalarToInt64</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L179-L195">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_scalar_to_int64</code> on a word.** In every program whose <code>lean_unbox</code> at <code>unbox</code> is the
+inline header&#x27;s body <code>Clight1Header.unboxFunction headerIds</code> (<code>CallTarget</code>), the Clight1
+<code>lean_scalar_to_int64</code> (<code>NatCompareClight.clight1ScalarToIntFunction</code> at the return type
+<code>int64_t</code>, lean.h:1961-1967) over the <code>lean_object *</code> of <code>headerIds</code> returns, on every word <code>w</code>,
+the sign extension to 64 bits of the low 32 bits of <code>w &gt;&gt;&gt; 1</code>
+(<code>(int64_t)(int)(unsigned)lean_unbox(a)</code>): <code>computes_scalarToInt64_of_unboxCall</code> at
+<code>Unbox.UnboxCall.internal</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntArith.computes_scalarToInt64
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {headerIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  {unbox first temporary : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (unboxTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions.html#d-CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction">CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        unbox first temporary <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>)
+      unbox (<a href="api-CertiLean.Runtime.Header.Inline.ObjectTagDefinitions.html#d-CertiLean.EmitC.GeneratedMain.Clight1Header.unboxFunction">CertiLean.EmitC.GeneratedMain.Clight1Header.unboxFunction</a> headerIds))
+  (w : UInt64) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program runtime
+    (<a href="api-CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions.html#d-CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction">CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction</a>
+      (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) unbox
+      first temporary <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>)
+    [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> w]
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word32.toLong">CertiLean.CompCert.V318.Concrete.Word32.toLong</a>
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness.signed">CertiLean.CompCert.V318.Clight.Signedness.signed</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Word64.lowWord">CertiLean.CompCert.V318.Concrete.Word64.lowWord</a> (w &gt;&gt;&gt; 1))))</code></pre></article><article id="d-CertiLean.Tactic.Header.IntArith.computes_int64ToInt_small" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntArith.computes_int64ToInt_small"><code>CertiLean.Tactic.Header.IntArith.computes_int64ToInt_small</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L197-L264">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_int64_to_int</code> on the word of a small <code>Int</code>.** In every program whose <code>lean_box</code> at
+<code>ids.box</code> is the Clight1 <code>lean_box</code> of LP64 (<code>Clight1.InitializationHeader.boxFunction</code>,
+<code>CallTarget</code>), whose <code>lean_object *</code> is <code>pointer</code>, the Clight1 <code>lean_int64_to_int</code>
+(<code>IntArithClight.clight1Int64ToIntFunction</code>, lean.h:1954-1959) returns, on the <code>int64_t</code> word
+<code>UInt64.ofNat (j % 2 ^ 64).toNat</code> of every <code>j</code> between <code>-2 ^ 31</code> and <code>2 ^ 31</code> (<code>IntSmall</code>), the
+scalar object <code>taggedWord (intPayload j)</code> of <code>j</code> (<code>lean_box((size_t)(unsigned)((int)n))</code>): both
+tests <code>LEAN_MIN_SMALL_INT &lt;= n</code> and <code>n &lt;= LEAN_MAX_SMALL_INT</code> hold, so
+<code>lean_big_int64_to_int</code> is not called.</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntArith.computes_int64ToInt_small
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {pointer : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Identifiers">CertiLean.EmitC.IntArithClight.Identifiers</a>}
+  (boxIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.Identifiers">CertiLean.EmitC.InitializationHeaderClight.Identifiers</a>)
+  (boxTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction">CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction</a> pointer ids) ids.box
+      (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.Clight1.InitializationHeader.boxFunction">CertiLean.EmitC.Clight1.InitializationHeader.boxFunction</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> boxIds))
+  (boxPointer :
+    <a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> =
+      pointer)
+  {j : Int} (small : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.IntSmall">CertiLean.Source.Model.IntSmall</a> j) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program runtime
+    (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction">CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction</a> pointer ids)
+    [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a> (UInt64.ofNat (j % 2 ^ 64).toNat)]
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+      (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a>
+        (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.intPayload">CertiLean.Source.Model.intPayload</a> j)))</code></pre></article><article id="d-CertiLean.Tactic.Header.IntArith.computes_intNeg_small_of_unboxCall" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntArith.computes_intNeg_small_of_unboxCall"><code>CertiLean.Tactic.Header.IntArith.computes_intNeg_small_of_unboxCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L268-L343">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_int_neg</code> on a small <code>Int</code>, at either header.** In every program whose <code>lean_is_scalar</code>
+at <code>ids.isScalar</code> is the adapted external (<code>ExternalTarget</code>), whose <code>lean_scalar_to_int64</code> at
+<code>ids.scalarToInt64</code> is <code>NatCompareClight.clight1ScalarToIntFunction</code> at <code>int64_t</code> over the
+header&#x27;s <code>lean_unbox</code> (the inline header&#x27;s body or the external of the contract header,
+<code>Unbox.UnboxCall</code>), whose <code>lean_int64_to_int</code> at
+<code>ids.int64ToInt</code> is <code>IntArithClight.clight1Int64ToIntFunction</code> over the Clight1 <code>lean_box</code> of LP64
+(<code>CallTarget</code>s), and whose <code>lean_object *</code> is that of <code>headerIds</code> and of LP64 (<code>boxPointer</code>), at
+every runtime that includes the adapted <code>lean_is_scalar</code>, the Clight1 <code>lean_int_neg</code>
+(<code>IntArithClight.clight1IntNegFunction</code>, lean.h:1989-1995) returns, on the scalar object
+<code>taggedWord (intPayload a)</code> of every <code>a</code> with <code>a</code> and <code>-a</code> between <code>-2 ^ 31</code> and <code>2 ^ 31</code>
+(<code>IntSmall</code>), the scalar object of <code>-a</code>. Its slow path <code>lean_int_big_neg</code> is not called.</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntArith.computes_intNeg_small_of_unboxCall
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {headerIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Identifiers">CertiLean.EmitC.IntArithClight.Identifiers</a>}
+  {big scalarUnbox scalarArgument scalarTemporary : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (boxIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.Identifiers">CertiLean.EmitC.InitializationHeaderClight.Identifiers</a>)
+  (isScalarTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.ExternalTarget">CertiLean.Runtime.Header.Inline.ExternalTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1IntNegFunction">CertiLean.EmitC.IntArithClight.clight1IntNegFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+        big)
+      ids.isScalar <a href="api-CertiLean.Runtime.Header.IsScalar.html#d-CertiLean.EmitC.AdaptedHeader.isScalar">CertiLean.EmitC.AdaptedHeader.isScalar</a>
+      [<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds]
+      <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint8Type">CertiLean.EmitC.ScalarClight.uint8Type</a>
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.defaultCallingConvention">CertiLean.CompCert.V318.Clight.defaultCallingConvention</a>)
+  (scalarToInt64Target :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1IntNegFunction">CertiLean.EmitC.IntArithClight.clight1IntNegFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+        big)
+      ids.scalarToInt64
+      (<a href="api-CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions.html#d-CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction">CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        scalarUnbox scalarArgument scalarTemporary
+        <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>))
+  (unbox :
+    <a href="api-CertiLean.Contract.Rows.UnboxCall.html#d-CertiLean.Tactic.Header.Unbox.UnboxCall">CertiLean.Tactic.Header.Unbox.UnboxCall</a> program runtime
+      (<a href="api-CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions.html#d-CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction">CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        scalarUnbox scalarArgument scalarTemporary
+        <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>)
+      scalarUnbox
+      (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds))
+  (int64ToIntTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1IntNegFunction">CertiLean.EmitC.IntArithClight.clight1IntNegFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+        big)
+      ids.int64ToInt
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction">CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids))
+  (boxTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction">CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids)
+      ids.box
+      (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.Clight1.InitializationHeader.boxFunction">CertiLean.EmitC.Clight1.InitializationHeader.boxFunction</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> boxIds))
+  (boxPointer :
+    <a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> =
+      <a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+  (isScalar :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  {a : Int} (small : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.IntSmall">CertiLean.Source.Model.IntSmall</a> a)
+  (negSmall : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.IntSmall">CertiLean.Source.Model.IntSmall</a> (-a)) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program runtime
+    (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1IntNegFunction">CertiLean.EmitC.IntArithClight.clight1IntNegFunction</a>
+      (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+      big)
+    [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+        (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a>
+          (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.intPayload">CertiLean.Source.Model.intPayload</a> a))]
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+      (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a>
+        (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.intPayload">CertiLean.Source.Model.intPayload</a> (-a))))</code></pre></article><article id="d-CertiLean.Tactic.Header.IntArith.computes_intNeg_small" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntArith.computes_intNeg_small"><code>CertiLean.Tactic.Header.IntArith.computes_intNeg_small</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L345-L383">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_int_neg</code> on a small <code>Int</code>.** In every program whose <code>lean_is_scalar</code> at
+<code>ids.isScalar</code> is the adapted external (<code>ExternalTarget</code>), whose <code>lean_scalar_to_int64</code> at
+<code>ids.scalarToInt64</code> is <code>NatCompareClight.clight1ScalarToIntFunction</code> at <code>int64_t</code> over the inline
+header&#x27;s <code>lean_unbox</code> (<code>Clight1Header.unboxFunction headerIds</code>), whose <code>lean_int64_to_int</code> at
+<code>ids.int64ToInt</code> is <code>IntArithClight.clight1Int64ToIntFunction</code> over the Clight1 <code>lean_box</code> of LP64
+(<code>CallTarget</code>s), and whose <code>lean_object *</code> is that of <code>headerIds</code> and of LP64 (<code>boxPointer</code>), at
+every runtime that includes the adapted <code>lean_is_scalar</code>, the Clight1 <code>lean_int_neg</code>
+(<code>IntArithClight.clight1IntNegFunction</code>, lean.h:1989-1995) returns, on the scalar object
+<code>taggedWord (intPayload a)</code> of every <code>a</code> with <code>a</code> and <code>-a</code> between <code>-2 ^ 31</code> and <code>2 ^ 31</code>
+(<code>IntSmall</code>), the scalar object of <code>-a</code>. Its slow path <code>lean_int_big_neg</code> is not called:
+<code>computes_intNeg_small_of_unboxCall</code> at <code>Unbox.UnboxCall.internal</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntArith.computes_intNeg_small
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {headerIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Identifiers">CertiLean.EmitC.IntArithClight.Identifiers</a>}
+  {big scalarUnbox scalarArgument scalarTemporary : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (boxIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.Identifiers">CertiLean.EmitC.InitializationHeaderClight.Identifiers</a>)
+  (isScalarTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.ExternalTarget">CertiLean.Runtime.Header.Inline.ExternalTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1IntNegFunction">CertiLean.EmitC.IntArithClight.clight1IntNegFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+        big)
+      ids.isScalar <a href="api-CertiLean.Runtime.Header.IsScalar.html#d-CertiLean.EmitC.AdaptedHeader.isScalar">CertiLean.EmitC.AdaptedHeader.isScalar</a>
+      [<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds]
+      <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint8Type">CertiLean.EmitC.ScalarClight.uint8Type</a>
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.defaultCallingConvention">CertiLean.CompCert.V318.Clight.defaultCallingConvention</a>)
+  (scalarToInt64Target :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1IntNegFunction">CertiLean.EmitC.IntArithClight.clight1IntNegFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+        big)
+      ids.scalarToInt64
+      (<a href="api-CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions.html#d-CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction">CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        scalarUnbox scalarArgument scalarTemporary
+        <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>))
+  (unboxTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions.html#d-CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction">CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        scalarUnbox scalarArgument scalarTemporary
+        <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>)
+      scalarUnbox (<a href="api-CertiLean.Runtime.Header.Inline.ObjectTagDefinitions.html#d-CertiLean.EmitC.GeneratedMain.Clight1Header.unboxFunction">CertiLean.EmitC.GeneratedMain.Clight1Header.unboxFunction</a> headerIds))
+  (int64ToIntTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1IntNegFunction">CertiLean.EmitC.IntArithClight.clight1IntNegFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+        big)
+      ids.int64ToInt
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction">CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids))
+  (boxTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction">CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids)
+      ids.box
+      (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.Clight1.InitializationHeader.boxFunction">CertiLean.EmitC.Clight1.InitializationHeader.boxFunction</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> boxIds))
+  (boxPointer :
+    <a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> =
+      <a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+  (isScalar :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  {a : Int} (small : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.IntSmall">CertiLean.Source.Model.IntSmall</a> a)
+  (negSmall : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.IntSmall">CertiLean.Source.Model.IntSmall</a> (-a)) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program runtime
+    (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1IntNegFunction">CertiLean.EmitC.IntArithClight.clight1IntNegFunction</a>
+      (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+      big)
+    [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+        (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a>
+          (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.intPayload">CertiLean.Source.Model.intPayload</a> a))]
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+      (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a>
+        (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.intPayload">CertiLean.Source.Model.intPayload</a> (-a))))</code></pre></article><article id="d-CertiLean.Tactic.Header.IntArith.computes_intBinary_small_of_unboxCall" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntArith.computes_intBinary_small_of_unboxCall"><code>CertiLean.Tactic.Header.IntArith.computes_intBinary_small_of_unboxCall</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L385-L508">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_int_add</code>, <code>lean_int_sub</code> and <code>lean_int_mul</code> on two small <code>Int</code>s, at either header.** For
+each <code>operation</code> (<code>+</code>, <code>-</code> or <code>*</code>), in every program whose <code>lean_is_scalar</code> at <code>ids.isScalar</code> is the
+adapted external, whose <code>lean_scalar_to_int64</code> at <code>ids.scalarToInt64</code> is
+<code>NatCompareClight.clight1ScalarToIntFunction</code> at <code>int64_t</code> over the header&#x27;s <code>lean_unbox</code> (the
+inline header&#x27;s body or the external of the contract header, <code>Unbox.UnboxCall</code>), whose
+<code>lean_int64_to_int</code> at <code>ids.int64ToInt</code> is <code>IntArithClight.clight1Int64ToIntFunction</code> over the
+Clight1 <code>lean_box</code> of LP64, and whose <code>lean_object *</code> is that of <code>headerIds</code> and of LP64
+(<code>boxPointer</code>), at every runtime that includes the adapted <code>lean_is_scalar</code>, the Clight1 function of
+<code>operation</code> (<code>IntArithClight.clight1IntBinaryFunction</code>, lean.h:2004-2026) returns, on the scalar
+objects of every <code>a</code> and <code>b</code> such that <code>a</code>, <code>b</code> and <code>operation.apply a b</code> are between <code>-2 ^ 31</code> and
+<code>2 ^ 31</code> (<code>IntSmall</code>), the scalar object of <code>operation.apply a b</code>, when its parameters <code>a1</code> and <code>a2</code>
+and its two <code>int64_t</code> temporaries differ. Its slow path (<code>lean_int_big_add</code>, <code>lean_int_big_sub</code> or
+<code>lean_int_big_mul</code>) is not called.</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntArith.computes_intBinary_small_of_unboxCall
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {headerIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  (operation : <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Operation">CertiLean.EmitC.IntArithClight.Operation</a>)
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Identifiers">CertiLean.EmitC.IntArithClight.Identifiers</a>}
+  {big scalarUnbox scalarArgument scalarTemporary : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (boxIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.Identifiers">CertiLean.EmitC.InitializationHeaderClight.Identifiers</a>)
+  (first_ne_second : ids.first ≠ ids.second)
+  (firstLong_ne_secondLong : ids.firstLongTemporary ≠ ids.secondLongTemporary)
+  (isScalarTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.ExternalTarget">CertiLean.Runtime.Header.Inline.ExternalTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1IntBinaryFunction">CertiLean.EmitC.IntArithClight.clight1IntBinaryFunction</a> operation
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+        big)
+      ids.isScalar <a href="api-CertiLean.Runtime.Header.IsScalar.html#d-CertiLean.EmitC.AdaptedHeader.isScalar">CertiLean.EmitC.AdaptedHeader.isScalar</a>
+      [<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds]
+      <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint8Type">CertiLean.EmitC.ScalarClight.uint8Type</a>
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.defaultCallingConvention">CertiLean.CompCert.V318.Clight.defaultCallingConvention</a>)
+  (scalarToInt64Target :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1IntBinaryFunction">CertiLean.EmitC.IntArithClight.clight1IntBinaryFunction</a> operation
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+        big)
+      ids.scalarToInt64
+      (<a href="api-CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions.html#d-CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction">CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        scalarUnbox scalarArgument scalarTemporary
+        <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>))
+  (unbox :
+    <a href="api-CertiLean.Contract.Rows.UnboxCall.html#d-CertiLean.Tactic.Header.Unbox.UnboxCall">CertiLean.Tactic.Header.Unbox.UnboxCall</a> program runtime
+      (<a href="api-CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions.html#d-CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction">CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        scalarUnbox scalarArgument scalarTemporary
+        <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>)
+      scalarUnbox
+      (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds))
+  (int64ToIntTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1IntBinaryFunction">CertiLean.EmitC.IntArithClight.clight1IntBinaryFunction</a> operation
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+        big)
+      ids.int64ToInt
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction">CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids))
+  (boxTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction">CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids)
+      ids.box
+      (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.Clight1.InitializationHeader.boxFunction">CertiLean.EmitC.Clight1.InitializationHeader.boxFunction</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> boxIds))
+  (boxPointer :
+    <a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> =
+      <a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+  (isScalar :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  {a b : Int} (firstSmall : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.IntSmall">CertiLean.Source.Model.IntSmall</a> a)
+  (secondSmall : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.IntSmall">CertiLean.Source.Model.IntSmall</a> b)
+  (resultSmall : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.IntSmall">CertiLean.Source.Model.IntSmall</a> (operation.apply a b)) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program runtime
+    (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1IntBinaryFunction">CertiLean.EmitC.IntArithClight.clight1IntBinaryFunction</a> operation
+      (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+      big)
+    [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+        (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a>
+          (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.intPayload">CertiLean.Source.Model.intPayload</a> a)),
+      <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+        (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a>
+          (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.intPayload">CertiLean.Source.Model.intPayload</a> b))]
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+      (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a>
+        (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.intPayload">CertiLean.Source.Model.intPayload</a> (operation.apply a b))))</code></pre></article><article id="d-CertiLean.Tactic.Header.IntArith.computes_intBinary_small" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntArith.computes_intBinary_small"><code>CertiLean.Tactic.Header.IntArith.computes_intBinary_small</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L510-L555">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_int_add</code>, <code>lean_int_sub</code> and <code>lean_int_mul</code> on two small <code>Int</code>s.** For each
+<code>operation</code> (<code>+</code>, <code>-</code> or <code>*</code>), in every program whose <code>lean_is_scalar</code> at <code>ids.isScalar</code> is the
+adapted external, whose <code>lean_scalar_to_int64</code> at <code>ids.scalarToInt64</code> is
+<code>NatCompareClight.clight1ScalarToIntFunction</code> at <code>int64_t</code> over the inline header&#x27;s <code>lean_unbox</code>,
+whose <code>lean_int64_to_int</code> at <code>ids.int64ToInt</code> is <code>IntArithClight.clight1Int64ToIntFunction</code> over
+the Clight1 <code>lean_box</code> of LP64, and whose <code>lean_object *</code> is that of <code>headerIds</code> and of LP64
+(<code>boxPointer</code>), at every runtime that includes the adapted <code>lean_is_scalar</code>, the Clight1 function
+of <code>operation</code> (<code>IntArithClight.clight1IntBinaryFunction</code>, lean.h:2004-2026) returns,
+on the scalar objects of every <code>a</code> and <code>b</code> such that <code>a</code>, <code>b</code> and <code>operation.apply a b</code> are
+between <code>-2 ^ 31</code> and <code>2 ^ 31</code> (<code>IntSmall</code>), the scalar object of <code>operation.apply a b</code>, when its
+parameters <code>a1</code> and <code>a2</code> and its two <code>int64_t</code> temporaries differ. Its slow path (<code>lean_int_big_add</code>,
+<code>lean_int_big_sub</code> or <code>lean_int_big_mul</code>) is not called:
+<code>computes_intBinary_small_of_unboxCall</code> at <code>Unbox.UnboxCall.internal</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntArith.computes_intBinary_small
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {headerIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  (operation : <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Operation">CertiLean.EmitC.IntArithClight.Operation</a>)
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Identifiers">CertiLean.EmitC.IntArithClight.Identifiers</a>}
+  {big scalarUnbox scalarArgument scalarTemporary : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (boxIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.Identifiers">CertiLean.EmitC.InitializationHeaderClight.Identifiers</a>)
+  (first_ne_second : ids.first ≠ ids.second)
+  (firstLong_ne_secondLong : ids.firstLongTemporary ≠ ids.secondLongTemporary)
+  (isScalarTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.ExternalTarget">CertiLean.Runtime.Header.Inline.ExternalTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1IntBinaryFunction">CertiLean.EmitC.IntArithClight.clight1IntBinaryFunction</a> operation
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+        big)
+      ids.isScalar <a href="api-CertiLean.Runtime.Header.IsScalar.html#d-CertiLean.EmitC.AdaptedHeader.isScalar">CertiLean.EmitC.AdaptedHeader.isScalar</a>
+      [<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds]
+      <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint8Type">CertiLean.EmitC.ScalarClight.uint8Type</a>
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.defaultCallingConvention">CertiLean.CompCert.V318.Clight.defaultCallingConvention</a>)
+  (scalarToInt64Target :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1IntBinaryFunction">CertiLean.EmitC.IntArithClight.clight1IntBinaryFunction</a> operation
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+        big)
+      ids.scalarToInt64
+      (<a href="api-CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions.html#d-CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction">CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        scalarUnbox scalarArgument scalarTemporary
+        <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>))
+  (unboxTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions.html#d-CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction">CertiLean.EmitC.NatCompareClight.clight1ScalarToIntFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        scalarUnbox scalarArgument scalarTemporary
+        <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a>)
+      scalarUnbox (<a href="api-CertiLean.Runtime.Header.Inline.ObjectTagDefinitions.html#d-CertiLean.EmitC.GeneratedMain.Clight1Header.unboxFunction">CertiLean.EmitC.GeneratedMain.Clight1Header.unboxFunction</a> headerIds))
+  (int64ToIntTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1IntBinaryFunction">CertiLean.EmitC.IntArithClight.clight1IntBinaryFunction</a> operation
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+        big)
+      ids.int64ToInt
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction">CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids))
+  (boxTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction">CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids)
+      ids.box
+      (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.Clight1.InitializationHeader.boxFunction">CertiLean.EmitC.Clight1.InitializationHeader.boxFunction</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> boxIds))
+  (boxPointer :
+    <a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> =
+      <a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+  (isScalar :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  {a b : Int} (firstSmall : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.IntSmall">CertiLean.Source.Model.IntSmall</a> a)
+  (secondSmall : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.IntSmall">CertiLean.Source.Model.IntSmall</a> b)
+  (resultSmall : <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.IntSmall">CertiLean.Source.Model.IntSmall</a> (operation.apply a b)) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program runtime
+    (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1IntBinaryFunction">CertiLean.EmitC.IntArithClight.clight1IntBinaryFunction</a> operation
+      (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+      big)
+    [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+        (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a>
+          (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.intPayload">CertiLean.Source.Model.intPayload</a> a)),
+      <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+        (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a>
+          (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.intPayload">CertiLean.Source.Model.intPayload</a> b))]
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+      (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a>
+        (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.intPayload">CertiLean.Source.Model.intPayload</a> (operation.apply a b))))</code></pre></article><article id="d-CertiLean.EmitC.IntArithClight.Signed.Carrier" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.IntArithClight.Signed.Carrier"><code>CertiLean.EmitC.IntArithClight.Signed.Carrier</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L559-L563">Source ↗</a></h2><div class="lean-doc"><p>The Lean type of a signed type: <code>Int8</code>, <code>Int16</code> or <code>Int32</code>.</p></div><pre class="type"><code>CertiLean.EmitC.IntArithClight.Signed.Carrier :
+  <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed">CertiLean.EmitC.IntArithClight.Signed</a> → Type</code></pre></article><article id="d-CertiLean.EmitC.IntArithClight.Signed.width" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.IntArithClight.Signed.width"><code>CertiLean.EmitC.IntArithClight.Signed.width</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L565-L570">Source ↗</a></h2><div class="lean-doc"><p>The unsigned width of a signed type, whose C type is the parameter type of its
+<code>lean_intN_to_int</code> (<code>Signed.kind</code>).</p></div><pre class="type"><code>CertiLean.EmitC.IntArithClight.Signed.width :
+  <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed">CertiLean.EmitC.IntArithClight.Signed</a> → <a href="api-CertiLean.Runtime.Header.Inline.Width.html#d-CertiLean.Runtime.Header.Inline.UIntWidth">CertiLean.Runtime.Header.Inline.UIntWidth</a></code></pre></article><article id="d-CertiLean.EmitC.IntArithClight.Signed.unsigned" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.IntArithClight.Signed.unsigned"><code>CertiLean.EmitC.IntArithClight.Signed.unsigned</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L572-L578">Source ↗</a></h2><div class="lean-doc"><p>The unsigned word of a value of a signed type (<code>Int8.toUInt8</code>, <code>Int16.toUInt16</code> or
+<code>Int32.toUInt32</code>): the argument of its <code>lean_intN_to_int</code>, whose parameter type is unsigned.</p></div><pre class="type"><code>CertiLean.EmitC.IntArithClight.Signed.unsigned
+  (signed : <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed">CertiLean.EmitC.IntArithClight.Signed</a>) : signed.Carrier → signed.width.Carrier</code></pre></article><article id="d-CertiLean.EmitC.IntArithClight.Signed.toInt" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.IntArithClight.Signed.toInt"><code>CertiLean.EmitC.IntArithClight.Signed.toInt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L580-L584">Source ↗</a></h2><div class="lean-doc"><p>The <code>Int</code> of a value of a signed type (<code>Int8.toInt</code>, <code>Int16.toInt</code> or <code>Int32.toInt</code>).</p></div><pre class="type"><code>CertiLean.EmitC.IntArithClight.Signed.toInt
+  (signed : <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed">CertiLean.EmitC.IntArithClight.Signed</a>) : signed.Carrier → Int</code></pre></article><article id="d-CertiLean.Tactic.Header.IntArith.toInt_small" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntArith.toInt_small"><code>CertiLean.Tactic.Header.IntArith.toInt_small</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L586-L593">Source ↗</a></h2><div class="lean-doc"><p>The <code>Int</code> of every value of a signed type is small (<code>IntSmall</code>: between <code>-2 ^ 31</code> and
+<code>2 ^ 31</code>), so <code>lean_int64_to_int</code> boxes it.</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntArith.toInt_small
+  (signed : <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed">CertiLean.EmitC.IntArithClight.Signed</a>) (x : signed.Carrier) :
+  <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.IntSmall">CertiLean.Source.Model.IntSmall</a> (signed.toInt x)</code></pre></article><article id="d-CertiLean.Tactic.Header.IntArith.cast_long" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntArith.cast_long"><code>CertiLean.Tactic.Header.IntArith.cast_long</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L595-L667">Source ↗</a></h2><div class="lean-doc"><p>The casts of <code>lean_intN_to_int</code> on the unsigned word of every value <code>x</code> of a signed type, in
+every memory: <code>(intN_t)a</code> gives one value <code>u</code>, and <code>(int64_t)u</code> the <code>int64_t</code> word of the <code>Int</code> of
+<code>x</code> modulo <code>2 ^ 64</code>, the argument of <code>computes_int64ToInt_small</code>. The bits are those of the sign
+extension of <code>x</code> at each of the three widths.</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntArith.cast_long
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (signed : <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed">CertiLean.EmitC.IntArithClight.Signed</a>) (x : signed.Carrier) :
+  ∃ u,
+    (∀ (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory),
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast
+            (signed.width.value (signed.unsigned x)) signed.kind.width.type
+            signed.kind.signedType memory =
+          Option.some u) ∧
+      ∀ (memory : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).Memory),
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime).cast u
+            signed.kind.signedType <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.signedLongType">CertiLean.EmitC.ScalarClight.signedLongType</a> memory =
+          Option.some
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+              (UInt64.ofNat (signed.toInt x % 2 ^ 64).toNat))</code></pre></article><article id="d-CertiLean.Tactic.Header.IntArith.computes_intToInt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntArith.computes_intToInt"><code>CertiLean.Tactic.Header.IntArith.computes_intToInt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L669-L721">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_intN_to_int</code> on every value.** The Clight1 <code>lean_int8_to_int</code>, <code>lean_int16_to_int</code> or
+<code>lean_int32_to_int</code> of <code>signed</code> (<code>IntArithClight.clight1IntToIntFunction</code>, lean.h:2524-2527,
+2665-2668, 2805-2808) at <code>ids</code> and a local <code>arg</code> that is not the parameter, whose
+<code>lean_int64_to_int</code> at <code>ids.int64ToInt</code> is <code>clight1Int64ToIntFunction</code> over the Clight1 <code>lean_box</code>
+of LP64 (<code>boxIds</code>, <code>boxPointer</code>), returns on the unsigned word of every value <code>x</code> the scalar
+object of the <code>Int</code> of <code>x</code>, at every program with these call targets and every runtime. There is
+no premise on <code>x</code>: the <code>Int</code> of a value of at most 32 bits is small (<code>toInt_small</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntArith.computes_intToInt
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Identifiers">CertiLean.EmitC.IntArithClight.Identifiers</a>}
+  {headerIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  (signed : <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed">CertiLean.EmitC.IntArithClight.Signed</a>)
+  {arg : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (boxIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.Identifiers">CertiLean.EmitC.InitializationHeaderClight.Identifiers</a>)
+  (argument_ne_arg : ids.argument ≠ arg)
+  (int64ToIntTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1IntToIntFunction">CertiLean.EmitC.IntArithClight.clight1IntToIntFunction</a> signed
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+        arg)
+      ids.int64ToInt
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction">CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids))
+  (boxTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction">CertiLean.EmitC.IntArithClight.clight1Int64ToIntFunction</a>
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids)
+      ids.box
+      (<a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.Clight1.InitializationHeader.boxFunction">CertiLean.EmitC.Clight1.InitializationHeader.boxFunction</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> boxIds))
+  (boxPointer :
+    <a href="api-CertiLean.Runtime.Header.Inline.BoxDefinitions.html#d-CertiLean.EmitC.InitializationHeaderClight.objectPointerType">CertiLean.EmitC.InitializationHeaderClight.objectPointerType</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> =
+      <a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+  (x : signed.Carrier) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program runtime
+    (<a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.clight1IntToIntFunction">CertiLean.EmitC.IntArithClight.clight1IntToIntFunction</a> signed
+      (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids
+      arg)
+    [signed.width.value (signed.unsigned x)]
+    (<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+      (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a>
+        (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.intPayload">CertiLean.Source.Model.intPayload</a> (signed.toInt x))))</code></pre></article><article id="d-CertiLean.Tactic.Header.IntArith.computes_intOfNat_small" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.IntArith.computes_intOfNat_small"><code>CertiLean.Tactic.Header.IntArith.computes_intOfNat_small</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean#L724-L805">Source ↗</a></h2><div class="lean-doc"><p>**<code>lean_intN_of_nat</code> on a small <code>Nat</code>.** The Clight1 <code>lean_int8_of_nat</code> to <code>lean_isize_of_nat</code>
+of <code>kind</code> (<code>OfNatClight.clight1IntOfNatFunction</code>, lean.h:2512, 2653, 2793, 2933, 3075) at <code>ids</code>,
+whose <code>lean_is_scalar</code> at <code>ids.isScalar</code> is the adapted external and whose <code>lean_unbox</code> at
+<code>ids.unbox</code> is the Clight1 <code>lean_unbox</code> of the inline header, returns on the tagged scalar of every
+<code>n &lt; 2 ^ 63</code> the word <code>Contract.OfNat.resultValue kind n</code> (<code>n</code> modulo the width), at every program
+with these call targets and every runtime that includes the adapted <code>lean_is_scalar</code>: the
+<code>Computes</code> form of <code>Contract.OfNat.intOfNat_callReturn</code>, for the call route at the dispatcher.</p></div><pre class="type"><code>CertiLean.Tactic.Header.IntArith.computes_intOfNat_small
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {ids : <a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.Identifiers">CertiLean.EmitC.OfNatClight.Identifiers</a>}
+  {headerIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.Identifiers</a>}
+  (kind : <a href="api-CertiLean.Source.Header.html#d-CertiLean.Source.ScalarKind">CertiLean.Source.ScalarKind</a>)
+  (argument_ne_intResult : ids.argument ≠ ids.intResult)
+  (isScalarTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.ExternalTarget">CertiLean.Runtime.Header.Inline.ExternalTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.clight1IntOfNatFunction">CertiLean.EmitC.OfNatClight.clight1IntOfNatFunction</a>
+        (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a> kind)
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids)
+      ids.isScalar <a href="api-CertiLean.Runtime.Header.IsScalar.html#d-CertiLean.EmitC.AdaptedHeader.isScalar">CertiLean.EmitC.AdaptedHeader.isScalar</a>
+      [<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds]
+      <a href="api-CertiLean.Runtime.Lowering.Scalar.html#d-CertiLean.EmitC.ScalarClight.uint8Type">CertiLean.EmitC.ScalarClight.uint8Type</a>
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.defaultCallingConvention">CertiLean.CompCert.V318.Clight.defaultCallingConvention</a>)
+  (unboxTarget :
+    <a href="api-CertiLean.Runtime.Header.Inline.CallSite.html#d-CertiLean.Runtime.Header.Inline.CallTarget">CertiLean.Runtime.Header.Inline.CallTarget</a> program
+      (<a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.clight1IntOfNatFunction">CertiLean.EmitC.OfNatClight.clight1IntOfNatFunction</a>
+        (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a> kind)
+        (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds)
+        ids)
+      ids.unbox (<a href="api-CertiLean.Runtime.Header.Inline.ObjectTagDefinitions.html#d-CertiLean.EmitC.GeneratedMain.Clight1Header.unboxFunction">CertiLean.EmitC.GeneratedMain.Clight1Header.unboxFunction</a> headerIds))
+  (isScalar :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes</a> runtime)
+  {n : Nat} (small : n &lt; 2 ^ 63) :
+  <a href="api-CertiLean.Runtime.Header.Inline.Concrete.html#d-CertiLean.Runtime.Header.Inline.Computes">CertiLean.Runtime.Header.Inline.Computes</a> program runtime
+    (<a href="api-CertiLean.Runtime.Header.Inline.OfNatDefinitions.html#d-CertiLean.EmitC.OfNatClight.clight1IntOfNatFunction">CertiLean.EmitC.OfNatClight.clight1IntOfNatFunction</a>
+      (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind</a> kind)
+      (<a href="api-CertiLean.Runtime.Header.Main.html#d-CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType">CertiLean.EmitC.GeneratedMain.InlineHeaderClight.objectPointerType</a> headerIds) ids)
+    [<a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value.long">CertiLean.CompCert.V318.Concrete.Value.long</a>
+        (<a href="api-CertiLean.Runtime.Concrete.TaggedWord.html#d-CertiLean.CompCert.V318.Concrete.Runtime.taggedWord">CertiLean.CompCert.V318.Concrete.Runtime.taggedWord</a> n)]
+    (<a href="api-CertiLean.Contract.Of.Nat.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue">CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.resultValue</a> kind n)</code></pre></article><details class="api-generated"><summary>Generated declarations <code>3</code></summary><article id="d-CertiLean.EmitC.IntArithClight.Signed.unsigned.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.IntArithClight.Signed.unsigned.match_1.congr_eq_1"><code>CertiLean.EmitC.IntArithClight.Signed.unsigned.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.IntArithClight.Signed.unsigned.match_1.congr_eq_1.{u_1}
+  (motive : (x : <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed">CertiLean.EmitC.IntArithClight.Signed</a>) → x.Carrier → Sort u_1)
+  (x✝ : <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed">CertiLean.EmitC.IntArithClight.Signed</a>) (x✝¹ : x✝.Carrier)
+  (h_1 :
+    (x : CertiLean.EmitC.IntArithClight.Signed.int8.Carrier) →
+      motive <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed.int8">CertiLean.EmitC.IntArithClight.Signed.int8</a> x)
+  (h_2 :
+    (x : CertiLean.EmitC.IntArithClight.Signed.int16.Carrier) →
+      motive <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed.int16">CertiLean.EmitC.IntArithClight.Signed.int16</a> x)
+  (h_3 :
+    (x : CertiLean.EmitC.IntArithClight.Signed.int32.Carrier) →
+      motive <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed.int32">CertiLean.EmitC.IntArithClight.Signed.int32</a> x)
+  (x : CertiLean.EmitC.IntArithClight.Signed.int8.Carrier)
+  (heq_1 : x✝ = <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed.int8">CertiLean.EmitC.IntArithClight.Signed.int8</a>) (heq_2 : x✝¹ ≍ x) :
+  (match x✝, x✝¹ with
+    | <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed.int8">CertiLean.EmitC.IntArithClight.Signed.int8</a>, x =&gt; h_1 x
+    | <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed.int16">CertiLean.EmitC.IntArithClight.Signed.int16</a>, x =&gt; h_2 x
+    | <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed.int32">CertiLean.EmitC.IntArithClight.Signed.int32</a>, x =&gt; h_3 x) ≍
+    h_1 x</code></pre></article><article id="d-CertiLean.EmitC.IntArithClight.Signed.unsigned.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.IntArithClight.Signed.unsigned.match_1.congr_eq_2"><code>CertiLean.EmitC.IntArithClight.Signed.unsigned.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.IntArithClight.Signed.unsigned.match_1.congr_eq_2.{u_1}
+  (motive : (x : <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed">CertiLean.EmitC.IntArithClight.Signed</a>) → x.Carrier → Sort u_1)
+  (x✝ : <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed">CertiLean.EmitC.IntArithClight.Signed</a>) (x✝¹ : x✝.Carrier)
+  (h_1 :
+    (x : CertiLean.EmitC.IntArithClight.Signed.int8.Carrier) →
+      motive <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed.int8">CertiLean.EmitC.IntArithClight.Signed.int8</a> x)
+  (h_2 :
+    (x : CertiLean.EmitC.IntArithClight.Signed.int16.Carrier) →
+      motive <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed.int16">CertiLean.EmitC.IntArithClight.Signed.int16</a> x)
+  (h_3 :
+    (x : CertiLean.EmitC.IntArithClight.Signed.int32.Carrier) →
+      motive <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed.int32">CertiLean.EmitC.IntArithClight.Signed.int32</a> x)
+  (x : CertiLean.EmitC.IntArithClight.Signed.int16.Carrier)
+  (heq_1 : x✝ = <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed.int16">CertiLean.EmitC.IntArithClight.Signed.int16</a>) (heq_2 : x✝¹ ≍ x) :
+  (match x✝, x✝¹ with
+    | <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed.int8">CertiLean.EmitC.IntArithClight.Signed.int8</a>, x =&gt; h_1 x
+    | <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed.int16">CertiLean.EmitC.IntArithClight.Signed.int16</a>, x =&gt; h_2 x
+    | <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed.int32">CertiLean.EmitC.IntArithClight.Signed.int32</a>, x =&gt; h_3 x) ≍
+    h_2 x</code></pre></article><article id="d-CertiLean.EmitC.IntArithClight.Signed.unsigned.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.IntArithClight.Signed.unsigned.match_1.congr_eq_3"><code>CertiLean.EmitC.IntArithClight.Signed.unsigned.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Int/Arith.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.IntArithClight.Signed.unsigned.match_1.congr_eq_3.{u_1}
+  (motive : (x : <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed">CertiLean.EmitC.IntArithClight.Signed</a>) → x.Carrier → Sort u_1)
+  (x✝ : <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed">CertiLean.EmitC.IntArithClight.Signed</a>) (x✝¹ : x✝.Carrier)
+  (h_1 :
+    (x : CertiLean.EmitC.IntArithClight.Signed.int8.Carrier) →
+      motive <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed.int8">CertiLean.EmitC.IntArithClight.Signed.int8</a> x)
+  (h_2 :
+    (x : CertiLean.EmitC.IntArithClight.Signed.int16.Carrier) →
+      motive <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed.int16">CertiLean.EmitC.IntArithClight.Signed.int16</a> x)
+  (h_3 :
+    (x : CertiLean.EmitC.IntArithClight.Signed.int32.Carrier) →
+      motive <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed.int32">CertiLean.EmitC.IntArithClight.Signed.int32</a> x)
+  (x : CertiLean.EmitC.IntArithClight.Signed.int32.Carrier)
+  (heq_1 : x✝ = <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed.int32">CertiLean.EmitC.IntArithClight.Signed.int32</a>) (heq_2 : x✝¹ ≍ x) :
+  (match x✝, x✝¹ with
+    | <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed.int8">CertiLean.EmitC.IntArithClight.Signed.int8</a>, x =&gt; h_1 x
+    | <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed.int16">CertiLean.EmitC.IntArithClight.Signed.int16</a>, x =&gt; h_2 x
+    | <a href="api-CertiLean.Runtime.Header.Inline.IntArithDefinitions.html#d-CertiLean.EmitC.IntArithClight.Signed.int32">CertiLean.EmitC.IntArithClight.Signed.int32</a>, x =&gt; h_3 x) ≍
+    h_3 x</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

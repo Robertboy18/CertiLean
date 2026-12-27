@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Heap.Call.Contract · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Heap.Call.Contract · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Call/Contract.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Heap.Call.Contract</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Heap.Call.Contract</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The ownership contract of a call, at every heap condition</h3><p>* <code>Source.Ownership.Invariant.Entry.sublist</code>: <code>Entry</code> holds for every sublist of its tokens.
+* <code>ownedArguments flags arguments</code>: the arguments at the owned positions of the borrow flags.
+* <code>ObjectArgumentsBoxed objects arguments</code>: no argument at an object position is an unboxed
+  scalar.
+* <code>CallContractWith heap signature objects call</code>: the ownership contract of a call relation of
+  the counted model at a heap condition <code>heap</code>, at the borrow flags and the increment cost that
+  <code>signature</code> gives the callee and the object positions <code>objects</code>. A call from a state at
+  <code>Source.Ownership.Invariant.Entry</code> (at the state itself) for the arguments at the owned
+  positions of the borrow flags (<code>ownedArguments</code>) and a frame of values the caller keeps, with
+  present synchronous children (<code>ChildrenPresent</code>) and <code>heap</code>, whose counts have room for
+  <code>headroom + cost</code> (<code>CountsFit</code>), with every argument allocated and no unboxed scalar at an
+  object parameter (<code>ObjectArgumentsBoxed</code>), keeps the caller&#x27;s reads and returns in a state at
+  <code>Entry</code> for the result and the same frame, with <code>ChildrenPresent</code> and <code>heap</code>, with room for
+  <code>headroom</code>, and with no unboxed scalar result when the callee&#x27;s result is an object.
+  <code>CallContractWith.imp</code> moves it between heap conditions that give each other.
+* <code>CallContract signature objects call</code>: <code>CallContractWith</code> at the heap scope
+  <code>State.CascadeHeap</code>. The room is in the contract because the heap scope alone is not kept by a
+  callee&#x27;s <code>inc</code>: a single-threaded count without room saturates to the stuck count, which
+  <code>State.CascadeHeap</code> excludes.
+* <code>OwnedLocalsCovered.call_frameWith</code>: under <code>CallContractWith heap</code>, at every heap condition
+  that writing a local keeps, a call whose owned arguments are the values of the consumed locals
+  keeps <code>OwnedLocalsCovered</code>, <code>ChildrenPresent</code>, <code>heap</code> and the room less the cost for the kept
+  locals and the result, bound to a new local; <code>OwnedLocalsCovered.call_frame</code> is its case of
+  <code>CallContract</code>.
+* <code>OwnedLocalsCovered.returned</code>: at <code>return x</code> of an owned local, <code>Entry</code> for its value and the
+  frame (the other owned references are leaked, <code>Entry.sublist</code>).</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Locals.html"><code>CertiLean.Simulation.Concrete.Heap.Covered.Locals</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>3</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Heap.ApplyContract.html"><code>CertiLean.Simulation.Concrete.Heap.ApplyContract</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.Call.ContractBound.html"><code>CertiLean.Simulation.Concrete.Heap.Call.ContractBound</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Fact.html"><code>CertiLean.Simulation.Concrete.Heap.Covered.Fact</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Source.Ownership.Invariant.Entry.sublist">Source.Ownership.Invariant.Entry.sublist</a></li><li><a href="#d-CertiLean.Runtime.ownedArguments">Runtime.ownedArguments</a></li><li><a href="#d-CertiLean.Runtime.ownedArguments_sublist">Runtime.ownedArguments_sublist</a></li><li><a href="#d-CertiLean.Runtime.ObjectArgumentsBoxed">Runtime.ObjectArgumentsBoxed</a></li><li><a href="#d-CertiLean.Runtime.CallContractWith">Runtime.CallContractWith</a></li><li><a href="#d-CertiLean.Runtime.CallContract">Runtime.CallContract</a></li><li><a href="#d-CertiLean.Runtime.CallContractWith.imp">Runtime.CallContractWith.imp</a></li><li><a href="#d-CertiLean.Runtime.OwnedLocalsCovered.call_frameWith">Runtime.OwnedLocalsCovered.call_frameWith</a></li><li><a href="#d-CertiLean.Runtime.OwnedLocalsCovered.call_frame">Runtime.OwnedLocalsCovered.call_frame</a></li><li><a href="#d-CertiLean.Runtime.OwnedLocalsCovered.returned">Runtime.OwnedLocalsCovered.returned</a></li></ul></details></div>
+<article id="d-CertiLean.Source.Ownership.Invariant.Entry.sublist" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.Entry.sublist"><code>CertiLean.Source.Ownership.Invariant.Entry.sublist</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Call/Contract.lean#L46-L56">Source ↗</a></h2><div class="lean-doc"><p><code>Entry</code> holds for every sublist of its tokens: dropping owned references lowers the owned
+count of each address (<code>ownedAddressCount_le_of_sublist</code>), and <code>State.Covers</code> is a <code>≤</code>. The
+dropped references are leaked, not released.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.Entry.sublist
+  {tokens tokens&#x27; : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {logical counted : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (entry : <a href="api-CertiLean.Source.Ownership.Invariant.html#d-CertiLean.Source.Ownership.Invariant.Entry">CertiLean.Source.Ownership.Invariant.Entry</a> tokens logical counted)
+  (sublist : tokens&#x27;.Sublist tokens) :
+  <a href="api-CertiLean.Source.Ownership.Invariant.html#d-CertiLean.Source.Ownership.Invariant.Entry">CertiLean.Source.Ownership.Invariant.Entry</a> tokens&#x27; logical counted</code></pre></article><article id="d-CertiLean.Runtime.ownedArguments" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Runtime.ownedArguments"><code>CertiLean.Runtime.ownedArguments</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Call/Contract.lean#L64-L67">Source ↗</a></h2><div class="lean-doc"><p>The arguments <code>arguments</code> at the owned positions of the borrow flags <code>flags</code> (<code>false</code> is
+owned), in order.</p></div><pre class="type"><code>CertiLean.Runtime.ownedArguments {α : Type} (flags : List Bool) (arguments : List α) :
+  List α</code></pre></article><article id="d-CertiLean.Runtime.ownedArguments_sublist" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ownedArguments_sublist"><code>CertiLean.Runtime.ownedArguments_sublist</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Call/Contract.lean#L69-L79">Source ↗</a></h2><div class="lean-doc"><p>The owned arguments are a sublist of the arguments.</p></div><pre class="type"><code>CertiLean.Runtime.ownedArguments_sublist {α : Type} (flags : List Bool)
+  (arguments : List α) :
+  (<a href="api-CertiLean.Simulation.Concrete.Heap.Call.Contract.html#d-CertiLean.Runtime.ownedArguments">CertiLean.Runtime.ownedArguments</a> flags arguments).Sublist arguments</code></pre></article><article id="d-CertiLean.Runtime.ObjectArgumentsBoxed" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Runtime.ObjectArgumentsBoxed"><code>CertiLean.Runtime.ObjectArgumentsBoxed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Call/Contract.lean#L81-L84">Source ↗</a></h2><div class="lean-doc"><p>No argument at an object position is an unboxed scalar: <code>objects</code> says, position by position,
+whether the parameter has an object type.</p></div><pre class="type"><code>CertiLean.Runtime.ObjectArgumentsBoxed (objects : List Bool)
+  (arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) : Prop</code></pre></article><article id="d-CertiLean.Runtime.CallContractWith" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Runtime.CallContractWith"><code>CertiLean.Runtime.CallContractWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Call/Contract.lean#L86-L112">Source ↗</a></h2><div class="lean-doc"><p>The ownership contract of a call relation <code>call</code> of the counted model at a heap condition
+<code>heap</code>, at the borrow flags and the increment cost that <code>signature</code> gives its callees: a call of a
+callee with flags <code>flags</code> and cost <code>cost</code>, from a state at <code>Source.Ownership.Invariant.Entry</code> (at
+the state itself) for the owned arguments and any frame <code>frame</code> of values the caller keeps, whose
+objects have present synchronous children, which satisfies <code>heap</code>, whose counts have room
+for increments by <code>headroom + cost</code> in total (<code>CountsFit</code>) below the largest count
+(<code>1 + (headroom + cost) &lt; 2 ^ 31</code>), with every argument allocated and no unboxed scalar at a
+parameter of object type (<code>ObjectArgumentsBoxed</code>, at the object positions <code>(objects callee).1</code>),
+keeps the caller&#x27;s reads and returns in a state at <code>Entry</code> for the result
+and <code>frame</code> with the same two heap conditions and room for <code>headroom</code>, and returns no unboxed
+scalar when the result has an object type (<code>(objects callee).2</code>).</p></div><pre class="type"><code>CertiLean.Runtime.CallContractWith (heap : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop)
+  (signature : Lean.Name → Option (List Bool × Nat))
+  (objects : Lean.Name → List Bool × Bool)
+  (call :
+    Lean.Name →
+      List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> →
+        <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+          <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop) :
+  Prop</code></pre></article><article id="d-CertiLean.Runtime.CallContract" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Runtime.CallContract"><code>CertiLean.Runtime.CallContract</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Call/Contract.lean#L114-L121">Source ↗</a></h2><div class="lean-doc"><p>The ownership contract of a call relation <code>call</code> of the counted model in the heap scope:
+<code>CallContractWith</code> at <code>State.CascadeHeap</code>, objects that are uncounted or single-threaded
+constructors. The room is a premise because a single-threaded count without room saturates at an
+increment to the stuck count, which <code>State.CascadeHeap</code> excludes.</p></div><pre class="type"><code>CertiLean.Runtime.CallContract (signature : Lean.Name → Option (List Bool × Nat))
+  (objects : Lean.Name → List Bool × Bool)
+  (call :
+    Lean.Name →
+      List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> →
+        <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+          <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop) :
+  Prop</code></pre></article><article id="d-CertiLean.Runtime.CallContractWith.imp" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.CallContractWith.imp"><code>CertiLean.Runtime.CallContractWith.imp</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Call/Contract.lean#L123-L135">Source ↗</a></h2><div class="lean-doc"><p><code>CallContractWith heap</code> gives <code>CallContractWith heap&#x27;</code> when <code>heap&#x27;</code> gives <code>heap</code> at the call
+(<code>enter</code>) and <code>heap</code> gives <code>heap&#x27;</code> at the return (<code>leave</code>).</p></div><pre class="type"><code>CertiLean.Runtime.CallContractWith.imp {heap heap&#x27; : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  {signature : Lean.Name → Option (List Bool × Nat)}
+  {objects : Lean.Name → List Bool × Bool}
+  {call :
+    Lean.Name →
+      List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> →
+        <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+          <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop}
+  (contract : <a href="api-CertiLean.Simulation.Concrete.Heap.Call.Contract.html#d-CertiLean.Runtime.CallContractWith">CertiLean.Runtime.CallContractWith</a> heap signature objects call)
+  (enter : ∀ (state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>), heap&#x27; state → heap state)
+  (leave : ∀ (state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>), heap state → heap&#x27; state) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Call.Contract.html#d-CertiLean.Runtime.CallContractWith">CertiLean.Runtime.CallContractWith</a> heap&#x27; signature objects call</code></pre></article><article id="d-CertiLean.Runtime.OwnedLocalsCovered.call_frameWith" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.OwnedLocalsCovered.call_frameWith"><code>CertiLean.Runtime.OwnedLocalsCovered.call_frameWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Call/Contract.lean#L137-L187">Source ↗</a></h2><div class="lean-doc"><p>The frame of a call on <code>OwnedLocalsCovered</code>: under <code>CallContractWith heap</code>, at every heap
+condition <code>heap</code> that writing a local keeps (<code>keepsWrite</code>), a call whose arguments at the owned
+positions are the values of the locals <code>consumed</code>, from room for <code>headroom + cost</code> below the
+largest count, keeps <code>OwnedLocalsCovered</code> for the result, bound to <code>resultId</code>, and the locals
+<code>kept</code>, with the same frame, the heap conditions <code>ChildrenPresent</code> and <code>heap</code>, and room for
+<code>headroom</code>; the call keeps the reads, and its result is no unboxed scalar when <code>objects</code> gives
+the callee an object result.</p></div><pre class="type"><code>CertiLean.Runtime.OwnedLocalsCovered.call_frameWith
+  {heap : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → Prop}
+  {signature : Lean.Name → Option (List Bool × Nat)}
+  {objects : Lean.Name → List Bool × Bool}
+  {call :
+    Lean.Name →
+      List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> →
+        <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+          <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop}
+  {callee : Lean.Name} {flags : List Bool} {cost headroom : Nat}
+  {consumed kept : List Lean.FVarId} {frame arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {resultId : Lean.FVarId}
+  (ready : <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Locals.html#d-CertiLean.Runtime.OwnedLocalsCovered">CertiLean.Runtime.OwnedLocalsCovered</a> frame (consumed ++ kept) state)
+  (contract : <a href="api-CertiLean.Simulation.Concrete.Heap.Call.Contract.html#d-CertiLean.Runtime.CallContractWith">CertiLean.Runtime.CallContractWith</a> heap signature objects call)
+  (keepsWrite :
+    ∀ (state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (fvarId : Lean.FVarId)
+      (value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>), heap state → heap (state.write fvarId value))
+  (flags_eq : signature callee = Option.some (flags, cost))
+  (scope : <a href="api-CertiLean.Source.Ownership.Invariant.html#d-CertiLean.Source.Ownership.Invariant.ChildrenPresent">CertiLean.Source.Ownership.Invariant.ChildrenPresent</a> state ∧ heap state)
+  (fits : <a href="api-CertiLean.Simulation.Concrete.Data.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsFit">CertiLean.CompCert.V318.Concrete.Runtime.CountsFit</a> (headroom + cost) state)
+  (owned :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Call.Contract.html#d-CertiLean.Runtime.ownedArguments">CertiLean.Runtime.ownedArguments</a> flags arguments = List.filterMap state.read consumed)
+  (allocated :
+    ∀ (address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address ∈ arguments →
+        (state.heap address).isSome = Bool.true)
+  (boxedArguments : <a href="api-CertiLean.Simulation.Concrete.Heap.Call.Contract.html#d-CertiLean.Runtime.ObjectArgumentsBoxed">CertiLean.Runtime.ObjectArgumentsBoxed</a> (objects callee).fst arguments)
+  (bounded : 1 + (headroom + cost) &lt; 2 ^ 31)
+  (run : call callee arguments state later result)
+  (fresh : ∀ (other : Lean.FVarId), other ∈ kept → other.name ≠ resultId.name) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Locals.html#d-CertiLean.Runtime.OwnedLocalsCovered">CertiLean.Runtime.OwnedLocalsCovered</a> frame (resultId :: kept)
+      (later.write resultId result) ∧
+    <a href="api-CertiLean.Source.Ownership.Invariant.html#d-CertiLean.Source.Ownership.Invariant.ChildrenPresent">CertiLean.Source.Ownership.Invariant.ChildrenPresent</a> (later.write resultId result) ∧
+      heap (later.write resultId result) ∧
+        <a href="api-CertiLean.Simulation.Concrete.Data.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsFit">CertiLean.CompCert.V318.Concrete.Runtime.CountsFit</a> headroom
+            (later.write resultId result) ∧
+          (∀ (fvarId : Lean.FVarId), later.read fvarId = state.read fvarId) ∧
+            ((objects callee).snd = Bool.true →
+              ∀ (scalar : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>),
+                result ≠ <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar)</code></pre></article><article id="d-CertiLean.Runtime.OwnedLocalsCovered.call_frame" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.OwnedLocalsCovered.call_frame"><code>CertiLean.Runtime.OwnedLocalsCovered.call_frame</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Call/Contract.lean#L189-L216">Source ↗</a></h2><div class="lean-doc"><p>The frame of a call on <code>OwnedLocalsCovered</code> under <code>CallContract</code>, in the heap scope
+(<code>ChildrenPresent</code> and <code>State.CascadeHeap</code>): <code>OwnedLocalsCovered.call_frameWith</code> at
+<code>State.CascadeHeap</code>.</p></div><pre class="type"><code>CertiLean.Runtime.OwnedLocalsCovered.call_frame
+  {signature : Lean.Name → Option (List Bool × Nat)}
+  {objects : Lean.Name → List Bool × Bool}
+  {call :
+    Lean.Name →
+      List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> →
+        <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
+          <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop}
+  {callee : Lean.Name} {flags : List Bool} {cost headroom : Nat}
+  {consumed kept : List Lean.FVarId} {frame arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {state later : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {resultId : Lean.FVarId}
+  (ready : <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Locals.html#d-CertiLean.Runtime.OwnedLocalsCovered">CertiLean.Runtime.OwnedLocalsCovered</a> frame (consumed ++ kept) state)
+  (contract : <a href="api-CertiLean.Simulation.Concrete.Heap.Call.Contract.html#d-CertiLean.Runtime.CallContract">CertiLean.Runtime.CallContract</a> signature objects call)
+  (flags_eq : signature callee = Option.some (flags, cost))
+  (scope : <a href="api-CertiLean.Source.Ownership.Invariant.html#d-CertiLean.Source.Ownership.Invariant.ChildrenPresent">CertiLean.Source.Ownership.Invariant.ChildrenPresent</a> state ∧ state.CascadeHeap)
+  (fits : <a href="api-CertiLean.Simulation.Concrete.Data.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsFit">CertiLean.CompCert.V318.Concrete.Runtime.CountsFit</a> (headroom + cost) state)
+  (owned :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Call.Contract.html#d-CertiLean.Runtime.ownedArguments">CertiLean.Runtime.ownedArguments</a> flags arguments = List.filterMap state.read consumed)
+  (allocated :
+    ∀ (address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address ∈ arguments →
+        (state.heap address).isSome = Bool.true)
+  (boxedArguments : <a href="api-CertiLean.Simulation.Concrete.Heap.Call.Contract.html#d-CertiLean.Runtime.ObjectArgumentsBoxed">CertiLean.Runtime.ObjectArgumentsBoxed</a> (objects callee).fst arguments)
+  (bounded : 1 + (headroom + cost) &lt; 2 ^ 31)
+  (run : call callee arguments state later result)
+  (fresh : ∀ (other : Lean.FVarId), other ∈ kept → other.name ≠ resultId.name) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Locals.html#d-CertiLean.Runtime.OwnedLocalsCovered">CertiLean.Runtime.OwnedLocalsCovered</a> frame (resultId :: kept)
+      (later.write resultId result) ∧
+    <a href="api-CertiLean.Source.Ownership.Invariant.html#d-CertiLean.Source.Ownership.Invariant.ChildrenPresent">CertiLean.Source.Ownership.Invariant.ChildrenPresent</a> (later.write resultId result) ∧
+      (later.write resultId result).CascadeHeap ∧
+        <a href="api-CertiLean.Simulation.Concrete.Data.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountsFit">CertiLean.CompCert.V318.Concrete.Runtime.CountsFit</a> headroom
+            (later.write resultId result) ∧
+          (∀ (fvarId : Lean.FVarId), later.read fvarId = state.read fvarId) ∧
+            ((objects callee).snd = Bool.true →
+              ∀ (scalar : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>),
+                result ≠ <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar)</code></pre></article><article id="d-CertiLean.Runtime.OwnedLocalsCovered.returned" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.OwnedLocalsCovered.returned"><code>CertiLean.Runtime.OwnedLocalsCovered.returned</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Heap/Call/Contract.lean#L218-L232">Source ↗</a></h2><div class="lean-doc"><p>At <code>return x</code> of an owned local <code>x</code> that reads <code>value</code>, <code>OwnedLocalsCovered frame owned</code>
+gives <code>Entry</code> for <code>value</code> and the frame: <code>x</code> brings its token to the front and the tokens of the
+other owned locals are dropped (<code>Entry.sublist</code>).</p></div><pre class="type"><code>CertiLean.Runtime.OwnedLocalsCovered.returned {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {owned : List Lean.FVarId} {fvarId : Lean.FVarId} {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (ready : <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Locals.html#d-CertiLean.Runtime.OwnedLocalsCovered">CertiLean.Runtime.OwnedLocalsCovered</a> frame owned state)
+  (owned_mem : fvarId ∈ owned) (read : state.read fvarId = Option.some value) :
+  <a href="api-CertiLean.Source.Ownership.Invariant.html#d-CertiLean.Source.Ownership.Invariant.Entry">CertiLean.Source.Ownership.Invariant.Entry</a> (value :: frame) state state</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

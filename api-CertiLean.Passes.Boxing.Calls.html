@@ -1,0 +1,1155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Passes.Boxing.Calls · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Passes.Boxing.Calls · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Passes">CertiLean.Passes</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Passes.Boxing.Calls</code></h1>
+<div class="api-import"><code>import CertiLean.Passes.Boxing.Calls</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Explicit boxing of calls and applications</h3><p>Simulation of the call-shaped let values under explicit boxing. For each primitive the
+module states a named refinement contract, which a later verification of function
+bodies, foreign calls and linking must discharge: <code>ExplicitCallRefinement</code> for full
+calls, <code>ExplicitPartialApplyRefinement</code> for partial applications (which may switch to a
+boxed wrapper and box captured scalars), and <code>ExplicitClosureApplyRefinement</code> for
+closure applications.</p><p><code>ExplicitDirectLetSimulation</code> is the checked simulation package of a let whose result
+plan is <code>.direct</code>, and <code>ExplicitDirectLetSimulation.of_step</code> is its one construction: the
+generated argument casts, the paired primitive step and the invariant every contract
+returns give the package once the result local is written. The full-call,
+partial-application and object-result closure-application packages are that structure at
+their let values (the closure package also records that the target result is an object);
+<code>fullApplyDirectSimulation_exists</code>, <code>partialApplySimulation_exists</code> and
+<code>closureApplyDirectSimulation_exists</code> derive them from call-ready or constructor-ready
+arguments and the contract. Both closure branches share the primitive step
+<code>closureApplyStep_exists</code>, and the scalar-result branch
+<code>closureApplyScalarSimulation_exists</code> adds the auxiliary result and its concrete unbox.
+<code>evalLet_fullApply_data</code>, <code>evalLet_partialApply_data</code> and <code>evalLet_closureApply_data</code> invert
+real full-call, partial-application and closure-application evaluations. The reuse
+package of <a href="api-CertiLean.Passes.Boxing.Lets.html"><code>CertiLean.Passes.Boxing.Lets</code></a> is the same structure at <code>.reuse</code>.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.Passes.Boxing.Context.html"><code>CertiLean.Passes.Boxing.Context</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.Passes.Boxing.Lets.html"><code>CertiLean.Passes.Boxing.Lets</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Runtime.ExplicitCallRefinement">Runtime.ExplicitCallRefinement</a></li><li><a href="#d-CertiLean.Runtime.ExplicitCallRefinement.mk">Runtime.ExplicitCallRefinement.mk</a></li><li><a href="#d-CertiLean.Runtime.ExplicitCallRefinement.simulate">Runtime.ExplicitCallRefinement.simulate</a></li><li><a href="#d-CertiLean.Runtime.evalLet_fullApply_data">Runtime.evalLet_fullApply_data</a></li><li><a href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation">Runtime.ExplicitDirectLetSimulation</a></li><li><a href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.mk">Runtime.ExplicitDirectLetSimulation.mk</a></li><li><a href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.argumentEvaluation">Runtime.ExplicitDirectLetSimulation.argumentEvaluation</a></li><li><a href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.argumentEmbeddingExtends">Runtime.ExplicitDirectLetSimulation.argumentEmbeddingExtends</a></li><li><a href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.sourceEvaluation">Runtime.ExplicitDirectLetSimulation.sourceEvaluation</a></li><li><a href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.targetEvaluation">Runtime.ExplicitDirectLetSimulation.targetEvaluation</a></li><li><a href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.sourceHeapBelowNext">Runtime.ExplicitDirectLetSimulation.sourceHeapBelowNext</a></li><li><a href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.sourceHeapClosed">Runtime.ExplicitDirectLetSimulation.sourceHeapClosed</a></li><li><a href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.targetWellFormed">Runtime.ExplicitDirectLetSimulation.targetWellFormed</a></li><li><a href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.relatedValues">Runtime.ExplicitDirectLetSimulation.relatedValues</a></li><li><a href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.heapCorrespondence">Runtime.ExplicitDirectLetSimulation.heapCorrespondence</a></li><li><a href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.resultRelation">Runtime.ExplicitDirectLetSimulation.resultRelation</a></li><li><a href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.of_step">Runtime.ExplicitDirectLetSimulation.of_step</a></li><li><a href="#d-CertiLean.Runtime.ExplicitFullApplyDirectSimulation">Runtime.ExplicitFullApplyDirectSimulation</a></li><li><a href="#d-CertiLean.Runtime.ExplicitArgsPlan.CallReady.fullApplyDirectSimulation_exists">Runtime.ExplicitArgsPlan.CallReady.fullApplyDirectSimulation_exists</a></li><li><a href="#d-CertiLean.Runtime.evalLet_partialApply_data">Runtime.evalLet_partialApply_data</a></li><li><a href="#d-CertiLean.Runtime.ExplicitPartialApplyRefinement">Runtime.ExplicitPartialApplyRefinement</a></li><li><a href="#d-CertiLean.Runtime.ExplicitPartialApplyRefinement.mk">Runtime.ExplicitPartialApplyRefinement.mk</a></li><li><a href="#d-CertiLean.Runtime.ExplicitPartialApplyRefinement.simulate">Runtime.ExplicitPartialApplyRefinement.simulate</a></li><li><a href="#d-CertiLean.Runtime.ExplicitPartialApplySimulation">Runtime.ExplicitPartialApplySimulation</a></li><li><a href="#d-CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady.partialApplySimulation_exists">Runtime.ExplicitArgsPlan.ConstructorReady.partialApplySimulation_exists</a></li><li><a href="#d-CertiLean.Runtime.evalLet_closureApply_data">Runtime.evalLet_closureApply_data</a></li><li><a href="#d-CertiLean.Runtime.ExplicitClosureApplyRefinement">Runtime.ExplicitClosureApplyRefinement</a></li><li><a href="#d-CertiLean.Runtime.ExplicitClosureApplyRefinement.mk">Runtime.ExplicitClosureApplyRefinement.mk</a></li><li><a href="#d-CertiLean.Runtime.ExplicitClosureApplyRefinement.simulate">Runtime.ExplicitClosureApplyRefinement.simulate</a></li><li><a href="#d-CertiLean.Runtime.ExplicitClosureApplyDirectSimulation">Runtime.ExplicitClosureApplyDirectSimulation</a></li><li><a href="#d-CertiLean.Runtime.ExplicitClosureApplyDirectSimulation.mk">Runtime.ExplicitClosureApplyDirectSimulation.mk</a></li><li><a href="#d-CertiLean.Runtime.ExplicitClosureApplyDirectSimulation.toExplicitDirectLetSimulation">Runtime.ExplicitClosureApplyDirectSimulation.toExplicitDirectLetSimulation</a></li><li><a href="#d-CertiLean.Runtime.ExplicitClosureApplyDirectSimulation.targetResultIsObject">Runtime.ExplicitClosureApplyDirectSimulation.targetResultIsObject</a></li><li><a href="#d-CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady.closureApplyStep_exists">Runtime.ExplicitArgsPlan.ConstructorReady.closureApplyStep_exists</a></li><li><a href="#d-CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady.closureApplyDirectSimulation_exists">Runtime.ExplicitArgsPlan.ConstructorReady.closureApplyDirectSimulation_exists</a></li><li><a href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation">Runtime.ExplicitClosureApplyScalarSimulation</a></li><li><a href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.mk">Runtime.ExplicitClosureApplyScalarSimulation.mk</a></li><li><a href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.argumentEvaluation">Runtime.ExplicitClosureApplyScalarSimulation.argumentEvaluation</a></li><li><a href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.argumentEmbeddingExtends">Runtime.ExplicitClosureApplyScalarSimulation.argumentEmbeddingExtends</a></li><li><a href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.sourceEvaluation">Runtime.ExplicitClosureApplyScalarSimulation.sourceEvaluation</a></li><li><a href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.targetEvaluation">Runtime.ExplicitClosureApplyScalarSimulation.targetEvaluation</a></li><li><a href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.sourceHeapBelowNext">Runtime.ExplicitClosureApplyScalarSimulation.sourceHeapBelowNext</a></li><li><a href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.sourceHeapClosed">Runtime.ExplicitClosureApplyScalarSimulation.sourceHeapClosed</a></li><li><a href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.targetWellFormed">Runtime.ExplicitClosureApplyScalarSimulation.targetWellFormed</a></li><li><a href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.relatedValues">Runtime.ExplicitClosureApplyScalarSimulation.relatedValues</a></li><li><a href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.heapCorrespondence">Runtime.ExplicitClosureApplyScalarSimulation.heapCorrespondence</a></li><li><a href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.resultRelation">Runtime.ExplicitClosureApplyScalarSimulation.resultRelation</a></li><li><a href="#d-CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady.closureApplyScalarSimulation_exists">Runtime.ExplicitArgsPlan.ConstructorReady.closureApplyScalarSimulation_exists</a></li></ul></details></div>
+<article id="d-CertiLean.Runtime.ExplicitCallRefinement" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitCallRefinement"><code>CertiLean.Runtime.ExplicitCallRefinement</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L47-L90">Source ↗</a></h2><div class="lean-doc"><p>Named refinement contract for the external full-call primitive.</p><p>This is the exact boundary that a later verification of function bodies,
+foreign calls, and linking must discharge. It relates real source and target
+call derivations and returns every invariant needed by the following
+code.</p></div><pre class="type"><code>CertiLean.Runtime.ExplicitCallRefinement (primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>) :
+  Prop</code></pre></article><article id="d-CertiLean.Runtime.ExplicitCallRefinement.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitCallRefinement.mk"><code>CertiLean.Runtime.ExplicitCallRefinement.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L55">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitCallRefinement.mk {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  (simulate :
+    ∀ {functionName : Lean.Name} {source target sourceCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+      {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+      {context : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>} {targetTypes : List Lean.Expr}
+      {sourceValues targetValues : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+      {sourceResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {targetResultType : Lean.Expr},
+      <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder source target embedding
+          context →
+        source.HeapBelowNext →
+          source.HeapClosed →
+            <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> target →
+              <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a> primitives.byteOrder source
+                  target embedding →
+                <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ValuesReferenceBelow">CertiLean.Runtime.ValuesReferenceBelow</a> source.next sourceValues →
+                  <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitCallValuesRelation">CertiLean.Runtime.ExplicitCallValuesRelation</a> primitives.byteOrder target
+                      embedding targetTypes sourceValues targetValues →
+                    primitives.call functionName sourceValues source sourceCallState
+                        sourceResult →
+                      ∃ targetCallState targetResult finalEmbedding,
+                        primitives.call functionName targetValues target targetCallState
+                            targetResult ∧
+                          sourceCallState.HeapBelowNext ∧
+                            sourceCallState.HeapClosed ∧
+                              <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a>
+                                  <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> targetCallState ∧
+                                <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder
+                                    sourceCallState targetCallState finalEmbedding
+                                    context ∧
+                                  <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a>
+                                      primitives.byteOrder sourceCallState targetCallState
+                                      finalEmbedding ∧
+                                    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitValueRelation">CertiLean.Runtime.ExplicitValueRelation</a>
+                                      primitives.byteOrder targetCallState finalEmbedding
+                                      targetResultType sourceResult targetResult) :
+  <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitCallRefinement">CertiLean.Runtime.ExplicitCallRefinement</a> primitives</code></pre></article><article id="d-CertiLean.Runtime.ExplicitCallRefinement.simulate" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitCallRefinement.simulate"><code>CertiLean.Runtime.ExplicitCallRefinement.simulate</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L56">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitCallRefinement.simulate
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  (self : <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitCallRefinement">CertiLean.Runtime.ExplicitCallRefinement</a> primitives) {functionName : Lean.Name}
+  {source target sourceCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {context : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>} {targetTypes : List Lean.Expr}
+  {sourceValues targetValues : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {sourceResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {targetResultType : Lean.Expr} :
+  <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder source target embedding
+      context →
+    source.HeapBelowNext →
+      source.HeapClosed →
+        <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> target →
+          <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a> primitives.byteOrder source target
+              embedding →
+            <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ValuesReferenceBelow">CertiLean.Runtime.ValuesReferenceBelow</a> source.next sourceValues →
+              <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitCallValuesRelation">CertiLean.Runtime.ExplicitCallValuesRelation</a> primitives.byteOrder target
+                  embedding targetTypes sourceValues targetValues →
+                primitives.call functionName sourceValues source sourceCallState
+                    sourceResult →
+                  ∃ targetCallState targetResult finalEmbedding,
+                    primitives.call functionName targetValues target targetCallState
+                        targetResult ∧
+                      sourceCallState.HeapBelowNext ∧
+                        sourceCallState.HeapClosed ∧
+                          <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a>
+                              <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> targetCallState ∧
+                            <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder
+                                sourceCallState targetCallState finalEmbedding context ∧
+                              <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a>
+                                  primitives.byteOrder sourceCallState targetCallState
+                                  finalEmbedding ∧
+                                <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitValueRelation">CertiLean.Runtime.ExplicitValueRelation</a>
+                                  primitives.byteOrder targetCallState finalEmbedding
+                                  targetResultType sourceResult targetResult</code></pre></article><article id="d-CertiLean.Runtime.evalLet_fullApply_data" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.evalLet_fullApply_data"><code>CertiLean.Runtime.evalLet_fullApply_data</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L92-L104">Source ↗</a></h2><div class="lean-doc"><p>Invert a real full-call evaluation.</p></div><pre class="type"><code>CertiLean.Runtime.evalLet_fullApply_data {runtime : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {state : runtime.State} {resultType : Lean.Expr} {functionName : Lean.Name}
+  {arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {finalState : runtime.State} {result : runtime.Value}
+  (hevaluation :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> runtime state resultType
+      (Lean.Compiler.LCNF.LetValue.fap functionName arguments
+        CertiLean.Runtime.evalLet_fullApply_data._proof_1)
+      finalState result) :
+  ∃ values,
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> runtime state arguments.toList values ∧
+      runtime.call functionName values state finalState result</code></pre></article><article id="d-CertiLean.Runtime.ExplicitDirectLetSimulation" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation"><code>CertiLean.Runtime.ExplicitDirectLetSimulation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L107-L178">Source ↗</a></h2><div class="lean-doc"><p>Checked source-to-target simulation of a let whose result plan is <code>.direct</code>.</p><p>The target runs the generated argument casts of <code>arguments</code> from <code>target</code> to
+<code>argumentTarget</code> and evaluates <code>targetValue</code>, the source evaluates <code>sourceValue</code>, and both
+write the result local <code>resultId</code>. Afterwards both heaps keep their invariants, the two
+results are related at <code>targetType</code>, and the values of <code>finalContext</code> with the result
+binding in front are related. The full-call, partial-application, object-result
+closure-application and reuse packages are this structure at their let values.</p></div><pre class="type"><code>CertiLean.Runtime.ExplicitDirectLetSimulation (primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>)
+  (source target argumentTarget sourceFinal targetFinal : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next)
+  (argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next)
+  (finalEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceFinal.next targetFinal.next)
+  (arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>)
+  (sourceValue targetValue : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (sourceType targetType : Lean.Expr) (resultId : Lean.FVarId) (binderName : Lean.Name)
+  (context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>)
+  (sourceResult targetResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) : Prop</code></pre></article><article id="d-CertiLean.Runtime.ExplicitDirectLetSimulation.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.mk"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L117">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.mk
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceFinal targetFinal : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceFinal.next targetFinal.next}
+  {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceValue targetValue : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure}
+  {sourceType targetType : Lean.Expr} {resultId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {sourceResult targetResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (argumentEvaluation :
+    <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan.Evaluation">CertiLean.Runtime.ExplicitArgsPlan.Evaluation</a> primitives.byteOrder arguments target
+      argumentTarget)
+  (argumentEmbeddingExtends : embedding.Extends argumentEmbedding)
+  (sourceEvaluation :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives.withConcreteBoxing) source
+      sourceType sourceValue sourceFinal sourceResult)
+  (targetEvaluation :
+    <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitResultPlan.Evaluation">CertiLean.Runtime.ExplicitResultPlan.Evaluation</a> primitives
+      { fvarId := resultId, binderName := binderName, type := targetType,
+        value := targetValue }
+      <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitResultPlan.direct">CertiLean.Runtime.ExplicitResultPlan.direct</a> argumentTarget
+      (targetFinal.write resultId targetResult) targetResult)
+  (sourceHeapBelowNext : (sourceFinal.write resultId sourceResult).HeapBelowNext)
+  (sourceHeapClosed : (sourceFinal.write resultId sourceResult).HeapClosed)
+  (targetWellFormed :
+    <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>
+      (targetFinal.write resultId targetResult))
+  (relatedValues :
+    <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder
+      (sourceFinal.write resultId sourceResult) (targetFinal.write resultId targetResult)
+      finalEmbedding
+      ({ sourceId := resultId, targetId := resultId, targetType := targetType,
+          sourceType := sourceType } ::
+        finalContext))
+  (heapCorrespondence :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a> primitives.byteOrder
+      (sourceFinal.write resultId sourceResult) (targetFinal.write resultId targetResult)
+      finalEmbedding)
+  (resultRelation :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitValueRelation">CertiLean.Runtime.ExplicitValueRelation</a> primitives.byteOrder
+      (targetFinal.write resultId targetResult) finalEmbedding targetType sourceResult
+      targetResult) :
+  <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitDirectLetSimulation">CertiLean.Runtime.ExplicitDirectLetSimulation</a> primitives source target argumentTarget
+    sourceFinal targetFinal embedding argumentEmbedding finalEmbedding arguments
+    sourceValue targetValue sourceType targetType resultId binderName context finalContext
+    sourceResult targetResult</code></pre></article><article id="d-CertiLean.Runtime.ExplicitDirectLetSimulation.argumentEvaluation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.argumentEvaluation"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.argumentEvaluation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L132">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.argumentEvaluation
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceFinal targetFinal : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceFinal.next targetFinal.next}
+  {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceValue targetValue : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure}
+  {sourceType targetType : Lean.Expr} {resultId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {sourceResult targetResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitDirectLetSimulation">CertiLean.Runtime.ExplicitDirectLetSimulation</a> primitives source target argumentTarget
+      sourceFinal targetFinal embedding argumentEmbedding finalEmbedding arguments
+      sourceValue targetValue sourceType targetType resultId binderName context
+      finalContext sourceResult targetResult) :
+  <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan.Evaluation">CertiLean.Runtime.ExplicitArgsPlan.Evaluation</a> primitives.byteOrder arguments target
+    argumentTarget</code></pre></article><article id="d-CertiLean.Runtime.ExplicitDirectLetSimulation.argumentEmbeddingExtends" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.argumentEmbeddingExtends"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.argumentEmbeddingExtends</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L135">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.argumentEmbeddingExtends
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceFinal targetFinal : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceFinal.next targetFinal.next}
+  {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceValue targetValue : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure}
+  {sourceType targetType : Lean.Expr} {resultId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {sourceResult targetResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitDirectLetSimulation">CertiLean.Runtime.ExplicitDirectLetSimulation</a> primitives source target argumentTarget
+      sourceFinal targetFinal embedding argumentEmbedding finalEmbedding arguments
+      sourceValue targetValue sourceType targetType resultId binderName context
+      finalContext sourceResult targetResult) :
+  embedding.Extends argumentEmbedding</code></pre></article><article id="d-CertiLean.Runtime.ExplicitDirectLetSimulation.sourceEvaluation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.sourceEvaluation"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.sourceEvaluation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L137">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.sourceEvaluation
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceFinal targetFinal : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceFinal.next targetFinal.next}
+  {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceValue targetValue : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure}
+  {sourceType targetType : Lean.Expr} {resultId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {sourceResult targetResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitDirectLetSimulation">CertiLean.Runtime.ExplicitDirectLetSimulation</a> primitives source target argumentTarget
+      sourceFinal targetFinal embedding argumentEmbedding finalEmbedding arguments
+      sourceValue targetValue sourceType targetType resultId binderName context
+      finalContext sourceResult targetResult) :
+  <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives.withConcreteBoxing) source
+    sourceType sourceValue sourceFinal sourceResult</code></pre></article><article id="d-CertiLean.Runtime.ExplicitDirectLetSimulation.targetEvaluation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.targetEvaluation"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.targetEvaluation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L140">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.targetEvaluation
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceFinal targetFinal : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceFinal.next targetFinal.next}
+  {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceValue targetValue : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure}
+  {sourceType targetType : Lean.Expr} {resultId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {sourceResult targetResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitDirectLetSimulation">CertiLean.Runtime.ExplicitDirectLetSimulation</a> primitives source target argumentTarget
+      sourceFinal targetFinal embedding argumentEmbedding finalEmbedding arguments
+      sourceValue targetValue sourceType targetType resultId binderName context
+      finalContext sourceResult targetResult) :
+  <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitResultPlan.Evaluation">CertiLean.Runtime.ExplicitResultPlan.Evaluation</a> primitives
+    { fvarId := resultId, binderName := binderName, type := targetType,
+      value := targetValue }
+    <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitResultPlan.direct">CertiLean.Runtime.ExplicitResultPlan.direct</a> argumentTarget
+    (targetFinal.write resultId targetResult) targetResult</code></pre></article><article id="d-CertiLean.Runtime.ExplicitDirectLetSimulation.sourceHeapBelowNext" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.sourceHeapBelowNext"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.sourceHeapBelowNext</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L152">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.sourceHeapBelowNext
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceFinal targetFinal : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceFinal.next targetFinal.next}
+  {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceValue targetValue : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure}
+  {sourceType targetType : Lean.Expr} {resultId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {sourceResult targetResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitDirectLetSimulation">CertiLean.Runtime.ExplicitDirectLetSimulation</a> primitives source target argumentTarget
+      sourceFinal targetFinal embedding argumentEmbedding finalEmbedding arguments
+      sourceValue targetValue sourceType targetType resultId binderName context
+      finalContext sourceResult targetResult) :
+  (sourceFinal.write resultId sourceResult).HeapBelowNext</code></pre></article><article id="d-CertiLean.Runtime.ExplicitDirectLetSimulation.sourceHeapClosed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.sourceHeapClosed"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.sourceHeapClosed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L154">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.sourceHeapClosed
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceFinal targetFinal : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceFinal.next targetFinal.next}
+  {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceValue targetValue : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure}
+  {sourceType targetType : Lean.Expr} {resultId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {sourceResult targetResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitDirectLetSimulation">CertiLean.Runtime.ExplicitDirectLetSimulation</a> primitives source target argumentTarget
+      sourceFinal targetFinal embedding argumentEmbedding finalEmbedding arguments
+      sourceValue targetValue sourceType targetType resultId binderName context
+      finalContext sourceResult targetResult) :
+  (sourceFinal.write resultId sourceResult).HeapClosed</code></pre></article><article id="d-CertiLean.Runtime.ExplicitDirectLetSimulation.targetWellFormed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.targetWellFormed"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.targetWellFormed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L156">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.targetWellFormed
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceFinal targetFinal : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceFinal.next targetFinal.next}
+  {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceValue targetValue : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure}
+  {sourceType targetType : Lean.Expr} {resultId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {sourceResult targetResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitDirectLetSimulation">CertiLean.Runtime.ExplicitDirectLetSimulation</a> primitives source target argumentTarget
+      sourceFinal targetFinal embedding argumentEmbedding finalEmbedding arguments
+      sourceValue targetValue sourceType targetType resultId binderName context
+      finalContext sourceResult targetResult) :
+  <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>
+    (targetFinal.write resultId targetResult)</code></pre></article><article id="d-CertiLean.Runtime.ExplicitDirectLetSimulation.relatedValues" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.relatedValues"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.relatedValues</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L159">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.relatedValues
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceFinal targetFinal : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceFinal.next targetFinal.next}
+  {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceValue targetValue : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure}
+  {sourceType targetType : Lean.Expr} {resultId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {sourceResult targetResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitDirectLetSimulation">CertiLean.Runtime.ExplicitDirectLetSimulation</a> primitives source target argumentTarget
+      sourceFinal targetFinal embedding argumentEmbedding finalEmbedding arguments
+      sourceValue targetValue sourceType targetType resultId binderName context
+      finalContext sourceResult targetResult) :
+  <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder
+    (sourceFinal.write resultId sourceResult) (targetFinal.write resultId targetResult)
+    finalEmbedding
+    ({ sourceId := resultId, targetId := resultId, targetType := targetType,
+        sourceType := sourceType } ::
+      finalContext)</code></pre></article><article id="d-CertiLean.Runtime.ExplicitDirectLetSimulation.heapCorrespondence" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.heapCorrespondence"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.heapCorrespondence</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L170">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.heapCorrespondence
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceFinal targetFinal : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceFinal.next targetFinal.next}
+  {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceValue targetValue : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure}
+  {sourceType targetType : Lean.Expr} {resultId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {sourceResult targetResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitDirectLetSimulation">CertiLean.Runtime.ExplicitDirectLetSimulation</a> primitives source target argumentTarget
+      sourceFinal targetFinal embedding argumentEmbedding finalEmbedding arguments
+      sourceValue targetValue sourceType targetType resultId binderName context
+      finalContext sourceResult targetResult) :
+  <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a> primitives.byteOrder
+    (sourceFinal.write resultId sourceResult) (targetFinal.write resultId targetResult)
+    finalEmbedding</code></pre></article><article id="d-CertiLean.Runtime.ExplicitDirectLetSimulation.resultRelation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.resultRelation"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.resultRelation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L175">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.resultRelation
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceFinal targetFinal : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceFinal.next targetFinal.next}
+  {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceValue targetValue : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure}
+  {sourceType targetType : Lean.Expr} {resultId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {sourceResult targetResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitDirectLetSimulation">CertiLean.Runtime.ExplicitDirectLetSimulation</a> primitives source target argumentTarget
+      sourceFinal targetFinal embedding argumentEmbedding finalEmbedding arguments
+      sourceValue targetValue sourceType targetType resultId binderName context
+      finalContext sourceResult targetResult) :
+  <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitValueRelation">CertiLean.Runtime.ExplicitValueRelation</a> primitives.byteOrder
+    (targetFinal.write resultId targetResult) finalEmbedding targetType sourceResult
+    targetResult</code></pre></article><article id="d-CertiLean.Runtime.ExplicitDirectLetSimulation.of_step" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitDirectLetSimulation.of_step"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.of_step</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L180-L247">Source ↗</a></h2><div class="lean-doc"><p>The direct-result construction shared by the call-shaped lets. From the generated argument
+casts of <code>arguments</code> (<code>hargumentEvaluation</code>, <code>hargumentExtends</code>), the source evaluation of
+<code>sourceValue</code>, a target evaluation of <code>targetValue</code> from <code>argumentTarget</code>
+(<code>htargetStep</code>) and the invariant at the end of the primitive step (<code>hpost</code>, in the form
+every named primitive refinement returns it), writing the result local gives
+<code>ExplicitDirectLetSimulation</code>.</p></div><pre class="type"><code>CertiLean.Runtime.ExplicitDirectLetSimulation.of_step
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceFinal targetFinal : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceFinal.next targetFinal.next}
+  {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceValue targetValue : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure}
+  {sourceType targetType : Lean.Expr} {resultId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {sourceResult targetResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (hargumentEvaluation :
+    <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan.Evaluation">CertiLean.Runtime.ExplicitArgsPlan.Evaluation</a> primitives.byteOrder arguments target
+      argumentTarget)
+  (hargumentExtends : embedding.Extends argumentEmbedding)
+  (hfreshResult : finalContext.FreshFor resultId resultId)
+  (hsourceEvaluation :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives.withConcreteBoxing) source
+      sourceType sourceValue sourceFinal sourceResult)
+  (htargetStep :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives.withConcreteBoxing)
+      argumentTarget targetType targetValue targetFinal targetResult)
+  (hpost :
+    sourceFinal.HeapBelowNext ∧
+      sourceFinal.HeapClosed ∧
+        <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> targetFinal ∧
+          <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder sourceFinal
+              targetFinal finalEmbedding finalContext ∧
+            <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a> primitives.byteOrder sourceFinal
+                targetFinal finalEmbedding ∧
+              <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitValueRelation">CertiLean.Runtime.ExplicitValueRelation</a> primitives.byteOrder targetFinal
+                finalEmbedding targetType sourceResult targetResult) :
+  <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitDirectLetSimulation">CertiLean.Runtime.ExplicitDirectLetSimulation</a> primitives source target argumentTarget
+    sourceFinal targetFinal embedding argumentEmbedding finalEmbedding arguments
+    sourceValue targetValue sourceType targetType resultId binderName context finalContext
+    sourceResult targetResult</code></pre></article><article id="d-CertiLean.Runtime.ExplicitFullApplyDirectSimulation" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitFullApplyDirectSimulation"><code>CertiLean.Runtime.ExplicitFullApplyDirectSimulation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L249-L278">Source ↗</a></h2><div class="lean-doc"><p>Checked source-to-target simulation of the direct full-call result shape.</p><p>The target executes all generated argument casts before the call. The named
+call refinement supplies the paired target call and post-call correspondence;
+the ordinary direct result plan then writes the result local. It is
+<code>ExplicitDirectLetSimulation</code> at the full application of <code>functionName</code>.</p></div><pre class="type"><code>CertiLean.Runtime.ExplicitFullApplyDirectSimulation
+  (primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>)
+  (source target argumentTarget sourceCallState targetCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next)
+  (argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next)
+  (finalEmbedding :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceCallState.next targetCallState.next)
+  (functionName : Lean.Name) (arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>)
+  (sourceType targetType : Lean.Expr) (resultId : Lean.FVarId) (binderName : Lean.Name)
+  (context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>)
+  (sourceResult targetResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) : Prop</code></pre></article><article id="d-CertiLean.Runtime.ExplicitArgsPlan.CallReady.fullApplyDirectSimulation_exists" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitArgsPlan.CallReady.fullApplyDirectSimulation_exists"><code>CertiLean.Runtime.ExplicitArgsPlan.CallReady.fullApplyDirectSimulation_exists</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L280-L353">Source ↗</a></h2><div class="lean-doc"><p>Call-ready arguments and the external call refinement simulate the direct
+full-application let branch.</p></div><pre class="type"><code>CertiLean.Runtime.ExplicitArgsPlan.CallReady.fullApplyDirectSimulation_exists
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target sourceCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {functionName : Lean.Name} {sourceType targetType : Lean.Expr} {resultId : Lean.FVarId}
+  {binderName : Lean.Name} {sourceResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (hargumentsReady :
+    <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitArgsPlan.CallReady">CertiLean.Runtime.ExplicitArgsPlan.CallReady</a> source arguments context finalContext)
+  (hfreshArguments : arguments.FreshOutputs)
+  (hfreshResult : finalContext.FreshFor resultId resultId)
+  (htarget : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> target)
+  (hrelated :
+    <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder source target embedding
+      context)
+  (hcorrespondence :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a> primitives.byteOrder source target
+      embedding)
+  (hsourceBelow : source.HeapBelowNext) (hsourceClosed : source.HeapClosed)
+  (hsourceEvaluation :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives.withConcreteBoxing) source
+      sourceType
+      (Lean.Compiler.LCNF.LetValue.fap functionName arguments.sourceArgs.toArray
+        CertiLean.Runtime.evalLet_fullApply_data._proof_1)
+      sourceCallState sourceResult)
+  (hrefinement : <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitCallRefinement">CertiLean.Runtime.ExplicitCallRefinement</a> primitives) :
+  ∃ argumentTarget argumentEmbedding targetCallState targetResult finalEmbedding,
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitFullApplyDirectSimulation">CertiLean.Runtime.ExplicitFullApplyDirectSimulation</a> primitives source target
+      argumentTarget sourceCallState targetCallState embedding argumentEmbedding
+      finalEmbedding functionName arguments sourceType targetType resultId binderName
+      context finalContext sourceResult targetResult</code></pre></article><article id="d-CertiLean.Runtime.evalLet_partialApply_data" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.evalLet_partialApply_data"><code>CertiLean.Runtime.evalLet_partialApply_data</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L355-L367">Source ↗</a></h2><div class="lean-doc"><p>Invert a real partial-application evaluation.</p></div><pre class="type"><code>CertiLean.Runtime.evalLet_partialApply_data {runtime : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {state : runtime.State} {resultType : Lean.Expr} {functionName : Lean.Name}
+  {arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {finalState : runtime.State} {result : runtime.Value}
+  (hevaluation :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> runtime state resultType
+      (Lean.Compiler.LCNF.LetValue.pap functionName arguments
+        CertiLean.Runtime.evalLet_fullApply_data._proof_1)
+      finalState result) :
+  ∃ values,
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> runtime state arguments.toList values ∧
+      runtime.partialApply functionName values state finalState result</code></pre></article><article id="d-CertiLean.Runtime.ExplicitPartialApplyRefinement" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitPartialApplyRefinement"><code>CertiLean.Runtime.ExplicitPartialApplyRefinement</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L370-L414">Source ↗</a></h2><div class="lean-doc"><p>Named refinement contract for the partial-application primitive.</p><p>The pass may replace the function name by its boxed wrapper and
+boxes every captured scalar argument. This contract relates those two real
+primitive steps while leaving wrapper generation and linking as an explicit
+later obligation.</p></div><pre class="type"><code>CertiLean.Runtime.ExplicitPartialApplyRefinement
+  (primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>) : Prop</code></pre></article><article id="d-CertiLean.Runtime.ExplicitPartialApplyRefinement.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitPartialApplyRefinement.mk"><code>CertiLean.Runtime.ExplicitPartialApplyRefinement.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L378">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitPartialApplyRefinement.mk
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  (simulate :
+    ∀ {sourceFunction targetFunction : Lean.Name}
+      {source target sourceClosureState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+      {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+      {context : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+      {sourceValues targetValues : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+      {sourceResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {targetResultType : Lean.Expr},
+      <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder source target embedding
+          context →
+        source.HeapBelowNext →
+          source.HeapClosed →
+            <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> target →
+              <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a> primitives.byteOrder source
+                  target embedding →
+                <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ValuesReferenceBelow">CertiLean.Runtime.ValuesReferenceBelow</a> source.next sourceValues →
+                  <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitObjectValuesRelation">CertiLean.Runtime.ExplicitObjectValuesRelation</a> primitives.byteOrder
+                      target embedding sourceValues targetValues →
+                    primitives.partialApply sourceFunction sourceValues source
+                        sourceClosureState sourceResult →
+                      ∃ targetClosureState targetResult finalEmbedding,
+                        primitives.partialApply targetFunction targetValues target
+                            targetClosureState targetResult ∧
+                          sourceClosureState.HeapBelowNext ∧
+                            sourceClosureState.HeapClosed ∧
+                              <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a>
+                                  <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> targetClosureState ∧
+                                <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder
+                                    sourceClosureState targetClosureState finalEmbedding
+                                    context ∧
+                                  <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a>
+                                      primitives.byteOrder sourceClosureState
+                                      targetClosureState finalEmbedding ∧
+                                    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitValueRelation">CertiLean.Runtime.ExplicitValueRelation</a>
+                                      primitives.byteOrder targetClosureState
+                                      finalEmbedding targetResultType sourceResult
+                                      targetResult) :
+  <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitPartialApplyRefinement">CertiLean.Runtime.ExplicitPartialApplyRefinement</a> primitives</code></pre></article><article id="d-CertiLean.Runtime.ExplicitPartialApplyRefinement.simulate" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitPartialApplyRefinement.simulate"><code>CertiLean.Runtime.ExplicitPartialApplyRefinement.simulate</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L380">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitPartialApplyRefinement.simulate
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  (self : <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitPartialApplyRefinement">CertiLean.Runtime.ExplicitPartialApplyRefinement</a> primitives)
+  {sourceFunction targetFunction : Lean.Name}
+  {source target sourceClosureState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {context : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {sourceValues targetValues : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {sourceResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {targetResultType : Lean.Expr} :
+  <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder source target embedding
+      context →
+    source.HeapBelowNext →
+      source.HeapClosed →
+        <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> target →
+          <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a> primitives.byteOrder source target
+              embedding →
+            <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ValuesReferenceBelow">CertiLean.Runtime.ValuesReferenceBelow</a> source.next sourceValues →
+              <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitObjectValuesRelation">CertiLean.Runtime.ExplicitObjectValuesRelation</a> primitives.byteOrder target
+                  embedding sourceValues targetValues →
+                primitives.partialApply sourceFunction sourceValues source
+                    sourceClosureState sourceResult →
+                  ∃ targetClosureState targetResult finalEmbedding,
+                    primitives.partialApply targetFunction targetValues target
+                        targetClosureState targetResult ∧
+                      sourceClosureState.HeapBelowNext ∧
+                        sourceClosureState.HeapClosed ∧
+                          <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a>
+                              <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> targetClosureState ∧
+                            <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder
+                                sourceClosureState targetClosureState finalEmbedding
+                                context ∧
+                              <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a>
+                                  primitives.byteOrder sourceClosureState
+                                  targetClosureState finalEmbedding ∧
+                                <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitValueRelation">CertiLean.Runtime.ExplicitValueRelation</a>
+                                  primitives.byteOrder targetClosureState finalEmbedding
+                                  targetResultType sourceResult targetResult</code></pre></article><article id="d-CertiLean.Runtime.ExplicitPartialApplySimulation" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitPartialApplySimulation"><code>CertiLean.Runtime.ExplicitPartialApplySimulation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L416-L443">Source ↗</a></h2><div class="lean-doc"><p>Checked simulation package for one partial application: <code>ExplicitDirectLetSimulation</code>
+at the partial application of <code>sourceFunction</code> on the source and of <code>targetFunction</code> (the
+function or its boxed wrapper) on the target.</p></div><pre class="type"><code>CertiLean.Runtime.ExplicitPartialApplySimulation
+  (primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>)
+  (source target argumentTarget sourceClosureState targetClosureState :
+    <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next)
+  (argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next)
+  (finalEmbedding :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceClosureState.next targetClosureState.next)
+  (sourceFunction targetFunction : Lean.Name)
+  (arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>) (sourceType targetType : Lean.Expr)
+  (resultId : Lean.FVarId) (binderName : Lean.Name)
+  (context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>)
+  (sourceResult targetResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) : Prop</code></pre></article><article id="d-CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady.partialApplySimulation_exists" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady.partialApplySimulation_exists"><code>CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady.partialApplySimulation_exists</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L445-L522">Source ↗</a></h2><div class="lean-doc"><p>Constructor-ready captured arguments and the named primitive refinement
+simulate the real partial-application let branch.</p></div><pre class="type"><code>CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady.partialApplySimulation_exists
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target sourceClosureState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {sourceFunction targetFunction : Lean.Name} {sourceType targetType : Lean.Expr}
+  {resultId : Lean.FVarId} {binderName : Lean.Name}
+  {sourceResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (hargumentsReady :
+    <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady">CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady</a> source arguments context
+      finalContext)
+  (hfreshArguments : arguments.FreshOutputs)
+  (hfreshResult : finalContext.FreshFor resultId resultId)
+  (htarget : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> target)
+  (hrelated :
+    <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder source target embedding
+      context)
+  (hcorrespondence :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a> primitives.byteOrder source target
+      embedding)
+  (hsourceBelow : source.HeapBelowNext) (hsourceClosed : source.HeapClosed)
+  (hsourceEvaluation :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives.withConcreteBoxing) source
+      sourceType
+      (Lean.Compiler.LCNF.LetValue.pap sourceFunction arguments.sourceArgs.toArray
+        CertiLean.Runtime.evalLet_fullApply_data._proof_1)
+      sourceClosureState sourceResult)
+  (hrefinement : <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitPartialApplyRefinement">CertiLean.Runtime.ExplicitPartialApplyRefinement</a> primitives) :
+  ∃ argumentTarget argumentEmbedding targetClosureState targetResult finalEmbedding,
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitPartialApplySimulation">CertiLean.Runtime.ExplicitPartialApplySimulation</a> primitives source target
+      argumentTarget sourceClosureState targetClosureState embedding argumentEmbedding
+      finalEmbedding sourceFunction targetFunction arguments sourceType targetType
+      resultId binderName context finalContext sourceResult targetResult</code></pre></article><article id="d-CertiLean.Runtime.evalLet_closureApply_data" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.evalLet_closureApply_data"><code>CertiLean.Runtime.evalLet_closureApply_data</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L524-L536">Source ↗</a></h2><div class="lean-doc"><p>Invert a real closure-application evaluation.</p></div><pre class="type"><code>CertiLean.Runtime.evalLet_closureApply_data {runtime : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {state : runtime.State} {resultType : Lean.Expr} {closureId : Lean.FVarId}
+  {arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {finalState : runtime.State} {result : runtime.Value}
+  (hevaluation :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> runtime state resultType
+      (Lean.Compiler.LCNF.LetValue.fvar closureId arguments) finalState result) :
+  ∃ closure values,
+    runtime.read state closureId = Option.some closure ∧
+      <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> runtime state arguments.toList values ∧
+        runtime.applyClosure closure values state finalState result</code></pre></article><article id="d-CertiLean.Runtime.ExplicitClosureApplyRefinement" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitClosureApplyRefinement"><code>CertiLean.Runtime.ExplicitClosureApplyRefinement</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L538-L582">Source ↗</a></h2><div class="lean-doc"><p>Named refinement contract for the closure-application primitive.</p><p>The target closure and all target arguments use object representations. The
+contract relates the two real primitive steps; generated argument casts and
+result correction are proved separately.</p></div><pre class="type"><code>CertiLean.Runtime.ExplicitClosureApplyRefinement
+  (primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>) : Prop</code></pre></article><article id="d-CertiLean.Runtime.ExplicitClosureApplyRefinement.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitClosureApplyRefinement.mk"><code>CertiLean.Runtime.ExplicitClosureApplyRefinement.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L545">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitClosureApplyRefinement.mk
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  (simulate :
+    ∀ {sourceClosure targetClosure : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+      {source target sourceCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+      {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+      {context : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+      {sourceValues targetValues : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+      {sourceResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {targetResultType : Lean.Expr},
+      <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitValueRelation">CertiLean.Runtime.ExplicitValueRelation</a> primitives.byteOrder target embedding
+          Lean.Compiler.LCNF.ImpureType.tobject sourceClosure targetClosure →
+        <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder source target embedding
+            context →
+          source.HeapBelowNext →
+            source.HeapClosed →
+              <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> target →
+                <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a> primitives.byteOrder source
+                    target embedding →
+                  <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ValuesReferenceBelow">CertiLean.Runtime.ValuesReferenceBelow</a> source.next sourceValues →
+                    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitObjectValuesRelation">CertiLean.Runtime.ExplicitObjectValuesRelation</a> primitives.byteOrder
+                        target embedding sourceValues targetValues →
+                      primitives.applyClosure sourceClosure sourceValues source
+                          sourceCallState sourceResult →
+                        ∃ targetCallState targetResult finalEmbedding,
+                          primitives.applyClosure targetClosure targetValues target
+                              targetCallState targetResult ∧
+                            sourceCallState.HeapBelowNext ∧
+                              sourceCallState.HeapClosed ∧
+                                <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a>
+                                    <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> targetCallState ∧
+                                  <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a>
+                                      primitives.byteOrder sourceCallState targetCallState
+                                      finalEmbedding context ∧
+                                    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a>
+                                        primitives.byteOrder sourceCallState
+                                        targetCallState finalEmbedding ∧
+                                      <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitValueRelation">CertiLean.Runtime.ExplicitValueRelation</a>
+                                        primitives.byteOrder targetCallState
+                                        finalEmbedding targetResultType sourceResult
+                                        targetResult) :
+  <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitClosureApplyRefinement">CertiLean.Runtime.ExplicitClosureApplyRefinement</a> primitives</code></pre></article><article id="d-CertiLean.Runtime.ExplicitClosureApplyRefinement.simulate" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitClosureApplyRefinement.simulate"><code>CertiLean.Runtime.ExplicitClosureApplyRefinement.simulate</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L547">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitClosureApplyRefinement.simulate
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  (self : <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitClosureApplyRefinement">CertiLean.Runtime.ExplicitClosureApplyRefinement</a> primitives)
+  {sourceClosure targetClosure : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {source target sourceCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {context : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {sourceValues targetValues : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {sourceResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {targetResultType : Lean.Expr} :
+  <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitValueRelation">CertiLean.Runtime.ExplicitValueRelation</a> primitives.byteOrder target embedding
+      Lean.Compiler.LCNF.ImpureType.tobject sourceClosure targetClosure →
+    <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder source target embedding
+        context →
+      source.HeapBelowNext →
+        source.HeapClosed →
+          <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> target →
+            <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a> primitives.byteOrder source
+                target embedding →
+              <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ValuesReferenceBelow">CertiLean.Runtime.ValuesReferenceBelow</a> source.next sourceValues →
+                <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitObjectValuesRelation">CertiLean.Runtime.ExplicitObjectValuesRelation</a> primitives.byteOrder target
+                    embedding sourceValues targetValues →
+                  primitives.applyClosure sourceClosure sourceValues source
+                      sourceCallState sourceResult →
+                    ∃ targetCallState targetResult finalEmbedding,
+                      primitives.applyClosure targetClosure targetValues target
+                          targetCallState targetResult ∧
+                        sourceCallState.HeapBelowNext ∧
+                          sourceCallState.HeapClosed ∧
+                            <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a>
+                                <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> targetCallState ∧
+                              <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder
+                                  sourceCallState targetCallState finalEmbedding context ∧
+                                <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a>
+                                    primitives.byteOrder sourceCallState targetCallState
+                                    finalEmbedding ∧
+                                  <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitValueRelation">CertiLean.Runtime.ExplicitValueRelation</a>
+                                    primitives.byteOrder targetCallState finalEmbedding
+                                    targetResultType sourceResult targetResult</code></pre></article><article id="d-CertiLean.Runtime.ExplicitClosureApplyDirectSimulation" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitClosureApplyDirectSimulation"><code>CertiLean.Runtime.ExplicitClosureApplyDirectSimulation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L584-L612">Source ↗</a></h2><div class="lean-doc"><p>Checked simulation package for a direct-result closure application:
+<code>ExplicitDirectLetSimulation</code> at the application of the closure <code>closureId</code>, together with
+the fact that the target result is an object.</p></div><pre class="type"><code>CertiLean.Runtime.ExplicitClosureApplyDirectSimulation
+  (primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>)
+  (source target argumentTarget sourceCallState targetCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next)
+  (argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next)
+  (finalEmbedding :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceCallState.next targetCallState.next)
+  (closureId : Lean.FVarId) (arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>)
+  (sourceType targetType : Lean.Expr) (resultId : Lean.FVarId) (binderName : Lean.Name)
+  (context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>)
+  (sourceResult targetResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) : Prop</code></pre></article><article id="d-CertiLean.Runtime.ExplicitClosureApplyDirectSimulation.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitClosureApplyDirectSimulation.mk"><code>CertiLean.Runtime.ExplicitClosureApplyDirectSimulation.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L589">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitClosureApplyDirectSimulation.mk
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceCallState targetCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceCallState.next targetCallState.next}
+  {closureId : Lean.FVarId} {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceType targetType : Lean.Expr} {resultId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {sourceResult targetResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (toExplicitDirectLetSimulation :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitDirectLetSimulation">CertiLean.Runtime.ExplicitDirectLetSimulation</a> primitives source target argumentTarget
+      sourceCallState targetCallState embedding argumentEmbedding finalEmbedding arguments
+      (Lean.Compiler.LCNF.LetValue.fvar closureId arguments.sourceArgs.toArray)
+      (Lean.Compiler.LCNF.LetValue.fvar closureId arguments.outputArgs.toArray) sourceType
+      targetType resultId binderName context finalContext sourceResult targetResult)
+  (targetResultIsObject : targetResult.IsObject) :
+  <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitClosureApplyDirectSimulation">CertiLean.Runtime.ExplicitClosureApplyDirectSimulation</a> primitives source target
+    argumentTarget sourceCallState targetCallState embedding argumentEmbedding
+    finalEmbedding closureId arguments sourceType targetType resultId binderName context
+    finalContext sourceResult targetResult</code></pre></article><article id="d-CertiLean.Runtime.ExplicitClosureApplyDirectSimulation.toExplicitDirectLetSimulation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitClosureApplyDirectSimulation.toExplicitDirectLetSimulation"><code>CertiLean.Runtime.ExplicitClosureApplyDirectSimulation.toExplicitDirectLetSimulation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L589-L612">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitClosureApplyDirectSimulation.toExplicitDirectLetSimulation
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceCallState targetCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceCallState.next targetCallState.next}
+  {closureId : Lean.FVarId} {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceType targetType : Lean.Expr} {resultId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {sourceResult targetResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitClosureApplyDirectSimulation">CertiLean.Runtime.ExplicitClosureApplyDirectSimulation</a> primitives source target
+      argumentTarget sourceCallState targetCallState embedding argumentEmbedding
+      finalEmbedding closureId arguments sourceType targetType resultId binderName context
+      finalContext sourceResult targetResult) :
+  <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitDirectLetSimulation">CertiLean.Runtime.ExplicitDirectLetSimulation</a> primitives source target argumentTarget
+    sourceCallState targetCallState embedding argumentEmbedding finalEmbedding arguments
+    (Lean.Compiler.LCNF.LetValue.fvar closureId arguments.sourceArgs.toArray)
+    (Lean.Compiler.LCNF.LetValue.fvar closureId arguments.outputArgs.toArray) sourceType
+    targetType resultId binderName context finalContext sourceResult targetResult</code></pre></article><article id="d-CertiLean.Runtime.ExplicitClosureApplyDirectSimulation.targetResultIsObject" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitClosureApplyDirectSimulation.targetResultIsObject"><code>CertiLean.Runtime.ExplicitClosureApplyDirectSimulation.targetResultIsObject</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L612">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitClosureApplyDirectSimulation.targetResultIsObject
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceCallState targetCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceCallState.next targetCallState.next}
+  {closureId : Lean.FVarId} {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceType targetType : Lean.Expr} {resultId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {sourceResult targetResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitClosureApplyDirectSimulation">CertiLean.Runtime.ExplicitClosureApplyDirectSimulation</a> primitives source target
+      argumentTarget sourceCallState targetCallState embedding argumentEmbedding
+      finalEmbedding closureId arguments sourceType targetType resultId binderName context
+      finalContext sourceResult targetResult) :
+  targetResult.IsObject</code></pre></article><article id="d-CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady.closureApplyStep_exists" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady.closureApplyStep_exists"><code>CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady.closureApplyStep_exists</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L614-L708">Source ↗</a></h2><div class="lean-doc"><p>The primitive step shared by both closure-application branches. Constructor-ready
+arguments, the closure binding in <code>finalContext</code> and the closure primitive refinement give
+the generated argument casts, a target closure application at any result type
+<code>targetResultType</code>, and the invariant after the step.</p></div><pre class="type"><code>CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady.closureApplyStep_exists
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target sourceCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {closureId : Lean.FVarId} {sourceType targetResultType : Lean.Expr}
+  {sourceResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (hargumentsReady :
+    <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady">CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady</a> source arguments context
+      finalContext)
+  (hfreshArguments : arguments.FreshOutputs)
+  (hclosureBinding :
+    { sourceId := closureId, targetId := closureId,
+        targetType := Lean.Compiler.LCNF.ImpureType.tobject } ∈
+      finalContext)
+  (htarget : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> target)
+  (hrelated :
+    <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder source target embedding
+      context)
+  (hcorrespondence :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a> primitives.byteOrder source target
+      embedding)
+  (hsourceBelow : source.HeapBelowNext) (hsourceClosed : source.HeapClosed)
+  (hsourceEvaluation :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives.withConcreteBoxing) source
+      sourceType (Lean.Compiler.LCNF.LetValue.fvar closureId arguments.sourceArgs.toArray)
+      sourceCallState sourceResult)
+  (hrefinement : <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitClosureApplyRefinement">CertiLean.Runtime.ExplicitClosureApplyRefinement</a> primitives) :
+  ∃ argumentTarget argumentEmbedding targetCallState targetResult finalEmbedding,
+    <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan.Evaluation">CertiLean.Runtime.ExplicitArgsPlan.Evaluation</a> primitives.byteOrder arguments target
+        argumentTarget ∧
+      embedding.Extends argumentEmbedding ∧
+        <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives.withConcreteBoxing)
+            argumentTarget targetResultType
+            (Lean.Compiler.LCNF.LetValue.fvar closureId arguments.outputArgs.toArray)
+            targetCallState targetResult ∧
+          sourceCallState.HeapBelowNext ∧
+            sourceCallState.HeapClosed ∧
+              <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>
+                  targetCallState ∧
+                <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder sourceCallState
+                    targetCallState finalEmbedding finalContext ∧
+                  <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a> primitives.byteOrder
+                      sourceCallState targetCallState finalEmbedding ∧
+                    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitValueRelation">CertiLean.Runtime.ExplicitValueRelation</a> primitives.byteOrder
+                      targetCallState finalEmbedding targetResultType sourceResult
+                      targetResult</code></pre></article><article id="d-CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady.closureApplyDirectSimulation_exists" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady.closureApplyDirectSimulation_exists"><code>CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady.closureApplyDirectSimulation_exists</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L710-L784">Source ↗</a></h2><div class="lean-doc"><p>Constructor-ready arguments and the closure primitive refinement simulate the
+non-scalar closure-application branch.</p></div><pre class="type"><code>CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady.closureApplyDirectSimulation_exists
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target sourceCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {closureId : Lean.FVarId} {sourceType targetType : Lean.Expr} {resultId : Lean.FVarId}
+  {binderName : Lean.Name} {sourceResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (hargumentsReady :
+    <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady">CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady</a> source arguments context
+      finalContext)
+  (hfreshArguments : arguments.FreshOutputs)
+  (hclosureBinding :
+    { sourceId := closureId, targetId := closureId,
+        targetType := Lean.Compiler.LCNF.ImpureType.tobject } ∈
+      finalContext)
+  (hfreshResult : finalContext.FreshFor resultId resultId)
+  (htargetType : <a href="api-CertiLean.Passes.Boxing.Basic.html#d-CertiLean.isScalarForExplicitBoxing">CertiLean.isScalarForExplicitBoxing</a> targetType = Bool.false)
+  (htarget : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> target)
+  (hrelated :
+    <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder source target embedding
+      context)
+  (hcorrespondence :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a> primitives.byteOrder source target
+      embedding)
+  (hsourceBelow : source.HeapBelowNext) (hsourceClosed : source.HeapClosed)
+  (hsourceEvaluation :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives.withConcreteBoxing) source
+      sourceType (Lean.Compiler.LCNF.LetValue.fvar closureId arguments.sourceArgs.toArray)
+      sourceCallState sourceResult)
+  (hrefinement : <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitClosureApplyRefinement">CertiLean.Runtime.ExplicitClosureApplyRefinement</a> primitives) :
+  ∃ argumentTarget argumentEmbedding targetCallState targetResult finalEmbedding,
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitClosureApplyDirectSimulation">CertiLean.Runtime.ExplicitClosureApplyDirectSimulation</a> primitives source target
+      argumentTarget sourceCallState targetCallState embedding argumentEmbedding
+      finalEmbedding closureId arguments sourceType targetType resultId binderName context
+      finalContext sourceResult targetResult</code></pre></article><article id="d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L786-L865">Source ↗</a></h2><div class="lean-doc"><p>Checked simulation package for a scalar-result closure application.</p></div><pre class="type"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation
+  (primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>)
+  (source target argumentTarget sourceCallState targetCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>)
+  (embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next)
+  (argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next)
+  (finalEmbedding :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceCallState.next targetCallState.next)
+  (closureId : Lean.FVarId) (arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>)
+  (sourceType : Lean.Expr) (scalar : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>)
+  (resultId auxiliaryId : Lean.FVarId) (binderName : Lean.Name)
+  (context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>)
+  (targetRawResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) : Prop</code></pre></article><article id="d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.mk"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L787">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.mk
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceCallState targetCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceCallState.next targetCallState.next}
+  {closureId : Lean.FVarId} {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceType : Lean.Expr} {scalar : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {resultId auxiliaryId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {targetRawResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (argumentEvaluation :
+    <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan.Evaluation">CertiLean.Runtime.ExplicitArgsPlan.Evaluation</a> primitives.byteOrder arguments target
+      argumentTarget)
+  (argumentEmbeddingExtends : embedding.Extends argumentEmbedding)
+  (sourceEvaluation :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives.withConcreteBoxing) source
+      sourceType (Lean.Compiler.LCNF.LetValue.fvar closureId arguments.sourceArgs.toArray)
+      sourceCallState (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar))
+  (targetEvaluation :
+    <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitResultPlan.Evaluation">CertiLean.Runtime.ExplicitResultPlan.Evaluation</a> primitives
+      { fvarId := resultId, binderName := binderName, type := scalar.impureType,
+        value := Lean.Compiler.LCNF.LetValue.fvar closureId arguments.outputArgs.toArray }
+      (<a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitResultPlan.scalarUnbox">CertiLean.Runtime.ExplicitResultPlan.scalarUnbox</a>
+        { fvarId := resultId, binderName := binderName, type := scalar.impureType,
+          value :=
+            Lean.Compiler.LCNF.LetValue.fvar closureId arguments.outputArgs.toArray }
+        auxiliaryId ⋯)
+      argumentTarget
+      ((targetCallState.write auxiliaryId targetRawResult).write resultId
+        (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar))
+      (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar))
+  (sourceHeapBelowNext :
+    (sourceCallState.write resultId
+        (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar)).HeapBelowNext)
+  (sourceHeapClosed :
+    (sourceCallState.write resultId (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar)).HeapClosed)
+  (targetWellFormed :
+    <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>
+      ((targetCallState.write auxiliaryId targetRawResult).write resultId
+        (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar)))
+  (relatedValues :
+    <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder
+      (sourceCallState.write resultId (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar))
+      ((targetCallState.write auxiliaryId targetRawResult).write resultId
+        (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar))
+      finalEmbedding
+      ({ sourceId := resultId, targetId := resultId, targetType := scalar.impureType,
+          sourceType := sourceType } ::
+        finalContext))
+  (heapCorrespondence :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a> primitives.byteOrder
+      (sourceCallState.write resultId (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar))
+      ((targetCallState.write auxiliaryId targetRawResult).write resultId
+        (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar))
+      finalEmbedding)
+  (resultRelation :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitValueRelation">CertiLean.Runtime.ExplicitValueRelation</a> primitives.byteOrder
+      ((targetCallState.write auxiliaryId targetRawResult).write resultId
+        (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar))
+      finalEmbedding scalar.impureType (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar)
+      (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar)) :
+  <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation">CertiLean.Runtime.ExplicitClosureApplyScalarSimulation</a> primitives source target
+    argumentTarget sourceCallState targetCallState embedding argumentEmbedding
+    finalEmbedding closureId arguments sourceType scalar resultId auxiliaryId binderName
+    context finalContext targetRawResult</code></pre></article><article id="d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.argumentEvaluation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.argumentEvaluation"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.argumentEvaluation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L804">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.argumentEvaluation
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceCallState targetCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceCallState.next targetCallState.next}
+  {closureId : Lean.FVarId} {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceType : Lean.Expr} {scalar : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {resultId auxiliaryId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {targetRawResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation">CertiLean.Runtime.ExplicitClosureApplyScalarSimulation</a> primitives source target
+      argumentTarget sourceCallState targetCallState embedding argumentEmbedding
+      finalEmbedding closureId arguments sourceType scalar resultId auxiliaryId binderName
+      context finalContext targetRawResult) :
+  <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan.Evaluation">CertiLean.Runtime.ExplicitArgsPlan.Evaluation</a> primitives.byteOrder arguments target
+    argumentTarget</code></pre></article><article id="d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.argumentEmbeddingExtends" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.argumentEmbeddingExtends"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.argumentEmbeddingExtends</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L807">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.argumentEmbeddingExtends
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceCallState targetCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceCallState.next targetCallState.next}
+  {closureId : Lean.FVarId} {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceType : Lean.Expr} {scalar : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {resultId auxiliaryId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {targetRawResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation">CertiLean.Runtime.ExplicitClosureApplyScalarSimulation</a> primitives source target
+      argumentTarget sourceCallState targetCallState embedding argumentEmbedding
+      finalEmbedding closureId arguments sourceType scalar resultId auxiliaryId binderName
+      context finalContext targetRawResult) :
+  embedding.Extends argumentEmbedding</code></pre></article><article id="d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.sourceEvaluation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.sourceEvaluation"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.sourceEvaluation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L809">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.sourceEvaluation
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceCallState targetCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceCallState.next targetCallState.next}
+  {closureId : Lean.FVarId} {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceType : Lean.Expr} {scalar : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {resultId auxiliaryId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {targetRawResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation">CertiLean.Runtime.ExplicitClosureApplyScalarSimulation</a> primitives source target
+      argumentTarget sourceCallState targetCallState embedding argumentEmbedding
+      finalEmbedding closureId arguments sourceType scalar resultId auxiliaryId binderName
+      context finalContext targetRawResult) :
+  <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives.withConcreteBoxing) source
+    sourceType (Lean.Compiler.LCNF.LetValue.fvar closureId arguments.sourceArgs.toArray)
+    sourceCallState (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar)</code></pre></article><article id="d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.targetEvaluation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.targetEvaluation"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.targetEvaluation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L814">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.targetEvaluation
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceCallState targetCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceCallState.next targetCallState.next}
+  {closureId : Lean.FVarId} {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceType : Lean.Expr} {scalar : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {resultId auxiliaryId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {targetRawResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation">CertiLean.Runtime.ExplicitClosureApplyScalarSimulation</a> primitives source target
+      argumentTarget sourceCallState targetCallState embedding argumentEmbedding
+      finalEmbedding closureId arguments sourceType scalar resultId auxiliaryId binderName
+      context finalContext targetRawResult) :
+  <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitResultPlan.Evaluation">CertiLean.Runtime.ExplicitResultPlan.Evaluation</a> primitives
+    { fvarId := resultId, binderName := binderName, type := scalar.impureType,
+      value := Lean.Compiler.LCNF.LetValue.fvar closureId arguments.outputArgs.toArray }
+    (<a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitResultPlan.scalarUnbox">CertiLean.Runtime.ExplicitResultPlan.scalarUnbox</a>
+      { fvarId := resultId, binderName := binderName, type := scalar.impureType,
+        value := Lean.Compiler.LCNF.LetValue.fvar closureId arguments.outputArgs.toArray }
+      auxiliaryId ⋯)
+    argumentTarget
+    ((targetCallState.write auxiliaryId targetRawResult).write resultId
+      (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar))
+    (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar)</code></pre></article><article id="d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.sourceHeapBelowNext" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.sourceHeapBelowNext"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.sourceHeapBelowNext</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L835">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.sourceHeapBelowNext
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceCallState targetCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceCallState.next targetCallState.next}
+  {closureId : Lean.FVarId} {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceType : Lean.Expr} {scalar : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {resultId auxiliaryId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {targetRawResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation">CertiLean.Runtime.ExplicitClosureApplyScalarSimulation</a> primitives source target
+      argumentTarget sourceCallState targetCallState embedding argumentEmbedding
+      finalEmbedding closureId arguments sourceType scalar resultId auxiliaryId binderName
+      context finalContext targetRawResult) :
+  (sourceCallState.write resultId (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar)).HeapBelowNext</code></pre></article><article id="d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.sourceHeapClosed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.sourceHeapClosed"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.sourceHeapClosed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L837">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.sourceHeapClosed
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceCallState targetCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceCallState.next targetCallState.next}
+  {closureId : Lean.FVarId} {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceType : Lean.Expr} {scalar : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {resultId auxiliaryId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {targetRawResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation">CertiLean.Runtime.ExplicitClosureApplyScalarSimulation</a> primitives source target
+      argumentTarget sourceCallState targetCallState embedding argumentEmbedding
+      finalEmbedding closureId arguments sourceType scalar resultId auxiliaryId binderName
+      context finalContext targetRawResult) :
+  (sourceCallState.write resultId (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar)).HeapClosed</code></pre></article><article id="d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.targetWellFormed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.targetWellFormed"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.targetWellFormed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L839">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.targetWellFormed
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceCallState targetCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceCallState.next targetCallState.next}
+  {closureId : Lean.FVarId} {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceType : Lean.Expr} {scalar : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {resultId auxiliaryId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {targetRawResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation">CertiLean.Runtime.ExplicitClosureApplyScalarSimulation</a> primitives source target
+      argumentTarget sourceCallState targetCallState embedding argumentEmbedding
+      finalEmbedding closureId arguments sourceType scalar resultId auxiliaryId binderName
+      context finalContext targetRawResult) :
+  <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>
+    ((targetCallState.write auxiliaryId targetRawResult).write resultId
+      (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar))</code></pre></article><article id="d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.relatedValues" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.relatedValues"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.relatedValues</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L842">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.relatedValues
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceCallState targetCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceCallState.next targetCallState.next}
+  {closureId : Lean.FVarId} {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceType : Lean.Expr} {scalar : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {resultId auxiliaryId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {targetRawResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation">CertiLean.Runtime.ExplicitClosureApplyScalarSimulation</a> primitives source target
+      argumentTarget sourceCallState targetCallState embedding argumentEmbedding
+      finalEmbedding closureId arguments sourceType scalar resultId auxiliaryId binderName
+      context finalContext targetRawResult) :
+  <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder
+    (sourceCallState.write resultId (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar))
+    ((targetCallState.write auxiliaryId targetRawResult).write resultId
+      (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar))
+    finalEmbedding
+    ({ sourceId := resultId, targetId := resultId, targetType := scalar.impureType,
+        sourceType := sourceType } ::
+      finalContext)</code></pre></article><article id="d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.heapCorrespondence" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.heapCorrespondence"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.heapCorrespondence</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L854">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.heapCorrespondence
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceCallState targetCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceCallState.next targetCallState.next}
+  {closureId : Lean.FVarId} {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceType : Lean.Expr} {scalar : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {resultId auxiliaryId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {targetRawResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation">CertiLean.Runtime.ExplicitClosureApplyScalarSimulation</a> primitives source target
+      argumentTarget sourceCallState targetCallState embedding argumentEmbedding
+      finalEmbedding closureId arguments sourceType scalar resultId auxiliaryId binderName
+      context finalContext targetRawResult) :
+  <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a> primitives.byteOrder
+    (sourceCallState.write resultId (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar))
+    ((targetCallState.write auxiliaryId targetRawResult).write resultId
+      (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar))
+    finalEmbedding</code></pre></article><article id="d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.resultRelation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.resultRelation"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.resultRelation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L860">Source ↗</a></h2><pre class="type"><code>CertiLean.Runtime.ExplicitClosureApplyScalarSimulation.resultRelation
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target argumentTarget sourceCallState targetCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {argumentEmbedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next argumentTarget.next}
+  {finalEmbedding :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> sourceCallState.next targetCallState.next}
+  {closureId : Lean.FVarId} {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {sourceType : Lean.Expr} {scalar : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  {resultId auxiliaryId : Lean.FVarId} {binderName : Lean.Name}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {targetRawResult : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (self :
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation">CertiLean.Runtime.ExplicitClosureApplyScalarSimulation</a> primitives source target
+      argumentTarget sourceCallState targetCallState embedding argumentEmbedding
+      finalEmbedding closureId arguments sourceType scalar resultId auxiliaryId binderName
+      context finalContext targetRawResult) :
+  <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitValueRelation">CertiLean.Runtime.ExplicitValueRelation</a> primitives.byteOrder
+    ((targetCallState.write auxiliaryId targetRawResult).write resultId
+      (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar))
+    finalEmbedding scalar.impureType (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar)
+    (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar)</code></pre></article><article id="d-CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady.closureApplyScalarSimulation_exists" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady.closureApplyScalarSimulation_exists"><code>CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady.closureApplyScalarSimulation_exists</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Passes/Boxing/Calls.lean#L867-L1020">Source ↗</a></h2><div class="lean-doc"><p>Constructor-ready arguments and the closure primitive refinement simulate the
+scalar closure-application branch, including its generated
+auxiliary result and concrete unbox.</p></div><pre class="type"><code>CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady.closureApplyScalarSimulation_exists
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {source target sourceCallState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {embedding : <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.AddressEmbedding">CertiLean.Runtime.AddressEmbedding</a> source.next target.next}
+  {arguments : <a href="api-CertiLean.Passes.Boxing.Plan.html#d-CertiLean.Runtime.ExplicitArgsPlan">CertiLean.Runtime.ExplicitArgsPlan</a>}
+  {context finalContext : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueContext">CertiLean.Runtime.ExplicitValueContext</a>}
+  {closureId resultId auxiliaryId : Lean.FVarId} {sourceType : Lean.Expr}
+  {scalar : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>} {binderName : Lean.Name}
+  (hargumentsReady :
+    <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady">CertiLean.Runtime.ExplicitArgsPlan.ConstructorReady</a> source arguments context
+      finalContext)
+  (hfreshArguments : arguments.FreshOutputs)
+  (hclosureBinding :
+    { sourceId := closureId, targetId := closureId,
+        targetType := Lean.Compiler.LCNF.ImpureType.tobject } ∈
+      finalContext)
+  (hauxiliaryFresh :
+    ∀ (binding : <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.ExplicitValueBinding">CertiLean.Runtime.ExplicitValueBinding</a>),
+      binding ∈ finalContext → binding.targetId.name ≠ auxiliaryId.name)
+  (hfreshResult : finalContext.FreshFor resultId resultId)
+  (htarget : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.WellFormed">CertiLean.Runtime.State.WellFormed</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> target)
+  (hrelated :
+    <a href="api-CertiLean.Passes.Boxing.Context.html#d-CertiLean.Runtime.State.RelatedValues">CertiLean.Runtime.State.RelatedValues</a> primitives.byteOrder source target embedding
+      context)
+  (hcorrespondence :
+    <a href="api-CertiLean.Passes.Boxing.Relation.html#d-CertiLean.Runtime.ExplicitHeapCorrespondence">CertiLean.Runtime.ExplicitHeapCorrespondence</a> primitives.byteOrder source target
+      embedding)
+  (hsourceBelow : source.HeapBelowNext) (hsourceClosed : source.HeapClosed)
+  (hsourceEvaluation :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalLet">CertiLean.EvalLet</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives.withConcreteBoxing) source
+      sourceType (Lean.Compiler.LCNF.LetValue.fvar closureId arguments.sourceArgs.toArray)
+      sourceCallState (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> scalar))
+  (hrefinement : <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitClosureApplyRefinement">CertiLean.Runtime.ExplicitClosureApplyRefinement</a> primitives) :
+  ∃ argumentTarget argumentEmbedding targetCallState targetRawResult finalEmbedding,
+    <a href="api-CertiLean.Passes.Boxing.Calls.html#d-CertiLean.Runtime.ExplicitClosureApplyScalarSimulation">CertiLean.Runtime.ExplicitClosureApplyScalarSimulation</a> primitives source target
+      argumentTarget sourceCallState targetCallState embedding argumentEmbedding
+      finalEmbedding closureId arguments sourceType scalar resultId auxiliaryId binderName
+      context finalContext targetRawResult</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

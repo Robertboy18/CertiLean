@@ -4,43 +4,78 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CertiLean</title>
-<meta name="description" content="CertiLean checks the C emitted by Lean’s compiler against its intermediate code. Explore the proofs, the Init and Std census and selected results down to x86-64 assembly.">
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
 <meta property="og:title" content="CertiLean">
-<meta property="og:description" content="CertiLean checks the C emitted by Lean’s compiler against its intermediate code. Explore the proofs, the Init and Std census and selected results down to x86-64 assembly.">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
 <meta property="og:type" content="website">
 <link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
 </head>
 <body>
-<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html" class="here" aria-current="page">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a></nav></div></header>
-<main>
-<section class="hero">
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html" class="here" aria-current="page">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<section class="hero" aria-labelledby="title">
+<div class="lead">
 <p class="byline">Robert Joseph George · Caltech</p>
-<h1>CertiLean</h1>
+<h1 id="title">CertiLean</h1>
 <p class="sub">Verifying Lean’s compiler in Lean</p>
 <p id="kernels">Our goal is to certify any Lean program, from the source you wrote down to the machine code that runs.</p>
-<p><strong>CertiLean checks the C emitted by Lean’s own compiler, one function at a time.</strong> For supported functions we can prove that the compiled call returns the Lean result on every represented input. For selected calls the proof reaches <a href="assembly.html">x86-64 assembly</a>.</p>
-<div class="buttons"><a class="btn primary" href="start.html">Check a function</a><a class="btn" href="names-A.html">Find a result</a><a class="btn" href="#what-does-certified_decide-prove">Try certified_decide</a></div>
+<p>Today you can ask Lean to check the C its own compiler emits for a function. You get a theorem you can use in another proof, or a reason the check stopped.</p>
+<div class="buttons"><a class="btn primary" href="start.html">Use it in your project</a><a class="btn" href="https://github.com/Robertboy18/CertiLean/">View on GitHub</a></div>
+<p class="sample-links">More examples · <a href="start.html#retry">HTTP retries</a> · <a href="start.html#float">FloatLib</a></p>
+</div>
+<figure class="demo">
+<figcaption>CheckBytes.lean</figcaption>
+<div class="code"><pre><code><span class="kw">import</span> CertiLean
+
+<span class="kw">def</span> notContinuation (b : UInt8) : Bool :=
+  b &amp;&amp;&amp; <span class="nu">0xC0</span> != <span class="nu">0x80</span>
+
+<span class="kw">certilean</span> notContinuation
+<span class="kw">#check</span> notContinuation.certified.total
+<span class="kw">#print axioms</span> notContinuation.certified.total</code></pre></div>
+<p><strong>Lean source → C</strong> For every byte, this UTF-8 test terminates and returns the same Boolean in our C model as in Lean.</p>
+<a href="start.html#use-proof">Use the proof for <code>0x80</code> →</a>
+</figure>
 </section>
 
-<section class="coverage" id="census" aria-label="Init and Std coverage">
-<div class="score"><strong><data value="9811" data-k="green">9,811</data></strong><span>of <data value="11470" data-k="names">11,470</data> green</span></div>
-<div><p>In <a href="progress.html">Init and Std</a>, green means Lean checked the reported claim under its runtime, memory and callback conditions. Some claims start at the compiler’s final intermediate code.</p>
-<p>Across green and assumed results, <strong><data value="842" data-k="level3">842</data></strong> have a <a href="#proofs">Lean source → C proof</a>. The census measures revision <a href="https://github.com/Robertboy18/CertiLean/commit/50dd543de2cf340fd535b349b015c86b933276e5"><code>50dd543</code></a>. Assembly results are separate.</p></div>
+<section class="applications" aria-labelledby="now">
+<h2 id="now">What can I do with CertiLean today?</h2>
+<div class="tasks">
+<article>
+<h3><a href="start.html#module">Check a module</a></h3>
+<p class="result"><data value="11275" data-k="green">11,275</data> <span>of <data value="11470" data-k="names">11,470</data></span></p>
+<p>eligible functions in <a href="#census">Init and Std</a> are green. See what callers must guarantee and what blocks the rest.</p>
+</article>
+<article>
+<h3><a href="source.html">Find a source proof</a></h3>
+<p class="result"><data value="842" data-k="green_source">842</data></p>
+<p>green results connect C to the Lean definition. Other proofs can start <a href="#proofs">after optimization</a>.</p>
+</article>
+<article>
+<h3><a href="#what-does-certified_decide-prove">Replace <code>native_decide</code></a></h3>
+<p class="result"><data value="284" data-k="src:replaced">284</data> <span>of <data value="344" data-k="src:uses">344</data></span></p>
+<p>sampled uses had every goal proved by Lean without trusting a native result. See the <a href="#plot-replacement">project breakdown</a>.</p>
+</article>
+</div>
+<p class="source-note">Init and Std at <a href="https://github.com/Robertboy18/CertiLean/commit/17e17baa96112d2e29db2e6f5432a1d71f77a5bb"><code>17e17ba</code></a> · <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/audit/decide/native/results.md">Decision benchmark and revisions</a></p>
 </section>
-<details class="more"><summary>Breakdown by proof conditions</summary>
-<div class="stats"><div class="stat "><div class="n"><data value="9811" data-k="green">9,811</data></div><div class="l">Green</div></div><div class="stat open"><div class="n"><data value="115" data-k="assumed">115</data></div><div class="l">Under registered assumptions</div></div><div class="stat open"><div class="n"><data value="45" data-k="initializers">45</data></div><div class="l">Awaiting initializer proofs</div></div><div class="stat open"><div class="n"><data value="526" data-k="conditional">526</data></div><div class="l">Other conditions remain</div></div><div class="stat left"><div class="n"><data value="973" data-k="red">973</data></div><div class="l">No certificate</div></div><div class="stat "><div class="n"><data value="0" data-k="unmeasured">0</data></div><div class="l">Missing from reports</div></div></div><p>Of the green functions, <data value="3108" data-k="given">3,108</data> require callbacks supplied by the caller to run correctly and <data value="5006" data-k="memory">5,006</data> have extra memory conditions. A function can appear in both groups.</p>
-<p><a href="how.html#verdicts">How to read the results</a> · <a href="progress.html#graph">See module dependencies</a></p>
-</details>
+
+<div class="reading">
 
 <h2 id="example">What does <code>x + 1</code> compile to?</h2>
 <p>Take the largest <code>UInt32</code>, <code>4294967295</code>. Adding one in Lean gives zero. The C that Lean emits calls a helper in <code>lean.h</code>. Does that call wrap around in exactly the same way?</p>
-<div class="tabs"><input type="radio" name="ex" id="ex-1" checked><input type="radio" name="ex" id="ex-2"><input type="radio" name="ex" id="ex-3"><input type="radio" name="ex" id="ex-4"><div class="labels"><label for="ex-1" class="l1">Lean</label><label for="ex-2" class="l2">LCNF</label><label for="ex-3" class="l3">C</label><label for="ex-4" class="l4">Theorem</label></div><div class="panels"><div class="panel p1"><div class="code"><pre><code><span class="kw">import</span> CertiLean
+<div class="tabs" role="group" aria-label="Stages of the addOne example"><input type="radio" name="ex" id="ex-1" checked><input type="radio" name="ex" id="ex-2"><input type="radio" name="ex" id="ex-3"><input type="radio" name="ex" id="ex-4"><div class="labels"><label for="ex-1" class="l1">Lean</label><label for="ex-2" class="l2">LCNF</label><label for="ex-3" class="l3">C</label><label for="ex-4" class="l4">Theorem</label></div><div class="panels"><div class="panel p1"><div class="code"><pre><code><span class="kw">import</span> CertiLean
 
 <span class="kw">def</span> addOne (x : UInt32) : UInt32 := x + <span class="nu">1</span>
 
-certilean addOne</code></pre></div>
-<p class="say"><code>certilean addOne</code> generates a theorem about the compiled function. See the <a href="https://github.com/Robertboy18/CertiLean/blob/5339483969f887e827449b58115a73c97a4f23f6/tests/CertiLeanTest/Certify/Calls.lean">full example in the tests</a>.</p></div><div class="panel p2"><div class="code"><pre><code><span class="kw">def</span> addOne x : UInt32 :=
+certilean addOne
+#check addOne.certified.total</code></pre></div>
+<p class="say"><code>certilean addOne
+#check addOne.certified.total</code> generates a theorem about the compiled function. See the <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/tests/CertiLeanTest/Certify/Calls.lean">full example in the tests</a>.</p></div><div class="panel p2"><div class="code"><pre><code><span class="kw">def</span> addOne x : UInt32 :=
   <span class="kw">let</span> _x.1 := <span class="nu">1</span>;
   <span class="kw">let</span> _x.2 := UInt32.add x _x.1;
   <span class="kw">return</span> _x.2</code></pre></div><p class="say">Impure LCNF is the last intermediate form before C. Here it makes the call to <code>UInt32.add</code> explicit.</p></div><div class="panel p3"><div class="code"><pre><code><span class="kw">LEAN_EXPORT</span> <span class="kw">uint32_t</span> l_addOne(<span class="kw">uint32_t</span> v_x_1_){
@@ -51,7 +86,9 @@ v___x_2_ = <span class="nu">1</span>;
 v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <span class="kw">return</span> v___x_3_;
 }
-}</code></pre></div><p class="say">The addition becomes a call to <code>lean_uint32_add</code>, a helper defined in <code>lean.h</code>. The proof has to account for what that helper does, including wraparound.</p></div><div class="panel p4"><div class="code"><pre><code><span class="kw">example</span> (runtime : CompCert.V318.Concrete.Runtime.Interface) :
+}</code></pre></div><p class="say">The addition becomes a call to <code>lean_uint32_add</code>, a helper defined in <code>lean.h</code>. The proof has to account for what that helper does, including wraparound.</p></div><div class="panel p4"><div class="code"><pre><code><span class="kw">open</span> CertiLean CertiLean.Source.Claim CertiLean.EndToEnd
+
+<span class="kw">example</span> (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect
       (clightSystem addOne.certified.program runtime addOne.certified.function)
       (clightCallInputs addOne.certified.program runtime <span class="kw">fun</span> a : UInt32 =&gt;
@@ -75,6 +112,93 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <p><strong>Lean source → assembly</strong> goes further for selected calls. For <a href="assembly.html"><code>identity 7</code></a>, the only behavior in the x86-64 model is to terminate with an empty trace and return <code>7</code>. Assembling and linking the binary are still outside that proof.</p>
 </figure>
 
+<section id="census" aria-labelledby="init-std">
+<h2 id="init-std">How far does it get on Init and Std?</h2>
+<p>Green means Lean checked the reported claim under its stated conditions. The dark segment shows the green claims that establish total correctness against the Lean definition. Each row counts functions once.</p>
+<figure class="fig plot" id="plot-coverage"><div class="scroll" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" width="800" height="461" viewBox="0 0 800 461" role="img" font-family="DejaVu Sans, Arial, sans-serif">
+<title>What did Lean check in Init and Std?</title>
+<desc>Census at 17e17baa96. Each row shows all green claims and the subset with a Lean source to C proof. All areas has 11,275 green out of 11,470, including 842 from Lean. Init.Data has 3,666 green out of 3,685, including 395 from Lean. Std.Data has 2,521 green out of 2,542, including 7 from Lean. Std.Time has 1,201 green out of 1,248, including 152 from Lean. Std.Http has 739 green out of 779, including 73 from Lean. Init.Prelude has 353 green out of 355, including 50 from Lean. Std.Tactic has 279 green out of 289, including 20 from Lean. Other areas has 2,516 green out of 2,572, including 145 from Lean.</desc>
+<rect width="100%" height="100%" rx="14" fill="#f6f9fa"/>
+<text x="24" y="38" font-size="22" fill="#152e38" text-anchor="start" font-weight="700">What did Lean check in Init and Std?</text>
+<text x="776" y="38" font-size="15" fill="#455e6b" text-anchor="end" font-weight="400">17e17baa96</text>
+<rect x="24" y="58" width="15" height="15" rx="2" fill="#08664f"/>
+<text x="47" y="71" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Lean source → C</text>
+<rect x="244" y="58" width="15" height="15" rx="2" fill="#75b6a5"/>
+<text x="267" y="71" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Other green claims</text>
+<rect x="496" y="58" width="15" height="15" rx="2" fill="#dce5eb"/>
+<text x="519" y="71" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Remaining names</text>
+<text x="24" y="109" font-size="14" fill="#455e6b" text-anchor="start" font-weight="400">Area</text>
+<text x="573" y="109" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">Green / eligible</text>
+<text x="664" y="109" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">Green</text>
+<text x="776" y="109" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">From Lean</text>
+<text x="24" y="141" font-size="15" fill="#152e38" text-anchor="start" font-weight="700">All areas</text>
+<rect x="149" y="127" width="285.00" height="16" fill="#dce5eb"/>
+<rect x="149" y="127" width="280.15" height="16" fill="#75b6a5"/>
+<rect x="149" y="127" width="20.92" height="16" fill="#08664f"/>
+<text x="573" y="141" font-size="15" fill="#152e38" text-anchor="end" font-weight="700">11,275 / 11,470</text>
+<text x="664" y="141" font-size="15" fill="#152e38" text-anchor="end" font-weight="700">98.30%</text>
+<text x="776" y="141" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">842</text>
+<text x="24" y="185" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Init.Data</text>
+<rect x="149" y="171" width="285.00" height="16" fill="#dce5eb"/>
+<rect x="149" y="171" width="283.53" height="16" fill="#75b6a5"/>
+<rect x="149" y="171" width="30.55" height="16" fill="#08664f"/>
+<text x="573" y="185" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">3,666 / 3,685</text>
+<text x="664" y="185" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">99.48%</text>
+<text x="776" y="185" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">395</text>
+<text x="24" y="220" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Std.Data</text>
+<rect x="149" y="206" width="285.00" height="16" fill="#dce5eb"/>
+<rect x="149" y="206" width="282.65" height="16" fill="#75b6a5"/>
+<rect x="149" y="206" width="0.78" height="16" fill="#08664f"/>
+<text x="573" y="220" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">2,521 / 2,542</text>
+<text x="664" y="220" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">99.17%</text>
+<text x="776" y="220" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">7</text>
+<text x="24" y="255" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Std.Time</text>
+<rect x="149" y="241" width="285.00" height="16" fill="#dce5eb"/>
+<rect x="149" y="241" width="274.27" height="16" fill="#75b6a5"/>
+<rect x="149" y="241" width="34.71" height="16" fill="#08664f"/>
+<text x="573" y="255" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">1,201 / 1,248</text>
+<text x="664" y="255" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">96.23%</text>
+<text x="776" y="255" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">152</text>
+<text x="24" y="290" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Std.Http</text>
+<rect x="149" y="276" width="285.00" height="16" fill="#dce5eb"/>
+<rect x="149" y="276" width="270.37" height="16" fill="#75b6a5"/>
+<rect x="149" y="276" width="26.71" height="16" fill="#08664f"/>
+<text x="573" y="290" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">739 / 779</text>
+<text x="664" y="290" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">94.87%</text>
+<text x="776" y="290" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">73</text>
+<text x="24" y="325" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Init.Prelude</text>
+<rect x="149" y="311" width="285.00" height="16" fill="#dce5eb"/>
+<rect x="149" y="311" width="283.39" height="16" fill="#75b6a5"/>
+<rect x="149" y="311" width="40.14" height="16" fill="#08664f"/>
+<text x="573" y="325" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">353 / 355</text>
+<text x="664" y="325" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">99.44%</text>
+<text x="776" y="325" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">50</text>
+<text x="24" y="360" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Std.Tactic</text>
+<rect x="149" y="346" width="285.00" height="16" fill="#dce5eb"/>
+<rect x="149" y="346" width="275.14" height="16" fill="#75b6a5"/>
+<rect x="149" y="346" width="19.72" height="16" fill="#08664f"/>
+<text x="573" y="360" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">279 / 289</text>
+<text x="664" y="360" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">96.54%</text>
+<text x="776" y="360" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">20</text>
+<text x="24" y="395" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Other areas</text>
+<rect x="149" y="381" width="285.00" height="16" fill="#dce5eb"/>
+<rect x="149" y="381" width="278.79" height="16" fill="#75b6a5"/>
+<rect x="149" y="381" width="16.07" height="16" fill="#08664f"/>
+<text x="573" y="395" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">2,516 / 2,572</text>
+<text x="664" y="395" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">97.82%</text>
+<text x="776" y="395" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">145</text>
+<path d="M24 156H776" stroke="#dce5eb"/>
+<text x="24" y="437" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Each bar covers its own area. The source proofs are part of green.</text>
+</svg>
+</div></figure>
+<p>Of the <data value="11470" data-k="names">11,470</data> eligible names, <data value="98.30" data-k="green/names">98.30%</data> are green. The <a href="never.html"><data value="247" data-k="never">247</data> excluded names</a> have no declaration or no code of their own. The chart shows the largest areas by number of eligible names. The <a href="progress.html#areas">full table</a> lists each area.</p>
+<details class="more"><summary>See all verdicts and conditions at <a href="https://github.com/Robertboy18/CertiLean/commit/17e17baa96112d2e29db2e6f5432a1d71f77a5bb"><code>17e17ba</code></a></summary>
+<div class="stats"><div class="stat "><div class="n"><data value="11275" data-k="green">11,275</data></div><div class="l">Green</div></div><div class="stat open"><div class="n"><data value="0" data-k="assumed">0</data></div><div class="l">Under registered assumptions</div></div><div class="stat open"><div class="n"><data value="1" data-k="initializers">1</data></div><div class="l">Awaiting initializer proofs</div></div><div class="stat open"><div class="n"><data value="96" data-k="conditional">96</data></div><div class="l">Other conditions remain</div></div><div class="stat left"><div class="n"><data value="98" data-k="red">98</data></div><div class="l">No certificate</div></div><div class="stat "><div class="n"><data value="0" data-k="unmeasured">0</data></div><div class="l">Missing from reports</div></div></div><p>Of the green functions, <data value="3737" data-k="given">3,737</data> require callbacks supplied by the caller to run correctly and <data value="8319" data-k="memory">8,319</data> have extra memory conditions. A function can appear in both groups.</p><p>Of the functions with the callback condition, <data value="1715" data-k="given:worlds">1,715</data> have a second claim without it. That claim is about callers whose callbacks come from certified functions in one program. The program must contain their C code and meet their runtime and memory conditions. For <data value="1314" data-k="given:certified">1,314</data> of them every function the claim needs has a certificate too. Another <data value="255" data-k="given:program">255</data> also need code without a certificate to leave the constants that they read unchanged.</p>
+<p><a href="how.html#verdicts">How to read the results</a> · <a href="progress.html#graph">See module dependencies</a> · <a href="census.tsv">Download the table</a></p>
+</details>
+<div class="buttons"><a class="btn primary" href="source.html">Browse source proofs</a><a class="btn" href="names-A.html">Find a function</a><a class="btn" href="progress.html">All results</a></div>
+</section>
+
 <section id="applications">
 <h2 id="what-does-certified_decide-prove">Can I replace <code>native_decide</code>?</h2>
 <p>Try changing the tactic name. With <code>native_decide</code>, Lean accepts the result of a compiled run as an axiom. With <code>certified_decide</code>, Lean’s kernel checks a proof of the proposition.</p>
@@ -82,126 +206,208 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 
 <span class="kw">example</span> : (4294967295 : UInt32) + 1 = 0 := <span class="kw">by</span>
   certified_decide</code></pre></div>
-<p>The kernel can evaluate this example directly. The tactic can also use symbolic evaluation or rewriting. If those fail, it tries to certify the compiled decision. Use <code>certified_decide +fast</code> to skip that last step.</p>
-<div class="coverage">
-<div class="score"><strong><data value="290" data-k="src:proved">290</data></strong><span>of <data value="312" data-k="src:eligible">312</data> goals proved</span></div>
-<div><p>We tried <data value="350" data-k="src:public">350</data> public goals accepted by <code>native_decide</code>. The benchmark excludes false Lean statements and goals for which partial or opaque operations leave us without a known proof.</p>
-<p>At <strong><data value="284" data-k="src:replaced">284</data> of <data value="344" data-k="src:uses">344</data> uses</strong> of <code>native_decide</code>, the default tactic proved every sampled goal at that location. This count includes locations with excluded goals.</p></div>
-</div>
-<div class="buttons"><a class="btn primary" href="https://github.com/Robertboy18/CertiLean/blob/5339483969f887e827449b58115a73c97a4f23f6/audit/decide/native/results.md#replacement-by-project">Results by project</a><a class="btn" href="https://github.com/Robertboy18/CertiLean/blob/5339483969f887e827449b58115a73c97a4f23f6/audit/decide/native/results.md">Runs and timings</a><a class="btn" href="https://github.com/Robertboy18/CertiLean/blob/5339483969f887e827449b58115a73c97a4f23f6/audit/comparator/README.md">Check with Comparator</a></div>
-<figure class="fig"><div class="scroll"><svg xmlns="http://www.w3.org/2000/svg" width="860" height="493" viewBox="0 0 860 493" role="img" font-family="DejaVu Sans, Arial, sans-serif">
+<p>The kernel can evaluate this example directly. The tactic can also use symbolic evaluation or rewriting. If those fail, it tries to certify the compiled decision. Use <code>certified_decide +fast</code> to skip the C step.</p>
+<h3>How often did it find a proof?</h3>
+<p>In <data value="350" data-k="src:public">350</data> public goals accepted by <code>native_decide</code>, we found both false statements and computations with partial or opaque operations for which we know of no proof. After <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/audit/decide/native/results.md#goals-that-do-not-count">setting those aside</a>, the default tactic proved <strong><data value="290" data-k="src:proved">290</data> of <data value="312" data-k="src:eligible">312</data> eligible goals</strong>.</p>
+<figure class="fig plot" id="plot-goals"><div class="scroll" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" width="800" height="318" viewBox="0 0 800 318" role="img" font-family="DejaVu Sans, Arial, sans-serif">
+<title>How many public goals did each tactic prove?</title>
+<desc>decide +kernel proved 216 of 312. certified_decide proved 290 of 312. certified_decide +fast proved 290 of 312. Through C only proved 125 of 312. Default proof routes. Direct check 208   ·   Symbolic evaluation 70   ·   Rewriting 12   ·   Via C 0</desc>
+<rect width="100%" height="100%" rx="14" fill="#f6f9fa"/>
+<text x="24" y="38" font-size="22" fill="#152e38" text-anchor="start" font-weight="700">How many public goals did each tactic prove?</text>
+<text x="24" y="65" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Eligible goals only. Each proof stays within Lean’s three standard axioms.</text>
+<text x="24" y="105" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">decide +kernel</text>
+<rect x="270" y="92" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="92" width="224.31" height="14" rx="3" fill="#275891"/>
+<text x="702" y="105" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">216 / 312</text>
+<text x="776" y="105" font-size="15" fill="#275891" text-anchor="end" font-weight="700">69.2%</text>
+<text x="24" y="141" font-size="15" fill="#152e38" text-anchor="start" font-weight="700">certified_decide</text>
+<rect x="270" y="128" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="128" width="301.15" height="14" rx="3" fill="#08664f"/>
+<text x="702" y="141" font-size="15" fill="#152e38" text-anchor="end" font-weight="700">290 / 312</text>
+<text x="776" y="141" font-size="15" fill="#08664f" text-anchor="end" font-weight="700">92.9%</text>
+<text x="24" y="177" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">certified_decide +fast</text>
+<rect x="270" y="164" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="164" width="301.15" height="14" rx="3" fill="#08664f"/>
+<text x="702" y="177" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">290 / 312</text>
+<text x="776" y="177" font-size="15" fill="#08664f" text-anchor="end" font-weight="700">92.9%</text>
+<text x="24" y="213" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Through C only</text>
+<rect x="270" y="200" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="200" width="129.81" height="14" rx="3" fill="#a24918"/>
+<text x="702" y="213" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">125 / 312</text>
+<text x="776" y="213" font-size="15" fill="#a24918" text-anchor="end" font-weight="700">40.1%</text>
+<path d="M24 240H776" stroke="#d8e3e8"/>
+<text x="24" y="269" font-size="16" fill="#152e38" text-anchor="start" font-weight="700">How the default tactic proved its goals</text>
+<text x="24" y="295" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Direct check 208   ·   Symbolic evaluation 70   ·   Rewriting 12   ·   Via C 0</text>
+</svg>
+</div></figure>
+<p>The default and <code>+fast</code> runs measured revision <code>5e4f218745</code>. All the default proofs succeeded in Lean. In a separate run on earlier code, forcing the C route with <code>(share := 0)</code> proved <data value="125" data-k="src:compiled">125</data> of the eligible goals.</p>
+<h3>What if a single use has several goals?</h3>
+<p>We count a use as replaced only when every sampled goal there passes. That happened at <strong><data value="284" data-k="src:replaced">284</data> of <data value="344" data-k="src:uses">344</data> sampled uses</strong>. This time the denominator includes locations with excluded goals. These samples come from selected files in each project.</p>
+<figure class="fig plot" id="plot-replacement"><div class="scroll" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" width="800" height="499" viewBox="0 0 800 499" role="img" font-family="DejaVu Sans, Arial, sans-serif">
 <title>Where did certified_decide replace native_decide?</title>
-<desc>Share of sampled uses with every goal proved. Projects with fewer than ten uses are grouped.</desc>
-<rect width="100%" height="100%" rx="14" fill="#f5f9f8"/>
-<text x="28" y="39" font-size="23" fill="#172f35" text-anchor="start" font-weight="700">Where did certified_decide replace native_decide?</text>
-<text x="28" y="68" font-size="15" fill="#49616a" text-anchor="start" font-weight="400">Share of sampled uses with every goal proved. Projects with fewer than ten uses are grouped.</text>
-<text x="28" y="111" font-size="16" fill="#172f35" text-anchor="start" font-weight="700">All projects</text>
-<rect x="290" y="97" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="97" width="321.98" height="15" rx="3" fill="#147655"/>
-<text x="768" y="111" font-size="15" fill="#172f35" text-anchor="end" font-weight="700">284 / 344</text>
-<text x="832" y="111" font-size="15" fill="#147655" text-anchor="end" font-weight="700">83%</text>
-<text x="28" y="155" font-size="16" fill="#172f35" text-anchor="start" font-weight="400">lean4</text>
-<rect x="290" y="141" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="141" width="314.74" height="15" rx="3" fill="#147655"/>
-<text x="768" y="155" font-size="15" fill="#172f35" text-anchor="end" font-weight="400">92 / 114</text>
-<text x="832" y="155" font-size="15" fill="#147655" text-anchor="end" font-weight="700">81%</text>
-<text x="28" y="189" font-size="16" fill="#172f35" text-anchor="start" font-weight="400">LNSym</text>
-<rect x="290" y="175" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="175" width="390.00" height="15" rx="3" fill="#147655"/>
-<text x="768" y="189" font-size="15" fill="#172f35" text-anchor="end" font-weight="400">41 / 41</text>
-<text x="832" y="189" font-size="15" fill="#147655" text-anchor="end" font-weight="700">100%</text>
-<text x="28" y="223" font-size="16" fill="#172f35" text-anchor="start" font-weight="400">cedar-spec</text>
-<rect x="290" y="209" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="209" width="390.00" height="15" rx="3" fill="#147655"/>
-<text x="768" y="223" font-size="15" fill="#172f35" text-anchor="end" font-weight="400">16 / 16</text>
-<text x="832" y="223" font-size="15" fill="#147655" text-anchor="end" font-weight="700">100%</text>
-<text x="28" y="257" font-size="16" fill="#172f35" text-anchor="start" font-weight="400">arr-research.github.io</text>
-<rect x="290" y="243" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="243" width="286.00" height="15" rx="3" fill="#147655"/>
-<text x="768" y="257" font-size="15" fill="#172f35" text-anchor="end" font-weight="400">11 / 15</text>
-<text x="832" y="257" font-size="15" fill="#147655" text-anchor="end" font-weight="700">73%</text>
-<text x="28" y="291" font-size="16" fill="#172f35" text-anchor="start" font-weight="400">interactor-tool-godot-curvenet</text>
-<rect x="290" y="277" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="277" width="390.00" height="15" rx="3" fill="#147655"/>
-<text x="768" y="291" font-size="15" fill="#172f35" text-anchor="end" font-weight="400">14 / 14</text>
-<text x="832" y="291" font-size="15" fill="#147655" text-anchor="end" font-weight="700">100%</text>
-<text x="28" y="325" font-size="16" fill="#172f35" text-anchor="start" font-weight="400">mathlib4</text>
-<rect x="290" y="311" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="311" width="150.00" height="15" rx="3" fill="#147655"/>
-<text x="768" y="325" font-size="15" fill="#172f35" text-anchor="end" font-weight="400">5 / 13</text>
-<text x="832" y="325" font-size="15" fill="#147655" text-anchor="end" font-weight="700">38%</text>
-<text x="28" y="359" font-size="16" fill="#172f35" text-anchor="start" font-weight="400">lean-lang-sandbox</text>
-<rect x="290" y="345" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="345" width="390.00" height="15" rx="3" fill="#147655"/>
-<text x="768" y="359" font-size="15" fill="#172f35" text-anchor="end" font-weight="400">11 / 11</text>
-<text x="832" y="359" font-size="15" fill="#147655" text-anchor="end" font-weight="700">100%</text>
-<text x="28" y="393" font-size="16" fill="#172f35" text-anchor="start" font-weight="400">project-euler-solutions</text>
-<rect x="290" y="379" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="379" width="390.00" height="15" rx="3" fill="#147655"/>
-<text x="768" y="393" font-size="15" fill="#172f35" text-anchor="end" font-weight="400">11 / 11</text>
-<text x="832" y="393" font-size="15" fill="#147655" text-anchor="end" font-weight="700">100%</text>
-<text x="28" y="427" font-size="16" fill="#172f35" text-anchor="start" font-weight="400">logicaffeine</text>
-<rect x="290" y="413" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="413" width="351.00" height="15" rx="3" fill="#147655"/>
-<text x="768" y="427" font-size="15" fill="#172f35" text-anchor="end" font-weight="400">9 / 10</text>
-<text x="832" y="427" font-size="15" fill="#147655" text-anchor="end" font-weight="700">90%</text>
-<text x="28" y="461" font-size="16" fill="#172f35" text-anchor="start" font-weight="400">Other 24 projects</text>
-<rect x="290" y="447" width="390" height="15" rx="3" fill="#d9e3e3"/>
-<rect x="290" y="447" width="291.52" height="15" rx="3" fill="#147655"/>
-<text x="768" y="461" font-size="15" fill="#172f35" text-anchor="end" font-weight="400">74 / 99</text>
-<text x="832" y="461" font-size="15" fill="#147655" text-anchor="end" font-weight="700">75%</text>
+<desc>All projects 284 of 344. lean4 92 of 114. LNSym 41 of 41. cedar-spec 16 of 16. arr-research.github.io 11 of 15. interactor-tool-godot-curvenet 14 of 14. mathlib4 5 of 13. lean-lang-sandbox 11 of 11. project-euler-solutions 11 of 11. logicaffeine 9 of 10. Other 24 projects 74 of 99. Projects with fewer than ten sampled uses are grouped. Counts include excluded goals.</desc>
+<rect width="100%" height="100%" rx="14" fill="#f6f9fa"/>
+<text x="24" y="38" font-size="22" fill="#152e38" text-anchor="start" font-weight="700">Where did certified_decide replace native_decide?</text>
+<text x="24" y="65" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">A use counts only if the default tactic proved every sampled goal at that location.</text>
+<path d="M24 124H776" stroke="#d8e3e8"/>
+<text x="24" y="105" font-size="15" fill="#152e38" text-anchor="start" font-weight="700">All projects</text>
+<rect x="270" y="92" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="92" width="267.49" height="14" rx="3" fill="#08664f"/>
+<text x="702" y="105" font-size="15" fill="#152e38" text-anchor="end" font-weight="700">284 / 344</text>
+<text x="776" y="105" font-size="15" fill="#08664f" text-anchor="end" font-weight="700">82.6%</text>
+<text x="24" y="149" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">lean4</text>
+<rect x="270" y="136" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="136" width="261.47" height="14" rx="3" fill="#275891"/>
+<text x="702" y="149" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">92 / 114</text>
+<text x="776" y="149" font-size="15" fill="#275891" text-anchor="end" font-weight="700">80.7%</text>
+<text x="24" y="182" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">LNSym</text>
+<rect x="270" y="169" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="169" width="324.00" height="14" rx="3" fill="#275891"/>
+<text x="702" y="182" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">41 / 41</text>
+<text x="776" y="182" font-size="15" fill="#275891" text-anchor="end" font-weight="700">100.0%</text>
+<text x="24" y="215" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">cedar-spec</text>
+<rect x="270" y="202" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="202" width="324.00" height="14" rx="3" fill="#275891"/>
+<text x="702" y="215" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">16 / 16</text>
+<text x="776" y="215" font-size="15" fill="#275891" text-anchor="end" font-weight="700">100.0%</text>
+<text x="24" y="248" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">arr-research.github.io</text>
+<rect x="270" y="235" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="235" width="237.60" height="14" rx="3" fill="#275891"/>
+<text x="702" y="248" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">11 / 15</text>
+<text x="776" y="248" font-size="15" fill="#275891" text-anchor="end" font-weight="700">73.3%</text>
+<text x="24" y="281" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">interactor-tool-godot-curvenet</text>
+<rect x="270" y="268" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="268" width="324.00" height="14" rx="3" fill="#275891"/>
+<text x="702" y="281" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">14 / 14</text>
+<text x="776" y="281" font-size="15" fill="#275891" text-anchor="end" font-weight="700">100.0%</text>
+<text x="24" y="314" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">mathlib4</text>
+<rect x="270" y="301" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="301" width="124.62" height="14" rx="3" fill="#275891"/>
+<text x="702" y="314" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">5 / 13</text>
+<text x="776" y="314" font-size="15" fill="#275891" text-anchor="end" font-weight="700">38.5%</text>
+<text x="24" y="347" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">lean-lang-sandbox</text>
+<rect x="270" y="334" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="334" width="324.00" height="14" rx="3" fill="#275891"/>
+<text x="702" y="347" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">11 / 11</text>
+<text x="776" y="347" font-size="15" fill="#275891" text-anchor="end" font-weight="700">100.0%</text>
+<text x="24" y="380" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">project-euler-solutions</text>
+<rect x="270" y="367" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="367" width="324.00" height="14" rx="3" fill="#275891"/>
+<text x="702" y="380" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">11 / 11</text>
+<text x="776" y="380" font-size="15" fill="#275891" text-anchor="end" font-weight="700">100.0%</text>
+<text x="24" y="413" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">logicaffeine</text>
+<rect x="270" y="400" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="400" width="291.60" height="14" rx="3" fill="#275891"/>
+<text x="702" y="413" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">9 / 10</text>
+<text x="776" y="413" font-size="15" fill="#275891" text-anchor="end" font-weight="700">90.0%</text>
+<text x="24" y="446" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Other 24 projects</text>
+<rect x="270" y="433" width="324" height="14" rx="3" fill="#d8e3e8"/>
+<rect x="270" y="433" width="242.18" height="14" rx="3" fill="#275891"/>
+<text x="702" y="446" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">74 / 99</text>
+<text x="776" y="446" font-size="15" fill="#275891" text-anchor="end" font-weight="700">74.7%</text>
+<text x="24" y="475" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Projects with fewer than ten sampled uses are grouped. Counts include excluded goals.</text>
 </svg>
 </div></figure>
+<div class="buttons"><a class="btn primary" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/audit/decide/native/results.md#replacement-by-project">Results by project</a><a class="btn" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/audit/decide/native/results.md#every-goal">Every goal</a><a class="btn" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/audit/comparator/README.md">Check with Comparator</a></div>
 <h3>How much does checking the proof cost?</h3>
-<p>On the same <data value="290" data-k="src:timed">290</data> public goals solved by all three tactics, median CPU time was <strong><data value="13.3" data-k="src:native_ms">13.3</data> ms</strong> for <code>native_decide</code>, <strong><data value="50.0" data-k="src:default_ms">50.0</data> ms</strong> for <code>certified_decide</code> and <strong><data value="50.0" data-k="src:fast_ms">50.0</data> ms</strong> with <code>+fast</code>. These times include the tactic and kernel check. They exclude imports and <a href="https://github.com/Robertboy18/CertiLean/blob/5339483969f887e827449b58115a73c97a4f23f6/audit/decide/native/results.md#cost">failed attempts</a>.</p>
-<p class="source-note">The default and <code>+fast</code> runs measured revision <code>5e4f218745</code>. The default succeeded entirely through Lean proofs. In a separate run on earlier code, forcing the C route with <code>(share := 0)</code> proved <data value="125" data-k="src:compiled">125</data> of the eligible goals.</p>
-<figure class="fig"><div class="scroll"><svg xmlns="http://www.w3.org/2000/svg" width="860" height="445" viewBox="0 0 860 445" role="img" font-family="DejaVu Sans, Arial, sans-serif">
-<title>How many goals finish within a given CPU time?</title>
-<desc>Same 290 solved goals, including proof checking. Legend shows medians. Each tick is 10× longer.</desc>
-<rect width="100%" height="100%" rx="14" fill="#f5f9f8"/>
-<text x="28" y="39" font-size="23" fill="#172f35" text-anchor="start" font-weight="700">How many goals finish within a given CPU time?</text>
-<text x="28" y="68" font-size="15" fill="#49616a" text-anchor="start" font-weight="400">Same 290 solved goals, including proof checking. Legend shows medians. Each tick is 10× longer.</text>
-<text x="68" y="399.0" font-size="14" fill="#49616a" text-anchor="end" font-weight="400">0%</text>
-<path d="M81 394.0H803" stroke="#cedddc"/>
-<text x="68" y="337.0" font-size="14" fill="#49616a" text-anchor="end" font-weight="400">25%</text>
-<path d="M81 332.0H803" stroke="#cedddc"/>
-<text x="68" y="275.0" font-size="14" fill="#49616a" text-anchor="end" font-weight="400">50%</text>
-<path d="M81 270.0H803" stroke="#cedddc"/>
-<text x="68" y="213.0" font-size="14" fill="#49616a" text-anchor="end" font-weight="400">75%</text>
-<path d="M81 208.0H803" stroke="#cedddc"/>
-<text x="68" y="151.0" font-size="14" fill="#49616a" text-anchor="end" font-weight="400">100%</text>
-<path d="M81 146.0H803" stroke="#cedddc"/>
-<text x="81.0" y="419" font-size="14" fill="#49616a" text-anchor="middle" font-weight="400">1 ms</text>
-<path d="M81.0 146V394" stroke="#dfe9e8"/>
-<text x="201.33" y="419" font-size="14" fill="#49616a" text-anchor="middle" font-weight="400">10 ms</text>
-<path d="M201.33 146V394" stroke="#dfe9e8"/>
-<text x="321.67" y="419" font-size="14" fill="#49616a" text-anchor="middle" font-weight="400">100 ms</text>
-<path d="M321.67 146V394" stroke="#dfe9e8"/>
-<text x="442.0" y="419" font-size="14" fill="#49616a" text-anchor="middle" font-weight="400">1 s</text>
-<path d="M442.0 146V394" stroke="#dfe9e8"/>
-<text x="562.33" y="419" font-size="14" fill="#49616a" text-anchor="middle" font-weight="400">10 s</text>
-<path d="M562.33 146V394" stroke="#dfe9e8"/>
-<text x="682.67" y="419" font-size="14" fill="#49616a" text-anchor="middle" font-weight="400">100 s</text>
-<path d="M682.67 146V394" stroke="#dfe9e8"/>
-<text x="803.0" y="419" font-size="14" fill="#49616a" text-anchor="middle" font-weight="400">1000 s</text>
-<path d="M803.0 146V394" stroke="#dfe9e8"/>
-<path d="M52 106h30" stroke="#305ba6" stroke-width="4"/>
-<text x="91" y="111" font-size="15" fill="#305ba6" text-anchor="start" font-weight="700">native_decide  13.3 ms</text>
-<path d="M81 394H133.16V393.14H139.07V392.29H151.56V391.43H156.9V390.58H157.46V389.72H157.55V388.87H160.33V388.01H165.59V387.16H166.56V386.30H171.87V385.45H182.35V384.59H183.55V383.74H187.68V382.88H187.72V382.03H188.04V381.17H189.03V380.32H189.04V379.46H190.67V378.61H192.78V377.75H193.41V376.90H196.83V376.04H201.33V338.41H201.46V337.56H201.97V336.70H202.32V335.85H202.55V334.99H202.56V334.14H202.57V333.28H202.75V332.43H202.95V331.57H203.16V330.72H203.21V329.86H204.04V329.01H204.1V328.15H204.24V327.30H204.32V326.44H204.44V325.59H204.7V324.73H204.92V323.88H205.52V323.02H206.02V322.17H206.05V321.31H206.1V320.46H206.15V319.60H206.44V318.74H206.57V317.89H206.65V317.03H206.95V316.18H207.05V315.32H207.2V314.47H207.31V313.61H207.37V312.76H207.54V311.90H207.75V311.05H207.98V310.19H208.1V309.34H208.13V308.48H208.69V307.63H208.84V306.77H208.93V305.92H209.28V305.06H209.51V303.35H209.57V302.50H209.64V301.64H210.04V300.79H210.09V299.93H210.19V299.08H210.26V298.22H210.42V297.37H210.43V296.51H210.47V295.66H210.57V294.80H210.76V293.94H210.8V293.09H210.81V292.23H211.17V291.38H211.7V290.52H211.71V289.67H211.84V288.81H211.97V287.96H212.11V287.10H212.13V286.25H212.41V285.39H212.48V284.54H212.61V283.68H212.76V282.83H212.97V281.97H213.02V281.12H213.33V280.26H213.4V279.41H213.82V278.55H214.15V277.70H214.23V276.84H215.42V275.99H215.56V275.13H215.64V274.28H215.76V273.42H215.77V272.57H215.87V271.71H215.99V270.86H216.08V270.00H216.19V269.14H216.21V268.29H216.44V267.43H216.46V266.58H216.92V265.72H216.99V264.87H217.07V264.01H217.26V263.16H217.32V262.30H217.36V261.45H217.41V260.59H217.6V259.74H218.24V258.88H218.66V258.03H218.84V257.17H218.95V256.32H219.13V255.46H219.27V254.61H220.34V253.75H221.03V252.90H221.94V252.04H222.93V251.19H223.37V250.33H223.89V249.48H224.25V248.62H224.32V247.77H224.52V246.91H224.77V246.06H224.9V245.20H225.03V244.34H225.6V243.49H225.82V242.63H226.08V241.78H227.34V240.92H228.22V240.07H229.56V239.21H231.66V238.36H233.26V237.50H237.56V176.79H237.78V175.93H239.0V175.08H239.42V174.22H239.6V173.37H240.76V172.51H241.57V171.66H243.81V170.80H244.01V169.94H246.84V169.09H248.93V168.23H258.75V160.54H260.66V159.68H260.78V158.83H262.79V157.97H273.78V153.70H285.44V152.84H302.7V151.99H310.01V151.13H331.19V150.28H365.19V149.42H380.79V148.57H383.29V147.71H388.61V146.86H393.0V146.00H803" fill="none" stroke="#305ba6" stroke-width="3"/>
-<path d="M322 106h30" stroke="#147655" stroke-width="4"/>
-<text x="361" y="111" font-size="15" fill="#147655" text-anchor="start" font-weight="700">certified_decide  50.0 ms</text>
-<path d="M81 394H181.96V393.14H185.98V392.29H200.0V391.43H205.97V390.58H211.99V389.72H217.87V388.87H225.94V388.01H231.68V387.16H233.78V386.30H237.56V374.33H237.94V373.48H238.5V372.62H239.01V371.77H239.14V370.91H239.5V370.06H240.24V369.20H240.57V368.34H240.6V367.49H241.91V366.63H242.15V365.78H242.54V364.92H243.95V364.07H245.89V363.21H246.09V362.36H247.82V361.50H247.97V360.65H249.61V359.79H249.74V358.94H249.87V358.08H250.06V357.23H250.3V356.37H251.4V355.52H252.04V354.66H252.65V353.81H253.25V352.95H255.2V352.10H255.24V351.24H257.82V350.39H258.75V321.31H258.8V320.46H259.74V319.60H260.59V318.74H260.81V317.89H260.82V317.03H260.96V316.18H261.47V315.32H261.66V314.47H261.85V313.61H261.91V312.76H262.55V311.90H262.63V311.05H262.75V310.19H263.34V309.34H263.45V308.48H263.46V307.63H264.18V306.77H264.42V305.92H266.03V305.06H266.27V304.21H266.33V303.35H267.31V302.50H267.81V301.64H268.37V300.79H268.54V299.93H269.9V299.08H272.86V298.22H273.78V279.41H273.78V278.55H275.09V277.70H275.53V276.84H275.65V275.99H275.76V275.13H277.06V274.28H278.0V273.42H280.9V272.57H285.44V261.45H287.25V260.59H287.47V259.74H289.06V258.88H289.08V258.03H289.93V257.17H294.97V250.33H295.12V249.48H296.86V248.62H297.48V247.77H301.07V246.91H303.03V244.34H306.58V243.49H306.68V242.63H307.61V241.78H308.35V240.92H309.45V240.07H310.01V237.50H316.16V234.94H317.65V234.08H319.44V233.23H321.67V229.81H321.78V228.95H323.44V228.10H326.65V223.82H331.63V222.97H333.88V222.11H335.38V221.26H339.25V218.69H342.86V216.98H346.69V216.12H348.61V215.27H349.4V214.41H352.38V213.56H354.07V212.70H355.21V211.85H357.89V210.14H360.44V208.43H362.87V205.86H365.19V205.01H371.6V204.15H375.47V203.30H377.31V202.44H380.79V201.59H382.9V200.73H385.62V199.88H390.44V199.02H391.43V198.17H392.66V197.31H394.11V196.46H399.1V195.60H407.83V194.74H414.43V192.18H421.85V191.32H422.61V190.47H424.1V189.61H424.39V188.76H428.34V187.90H429.02V186.19H434.12V185.34H436.49V184.48H442.52V183.63H449.3V182.77H450.84V181.92H451.53V181.06H456.51V180.21H458.07V179.35H462.49V178.50H471.25V177.64H473.58V176.79H476.69V175.93H481.52V175.08H494.87V174.22H499.41V173.37H501.3V172.51H509.52V171.66H512.99V170.80H514.84V169.94H517.74V169.09H518.83V168.23H522.65V167.38H523.1V166.52H525.48V165.67H527.55V164.81H548.7V163.96H592.82V163.10H596.02V162.25H597.63V161.39H600.0V160.54H606.84V159.68H609.48V158.83H614.12V157.97H642.35V157.12H647.36V156.26H657.63V155.41H657.79V154.55H659.54V153.70H662.8V152.84H687.79V151.99H687.97V151.13H708.47V150.28H708.92V149.42H709.01V148.57H713.69V147.71H719.44V146.86H758.9V146.00H803" fill="none" stroke="#147655" stroke-width="3"/>
-<path d="M621 106h30" stroke="#9e4b14" stroke-width="4" stroke-dasharray="5 5"/>
-<text x="660" y="111" font-size="15" fill="#9e4b14" text-anchor="start" font-weight="700">+fast  50.0 ms</text>
-<path d="M81 394H184.69V393.14H201.33V391.43H209.77V390.58H214.2V389.72H217.21V388.87H224.54V388.01H224.88V387.16H230.03V386.30H230.44V385.45H232.07V384.59H232.65V383.74H237.56V374.33H237.69V373.48H237.87V372.62H238.4V371.77H241.17V370.91H242.2V370.06H242.61V369.20H243.97V368.34H244.29V367.49H244.65V366.63H245.44V365.78H245.89V364.92H246.9V364.07H247.49V363.21H247.73V362.36H247.79V361.50H248.22V360.65H249.67V359.79H250.57V358.94H251.0V358.08H252.99V357.23H254.7V356.37H255.49V355.52H256.28V354.66H257.98V353.81H258.75V327.30H259.05V326.44H259.87V325.59H259.97V324.73H260.01V323.88H260.27V323.02H260.61V322.17H261.19V321.31H261.4V320.46H261.42V319.60H261.7V318.74H261.92V317.89H262.86V317.03H262.91V316.18H263.34V315.32H263.88V314.47H263.98V313.61H264.25V312.76H264.3V311.90H264.41V311.05H264.59V310.19H265.15V309.34H265.66V308.48H265.87V307.63H265.91V306.77H266.01V305.92H267.32V305.06H267.73V304.21H267.99V303.35H269.16V302.50H269.4V301.64H269.58V300.79H271.91V299.93H273.78V283.68H274.49V282.83H274.85V281.97H276.74V281.12H277.21V280.26H277.92V279.41H278.79V278.55H279.9V277.70H280.26V276.84H280.62V275.99H282.29V275.13H282.82V274.28H285.44V260.59H285.71V259.74H286.45V258.88H286.59V258.03H286.62V257.17H287.25V256.32H290.48V255.46H294.97V251.19H295.2V250.33H295.98V249.48H300.01V248.62H303.03V246.91H303.44V246.06H305.12V245.20H305.99V244.34H310.01V241.78H310.01V240.92H310.22V240.07H312.9V239.21H316.16V237.50H318.31V236.65H321.67V232.37H324.84V231.52H326.65V228.10H327.87V227.24H331.19V225.53H331.31V224.68H335.38V222.11H342.86V220.40H346.23V219.54H349.4V218.69H349.84V217.83H352.38V215.27H357.89V213.56H357.95V212.70H360.44V209.28H362.87V207.57H365.19V205.01H367.42V204.15H371.6V202.44H375.47V200.73H382.45V199.88H385.29V199.02H385.62V198.17H387.14V197.31H390.04V195.60H397.89V194.74H400.27V193.89H410.96V193.03H415.3V191.32H418.68V190.47H421.07V189.61H421.85V188.76H422.61V187.90H426.97V187.05H428.34V186.19H430.99V185.34H438.21V184.48H442.52V183.63H448.56V182.77H449.76V181.92H454.9V181.06H458.83V180.21H465.24V179.35H472.13V178.50H473.92V177.64H474.99V176.79H475.54V175.93H477.18V175.08H490.51V174.22H498.54V173.37H503.27V172.51H508.5V171.66H515.61V170.80H517.25V169.94H518.23V168.23H520.02V167.38H520.25V166.52H521.3V165.67H523.87V164.81H547.99V163.96H586.86V163.10H589.29V162.25H597.61V161.39H598.77V160.54H608.52V159.68H610.32V158.83H612.09V157.97H645.12V157.12H659.2V156.26H659.26V155.41H663.43V154.55H672.37V153.70H694.22V152.84H701.61V151.99H702.24V151.13H706.28V150.28H707.37V149.42H707.82V148.57H712.97V147.71H716.57V146.86H718.02V146.00H803" fill="none" stroke="#9e4b14" stroke-width="3" stroke-dasharray="5 5"/>
+<p>On the same <data value="290" data-k="src:timed">290</data> public goals solved by all three tactics, median CPU time was <strong><data value="13.3" data-k="src:native_ms">13.3</data> ms</strong> for <code>native_decide</code>, <strong><data value="50.0" data-k="src:default_ms">50.0</data> ms</strong> for <code>certified_decide</code> and <strong><data value="50.0" data-k="src:fast_ms">50.0</data> ms</strong> with <code>+fast</code>. These times include the tactic and kernel check. They exclude imports and <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/audit/decide/native/results.md#cost">failed attempts</a>.</p>
+<figure class="fig plot" id="plot-timing"><div class="scroll" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" width="800" height="475" viewBox="0 0 800 475" role="img" font-family="DejaVu Sans, Arial, sans-serif">
+<title>What share of goals finished within each time?</title>
+<desc>Share of 290 matched goals by CPU time. native_decide median 13.3 ms. certified_decide median 50.0 ms. +fast median 50.0 ms. CPU time includes kernel checking. Each tick takes ten times as long.</desc>
+<rect width="100%" height="100%" rx="14" fill="#f6f9fa"/>
+<text x="24" y="38" font-size="22" fill="#152e38" text-anchor="start" font-weight="700">What share of goals finished within each time?</text>
+<text x="24" y="65" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">The same 290 solved goals. The key shows medians. Imports and failures are excluded.</text>
+<text x="64" y="402.0" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">0%</text>
+<path d="M78 397.0H752" stroke="#d8e3e8"/>
+<text x="64" y="338.5" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">25%</text>
+<path d="M78 333.5H752" stroke="#d8e3e8"/>
+<text x="64" y="275.0" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">50%</text>
+<path d="M78 270.0H752" stroke="#d8e3e8"/>
+<text x="64" y="211.5" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">75%</text>
+<path d="M78 206.5H752" stroke="#d8e3e8"/>
+<text x="64" y="148.0" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">100%</text>
+<path d="M78 143.0H752" stroke="#d8e3e8"/>
+<text x="78.0" y="421" font-size="14" fill="#455e6b" text-anchor="middle" font-weight="400">1 ms</text>
+<path d="M78.0 143V397" stroke="#d8e3e8"/>
+<text x="190.33" y="421" font-size="14" fill="#455e6b" text-anchor="middle" font-weight="400">10 ms</text>
+<path d="M190.33 143V397" stroke="#d8e3e8"/>
+<text x="302.67" y="421" font-size="14" fill="#455e6b" text-anchor="middle" font-weight="400">100 ms</text>
+<path d="M302.67 143V397" stroke="#d8e3e8"/>
+<text x="415.0" y="421" font-size="14" fill="#455e6b" text-anchor="middle" font-weight="400">1 s</text>
+<path d="M415.0 143V397" stroke="#d8e3e8"/>
+<text x="527.33" y="421" font-size="14" fill="#455e6b" text-anchor="middle" font-weight="400">10 s</text>
+<path d="M527.33 143V397" stroke="#d8e3e8"/>
+<text x="639.67" y="421" font-size="14" fill="#455e6b" text-anchor="middle" font-weight="400">100 s</text>
+<path d="M639.67 143V397" stroke="#d8e3e8"/>
+<text x="752.0" y="421" font-size="14" fill="#455e6b" text-anchor="middle" font-weight="400">1000 s</text>
+<path d="M752.0 143V397" stroke="#d8e3e8"/>
+<path d="M30 103h31" stroke="#275891" stroke-width="4" stroke-dasharray="2 4"/>
+<text x="70" y="108" font-size="15" fill="#275891" text-anchor="start" font-weight="700">native_decide  13.3 ms</text>
+<path d="M78 397H126.69V396.12H132.21V395.25H143.87V394.37H148.85V393.50H149.37V392.62H149.46V391.74H152.06V390.87H156.96V389.99H157.87V389.12H162.83V388.24H172.61V387.37H173.73V386.49H177.59V385.61H177.63V384.74H177.92V383.86H178.85V382.99H178.86V382.11H180.38V381.23H182.35V380.36H182.94V379.48H186.13V378.61H190.33V340.07H190.46V339.19H190.93V338.32H191.26V337.44H191.47V336.57H191.48V335.69H191.49V334.81H191.66V333.94H191.85V333.06H192.04V332.19H192.08V331.31H192.86V330.43H192.92V329.56H193.05V328.68H193.13V327.81H193.24V326.93H193.48V326.06H193.68V325.18H194.25V324.30H194.71V323.43H194.74V322.55H194.79V321.68H194.83V320.80H195.1V319.92H195.22V319.05H195.3V318.17H195.58V317.30H195.67V316.42H195.81V315.54H195.91V314.67H195.97V313.79H196.13V312.92H196.33V312.04H196.54V311.17H196.65V310.29H196.68V309.41H197.2V308.54H197.34V307.66H197.42V306.79H197.75V305.91H197.96V304.16H198.03V303.28H198.08V302.41H198.46V301.53H198.51V300.66H198.6V299.78H198.67V298.90H198.82V298.03H198.83V297.15H198.86V296.28H198.96V295.40H199.13V294.52H199.18V293.65H199.18V292.77H199.51V291.90H200.01V291.02H200.02V290.14H200.14V289.27H200.26V288.39H200.39V287.52H200.42V286.64H200.67V285.77H200.74V284.89H200.86V284.01H201.0V283.14H201.2V282.26H201.25V281.39H201.53V280.51H201.6V279.63H201.99V278.76H202.3V277.88H202.37V277.01H203.48V276.13H203.61V275.26H203.69V274.38H203.8V273.50H203.81V272.63H203.9V271.75H204.01V270.88H204.1V270.00H204.21V269.12H204.22V268.25H204.43V267.37H204.45V266.50H204.88V265.62H204.95V264.74H205.02V263.87H205.2V262.99H205.26V262.12H205.29V261.24H205.34V260.37H205.52V259.49H206.12V258.61H206.51V257.74H206.67V256.86H206.78V255.99H206.95V255.11H207.08V254.23H208.07V253.36H208.72V252.48H209.57V251.61H210.5V250.73H210.91V249.86H211.39V248.98H211.73V248.10H211.79V247.23H211.98V246.35H212.21V245.48H212.33V244.60H212.45V243.72H212.99V242.85H213.19V241.97H213.43V241.10H214.61V240.22H215.44V239.34H216.69V238.47H218.64V237.59H220.14V236.72H224.15V174.53H224.35V173.66H225.49V172.78H225.88V171.90H226.05V171.03H227.14V170.15H227.89V169.28H229.99V168.40H230.17V167.52H232.82V166.65H234.77V165.77H243.93V157.89H245.71V157.01H245.83V156.14H247.7V155.26H257.96V150.88H268.85V150.01H284.96V149.13H291.78V148.26H311.56V147.38H343.3V146.50H357.86V145.63H360.19V144.75H365.16V143.88H369.26V143.00H752" fill="none" stroke="#275891" stroke-width="3" stroke-dasharray="2 4"/>
+<path d="M292 103h31" stroke="#08664f" stroke-width="4"/>
+<text x="332" y="108" font-size="15" fill="#08664f" text-anchor="start" font-weight="700">certified_decide  50.0 ms</text>
+<path d="M78 397H172.24V396.12H176.0V395.25H189.09V394.37H194.66V393.50H200.28V392.62H205.77V391.74H213.31V390.87H218.67V389.99H220.62V389.12H224.15V376.86H224.51V375.98H225.03V375.10H225.5V374.23H225.63V373.35H225.96V372.48H226.65V371.60H226.96V370.72H226.98V369.85H228.21V368.97H228.44V368.10H228.8V367.22H230.12V366.34H231.93V365.47H232.11V364.59H233.73V363.72H233.87V362.84H235.4V361.97H235.52V361.09H235.64V360.21H235.82V359.34H236.05V358.46H237.07V357.59H237.67V356.71H238.24V355.83H238.8V354.96H240.62V354.08H240.66V353.21H243.07V352.33H243.93V322.55H243.98V321.68H244.86V320.80H245.65V319.92H245.86V319.05H245.86V318.17H246.0V317.30H246.47V316.42H246.65V315.54H246.82V314.67H246.88V313.79H247.48V312.92H247.56V312.04H247.67V311.17H248.22V310.29H248.32V309.41H248.33V308.54H249.01V307.66H249.22V306.79H250.73V305.91H250.96V305.03H251.01V304.16H251.92V303.28H252.39V302.41H252.91V301.53H253.08V300.66H254.34V299.78H257.11V298.90H257.96V279.63H257.97V278.76H259.19V277.88H259.6V277.01H259.71V276.13H259.81V275.26H261.02V274.38H261.9V273.50H264.61V272.63H268.85V261.24H270.54V260.37H270.74V259.49H272.23V258.61H272.25V257.74H273.04V256.86H277.75V249.86H277.88V248.98H279.51V248.10H280.09V247.23H283.44V246.35H285.27V243.72H288.58V242.85H288.67V241.97H289.55V241.10H290.24V240.22H291.26V239.34H291.78V236.72H297.53V234.09H298.92V233.21H300.58V232.34H302.67V228.83H302.77V227.96H304.32V227.08H307.32V222.70H311.97V221.83H314.07V220.95H315.47V220.08H319.08V217.45H322.45V215.70H326.03V214.82H327.82V213.94H328.55V213.07H331.34V212.19H332.92V211.32H333.98V210.44H336.48V208.69H338.86V206.94H341.13V204.31H343.3V203.43H349.28V202.56H352.9V201.68H354.61V200.81H357.86V199.93H359.83V199.06H362.37V198.18H366.87V197.30H367.8V196.43H368.94V195.55H370.3V194.68H374.95V193.80H383.1V192.92H389.26V190.30H396.19V189.42H396.9V188.54H398.29V187.67H398.56V186.79H402.25V185.92H402.88V184.17H407.64V183.29H409.86V182.41H415.49V181.54H421.82V180.66H423.25V179.79H423.89V178.91H428.54V178.03H430.0V177.16H434.13V176.28H442.3V175.41H444.48V174.53H447.39V173.66H451.89V172.78H464.35V171.90H468.6V171.03H470.35V170.15H478.03V169.28H481.27V168.40H483.0V167.52H485.7V166.65H486.72V165.77H490.29V164.90H490.71V164.02H492.93V163.14H494.86V162.27H514.61V161.39H555.79V160.52H558.78V159.64H560.29V158.77H562.5V157.89H568.88V157.01H571.35V156.14H575.68V155.26H602.03V154.39H606.71V153.51H616.29V152.63H616.44V151.76H618.08V150.88H621.12V150.01H644.45V149.13H644.62V148.26H663.76V147.38H664.18V146.50H664.26V145.63H668.63V144.75H673.99V143.88H710.83V143.00H752" fill="none" stroke="#08664f" stroke-width="3"/>
+<path d="M594 103h31" stroke="#a24918" stroke-width="4" stroke-dasharray="9 6"/>
+<text x="634" y="108" font-size="15" fill="#a24918" text-anchor="start" font-weight="700">+fast  50.0 ms</text>
+<path d="M78 397H174.79V396.12H190.33V394.37H198.21V393.50H202.35V392.62H205.16V391.74H212.0V390.87H212.32V389.99H217.12V389.12H217.51V388.24H219.03V387.37H219.57V386.49H224.15V376.86H224.28V375.98H224.44V375.10H224.94V374.23H227.52V373.35H228.49V372.48H228.87V371.60H230.13V370.72H230.43V369.85H230.77V368.97H231.51V368.10H231.93V367.22H232.87V366.34H233.42V365.47H233.64V364.59H233.7V363.72H234.1V362.84H235.46V361.97H236.29V361.09H236.7V360.21H238.55V359.34H240.15V358.46H240.89V357.59H241.63V356.71H243.21V355.83H243.93V328.68H244.21V327.81H244.98V326.93H245.07V326.06H245.11V325.18H245.36V324.30H245.66V323.43H246.21V322.55H246.41V321.68H246.43V320.80H246.69V319.92H246.89V319.05H247.77V318.17H247.82V317.30H248.21V316.42H248.72V315.54H248.82V314.67H249.06V313.79H249.12V312.92H249.22V312.04H249.38V311.17H249.91V310.29H250.38V309.41H250.58V308.54H250.62V307.66H250.71V306.79H251.93V305.91H252.31V305.03H252.56V304.16H253.65V303.28H253.87V302.41H254.05V301.53H256.22V300.66H257.96V284.01H258.63V283.14H258.96V282.26H260.73V281.39H261.16V280.51H261.83V279.63H262.64V278.76H263.67V277.88H264.01V277.01H264.35V276.13H265.91V275.26H266.41V274.38H268.85V260.37H269.1V259.49H269.79V258.61H269.92V257.74H269.95V256.86H270.54V255.99H273.55V255.11H277.75V250.73H277.95V249.86H278.69V248.98H282.45V248.10H285.27V246.35H285.65V245.48H287.22V244.60H288.03V243.72H291.78V241.10H291.79V240.22H291.98V239.34H294.48V238.47H297.53V236.72H299.53V235.84H302.67V231.46H305.63V230.59H307.32V227.08H308.46V226.21H311.56V224.46H311.67V223.58H315.47V220.95H322.45V219.20H325.6V218.32H328.55V217.45H328.96V216.57H331.34V213.94H336.48V212.19H336.54V211.32H338.86V207.81H341.13V206.06H343.3V203.43H345.38V202.56H349.28V200.81H352.9V199.06H359.41V198.18H362.06V197.30H362.37V196.43H363.78V195.55H366.49V193.80H373.83V192.92H376.04V192.05H386.02V191.17H390.08V189.42H393.23V188.54H395.46V187.67H396.19V186.79H396.9V185.92H400.97V185.04H402.25V184.17H404.72V183.29H411.46V182.41H415.49V181.54H421.13V180.66H422.24V179.79H427.04V178.91H430.71V178.03H436.69V177.16H443.13V176.28H444.8V175.41H445.8V174.53H446.31V173.66H447.84V172.78H460.28V171.90H467.78V171.03H472.2V170.15H477.08V169.28H483.72V168.40H485.24V167.52H486.16V165.77H487.83V164.90H488.05V164.02H489.02V163.14H491.42V162.27H513.94V161.39H550.23V160.52H552.5V159.64H560.26V158.77H561.34V157.89H570.45V157.01H572.13V156.14H573.78V155.26H604.62V154.39H617.76V153.51H617.82V152.63H621.71V151.76H630.05V150.88H650.46V150.01H657.35V149.13H657.94V148.26H661.71V147.38H662.72V146.50H663.15V145.63H667.96V144.75H671.32V143.88H672.67V143.00H752" fill="none" stroke="#a24918" stroke-width="3" stroke-dasharray="9 6"/>
+<text x="400" y="453" font-size="15" fill="#455e6b" text-anchor="middle" font-weight="400">CPU time includes kernel checking. Each tick takes ten times as long.</text>
 </svg>
 </div></figure>
-<details><summary>How fast was the newer build?</summary>
-<p>In a <a href="https://github.com/Robertboy18/CertiLean/blob/5339483969f887e827449b58115a73c97a4f23f6/audit/decide/native/paired.md">separate timing run</a>, both certified modes proved <data value="45" data-k="src:paired_solved">45</data> of <data value="45" data-k="src:paired_total">45</data> public goals, including <data value="25" data-k="src:heldout_solved">25</data> of <data value="25" data-k="src:heldout_total">25</data> held-out goals. These goals use only standard library imports and come from files also used during development. Each proof stayed within Lean’s three standard axioms.</p>
-<p>Across the sample, median elapsed time was <data value="8.38" data-k="src:paired_native">8.38</data> ms for <code>native_decide</code>, <data value="107.81" data-k="src:paired_default">107.81</data> ms for <code>certified_decide</code> and <data value="104.12" data-k="src:paired_fast">104.12</data> ms with <code>+fast</code>. The proofs used direct evaluation, symbolic evaluation or rewriting.</p>
-<p>Median elapsed time per held-out goal was <data value="8.38" data-k="src:heldout_native">8.38</data> ms for <code>native_decide</code>, <data value="109.02" data-k="src:heldout_default">109.02</data> ms for <code>certified_decide</code> and <data value="105.83" data-k="src:heldout_fast">105.83</data> ms with <code>+fast</code>. These times include proof checking and exclude imports. The larger benchmark above measures CPU time on a different processor.</p>
-<p>Both certified modes stopped on the separate JSON controls. Parsing and pretty-printing reach partial definitions that the kernel cannot unfold. <a href="https://github.com/Robertboy18/CertiLean/blob/5339483969f887e827449b58115a73c97a4f23f6/audit/decide/native/results.md#every-goal">Look up a goal in the full benchmark</a>.</p>
-</details>
+<h3>Elapsed time by proof route</h3>
+<figure class="fig plot" id="plot-paired"><div class="scroll" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" width="800" height="498" viewBox="0 0 800 498" role="img" font-family="DejaVu Sans, Arial, sans-serif">
+<title>How long did each proof take compared with native_decide?</title>
+<desc>All public goals, 45 goals. native_decide 8.41 ms. certified_decide 75.87 ms. certified_decide +fast 76.34 ms. Direct check, 29 goals. native_decide 8.27 ms. certified_decide 59.72 ms. certified_decide +fast 60.80 ms. Symbolic evaluation, 14 goals. native_decide 11.40 ms. certified_decide 142.34 ms. certified_decide +fast 137.53 ms. Rewriting, 2 goals. native_decide 8.78 ms. certified_decide 39.53 ms. certified_decide +fast 48.93 ms.</desc>
+<rect width="100%" height="100%" rx="14" fill="#f6f9fa"/>
+<text x="24" y="38" font-size="22" fill="#152e38" text-anchor="start" font-weight="700">How long did each proof take compared with native_decide?</text>
+<text x="24" y="65" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Median elapsed time for the tactic and kernel check. Groups use the default proof route.</text>
+<rect x="24" y="89" width="14" height="14" fill="#275891" rx="2"/>
+<text x="46" y="102" font-size="15" fill="#275891" text-anchor="start" font-weight="700">native_decide</text>
+<rect x="234" y="89" width="14" height="14" fill="#08664f" rx="2"/>
+<text x="256" y="102" font-size="15" fill="#08664f" text-anchor="start" font-weight="700">certified_decide</text>
+<rect x="479" y="89" width="14" height="14" fill="#a24918" rx="2"/>
+<text x="501" y="102" font-size="15" fill="#a24918" text-anchor="start" font-weight="700">certified_decide +fast</text>
+<text x="24" y="157" font-size="16" fill="#152e38" text-anchor="start" font-weight="700">All public goals</text>
+<text x="24" y="180" font-size="14" fill="#455e6b" text-anchor="start" font-weight="400">45 goals</text>
+<path d="M24 118H776" stroke="#d8e3e8"/>
+<rect x="213" y="130" width="27.18" height="14" fill="#275891" rx="2"/>
+<text x="249.18" y="142" font-size="14" fill="#152e38" text-anchor="start" font-weight="400">8.41 ms</text>
+<rect x="213" y="153" width="245.20" height="14" fill="#08664f" rx="2"/>
+<text x="467.2" y="165" font-size="14" fill="#152e38" text-anchor="start" font-weight="400">75.87 ms</text>
+<rect x="213" y="176" width="246.73" height="14" fill="#a24918" rx="2"/>
+<text x="468.73" y="188" font-size="14" fill="#152e38" text-anchor="start" font-weight="400">76.34 ms</text>
+<text x="24" y="249" font-size="16" fill="#152e38" text-anchor="start" font-weight="700">Direct check</text>
+<text x="24" y="272" font-size="14" fill="#455e6b" text-anchor="start" font-weight="400">29 goals</text>
+<path d="M24 210H776" stroke="#d8e3e8"/>
+<rect x="213" y="222" width="26.73" height="14" fill="#275891" rx="2"/>
+<text x="248.73" y="234" font-size="14" fill="#152e38" text-anchor="start" font-weight="400">8.27 ms</text>
+<rect x="213" y="245" width="193.00" height="14" fill="#08664f" rx="2"/>
+<text x="415.0" y="257" font-size="14" fill="#152e38" text-anchor="start" font-weight="400">59.72 ms</text>
+<rect x="213" y="268" width="196.50" height="14" fill="#a24918" rx="2"/>
+<text x="418.5" y="280" font-size="14" fill="#152e38" text-anchor="start" font-weight="400">60.80 ms</text>
+<text x="24" y="341" font-size="16" fill="#152e38" text-anchor="start" font-weight="700">Symbolic evaluation</text>
+<text x="24" y="364" font-size="14" fill="#455e6b" text-anchor="start" font-weight="400">14 goals</text>
+<path d="M24 302H776" stroke="#d8e3e8"/>
+<rect x="213" y="314" width="36.83" height="14" fill="#275891" rx="2"/>
+<text x="258.83" y="326" font-size="14" fill="#152e38" text-anchor="start" font-weight="400">11.40 ms</text>
+<rect x="213" y="337" width="460.00" height="14" fill="#08664f" rx="2"/>
+<text x="682.0" y="349" font-size="14" fill="#152e38" text-anchor="start" font-weight="400">142.34 ms</text>
+<rect x="213" y="360" width="444.49" height="14" fill="#a24918" rx="2"/>
+<text x="666.49" y="372" font-size="14" fill="#152e38" text-anchor="start" font-weight="400">137.53 ms</text>
+<text x="24" y="433" font-size="16" fill="#152e38" text-anchor="start" font-weight="700">Rewriting</text>
+<text x="24" y="456" font-size="14" fill="#455e6b" text-anchor="start" font-weight="400">2 goals</text>
+<path d="M24 394H776" stroke="#d8e3e8"/>
+<rect x="213" y="406" width="28.38" height="14" fill="#275891" rx="2"/>
+<text x="250.38" y="418" font-size="14" fill="#152e38" text-anchor="start" font-weight="400">8.78 ms</text>
+<rect x="213" y="429" width="127.77" height="14" fill="#08664f" rx="2"/>
+<text x="349.77" y="441" font-size="14" fill="#152e38" text-anchor="start" font-weight="400">39.53 ms</text>
+<rect x="213" y="452" width="158.14" height="14" fill="#a24918" rx="2"/>
+<text x="380.14" y="464" font-size="14" fill="#152e38" text-anchor="start" font-weight="400">48.93 ms</text>
+</svg>
+</div></figure>
+<p>In a <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/audit/decide/native/paired.md">separate timing run</a>, both certified modes proved <data value="45" data-k="src:paired_solved">45</data> of <data value="45" data-k="src:paired_total">45</data> public goals, including <data value="25" data-k="src:heldout_solved">25</data> of <data value="25" data-k="src:heldout_total">25</data> held-out goals. These goals use only standard library imports and come from files also used during development. Each proof stayed within Lean’s three standard axioms.</p>
+<p>Across the sample, median elapsed time was <data value="8.41" data-k="src:paired_native">8.41</data> ms for <code>native_decide</code>, <data value="75.87" data-k="src:paired_default">75.87</data> ms for <code>certified_decide</code> and <data value="76.34" data-k="src:paired_fast">76.34</data> ms with <code>+fast</code>. The proofs used direct evaluation, symbolic evaluation or rewriting.</p>
+<p>Median elapsed time per held-out goal was <data value="8.51" data-k="src:heldout_native">8.51</data> ms for <code>native_decide</code>, <data value="77.98" data-k="src:heldout_default">77.98</data> ms for <code>certified_decide</code> and <data value="77.66" data-k="src:heldout_fast">77.66</data> ms with <code>+fast</code>. These times include proof checking and exclude imports. The larger benchmark above measures CPU time on a different sample.</p>
+<p>Both certified modes stopped on the separate JSON controls. Parsing and pretty-printing reach partial definitions that the kernel cannot unfold. <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/audit/decide/native/results.md#every-goal">Look up a goal in the full benchmark</a>.</p>
 </section>
 
 <h2>Where does this lead?</h2>
@@ -215,11 +421,12 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <li><strong>Today</strong><div><a href="compare.html">LeanExe</a> compiles a first-order subset of Lean to WebAssembly with correctness proofs. Our goal is to verify the compiler that ships with Lean. We’re starting with the C it emits and working back toward the source.</div></li>
 </ol>
 </details>
+</div>
 
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/5339483969f887e827449b58115a73c97a4f23f6"><code>5339483969f8</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/5339483969f887e827449b58115a73c97a4f23f6/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/5339483969f887e827449b58115a73c97a4f23f6/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/5339483969f887e827449b58115a73c97a4f23f6/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

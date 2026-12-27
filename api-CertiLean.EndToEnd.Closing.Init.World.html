@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.Init.World · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.Init.World · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Init/World.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Init.World</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.Init.World</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Statics initialized from the initial memory</h3><p><code>StaticCallRefinesAt</code> takes the premise that the caller placed the statics of its table
+(<code>StaticValues.PlacedAt</code>). The module initializer places them: it runs the initializer of each
+static and stores its result into the global of the static
+(<code>InitializationClight.directInitialize</code>). This file starts that sequence at the initial memory
+of the program, for every program:</p><p>* <code>Global.SymbolBlock</code>: the blocks of the global symbols of a program, the reserved blocks of the
+  claims at its initial memory.
+* <code>InitializerRun.ofInitialMemory</code>: in the initial memory, related to the initial source state (no
+  object) in the world <code>BlockAllocation.entry</code> at its frontier, the direct initializations of a
+  list of statics whose initializers refine source calls in sequence (<code>InitializerCallsRun</code>), and
+  whose globals are writable variables of the program at the chunks of their values, run to a world
+  in which the table of the statics is initialized (<code>InitializerRun</code>).
+* <code>StaticInitializedRefines</code>: the claim of a body over a table of statics at such a world, which
+  holds at every caller world that extends it, with no placement premise.
+* <code>StaticCallRefinesAt.initializedRefines</code>: <code>StaticCallRefinesAt</code> gives it.
+* <code>InitializerCallsRun.of_initRefines</code>: the initializer calls of statics whose initializers each
+  take no parameter and return the value of their static with the source state unchanged
+  (<code>OnceInitRefines</code>, which <code>OnceInitRefines.of_computes</code> proves from a <code>Computes</code> run), from every
+  source state back to it.
+* <code>DirectStatic.target_of_mem</code>: the field <code>target</code> of <code>DirectStatic.Ready</code> for an initializer that
+  the program defines, takes no parameter and returns the type of its static.</p><p>What stays an input: the Clight runs of the initializers in the program of the caller
+(<code>InitializerCallsRun</code>), each refining the source call of the body of its static, and the program
+facts of each static (<code>DirectStatic.Ready</code>).</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Closing.Init.Sequence.html"><code>CertiLean.EndToEnd.Closing.Init.Sequence</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.Once.Cold.html"><code>CertiLean.EndToEnd.Closing.Once.Cold</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLean.html"><code>CertiLean</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Global.SymbolBlock">CompCert.V318.Concrete.Global.SymbolBlock</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.InitializerRun.ofInitialMemory">CompCert.V318.Concrete.Runtime.InitializerRun.ofInitialMemory</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic.target_of_mem">CompCert.V318.Concrete.Runtime.DirectStatic.target_of_mem</a></li><li><a href="#d-CertiLean.EndToEnd.StaticInitializedRefines">EndToEnd.StaticInitializedRefines</a></li><li><a href="#d-CertiLean.EndToEnd.StaticCallRefinesAt.initializedRefines">EndToEnd.StaticCallRefinesAt.initializedRefines</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.InitializerCallsRun.of_initRefines">CompCert.V318.Concrete.Runtime.InitializerCallsRun.of_initRefines</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Global.SymbolBlock" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Global.SymbolBlock"><code>CertiLean.CompCert.V318.Concrete.Global.SymbolBlock</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Init/World.lean#L47-L49">Source ↗</a></h2><div class="lean-doc"><p>The block <code>block</code> is the block of a global symbol of the program <code>input</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Global.SymbolBlock
+  (input : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>)
+  (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>) : Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.InitializerRun.ofInitialMemory" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.InitializerRun.ofInitialMemory"><code>CertiLean.CompCert.V318.Concrete.Runtime.InitializerRun.ofInitialMemory</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Init/World.lean#L60-L117">Source ↗</a></h2><div class="lean-doc"><p>**The direct initializations of a list of statics from the initial memory**, for every program
+with uniquely named definitions and initial memory <code>memory</code>: when each static of <code>statics</code> has the
+program facts of <code>DirectStatic.Ready</code> with the blocks of the global symbols reserved
+(<code>Global.SymbolBlock</code>), the blocks of the statics are pairwise distinct, the Clight context gives a
+fresh temporary at every index, the global of each static is a variable of the program that is
+neither read-only nor volatile and whose initializers take the bytes of the chunk of the value of
+the static, and the initializers of <code>statics</code> refine source calls from the initial source state
+with no object to <code>finalState</code> (<code>InitializerCallsRun</code>), then the initializers of <code>statics</code> run from
+<code>memory</code> in the world <code>BlockAllocation.entry</code> at its frontier (<code>InitializerRun</code>) to a world related
+to <code>finalState</code> with every reserved block valid.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.InitializerRun.ofInitialMemory
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {contexts : List <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {value : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {locals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {statics : List <a href="api-CertiLean.EndToEnd.Closing.Init.Sequence.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic">CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic</a>}
+  {finalState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {digits : <a href="api-CertiLean.Runtime.Concrete.Digits.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DigitTable">CertiLean.CompCert.V318.Concrete.Runtime.DigitTable</a>}
+  (namesNodup : (List.map Prod.fst program.input.definitions).Nodup)
+  (initialized :
+    <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a> program.input =
+      Option.some memory)
+  (calls :
+    <a href="api-CertiLean.EndToEnd.Closing.Init.Sequence.html#d-CertiLean.CompCert.V318.Concrete.Runtime.InitializerCallsRun">CertiLean.CompCert.V318.Concrete.Runtime.InitializerCallsRun</a> program runtime
+      projectionIds value statics
+      (<a href="api-CertiLean.Simulation.Concrete.Body.Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.initialSource">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.initialSource</a> 0 fun x =&gt; &quot;&quot;)
+      finalState)
+  (ready :
+    ∀ (static : <a href="api-CertiLean.EndToEnd.Closing.Init.Sequence.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic">CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic</a>),
+      static ∈ statics →
+        <a href="api-CertiLean.EndToEnd.Closing.Init.Sequence.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic.Ready">CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic.Ready</a> program runtime
+          contexts value
+          (<a href="api-CertiLean.EndToEnd.Closing.Init.World.html#d-CertiLean.CompCert.V318.Concrete.Global.SymbolBlock">CertiLean.CompCert.V318.Concrete.Global.SymbolBlock</a> program.input)
+          clightContext locals static)
+  (blocksApart :
+    (List.map <a href="api-CertiLean.EndToEnd.Closing.Init.Sequence.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic.block">CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic.block</a> statics).Nodup)
+  (fresh :
+    ∀ (index : Nat),
+      ∃ temporary, clightContext.freshIdentifier index = Option.some temporary)
+  (defined :
+    ∀ (static : <a href="api-CertiLean.EndToEnd.Closing.Init.Sequence.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic">CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic</a>),
+      static ∈ statics →
+        ∃ slot,
+          (static.identifier, <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.variable">CertiLean.CompCert.V318.Clight.GlobDef.variable</a> slot) ∈
+              program.input.definitions ∧
+            <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initDataListSize">CertiLean.CompCert.V318.Concrete.Global.initDataListSize</a> slot.initializers =
+                Int.ofNat
+                  (<a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.chunkSize">CertiLean.CompCert.V318.Concrete.Memory.chunkSize</a>
+                    (<a href="api-CertiLean.Simulation.Concrete.Body.Once.Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk</a>
+                      (value static.name))) ∧
+              slot.readonly = Bool.false ∧ slot.volatile = Bool.false) :
+  ∃ final finalMemory,
+    <a href="api-CertiLean.EndToEnd.Closing.Init.Placed.html#d-CertiLean.CompCert.V318.Concrete.Runtime.InitializerRun">CertiLean.CompCert.V318.Concrete.Runtime.InitializerRun</a> program runtime contexts value
+        (<a href="api-CertiLean.EndToEnd.Closing.Init.World.html#d-CertiLean.CompCert.V318.Concrete.Global.SymbolBlock">CertiLean.CompCert.V318.Concrete.Global.SymbolBlock</a> program.input)
+        (List.map (fun static =&gt; (static.name, static.identifier)) statics).reverse
+        (<a href="api-CertiLean.Simulation.Concrete.HeapImage.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation.entry">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation.entry</a> memory.nextBlock
+          digits)
+        memory final finalMemory ∧
+      <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+          (<a href="api-CertiLean.EndToEnd.Closing.Init.World.html#d-CertiLean.CompCert.V318.Concrete.Global.SymbolBlock">CertiLean.CompCert.V318.Concrete.Global.SymbolBlock</a> program.input) final
+          finalState finalMemory ∧
+        ∀ (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+          <a href="api-CertiLean.EndToEnd.Closing.Init.World.html#d-CertiLean.CompCert.V318.Concrete.Global.SymbolBlock">CertiLean.CompCert.V318.Concrete.Global.SymbolBlock</a> program.input block →
+            finalMemory.validBlock block</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic.target_of_mem" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic.target_of_mem"><code>CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic.target_of_mem</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Init/World.lean#L119-L146">Source ↗</a></h2><div class="lean-doc"><p>**The call target of an initializer that the program defines**, for every program, runtime,
+frame and memory: when the definitions of <code>program</code> have distinct names and contain the internal
+function <code>static.initFunction</code> at <code>static.initIdentifier</code>, no local of the frame shadows that
+identifier, and the function has the type of a call with no argument returning <code>static.valueType</code>,
+the call of <code>static.initIdentifier</code> resolves to <code>static.initFunction</code> (the field <code>target</code> of
+<code>DirectStatic.Ready</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic.target_of_mem
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {locals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {static : <a href="api-CertiLean.EndToEnd.Closing.Init.Sequence.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic">CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic</a>}
+  (namesNodup : (List.map Prod.fst program.input.definitions).Nodup)
+  (member :
+    (static.initIdentifier,
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> static.initFunction)) ∈
+      program.input.definitions)
+  (notLocal : locals.lookup static.initIdentifier = Option.none)
+  (functionType :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.fundefType">CertiLean.CompCert.V318.ClightSemantics.fundefType</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> static.initFunction) =
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType.function">CertiLean.CompCert.V318.Clight.CType.function</a> [] static.valueType
+        <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.defaultCallingConvention">CertiLean.CompCert.V318.Clight.defaultCallingConvention</a>)
+  (temps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+  (memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  ∃ target,
+    target.calledFunction =
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> static.initFunction</code></pre></article><article id="d-CertiLean.EndToEnd.StaticInitializedRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.StaticInitializedRefines"><code>CertiLean.EndToEnd.StaticInitializedRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Init/World.lean#L159-L183">Source ↗</a></h2><div class="lean-doc"><p>The claim of a body over the statics <code>statics</code> after their initializers ran from the initial
+memory of the program: <code>program</code> has an initial memory <code>memory</code>, from which, for every table of
+digits, the initializers of the
+table ran in the world <code>BlockAllocation.entry</code> at its frontier, with the blocks of the global
+symbols reserved (<code>Global.SymbolBlock</code>), to a world <code>initialized</code> and a memory <code>initializedMemory</code>
+related to a source state, with every reserved block valid, and the Clight function <code>function</code>
+refines the body <code>code</code> of <code>declaration</code> over the table, as <code>StaticCallRefinesAt</code> states, from
+every caller world that extends <code>initialized</code> and keeps the reserved blocks of
+<code>initializedMemory</code>, with no placement premise (<code>InitializedCallRefines</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.StaticInitializedRefines
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (contexts : List <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (statics : <a href="api-CertiLean.Simulation.Concrete.Body.Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StaticValues">CertiLean.CompCert.V318.Concrete.Runtime.StaticValues</a>)
+  (function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.StaticCallRefinesAt.initializedRefines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.StaticCallRefinesAt.initializedRefines"><code>CertiLean.EndToEnd.StaticCallRefinesAt.initializedRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Init/World.lean#L185-L227">Source ↗</a></h2><div class="lean-doc"><p>**<code>StaticCallRefinesAt</code> from the initial memory**, for every program with uniquely named
+definitions and an initial memory: the call claim over the table of the statics <code>statics</code>, last
+first, at the placement of a direct context of <code>contexts</code>, holds after the initializers of
+<code>statics</code> ran from the initial memory (<code>StaticInitializedRefines</code>), with the premises of
+<code>InitializerRun.ofInitialMemory</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.StaticCallRefinesAt.initializedRefines
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {contexts : List <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {value : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {clightContext : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {locals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program
+        (<a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> program))}
+  {statics : List <a href="api-CertiLean.EndToEnd.Closing.Init.Sequence.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic">CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic</a>}
+  {finalState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (refines :
+    <a href="api-CertiLean.EndToEnd.Closing.Ground.html#d-CertiLean.EndToEnd.StaticCallRefinesAt">CertiLean.EndToEnd.StaticCallRefinesAt</a> program context
+      {
+        pointers :=
+          (List.map (fun static =&gt; (static.name, static.identifier)) statics).reverse,
+        value := value }
+      function declaration code)
+  (member : context ∈ contexts)
+  (namesNodup : (List.map Prod.fst program.input.definitions).Nodup)
+  (memory :
+    ∃ memory,
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a> program.input =
+        Option.some memory)
+  (calls :
+    <a href="api-CertiLean.EndToEnd.Closing.Init.Sequence.html#d-CertiLean.CompCert.V318.Concrete.Runtime.InitializerCallsRun">CertiLean.CompCert.V318.Concrete.Runtime.InitializerCallsRun</a> program
+      (<a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> program) <a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.EndToEnd.dispatcherIds">CertiLean.EndToEnd.dispatcherIds</a> value
+      statics
+      (<a href="api-CertiLean.Simulation.Concrete.Body.Ground.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.initialSource">CertiLean.CompCert.V318.Concrete.Runtime.GroundStatics.initialSource</a> 0 fun x =&gt; &quot;&quot;)
+      finalState)
+  (ready :
+    ∀ (static : <a href="api-CertiLean.EndToEnd.Closing.Init.Sequence.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic">CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic</a>),
+      static ∈ statics →
+        <a href="api-CertiLean.EndToEnd.Closing.Init.Sequence.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic.Ready">CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic.Ready</a> program
+          (<a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> program) contexts value
+          (<a href="api-CertiLean.EndToEnd.Closing.Init.World.html#d-CertiLean.CompCert.V318.Concrete.Global.SymbolBlock">CertiLean.CompCert.V318.Concrete.Global.SymbolBlock</a> program.input)
+          clightContext locals static)
+  (blocksApart :
+    (List.map <a href="api-CertiLean.EndToEnd.Closing.Init.Sequence.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic.block">CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic.block</a> statics).Nodup)
+  (fresh :
+    ∀ (index : Nat),
+      ∃ temporary, clightContext.freshIdentifier index = Option.some temporary)
+  (defined :
+    ∀ (static : <a href="api-CertiLean.EndToEnd.Closing.Init.Sequence.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic">CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic</a>),
+      static ∈ statics →
+        ∃ slot,
+          (static.identifier, <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.variable">CertiLean.CompCert.V318.Clight.GlobDef.variable</a> slot) ∈
+              program.input.definitions ∧
+            <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initDataListSize">CertiLean.CompCert.V318.Concrete.Global.initDataListSize</a> slot.initializers =
+                Int.ofNat
+                  (<a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.chunkSize">CertiLean.CompCert.V318.Concrete.Memory.chunkSize</a>
+                    (<a href="api-CertiLean.Simulation.Concrete.Body.Once.Read.html#d-CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk">CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.slotChunk</a>
+                      (value static.name))) ∧
+              slot.readonly = Bool.false ∧ slot.volatile = Bool.false) :
+  <a href="api-CertiLean.EndToEnd.Closing.Init.World.html#d-CertiLean.EndToEnd.StaticInitializedRefines">CertiLean.EndToEnd.StaticInitializedRefines</a> program contexts
+    {
+      pointers :=
+        (List.map (fun static =&gt; (static.name, static.identifier)) statics).reverse,
+      value := value }
+    function declaration code</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.InitializerCallsRun.of_initRefines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.InitializerCallsRun.of_initRefines"><code>CertiLean.CompCert.V318.Concrete.Runtime.InitializerCallsRun.of_initRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Init/World.lean#L229-L244">Source ↗</a></h2><div class="lean-doc"><p>**Initializer calls that leave the source state unchanged**, for every program: when the
+initializer of each static of <code>statics</code> takes no parameter and its call refines, from every source
+state, a run that returns the value <code>value</code> of its static and leaves the state unchanged
+(<code>OnceInitRefines</code>), the initializers of <code>statics</code> refine their source calls in sequence from
+every source state <code>state</code> back to <code>state</code> (<code>InitializerCallsRun</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.InitializerCallsRun.of_initRefines
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {value : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {statics : List <a href="api-CertiLean.EndToEnd.Closing.Init.Sequence.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic">CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic</a>}
+  (initRefines :
+    ∀ (static : <a href="api-CertiLean.EndToEnd.Closing.Init.Sequence.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic">CertiLean.CompCert.V318.Concrete.Runtime.DirectStatic</a>),
+      static ∈ statics →
+        <a href="api-CertiLean.EndToEnd.Closing.Once.Cold.html#d-CertiLean.EndToEnd.OnceInitRefines">CertiLean.EndToEnd.OnceInitRefines</a> program static.initFunction
+          (value static.name))
+  (state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) :
+  <a href="api-CertiLean.EndToEnd.Closing.Init.Sequence.html#d-CertiLean.CompCert.V318.Concrete.Runtime.InitializerCallsRun">CertiLean.CompCert.V318.Concrete.Runtime.InitializerCallsRun</a> program
+    (<a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> program) <a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.EndToEnd.dispatcherIds">CertiLean.EndToEnd.dispatcherIds</a> value statics
+    state state</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

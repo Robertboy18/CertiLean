@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLeanAsm.IEEE.Decode · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLeanAsm.IEEE.Decode · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLeanAsm">CertiLeanAsm</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/IEEE/Decode.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLeanAsm.IEEE.Decode</code></h1>
+<div class="api-import"><code>import CertiLeanAsm.IEEE.Decode</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>IEEE floating point: Flocq&#x27;s decoding of bit patterns against Lean&#x27;s <code>unpack</code></h3><p>Flocq, inside CompCert4Lean, decodes a bit pattern to a <code>binary_float</code>. Lean&#x27;s float model unpacks
+it to an <code>UnpackedFloat</code>. The two are compared through Flocq&#x27;s specification floats
+(<code>BinarySingleNaN.spec_float</code>), which forget NaN payloads.
+* <code>toSF</code>: the specification float of an unpacked float. The NaN goes to the NaN, the sign
+  <code>negative</code> to <code>true</code>, and the mantissa and exponent are kept.
+* <code>fieldsSF</code>: the specification float with a given sign, exponent field and mantissa field, for a
+  format with a given mantissa width, all-ones exponent field and least exponent.
+* <code>sf_of_bits</code>: for all mantissa and exponent widths and every value of a pattern, Flocq&#x27;s decoding
+  (<code>binary_float_of_bits_aux</code>, then <code>FF2B_unchecked</code>, <code>B2BSN</code> and <code>B2SF</code>) is <code>fieldsSF</code> of the
+  fields.
+* <code>toSF_unpack</code>: for every format of Lean&#x27;s model and every bit pattern, <code>toSF</code> of the unpacked
+  pattern is <code>fieldsSF</code> of the fields.
+* <code>sf_decode64</code>, <code>sf_decode32</code>: hence, for every 64-bit (32-bit) pattern, CompCert4Lean&#x27;s
+  <code>decode64</code> (<code>decode32</code>) and Lean&#x27;s binary64 (binary32) <code>unpack</code> give the same specification float.</p><p>No premises. Every result holds for every bit pattern.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLeanAsm.IEEE.html"><code>CertiLeanAsm.IEEE</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLeanAsm.IEEE.Compare.html"><code>CertiLeanAsm.IEEE.Compare</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.IEEE.fieldsSF">IEEE.fieldsSF</a></li><li><a href="#d-CertiLean.IEEE.toSF">IEEE.toSF</a></li><li><a href="#d-CertiLean.IEEE.sf_of_bits">IEEE.sf_of_bits</a></li><li><a href="#d-CertiLean.IEEE.toSF_unpack">IEEE.toSF_unpack</a></li><li><a href="#d-CertiLean.IEEE.sf_decode64">IEEE.sf_decode64</a></li><li><a href="#d-CertiLean.IEEE.sf_decode32">IEEE.sf_decode32</a></li></ul></details></div>
+<article id="d-CertiLean.IEEE.fieldsSF" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.IEEE.fieldsSF"><code>CertiLean.IEEE.fieldsSF</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/IEEE/Decode.lean#L38-L46">Source ↗</a></h2><div class="lean-doc"><p>Flocq&#x27;s specification float with the sign, exponent field <code>e</code> and mantissa field <code>m</code> of a bit
+pattern, for a format with <code>w</code> mantissa bits, all-ones exponent field <code>top</code> and least exponent
+<code>emin</code>.</p></div><pre class="type"><code>CertiLean.IEEE.fieldsSF (w top : Nat) (emin : Int) (s : Bool) (e m : Nat) :
+  CompCert4Lean.Flocq.IEEE754.BinarySingleNaN.spec_float</code></pre></article><article id="d-CertiLean.IEEE.toSF" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.IEEE.toSF"><code>CertiLean.IEEE.toSF</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/IEEE/Decode.lean#L48-L54">Source ↗</a></h2><div class="lean-doc"><p>Flocq&#x27;s specification float of an unpacked float of Lean&#x27;s model: the NaN goes to the NaN, the
+sign <code>true</code> is negative, mantissas and exponents are kept.</p></div><pre class="type"><code>CertiLean.IEEE.toSF :
+  Float.Model.UnpackedFloat → CompCert4Lean.Flocq.IEEE754.BinarySingleNaN.spec_float</code></pre></article><article id="d-CertiLean.IEEE.sf_of_bits" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.IEEE.sf_of_bits"><code>CertiLean.IEEE.sf_of_bits</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/IEEE/Decode.lean#L114-L142">Source ↗</a></h2><div class="lean-doc"><p>Flocq&#x27;s decoding of the value <code>x</code> of a bit pattern with <code>mw</code> mantissa bits and <code>ew</code> exponent
+bits is <code>fieldsSF</code> of its fields, for all <code>mw</code>, <code>ew</code> and <code>x</code>: the sign is whether <code>x</code> reaches
+<code>2 ^ (mw + ew)</code>.</p></div><pre class="type"><code>CertiLean.IEEE.sf_of_bits {p q : CompCert4Lean.Flocq.IEEE754.Bits.Z} (mw ew x : Nat) :
+  CompCert4Lean.Flocq.IEEE754.BinarySingleNaN.B2SF
+      (CompCert4Lean.Flocq.IEEE754.Binary.B2BSN
+        (CompCert4Lean.Flocq.IEEE754.Binary.FF2B_unchecked
+          (CompCert4Lean.Flocq.IEEE754.Bits.binary_float_of_bits_aux
+            (CompCert4Lean.Foundation.Numbers.Rocq.Coq.ZArith.BinInt.Z.of_nat mw)
+            (CompCert4Lean.Foundation.Numbers.Rocq.Coq.ZArith.BinInt.Z.of_nat ew)
+            (CompCert4Lean.Foundation.Numbers.Rocq.Coq.ZArith.BinInt.Z.of_nat x)))) =
+    <a href="api-CertiLeanAsm.IEEE.Decode.html#d-CertiLean.IEEE.fieldsSF">CertiLean.IEEE.fieldsSF</a> mw (2 ^ ew - 1)
+      (CompCert4Lean.Foundation.Numbers.Rocq.Coq.intOfZ
+        (CompCert4Lean.Flocq.IEEE754.Bits.emin
+          (CompCert4Lean.Foundation.Numbers.Rocq.Coq.ZArith.BinInt.Z.of_nat mw)
+          (CompCert4Lean.Foundation.Numbers.Rocq.Coq.ZArith.BinInt.Z.of_nat ew)))
+      (Decidable.decide (2 ^ mw * 2 ^ ew ≤ x)) (x / 2 ^ mw % 2 ^ ew) (x % 2 ^ mw)</code></pre></article><article id="d-CertiLean.IEEE.toSF_unpack" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.IEEE.toSF_unpack"><code>CertiLean.IEEE.toSF_unpack</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/IEEE/Decode.lean#L150-L218">Source ↗</a></h2><div class="lean-doc"><p>Lean&#x27;s unpacking of a bit pattern <code>b</code> is, as a Flocq specification float, <code>fieldsSF</code> of its
+fields, for every format and every bit pattern: the sign is whether the value of <code>b</code> reaches
+<code>2 ^ (M + E)</code>, and the least exponent is <code>1 - (bias + M)</code>, for <code>M</code> mantissa and <code>E</code> exponent bits.</p></div><pre class="type"><code>CertiLean.IEEE.toSF_unpack {spec : Float.Model.Format} (b : BitVec spec.numBits) :
+  <a href="api-CertiLeanAsm.IEEE.Decode.html#d-CertiLean.IEEE.toSF">CertiLean.IEEE.toSF</a> (Float.Model.UnpackedFloat.unpack spec b) =
+    <a href="api-CertiLeanAsm.IEEE.Decode.html#d-CertiLean.IEEE.fieldsSF">CertiLean.IEEE.fieldsSF</a> spec.mantissaBitsWithoutImplicit (2 ^ spec.exponentBits - 1)
+      (1 - (↑spec.exponentBias + ↑spec.mantissaBitsWithoutImplicit))
+      (Decidable.decide
+        (2 ^ spec.mantissaBitsWithoutImplicit * 2 ^ spec.exponentBits ≤ b.toNat))
+      (b.toNat / 2 ^ spec.mantissaBitsWithoutImplicit % 2 ^ spec.exponentBits)
+      (b.toNat % 2 ^ spec.mantissaBitsWithoutImplicit)</code></pre></article><article id="d-CertiLean.IEEE.sf_decode64" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.IEEE.sf_decode64"><code>CertiLean.IEEE.sf_decode64</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/IEEE/Decode.lean#L226-L236">Source ↗</a></h2><div class="lean-doc"><p>Flocq&#x27;s decoding of every 64-bit pattern <code>b</code>, as a specification float, is Lean&#x27;s binary64
+unpacking of <code>b</code>.</p></div><pre class="type"><code>CertiLean.IEEE.sf_decode64 (b : BitVec 64) :
+  CompCert4Lean.Flocq.IEEE754.BinarySingleNaN.B2SF
+      (CompCert4Lean.Flocq.IEEE754.Binary.B2BSN
+        (CompCert4Lean.Lib.Floats.decode64✝ { bits := b })) =
+    <a href="api-CertiLeanAsm.IEEE.Decode.html#d-CertiLean.IEEE.toSF">CertiLean.IEEE.toSF</a> (Float.Model.UnpackedFloat.unpack Float.Model.Format.binary64 b)</code></pre></article><article id="d-CertiLean.IEEE.sf_decode32" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.IEEE.sf_decode32"><code>CertiLean.IEEE.sf_decode32</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/IEEE/Decode.lean#L238-L248">Source ↗</a></h2><div class="lean-doc"><p>Flocq&#x27;s decoding of every 32-bit pattern <code>b</code>, as a specification float, is Lean&#x27;s binary32
+unpacking of <code>b</code>.</p></div><pre class="type"><code>CertiLean.IEEE.sf_decode32 (b : BitVec 32) :
+  CompCert4Lean.Flocq.IEEE754.BinarySingleNaN.B2SF
+      (CompCert4Lean.Flocq.IEEE754.Binary.B2BSN
+        (CompCert4Lean.Lib.Floats.decode32✝ { bits := b })) =
+    <a href="api-CertiLeanAsm.IEEE.Decode.html#d-CertiLean.IEEE.toSF">CertiLean.IEEE.toSF</a> (Float.Model.UnpackedFloat.unpack Float.Model.Format.binary32 b)</code></pre></article><details class="api-generated"><summary>Generated declarations <code>4</code></summary><article id="d-CertiLean.IEEE.toSF.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.IEEE.toSF.match_1.congr_eq_1"><code>CertiLean.IEEE.toSF.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/IEEE/Decode.lean">File ↗</a></h2><pre class="type"><code>CertiLean.IEEE.toSF.match_1.congr_eq_1.{u_1}
+  (motive : Float.Model.UnpackedFloat → Sort u_1) (x✝ : Float.Model.UnpackedFloat)
+  (h_1 : Unit → motive Float.Model.UnpackedFloat.notANumber)
+  (h_2 :
+    (s : Float.Model.UnpackedFloat.Sign) → motive (Float.Model.UnpackedFloat.infinity s))
+  (h_3 : (s : Float.Model.UnpackedFloat.Sign) → motive (Float.Model.UnpackedFloat.zero s))
+  (h_4 :
+    (s : Float.Model.UnpackedFloat.Sign) →
+      (m : Nat) →
+        (e : Int) →
+          (mantissa_pos : 0 &lt; m) →
+            motive (Float.Model.UnpackedFloat.finite s m e mantissa_pos))
+  (heq_1 : x✝ = Float.Model.UnpackedFloat.notANumber) :
+  (match x✝ with
+    | Float.Model.UnpackedFloat.notANumber =&gt; h_1 ()
+    | Float.Model.UnpackedFloat.infinity s =&gt; h_2 s
+    | Float.Model.UnpackedFloat.zero s =&gt; h_3 s
+    | Float.Model.UnpackedFloat.finite s m e mantissa_pos =&gt; h_4 s m e mantissa_pos) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.IEEE.toSF.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.IEEE.toSF.match_1.congr_eq_2"><code>CertiLean.IEEE.toSF.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/IEEE/Decode.lean">File ↗</a></h2><pre class="type"><code>CertiLean.IEEE.toSF.match_1.congr_eq_2.{u_1}
+  (motive : Float.Model.UnpackedFloat → Sort u_1) (x✝ : Float.Model.UnpackedFloat)
+  (h_1 : Unit → motive Float.Model.UnpackedFloat.notANumber)
+  (h_2 :
+    (s : Float.Model.UnpackedFloat.Sign) → motive (Float.Model.UnpackedFloat.infinity s))
+  (h_3 : (s : Float.Model.UnpackedFloat.Sign) → motive (Float.Model.UnpackedFloat.zero s))
+  (h_4 :
+    (s : Float.Model.UnpackedFloat.Sign) →
+      (m : Nat) →
+        (e : Int) →
+          (mantissa_pos : 0 &lt; m) →
+            motive (Float.Model.UnpackedFloat.finite s m e mantissa_pos))
+  (s : Float.Model.UnpackedFloat.Sign)
+  (heq_1 : x✝ = Float.Model.UnpackedFloat.infinity s) :
+  (match x✝ with
+    | Float.Model.UnpackedFloat.notANumber =&gt; h_1 ()
+    | Float.Model.UnpackedFloat.infinity s =&gt; h_2 s
+    | Float.Model.UnpackedFloat.zero s =&gt; h_3 s
+    | Float.Model.UnpackedFloat.finite s m e mantissa_pos =&gt; h_4 s m e mantissa_pos) ≍
+    h_2 s</code></pre></article><article id="d-CertiLean.IEEE.toSF.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.IEEE.toSF.match_1.congr_eq_3"><code>CertiLean.IEEE.toSF.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/IEEE/Decode.lean">File ↗</a></h2><pre class="type"><code>CertiLean.IEEE.toSF.match_1.congr_eq_3.{u_1}
+  (motive : Float.Model.UnpackedFloat → Sort u_1) (x✝ : Float.Model.UnpackedFloat)
+  (h_1 : Unit → motive Float.Model.UnpackedFloat.notANumber)
+  (h_2 :
+    (s : Float.Model.UnpackedFloat.Sign) → motive (Float.Model.UnpackedFloat.infinity s))
+  (h_3 : (s : Float.Model.UnpackedFloat.Sign) → motive (Float.Model.UnpackedFloat.zero s))
+  (h_4 :
+    (s : Float.Model.UnpackedFloat.Sign) →
+      (m : Nat) →
+        (e : Int) →
+          (mantissa_pos : 0 &lt; m) →
+            motive (Float.Model.UnpackedFloat.finite s m e mantissa_pos))
+  (s : Float.Model.UnpackedFloat.Sign) (heq_1 : x✝ = Float.Model.UnpackedFloat.zero s) :
+  (match x✝ with
+    | Float.Model.UnpackedFloat.notANumber =&gt; h_1 ()
+    | Float.Model.UnpackedFloat.infinity s =&gt; h_2 s
+    | Float.Model.UnpackedFloat.zero s =&gt; h_3 s
+    | Float.Model.UnpackedFloat.finite s m e mantissa_pos =&gt; h_4 s m e mantissa_pos) ≍
+    h_3 s</code></pre></article><article id="d-CertiLean.IEEE.toSF.match_1.congr_eq_4" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.IEEE.toSF.match_1.congr_eq_4"><code>CertiLean.IEEE.toSF.match_1.congr_eq_4</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/IEEE/Decode.lean">File ↗</a></h2><pre class="type"><code>CertiLean.IEEE.toSF.match_1.congr_eq_4.{u_1}
+  (motive : Float.Model.UnpackedFloat → Sort u_1) (x✝ : Float.Model.UnpackedFloat)
+  (h_1 : Unit → motive Float.Model.UnpackedFloat.notANumber)
+  (h_2 :
+    (s : Float.Model.UnpackedFloat.Sign) → motive (Float.Model.UnpackedFloat.infinity s))
+  (h_3 : (s : Float.Model.UnpackedFloat.Sign) → motive (Float.Model.UnpackedFloat.zero s))
+  (h_4 :
+    (s : Float.Model.UnpackedFloat.Sign) →
+      (m : Nat) →
+        (e : Int) →
+          (mantissa_pos : 0 &lt; m) →
+            motive (Float.Model.UnpackedFloat.finite s m e mantissa_pos))
+  (s : Float.Model.UnpackedFloat.Sign) (m : Nat) (e : Int) (mantissa_pos✝ : 0 &lt; m)
+  (heq_1 : x✝ = Float.Model.UnpackedFloat.finite s m e mantissa_pos✝) :
+  (match x✝ with
+    | Float.Model.UnpackedFloat.notANumber =&gt; h_1 ()
+    | Float.Model.UnpackedFloat.infinity s =&gt; h_2 s
+    | Float.Model.UnpackedFloat.zero s =&gt; h_3 s
+    | Float.Model.UnpackedFloat.finite s m e mantissa_pos =&gt; h_4 s m e mantissa_pos) ≍
+    h_4 s m e mantissa_pos✝</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

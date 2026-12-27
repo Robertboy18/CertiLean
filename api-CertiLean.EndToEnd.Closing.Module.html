@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.Module · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.Module · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Module.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Module</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.Module</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The module route of the validator</h3><p>The callee and line routes certify one declaration as a module of one declaration: its calls of
+itself run its body (<code>Primitives.closeCalls [declaration]</code>) and the function map has only its
+Clight function (<code>Input.functions</code>). A body that calls other functions of its C file needs the
+module of the functions it reaches. This file states the module theorem over the inputs of the
+members of such a module (<code>Closing.Input</code>, one per C definition of one evaluation):</p><p>* <code>ModuleCallRefines program P function declaration code</code> (<code>Closing/Callee.lean</code>) is
+  <code>CallRefines</code> in the model of the closed calls of the module <code>P</code> (<code>Primitives.closeCalls P</code>);
+  <code>CallRefines</code> is its case <code>P = [declaration]</code> by definition;
+* <code>moduleFunctions members</code> maps the name of each member to its Clight function, and maps no
+  modeled extern when no member is one (<code>moduleFunctions_eq_none_of_mem_primNames</code>);
+  <code>moduleLinkedFunctions members links</code> maps every other name to its function in the list <code>links</code>
+  (<code>List.lookup</code>), such as the header-table functions of <code>lean.h</code>;
+* <code>Input.CalleeEntryReady.readyCallee</code> and <code>Input.LineCalleeReady.readyCallee</code> give the
+  <code>ReadyCallee</code> of a member from its readiness and the body validator&#x27;s <code>CalleeBodyReady</code> of its
+  body over the module;
+* <code>moduleCallRefinesAt_of_members</code>: when every member is a <code>ReadyCallee</code> of the module or comes
+  with the refinement of its Clight function (<code>MemberRefines</code>), every member refines under the
+  closed calls of the module, in every runtime interface (compiler IR → C refinement): a caller from the
+  certificates of its callees;
+* <code>moduleCallRefines_linked_at</code>, its case where every member is a <code>ReadyCallee</code>: when each link is
+  the function of the table body of its name, the table body of a narrow conversion <code>UInt8.toNat</code>,
+  <code>UInt16.toNat</code> or <code>UInt32.toNat</code>, or the header&#x27;s <code>lean_usize_to_nat</code> for <code>USize.toNat</code> and its
+  alias <code>USize.toBitVec</code>, or the body of <code>lean_uint64_to_nat</code> for <code>UInt64.toNat</code> and its alias
+  <code>UInt64.toBitVec</code> (<code>Header.ExternLink</code>), every member is a <code>ReadyCallee</code> of the module at
+  <code>moduleLinkedFunctions members links</code> in a runtime interface and no member is named by a modeled
+  extern, every member&#x27;s Clight function refines its body under the closed calls of the module in
+  that runtime interface (<code>ModuleCallRefinesAt</code>, compiler IR → C refinement);
+  <code>moduleCallRefinesAt_of_bodiesRefine</code> is the same from <code>BodiesRefine</code> (every module whose bodies
+  refine, the case of callees with join points included), whose knot is
+  <code>Source.closedCall_induction</code>; <code>moduleCallRefines_linked</code> is the case at <code>dispatcher program</code>
+  (<code>ModuleCallRefines</code>), and <code>moduleCallRefines</code> its case of no link, at <code>moduleFunctions members</code>;
+* <code>ReadyCallee.execution_closed</code>: the call of the lowered function of a <code>ReadyCallee</code> whose module
+  is ready (every declaration a <code>ReadyCallee</code>, no primitive call answered by the function map) runs
+  every run of its body under the closed calls of the module, in every runtime interface, from
+  every related caller state and at every continuation (compiler IR → C refinement). It states the run itself
+  (<code>ClightSemantics.Steps</code> from the call to a state in <code>ResultRelation</code>), where <code>ModuleCallRefines</code>
+  states <code>CallRefines</code>, so a caller reads the final memory without fixing the runtime.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Closing.Line.html"><code>CertiLean.EndToEnd.Closing.Line</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>12</code></summary><ul><li><a href="api-CertiLean.Contract.Module.html"><code>CertiLean.Contract.Module</code></a></li><li><a href="api-CertiLean.EndToEnd.Claim.ObjectCall.html"><code>CertiLean.EndToEnd.Claim.ObjectCall</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.Counted.html"><code>CertiLean.EndToEnd.Closing.Counted</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.Counted.ShapedNonTail.html"><code>CertiLean.EndToEnd.Closing.Counted.ShapedNonTail</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.HeaderModule.html"><code>CertiLean.EndToEnd.Closing.HeaderModule</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.Joined.Module.html"><code>CertiLean.EndToEnd.Closing.Joined.Module</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.Link.html"><code>CertiLean.EndToEnd.Closing.Link</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.Scalar.Shaped.html"><code>CertiLean.EndToEnd.Closing.Scalar.Shaped</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.SelfTailModule.html"><code>CertiLean.EndToEnd.Closing.SelfTailModule</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.Shaped.Module.html"><code>CertiLean.EndToEnd.Closing.Shaped.Module</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.Warm.Module.html"><code>CertiLean.EndToEnd.Closing.Warm.Module</code></a></li><li><a href="api-CertiLean.EndToEnd.EntryCheck.Callees.html"><code>CertiLean.EndToEnd.EntryCheck.Callees</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.Closing.moduleFunctions">EndToEnd.Closing.moduleFunctions</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.moduleFunctions_eq_none">EndToEnd.Closing.moduleFunctions_eq_none</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.moduleFunctions_eq_none_of_mem_primNames">EndToEnd.Closing.moduleFunctions_eq_none_of_mem_primNames</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions">EndToEnd.Closing.moduleLinkedFunctions</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions_eq_or">EndToEnd.Closing.moduleLinkedFunctions_eq_or</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions_nil">EndToEnd.Closing.moduleLinkedFunctions_nil</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.readyCallee">EndToEnd.Closing.Input.CalleeEntryReady.readyCallee</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.LineCalleeReady.readyCallee">EndToEnd.Closing.Input.LineCalleeReady.readyCallee</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.moduleCallRefinesAt_of_bodiesRefine">EndToEnd.Closing.moduleCallRefinesAt_of_bodiesRefine</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.MemberRefines">EndToEnd.Closing.MemberRefines</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.moduleCallRefinesAt_of_members">EndToEnd.Closing.moduleCallRefinesAt_of_members</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.moduleCallRefines_linked_at">EndToEnd.Closing.moduleCallRefines_linked_at</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.moduleCallRefines_linked">EndToEnd.Closing.moduleCallRefines_linked</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.moduleCallRefines">EndToEnd.Closing.moduleCallRefines</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReadyCallee.execution_closed">CompCert.V318.Concrete.Runtime.ReadyCallee.execution_closed</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.Closing.moduleFunctions" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.moduleFunctions"><code>CertiLean.EndToEnd.Closing.moduleFunctions</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Module.lean#L72-L76">Source ↗</a></h2><div class="lean-doc"><p>The Clight functions of the members of a module: the function of the first member whose
+declaration is named <code>name</code>, and none when no member is; the names are compared by the UTF-8 bytes of their
+components (<code>EmitC.Utf8.Name.bytesBEq</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.moduleFunctions
+  (members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) (name : Lean.Name) :
+  Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.moduleFunctions_eq_none" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.moduleFunctions_eq_none"><code>CertiLean.EndToEnd.Closing.moduleFunctions_eq_none</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Module.lean#L80-L86">Source ↗</a></h2><div class="lean-doc"><p><code>moduleFunctions</code> maps no name that no member&#x27;s declaration has.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.moduleFunctions_eq_none
+  {members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {name : Lean.Name}
+  (absent :
+    ∀ (member : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members → member.declaration.name ≠ name) :
+  <a href="api-CertiLean.EndToEnd.Closing.Module.html#d-CertiLean.EndToEnd.Closing.moduleFunctions">CertiLean.EndToEnd.Closing.moduleFunctions</a> members name = Option.none</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.moduleFunctions_eq_none_of_mem_primNames" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.moduleFunctions_eq_none_of_mem_primNames"><code>CertiLean.EndToEnd.Closing.moduleFunctions_eq_none_of_mem_primNames</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Module.lean#L88-L93">Source ↗</a></h2><div class="lean-doc"><p>When no member&#x27;s declaration is named by a modeled extern, <code>moduleFunctions</code> maps no
+modeled extern.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.moduleFunctions_eq_none_of_mem_primNames
+  {members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  (notExtern :
+    ∀ (member : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members → ¬member.declaration.name ∈ <a href="api-CertiLean.Source.Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  {name : Lean.Name} (modeled : name ∈ <a href="api-CertiLean.Source.Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>) :
+  <a href="api-CertiLean.EndToEnd.Closing.Module.html#d-CertiLean.EndToEnd.Closing.moduleFunctions">CertiLean.EndToEnd.Closing.moduleFunctions</a> members name = Option.none</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions"><code>CertiLean.EndToEnd.Closing.moduleLinkedFunctions</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Module.lean#L99-L106">Source ↗</a></h2><div class="lean-doc"><p>The Clight functions of the members of a module (<code>moduleFunctions</code>), and at every name that no
+member&#x27;s declaration has the function of the list <code>links</code> (<code>List.lookup</code>): the module linked with
+the functions of its callees that the lowered file defines, such as the table bodies of <code>lean.h</code>
+functions. The names are compared by the UTF-8 bytes of their components
+(<code>EmitC.Utf8.Name.bytesBEq</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.moduleLinkedFunctions
+  (members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (links : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (name : Lean.Name) : Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions_eq_or" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions_eq_or"><code>CertiLean.EndToEnd.Closing.moduleLinkedFunctions_eq_or</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Module.lean#L110-L119">Source ↗</a></h2><div class="lean-doc"><p><code>moduleLinkedFunctions</code> with the lookup of the links at the default comparison of names
+(<code>Lean.Name.instBEq</code>), the function map of the links&#x27; refinements (<code>Header.callsRefine_externLinks</code>,
+<code>Header.countedCallsRefine_externLinks</code>): the comparison by bytes is the default one
+(<code>EmitC.Utf8.Name.bytesBEq_eq</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.moduleLinkedFunctions_eq_or
+  (members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (links : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)) :
+  <a href="api-CertiLean.EndToEnd.Closing.Module.html#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions">CertiLean.EndToEnd.Closing.moduleLinkedFunctions</a> members links = fun name =&gt;
+    (<a href="api-CertiLean.EndToEnd.Closing.Module.html#d-CertiLean.EndToEnd.Closing.moduleFunctions">CertiLean.EndToEnd.Closing.moduleFunctions</a> members name).or (List.lookup name links)</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions_nil" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions_nil"><code>CertiLean.EndToEnd.Closing.moduleLinkedFunctions_nil</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Module.lean#L121-L125">Source ↗</a></h2><div class="lean-doc"><p>With no link, <code>moduleLinkedFunctions</code> is <code>moduleFunctions</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.moduleLinkedFunctions_nil
+  (members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  <a href="api-CertiLean.EndToEnd.Closing.Module.html#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions">CertiLean.EndToEnd.Closing.moduleLinkedFunctions</a> members [] =
+    <a href="api-CertiLean.EndToEnd.Closing.Module.html#d-CertiLean.EndToEnd.Closing.moduleFunctions">CertiLean.EndToEnd.Closing.moduleFunctions</a> members</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.readyCallee" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.readyCallee"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.readyCallee</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Module.lean#L131-L158">Source ↗</a></h2><div class="lean-doc"><p>The <code>ReadyCallee</code> of the declaration of an input whose <code>CalleeEntryReady</code> holds, with the facts
+<code>body</code> of its body (<code>CalleeBody</code>) and the readiness <code>partialApplicationsReady</code> of its partial
+applications in the Clight model of <code>program</code>, in a module <code>P</code> with the function map <code>functions</code>,
+over every checked program <code>program</code> and runtime interface <code>runtime</code>: its generated callee is
+<code>ready.calleeWith body program runtime partialApplicationsReady</code>, <code>functions</code> maps its name to its
+Clight function (<code>lookup</code>), and its body is certified over that callee for the module
+(<code>bodyReady</code>, which <code>BodyModule.validate_sound</code> gives).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.readyCallee
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  (body : input.CalleeBody) {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (partialApplicationsReady :
+    Nonempty
+      (<a href="api-CertiLean.Simulation.Lexical.Ready.html#d-CertiLean.EmitC.Simulation.PartialApplicationReadiness.CodeReady">CertiLean.EmitC.Simulation.PartialApplicationReadiness.CodeReady</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) input.directContext
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> input.code))
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (lookup : functions input.declaration.name = Option.some input.function)
+  (bodyReady :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReady</a> input.programCertificate
+      program runtime projectionIds P primitives functions
+      (ready.calleeWith body program runtime partialApplicationsReady) input.code) :
+  <a href="api-CertiLean.Simulation.Concrete.Body.Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReadyCallee">CertiLean.CompCert.V318.Concrete.Runtime.ReadyCallee</a> input.programCertificate program
+    runtime projectionIds P primitives functions input.declaration</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.LineCalleeReady.readyCallee" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.LineCalleeReady.readyCallee"><code>CertiLean.EndToEnd.Closing.Input.LineCalleeReady.readyCallee</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Module.lean#L160-L175">Source ↗</a></h2><div class="lean-doc"><p><code>CalleeEntryReady.readyCallee</code> for an input on the line route (<code>LineCalleeReady</code>), at the
+facts <code>LineCalleeReady.calleeBody</code> of its body and the readiness
+<code>LineReady.partialApplicationsReady</code> of its partial applications, over every checked program
+<code>program</code>: its generated callee is <code>ready.callee program runtime</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.LineCalleeReady.readyCallee
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.LineCalleeReady)
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (lookup : functions input.declaration.name = Option.some input.function)
+  (bodyReady :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReady">CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReady</a> input.programCertificate
+      program runtime projectionIds P primitives functions (ready.callee program runtime)
+      input.code) :
+  <a href="api-CertiLean.Simulation.Concrete.Body.Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReadyCallee">CertiLean.CompCert.V318.Concrete.Runtime.ReadyCallee</a> input.programCertificate program
+    runtime projectionIds P primitives functions input.declaration</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.moduleCallRefinesAt_of_bodiesRefine" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.moduleCallRefinesAt_of_bodiesRefine"><code>CertiLean.EndToEnd.Closing.moduleCallRefinesAt_of_bodiesRefine</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Module.lean#L179-L241">Source ↗</a></h2><div class="lean-doc"><p>**The members of a module linked with header-table functions refine under its closed calls when
+the bodies of the module refine, in every runtime interface (compiler IR → C refinement).**</p><p>Let <code>members</code> be inputs of C definitions whose programs and program certificates are those of
+<code>input</code> (as for inputs of one evaluation), <code>links</code> a list of extern names with Clight functions
+(<code>Header.ExternLink</code>), <code>runtime</code> a runtime interface and <code>projectionIds</code> projection identifiers,
+and let no member be named by a modeled extern (<code>notExtern</code>). If the bodies of the module
+<code>members.map Input.declaration</code> refine at the function map <code>moduleLinkedFunctions members links</code>,
+the runtime <code>runtime</code> at <code>projectionIds</code> and the top-half primitives with the partial applications
+at the arities of the module (<code>BodiesRefine</code>, which <code>bodiesRefine_of_moduleCallees</code> gives for the
+body validator&#x27;s callees and <code>bodiesRefine_of_joinedCallees</code> for callees whose bodies declare join
+points), then for every member <code>member</code> whose declaration has the body <code>member.code</code> (<code>value</code>) and
+whose name <code>moduleLinkedFunctions members links</code> maps to its Clight function (<code>lookup</code>) and whose
+body refines from the arguments of its C definition (<code>run</code>, <code>BodyRefines</code>), that function refines
+the body under the closed calls of the module in <code>runtime</code> at <code>projectionIds</code>
+(<code>ModuleCallRefinesAt</code>).
+The primitive calls refine over the linked map: no member&#x27;s name is a
+primitive (<code>notExtern</code>), and the calls of the linked names are header-row or conversion steps
+(<code>Header.callsRefine_externLinks</code>); <code>callsRefine_closeCalls</code> closes the calls of the module.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.moduleCallRefinesAt_of_bodiesRefine
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  (links : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="api-CertiLean.Simulation.Concrete.Call.ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  (runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (bodies :
+    <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodiesRefine">CertiLean.CompCert.V318.Concrete.Runtime.BodiesRefine</a> input.program runtime
+      projectionIds (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)
+      (CertiLean.Source.Model.prims.withPartialApply
+        (<a href="api-CertiLean.Runtime.PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a>
+          (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)))
+      (<a href="api-CertiLean.EndToEnd.Closing.Module.html#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions">CertiLean.EndToEnd.Closing.moduleLinkedFunctions</a> members links))
+  (notExtern :
+    ∀ (member : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members → ¬member.declaration.name ∈ <a href="api-CertiLean.Source.Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  {member : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  (value : member.declaration.value = Lean.Compiler.LCNF.DeclValue.code member.code)
+  (lookup :
+    <a href="api-CertiLean.EndToEnd.Closing.Module.html#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions">CertiLean.EndToEnd.Closing.moduleLinkedFunctions</a> members links
+        member.declaration.name =
+      Option.some member.function)
+  (run :
+    <a href="api-CertiLean.Simulation.Concrete.Call.Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyRefines">CertiLean.CompCert.V318.Concrete.Runtime.BodyRefines</a> input.program runtime
+      projectionIds (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)
+      (CertiLean.Source.Model.prims.withPartialApply
+        (<a href="api-CertiLean.Runtime.PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a>
+          (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)))
+      (<a href="api-CertiLean.EndToEnd.Closing.Module.html#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions">CertiLean.EndToEnd.Closing.moduleLinkedFunctions</a> members links)
+      member.declaration) :
+  <a href="api-CertiLean.EndToEnd.Closing.Callee.html#d-CertiLean.EndToEnd.ModuleCallRefinesAt">CertiLean.EndToEnd.ModuleCallRefinesAt</a> input.program runtime projectionIds
+    (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members) member.function
+    member.declaration member.code</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.MemberRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.MemberRefines"><code>CertiLean.EndToEnd.Closing.MemberRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Module.lean#L243-L262">Source ↗</a></h2><div class="lean-doc"><p>What a member <code>member</code> of the module of the inputs <code>members</code> brings to
+<code>moduleCallRefinesAt_of_members</code>, at the runtime interface <code>runtime</code>, the projection identifiers
+<code>projectionIds</code> and the function map <code>functions</code>: a <code>ReadyCallee</code> of its declaration (its body
+certified by the body validator), or the refinement of its Clight function (<code>ModuleCallRefinesAt</code>
+under the closed calls of the module) with its body, its function in the map and one C parameter
+per parameter that is not void, as a certificate of the member gives them.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.MemberRefines (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (member : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.moduleCallRefinesAt_of_members" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.moduleCallRefinesAt_of_members"><code>CertiLean.EndToEnd.Closing.moduleCallRefinesAt_of_members</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Module.lean#L264-L376">Source ↗</a></h2><div class="lean-doc"><p>**The members of a module refine when each is certified or comes with its refinement, in every
+runtime interface (compiler IR → C refinement).**</p><p>Let <code>members</code> be inputs of C definitions whose programs and program certificates are those of
+<code>input</code> (as for inputs of one evaluation), <code>links</code> a list of extern names with Clight functions
+(<code>Header.ExternLink</code>: the table body of its name over an injective naming, the table body of a
+narrow conversion <code>UInt8.toNat</code>, <code>UInt16.toNat</code> or <code>UInt32.toNat</code>, the header&#x27;s
+<code>lean_usize_to_nat</code> for <code>USize.toNat</code> and its alias <code>USize.toBitVec</code>, or the body of
+<code>lean_uint64_to_nat</code> for <code>UInt64.toNat</code> and its alias <code>UInt64.toBitVec</code>), <code>runtime</code> a runtime
+interface and <code>projectionIds</code> projection identifiers, no member named by a modeled extern
+(<code>notExtern</code>), and let every member be a <code>ReadyCallee</code> of the module `members.map
+Input.declaration<code> at the function map </code>moduleLinkedFunctions members links`, or come with the
+refinement of its Clight function under the closed calls of the module (<code>MemberRefines</code>). Then for
+every member <code>member</code> whose declaration has the body <code>member.code</code> (<code>value</code>) and whose name
+<code>moduleLinkedFunctions members links</code> maps to its Clight function (<code>lookup</code>), that function refines
+the body under the closed calls of the module in <code>runtime</code> at <code>projectionIds</code>
+(<code>ModuleCallRefinesAt</code>).</p><p>The knot is <code>callsRefineWith_closeCalls</code> at the runs from the arguments that the C functions take:
+the body of a <code>ReadyCallee</code> refines by its framed simulation (<code>EntriesCallee.bodyRefines</code>, with
+the calls from all the arguments of <code>CallsRefineWith.ofEntries</code>), and the body of a member that
+comes with its refinement by that refinement, since a run of its body under a call relation within
+the closed calls of the module is a run under the closed calls (<code>Source.exec_mono</code>). A caller is
+certified this way by composing the refinements of its callees.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.moduleCallRefinesAt_of_members
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  (links : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="api-CertiLean.Simulation.Concrete.Call.ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  (runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (callees :
+    ∀ (member : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members →
+        <a href="api-CertiLean.EndToEnd.Closing.Module.html#d-CertiLean.EndToEnd.Closing.MemberRefines">CertiLean.EndToEnd.Closing.MemberRefines</a> input members runtime projectionIds
+          (<a href="api-CertiLean.EndToEnd.Closing.Module.html#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions">CertiLean.EndToEnd.Closing.moduleLinkedFunctions</a> members links) member)
+  (notExtern :
+    ∀ (member : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members → ¬member.declaration.name ∈ <a href="api-CertiLean.Source.Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  {member : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (mem : member ∈ members)
+  (value : member.declaration.value = Lean.Compiler.LCNF.DeclValue.code member.code)
+  (lookup :
+    <a href="api-CertiLean.EndToEnd.Closing.Module.html#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions">CertiLean.EndToEnd.Closing.moduleLinkedFunctions</a> members links
+        member.declaration.name =
+      Option.some member.function) :
+  <a href="api-CertiLean.EndToEnd.Closing.Callee.html#d-CertiLean.EndToEnd.ModuleCallRefinesAt">CertiLean.EndToEnd.ModuleCallRefinesAt</a> input.program runtime projectionIds
+    (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members) member.function
+    member.declaration member.code</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.moduleCallRefines_linked_at" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.moduleCallRefines_linked_at"><code>CertiLean.EndToEnd.Closing.moduleCallRefines_linked_at</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Module.lean#L378-L404">Source ↗</a></h2><div class="lean-doc"><p>**The members of a module linked with header-table functions refine under its closed calls, in
+every runtime interface (compiler IR → C refinement).** <code>moduleCallRefinesAt_of_members</code> when every member is a
+<code>ReadyCallee</code> of the module at the function map <code>moduleLinkedFunctions members links</code>, the runtime
+<code>runtime</code> at <code>projectionIds</code> and the top-half primitives with the partial applications at the
+arities of the module (<code>callees</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.moduleCallRefines_linked_at
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  (links : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="api-CertiLean.Simulation.Concrete.Call.ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  (runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (callees :
+    ∀ (member : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members →
+        Nonempty
+          (<a href="api-CertiLean.Simulation.Concrete.Body.Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReadyCallee">CertiLean.CompCert.V318.Concrete.Runtime.ReadyCallee</a> input.programCertificate
+            input.program runtime projectionIds
+            (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)
+            (CertiLean.Source.Model.prims.withPartialApply
+              (<a href="api-CertiLean.Runtime.PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a>
+                (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)))
+            (<a href="api-CertiLean.EndToEnd.Closing.Module.html#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions">CertiLean.EndToEnd.Closing.moduleLinkedFunctions</a> members links)
+            member.declaration))
+  (notExtern :
+    ∀ (member : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members → ¬member.declaration.name ∈ <a href="api-CertiLean.Source.Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  {member : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (mem : member ∈ members)
+  (value : member.declaration.value = Lean.Compiler.LCNF.DeclValue.code member.code)
+  (lookup :
+    <a href="api-CertiLean.EndToEnd.Closing.Module.html#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions">CertiLean.EndToEnd.Closing.moduleLinkedFunctions</a> members links
+        member.declaration.name =
+      Option.some member.function) :
+  <a href="api-CertiLean.EndToEnd.Closing.Callee.html#d-CertiLean.EndToEnd.ModuleCallRefinesAt">CertiLean.EndToEnd.ModuleCallRefinesAt</a> input.program runtime projectionIds
+    (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members) member.function
+    member.declaration member.code</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.moduleCallRefines_linked" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.moduleCallRefines_linked"><code>CertiLean.EndToEnd.Closing.moduleCallRefines_linked</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Module.lean#L406-L442">Source ↗</a></h2><div class="lean-doc"><p>**The members of a module linked with header-table functions refine under its closed calls
+(compiler IR → C refinement).**</p><p><code>moduleCallRefines_linked_at</code> at the runtime of the closed theorems <code>dispatcher input.program</code>
+with its projection identifiers <code>dispatcherIds</code>: let <code>members</code> be inputs of C definitions whose
+programs and program certificates are those of <code>input</code> (as for inputs of one evaluation), <code>links</code>
+a list of extern names with Clight functions, each the function of the table body of its name over
+an injective naming, the table body of a narrow conversion <code>UInt8.toNat</code>, <code>UInt16.toNat</code> or
+<code>UInt32.toNat</code>, or the header&#x27;s <code>lean_usize_to_nat</code> for <code>USize.toNat</code> and its alias <code>USize.toBitVec</code>,
+or the body of <code>lean_uint64_to_nat</code> for <code>UInt64.toNat</code> and its alias <code>UInt64.toBitVec</code>
+(<code>Header.ExternLink</code>), every member&#x27;s declaration a <code>ReadyCallee</code> of the module
+<code>members.map Input.declaration</code> at the function map <code>moduleLinkedFunctions members links</code>, the
+runtime <code>dispatcher input.program</code> and the top-half primitives with the partial applications at the
+arities of the module (<code>callees</code>), and no member named by a modeled extern (<code>notExtern</code>). Then for
+every member <code>member</code> whose declaration has the body <code>member.code</code> (<code>value</code>) and whose name
+<code>moduleLinkedFunctions members links</code> maps to its Clight function (<code>lookup</code>), that function refines
+the body under the closed calls of the module (<code>ModuleCallRefines</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.moduleCallRefines_linked
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  (links : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="api-CertiLean.Simulation.Concrete.Call.ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  (callees :
+    ∀ (member : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members →
+        Nonempty
+          (<a href="api-CertiLean.Simulation.Concrete.Body.Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReadyCallee">CertiLean.CompCert.V318.Concrete.Runtime.ReadyCallee</a> input.programCertificate
+            input.program (<a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program)
+            <a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.EndToEnd.dispatcherIds">CertiLean.EndToEnd.dispatcherIds</a>
+            (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)
+            (CertiLean.Source.Model.prims.withPartialApply
+              (<a href="api-CertiLean.Runtime.PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a>
+                (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)))
+            (<a href="api-CertiLean.EndToEnd.Closing.Module.html#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions">CertiLean.EndToEnd.Closing.moduleLinkedFunctions</a> members links)
+            member.declaration))
+  (notExtern :
+    ∀ (member : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members → ¬member.declaration.name ∈ <a href="api-CertiLean.Source.Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  {member : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (mem : member ∈ members)
+  (value : member.declaration.value = Lean.Compiler.LCNF.DeclValue.code member.code)
+  (lookup :
+    <a href="api-CertiLean.EndToEnd.Closing.Module.html#d-CertiLean.EndToEnd.Closing.moduleLinkedFunctions">CertiLean.EndToEnd.Closing.moduleLinkedFunctions</a> members links
+        member.declaration.name =
+      Option.some member.function) :
+  <a href="api-CertiLean.EndToEnd.Closing.Callee.html#d-CertiLean.EndToEnd.ModuleCallRefines">CertiLean.EndToEnd.ModuleCallRefines</a> input.program
+    (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members) member.function
+    member.declaration member.code</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.moduleCallRefines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.moduleCallRefines"><code>CertiLean.EndToEnd.Closing.moduleCallRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Module.lean#L444-L474">Source ↗</a></h2><div class="lean-doc"><p>**The members of a module refine under its closed calls (compiler IR → C refinement).**</p><p><code>moduleCallRefines_linked</code> with no link: let <code>members</code> be inputs of C definitions whose programs
+and program certificates are those of <code>input</code> (as for inputs of one evaluation), every member&#x27;s
+declaration a <code>ReadyCallee</code> of the module <code>members.map Input.declaration</code> at the function map
+<code>moduleFunctions members</code>, the runtime <code>dispatcher input.program</code> and the top-half primitives with
+the partial applications at the arities of the module (<code>callees</code>), and no member named by an
+modeled extern (<code>notExtern</code>). Then for every member <code>member</code> whose declaration has the body
+<code>member.code</code> (<code>value</code>) and whose name <code>moduleFunctions members</code> maps to its Clight function
+(<code>lookup</code>), that function refines the body under the closed calls of the module
+(<code>ModuleCallRefines</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.moduleCallRefines {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  (callees :
+    ∀ (member : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members →
+        Nonempty
+          (<a href="api-CertiLean.Simulation.Concrete.Body.Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReadyCallee">CertiLean.CompCert.V318.Concrete.Runtime.ReadyCallee</a> input.programCertificate
+            input.program (<a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.EndToEnd.dispatcher">CertiLean.EndToEnd.dispatcher</a> input.program)
+            <a href="api-CertiLean.Simulation.Dispatcher.html#d-CertiLean.EndToEnd.dispatcherIds">CertiLean.EndToEnd.dispatcherIds</a>
+            (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)
+            (CertiLean.Source.Model.prims.withPartialApply
+              (<a href="api-CertiLean.Runtime.PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a>
+                (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)))
+            (<a href="api-CertiLean.EndToEnd.Closing.Module.html#d-CertiLean.EndToEnd.Closing.moduleFunctions">CertiLean.EndToEnd.Closing.moduleFunctions</a> members) member.declaration))
+  (notExtern :
+    ∀ (member : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members → ¬member.declaration.name ∈ <a href="api-CertiLean.Source.Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  {member : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (mem : member ∈ members)
+  (value : member.declaration.value = Lean.Compiler.LCNF.DeclValue.code member.code)
+  (lookup :
+    <a href="api-CertiLean.EndToEnd.Closing.Module.html#d-CertiLean.EndToEnd.Closing.moduleFunctions">CertiLean.EndToEnd.Closing.moduleFunctions</a> members member.declaration.name =
+      Option.some member.function) :
+  <a href="api-CertiLean.EndToEnd.Closing.Callee.html#d-CertiLean.EndToEnd.ModuleCallRefines">CertiLean.EndToEnd.ModuleCallRefines</a> input.program
+    (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members) member.function
+    member.declaration member.code</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.ReadyCallee.execution_closed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.ReadyCallee.execution_closed"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReadyCallee.execution_closed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Module.lean#L478-L582">Source ↗</a></h2><div class="lean-doc"><p>**The call of a generated function of a module runs its body, at every runtime and continuation
+(compiler IR → C refinement).**</p><p>Let the checked program <code>program</code> be assembled from <code>certified</code> (<code>checkedProgramInput</code>), every
+declaration of the module <code>P</code> be a <code>ReadyCallee</code> of <code>functions</code> over the primitives <code>primitives</code>
+with the partial applications at the arities of <code>P</code> (<code>callees</code>), no primitive call of <code>primitives</code>
+answer a name that <code>functions</code> maps (<code>primitiveCalls</code>), and <code>root</code> be a <code>ReadyCallee</code> of a
+declaration <code>declaration</code>, of <code>P</code> or not, whose body is <code>code</code> (<code>value</code>) and whose name
+<code>functions</code> maps to <code>function</code> (<code>lookup</code>). For every runtime interface <code>runtime</code> and continuation
+<code>continuation</code>, from a memory <code>memory</code> related to the source state <code>state</code> at <code>allocation</code>
+(<code>AllocationStateRelation</code>) whose <code>reserved</code> blocks are valid in it, argument values related to
+the arguments of the parameters that are not void (<code>nonvoidEntries</code>) and cast to the parameter
+types of <code>function</code>, arguments of the parameter types of
+<code>declaration</code> bound in the frame <code>Source.Model.enter state</code> to <code>entryState</code>, and every execution
+of <code>code</code> from <code>entryState</code> to <code>sourceResult</code> in the model of the closed calls of <code>P</code>
+(<code>Primitives.closeCalls P</code>), the internal call of <code>function</code> on the argument values takes Clight1
+steps to a state related to <code>sourceResult</code> by <code>ResultRelation</code>, rooted at the entry locals and
+world of the call.</p><p>The body is entered by <code>GeneratedCallee.locatedRootAt</code> under <code>continuation</code>, simulated by the
+framed simulation of the certified body (<code>CalleeBodyReady.framedLocatedRecursive</code>) whose calls
+refine by <code>lower_refines</code> and <code>lower_refines_entries</code>, and run from the internal call by
+<code>BodyCertificate.internalExecution</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.ReadyCallee.execution_closed
+  {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a> : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="api-CertiLean.Program.Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {functions : Lean.Name → Option <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (root :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReadyCallee">CertiLean.CompCert.V318.Concrete.Runtime.ReadyCallee</a> certified program runtime
+      projectionIds P (primitives.withPartialApply (<a href="api-CertiLean.Runtime.PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))
+      functions declaration)
+  (checkedProgramInput : program.input = certified.program)
+  (callees :
+    (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure) →
+      d ∈ P →
+        <a href="api-CertiLean.Simulation.Concrete.Body.Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ReadyCallee">CertiLean.CompCert.V318.Concrete.Runtime.ReadyCallee</a> certified program runtime
+          projectionIds P (primitives.withPartialApply (<a href="api-CertiLean.Runtime.PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))
+          functions d)
+  (primitiveCalls :
+    ∀ (name : Lean.Name) (arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+      (state finalState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      primitives.call name arguments state finalState result →
+        functions name = Option.none)
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (value : declaration.value = Lean.Compiler.LCNF.DeclValue.code code)
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (lookup : functions declaration.name = Option.some function)
+  (continuation :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime))
+  {reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {argumentValues : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {state entryState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (relation :
+    <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+      reserved allocation state memory)
+  (reservedValid :
+    ∀ (block : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>),
+      reserved block → memory.validBlock block)
+  (related :
+    allocation.ArgumentsRelation
+      (<a href="api-CertiLean.Simulation.Concrete.Call.Present.html#d-CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries">CertiLean.CompCert.V318.Concrete.Runtime.nonvoidEntries</a> declaration.params.toList
+        arguments)
+      argumentValues)
+  (casted :
+    <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted">CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCasted</a> program runtime memory
+      (List.map Prod.snd function.parameters) argumentValues)
+  (typed :
+    <a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped">CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped</a> declaration.params.toList
+      arguments)
+  (bound :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a>
+        (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P primitives))
+        declaration.params.toList arguments (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> state) =
+      Option.some entryState)
+  {sourceResult :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a>
+      (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P primitives))}
+  (execution :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+      (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P primitives))
+      <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> entryState code sourceResult) :
+  ∃ entryLocals rootAllocation traces targetState,
+    <a href="api-CertiLean.CompCert.V318.Semantics.Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program runtime)
+        (<a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State.calling">CertiLean.CompCert.V318.ClightSemantics.State.calling</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> function) argumentValues
+          continuation memory)
+        traces targetState ∧
+      <a href="api-CertiLean.Simulation.Concrete.Leaf.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResultRelation">CertiLean.CompCert.V318.Concrete.Runtime.ResultRelation</a> program runtime
+        (<a href="api-CertiLean.Simulation.Concrete.Call.Module.html#d-CertiLean.Runtime.Primitives.closeCalls">CertiLean.Runtime.Primitives.closeCalls</a> P primitives) projectionIds
+        continuation.callContinuation entryLocals rootAllocation sourceResult targetState</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

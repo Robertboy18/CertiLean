@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.Marked.Warm · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.Marked.Warm · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Marked/Warm.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.Marked.Warm</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.Marked.Warm</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The members of a module with warm reads, at marked call positions</h3><p><code>warmBigLetsModule_bigLet</code> gives the <code>let</code>s of a module over the warm reads of stored values
+(<code>Primitives.withWarmCells</code>) as <code>BigLet</code>s at the dropped locals and at every argument of a call of
+the module, and admits no call of the module at those locals. A body that converts a structure
+argument to a number by a call of the module and drops the number needs both: a call of the
+module at a dropped local, and a structure at an argument of the callee. This module proves for
+every program, state and run (not one example), at a marking <code>marks</code> of the call positions:</p><p>* <code>warmBigLetsModuleAt P reads names marks</code>: every body of <code>P</code> passes <code>countedBigLets P names</code> and
+  <code>unreadLets reads</code> at the locals that it drops or passes at a marked position;
+* <code>warmBigLetsModuleAt_bigLet</code>: when the declarations of <a href="api-CertiLeanAsm.Witness.Native.html#d-names"><code>names</code></a> pass
+  <code>bigResultMembersAt P names marks reads</code> and every name with a stored value is in <code>reads</code>, each
+  <code>let</code> of a body of <code>P</code> is a <code>BigLet</code> at those locals under every call relation within the closed
+  calls of <code>P</code> over the warm reads, a call of a name of <a href="api-CertiLeanAsm.Witness.Native.html#d-names"><code>names</code></a> by <code>bigResult_closedCallAt</code>. It
+  is the premise <code>bigLets</code> of <code>MpzGhost.Framed.countedDropsBodiesRefineOnWarm</code> at
+  <code>ids = countedCallIdsAt marks</code>;
+* <code>markedWarmModule</code>, <code>markedWarmModule_sound</code>: the test of the module that the kernel decides;
+  at <code>memberMarks P</code> and no names it is <code>warmBigLetsModule</code> (<code>markedWarmModule_memberMarks</code>);
+* <code>marksOf</code>, <code>closingMarks</code>, <code>markedNames</code>: the marking and the names that the contract module
+  route takes;
+* <code>Closing.mem_names_of_tablesStored</code>: the names with a stored value of the tables are theirs;
+* <code>CountedMarkedTablesModuleCallRefines</code>,
+  <code>Closing.Input.CalleeEntryReady.countedMarkedTablesModuleCallRefines_linked</code>: the members of a
+  module with checked drops, ground statics and once reads that passes <code>markedWarmModule</code> refine
+  from big arguments at the marked parameters, over the placed statics and the warm cells.</p><p>All results are operational refinement statements (compiler IR → C refinement) for every program.</p></div><div class="api-edges"><details><summary>Imports <code>4</code></summary><ul><li><a href="api-CertiLean.Contract.DropsOnceModule.html"><code>CertiLean.Contract.DropsOnceModule</code></a></li><li><a href="api-CertiLean.Contract.Marked.Module.html"><code>CertiLean.Contract.Marked.Module</code></a></li><li><a href="api-CertiLean.Contract.Marked.Results.html"><code>CertiLean.Contract.Marked.Results</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>4</code></summary><ul><li><a href="api-CertiLean.Contract.Rows.Int.ArithDropsTables.html"><code>CertiLean.Contract.Rows.Int.ArithDropsTables</code></a></li><li><a href="api-CertiLean.Contract.Rows.Int.ArithMarkedTables.html"><code>CertiLean.Contract.Rows.Int.ArithMarkedTables</code></a></li><li><a href="api-CertiLean.Contract.Rows.Nat.AbsDropsTables.html"><code>CertiLean.Contract.Rows.Nat.AbsDropsTables</code></a></li><li><a href="api-CertiLean.Tactic.Certify.ReleasedRoute.html"><code>CertiLean.Tactic.Certify.ReleasedRoute</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt">CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt_bigLet">CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt_bigLet</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.markedWarmModule">CompCert.V318.Concrete.Runtime.markedWarmModule</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.markedWarmModule_sound">CompCert.V318.Concrete.Runtime.markedWarmModule_sound</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.markedWarmModule_memberMarks">CompCert.V318.Concrete.Runtime.markedWarmModule_memberMarks</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.marksOf">CompCert.V318.Concrete.Runtime.marksOf</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.closingMarksStep">CompCert.V318.Concrete.Runtime.closingMarksStep</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.closingMarksFrom">CompCert.V318.Concrete.Runtime.closingMarksFrom</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.closingMarks">CompCert.V318.Concrete.Runtime.closingMarks</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.markedNamesFrom">CompCert.V318.Concrete.Runtime.markedNamesFrom</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.markedNames">CompCert.V318.Concrete.Runtime.markedNames</a></li><li><a href="#d-CertiLean.EndToEnd.CountedMarkedTablesModuleCallRefines">EndToEnd.CountedMarkedTablesModuleCallRefines</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.mem_names_of_tablesStored">EndToEnd.Closing.mem_names_of_tablesStored</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.TablesCallees">EndToEnd.Closing.Input.TablesCallees</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedMarkedTablesModuleCallRefines_linked">EndToEnd.Closing.Input.CalleeEntryReady.countedMarkedTablesModuleCallRefines_linked</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt"><code>CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Marked/Warm.lean#L50-L60">Source ↗</a></h2><div class="lean-doc"><p><code>warmBigLetsModuleAt P reads names marks</code>: every body <code>code</code> of the module <code>P</code> passes
+<code>countedBigLets P names</code> (<code>countedBigLetsModuleAt</code>) and <code>unreadLets reads</code> at the locals that it
+drops or passes at a position that <code>marks</code> gives
+(<code>countedDecIds code ++ countedCallIdsAt marks code</code>) (<code>warmBigLetsModuleAt_bigLet</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (reads <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> : List Lean.Name) (marks : Lean.Name → Option (List Nat)) : Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt_bigLet" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt_bigLet"><code>CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt_bigLet</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Marked/Warm.lean#L62-L140">Source ↗</a></h2><div class="lean-doc"><p>**The <code>let</code>s of a module that passes <code>warmBigLetsModuleAt</code> evaluate to big numbers over the
+warm reads, at a marking of the call positions.** Over the source primitives whose calls of the
+names with a stored value in <code>stored</code> answer the warm read (<code>Primitives.withWarmCells</code>), with the
+partial applications at the arities of <code>P</code>, for a module <code>P</code> without <code>del</code> (<code>free</code>) that passes
+<code>warmBigLetsModuleAt P reads names marks</code> (<code>checked</code>), whose declarations named in <a href="api-CertiLeanAsm.Witness.Native.html#d-names"><code>names</code></a> pass
+<code>bigResultMembersAt P names marks reads</code> (<code>members</code>), at a marking <code>marks</code> closed for <code>P</code>
+(<code>closed</code>), names <a href="api-CertiLeanAsm.Witness.Native.html#d-names"><code>names</code></a> outside <code>reads</code> (<code>unread</code>) and every name with a stored value in <code>reads</code>
+(<code>storedReads</code>): each <code>let</code> of the body of a declaration of <code>P</code> is a <code>BigLet</code> at the locals that
+the body drops or passes at a marked position under every call relation <code>R</code> within the closed
+calls of <code>P</code>. Its destination has the name of none of them (<code>BigLet.of_fresh</code>), or it calls no
+name of <code>reads</code> (<code>unreadLets_sound</code>) and is one of <code>CertiLean.Runtime.bigLetValue P</code>, a call of
+a modeled extern (<code>Primitives.withWarmCells_call_other</code>, <code>Source.Model.Prim.bigAt</code>;
+<code>BigLet.of_bigCalls</code>), or a call of a name of <a href="api-CertiLeanAsm.Witness.Native.html#d-names"><code>names</code></a> from arguments that are big at the marked
+positions (<code>State.DropsBig.evalArgsAt</code>, <code>countedBigArgumentsAt_of_bigAtPositions</code>), whose result is
+big (<code>bigResult_closedCallAt</code>, <code>BigLet.of_results</code>). It holds for every module.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt_bigLet
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {reads <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> : List Lean.Name} {marks : Lean.Name → Option (List Nat)}
+  (checked :
+    <a href="api-CertiLean.Contract.Marked.Warm.html#d-CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt">CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt</a> P reads <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> marks =
+      Bool.true)
+  (members :
+    <a href="api-CertiLean.Contract.Marked.Results.html#d-CertiLean.CompCert.V318.Concrete.Runtime.bigResultMembersAt">CertiLean.CompCert.V318.Concrete.Runtime.bigResultMembersAt</a> P <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> marks reads =
+      Bool.true)
+  (closed : <a href="api-CertiLean.Contract.Marked.Drops.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MarksClosed">CertiLean.CompCert.V318.Concrete.Runtime.MarksClosed</a> P marks)
+  (unread : ∀ (name : Lean.Name), name ∈ <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> → ¬name ∈ reads)
+  (free :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        ∀ (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          d.value = Lean.Compiler.LCNF.DeclValue.code body → <a href="api-CertiLean.Runtime.RefCount.RunKeeps.html#d-CertiLean.DelFree">CertiLean.DelFree</a> body)
+  {stored : Lean.Name → Option <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (storedReads : ∀ (name : Lean.Name), (stored name).isSome = Bool.true → name ∈ reads)
+  (R :
+    <a href="api-CertiLean.Runtime.Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a>
+      (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+        ((CertiLean.Source.Model.prims.withWarmCells stored).withPartialApply
+          (<a href="api-CertiLean.Runtime.PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P)))) :
+  (∀ (name : Lean.Name)
+      (arguments :
+        List
+          (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+              ((CertiLean.Source.Model.prims.withWarmCells stored).withPartialApply
+                (<a href="api-CertiLean.Runtime.PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))).Value)
+      (state finalState :
+        (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+            ((CertiLean.Source.Model.prims.withWarmCells stored).withPartialApply
+              (<a href="api-CertiLean.Runtime.PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))).State)
+      (result :
+        (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a>
+            ((CertiLean.Source.Model.prims.withWarmCells stored).withPartialApply
+              (<a href="api-CertiLean.Runtime.PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P))).Value),
+      R name arguments state finalState result →
+        <a href="api-CertiLean.Runtime.Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P
+          ((CertiLean.Source.Model.prims.withWarmCells stored).withPartialApply
+              (<a href="api-CertiLean.Runtime.PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P)).call
+          <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> name arguments state
+          finalState result) →
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ P →
+        ∀ (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          d.value = Lean.Compiler.LCNF.DeclValue.code code →
+            ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+              declaration ∈
+                  <a href="api-CertiLean.Simulation.Contract.CountedLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.countedLets">CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.countedLets</a> code →
+                <a href="api-CertiLean.Simulation.Contract.Drops.html#d-CertiLean.Runtime.BigLet">CertiLean.Runtime.BigLet</a>
+                  (have __src :=
+                    (CertiLean.Source.Model.prims.withWarmCells stored).withPartialApply
+                      (<a href="api-CertiLean.Runtime.PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> P);
+                  { byteOrder := __src.byteOrder, literal := __src.literal, call := R,
+                    partialApply := __src.partialApply,
+                    applyClosure := __src.applyClosure, reset := __src.reset,
+                    reuse := __src.reuse, box := __src.box, unbox := __src.unbox,
+                    decrement := __src.decrement, delete := __src.delete,
+                    smallTags := __src.smallTags })
+                  (<a href="api-CertiLean.Simulation.Concrete.Body.Ready.html#d-CertiLean.CompCert.V318.Concrete.Runtime.countedDecIds">CertiLean.CompCert.V318.Concrete.Runtime.countedDecIds</a> code ++
+                    <a href="api-CertiLean.Contract.Marked.Drops.html#d-CertiLean.CompCert.V318.Concrete.Runtime.countedCallIdsAt">CertiLean.CompCert.V318.Concrete.Runtime.countedCallIdsAt</a> marks code)
+                  declaration</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.markedWarmModule" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.markedWarmModule"><code>CertiLean.CompCert.V318.Concrete.Runtime.markedWarmModule</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Marked/Warm.lean#L142-L149">Source ↗</a></h2><div class="lean-doc"><p><code>markedWarmModule P reads names marks</code>: the module <code>P</code> passes `warmBigLetsModuleAt P reads
+names marks<code>, its declarations named in </code>names<code> pass </code>bigResultMembersAt P names marks reads`,
+<code>marks</code> is closed for <code>P</code> (<code>closedMarks</code>) and no name of <a href="api-CertiLeanAsm.Witness.Native.html#d-names"><code>names</code></a> is in <code>reads</code>
+(<code>markedWarmModule_sound</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.markedWarmModule
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (reads <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> : List Lean.Name) (marks : Lean.Name → Option (List Nat)) : Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.markedWarmModule_sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.markedWarmModule_sound"><code>CertiLean.CompCert.V318.Concrete.Runtime.markedWarmModule_sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Marked/Warm.lean#L151-L158">Source ↗</a></h2><div class="lean-doc"><p>A module that passes <code>markedWarmModule P reads names marks</code> passes its four tests.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.markedWarmModule_sound
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {reads <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> : List Lean.Name} {marks : Lean.Name → Option (List Nat)}
+  (checked :
+    <a href="api-CertiLean.Contract.Marked.Warm.html#d-CertiLean.CompCert.V318.Concrete.Runtime.markedWarmModule">CertiLean.CompCert.V318.Concrete.Runtime.markedWarmModule</a> P reads <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> marks =
+      Bool.true) :
+  <a href="api-CertiLean.Contract.Marked.Warm.html#d-CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt">CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt</a> P reads <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> marks =
+      Bool.true ∧
+    <a href="api-CertiLean.Contract.Marked.Results.html#d-CertiLean.CompCert.V318.Concrete.Runtime.bigResultMembersAt">CertiLean.CompCert.V318.Concrete.Runtime.bigResultMembersAt</a> P <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> marks reads =
+        Bool.true ∧
+      <a href="api-CertiLean.Contract.Marked.Drops.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MarksClosed">CertiLean.CompCert.V318.Concrete.Runtime.MarksClosed</a> P marks ∧
+        ∀ (name : Lean.Name), name ∈ <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> → ¬name ∈ reads</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.markedWarmModule_memberMarks" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.markedWarmModule_memberMarks"><code>CertiLean.CompCert.V318.Concrete.Runtime.markedWarmModule_memberMarks</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Marked/Warm.lean#L160-L174">Source ↗</a></h2><div class="lean-doc"><p>At <code>memberMarks P</code> and no names, the test <code>markedWarmModule</code> is <code>warmBigLetsModule</code>: the test
+of the route of <code>countedBigArguments</code> over the warm reads.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.markedWarmModule_memberMarks
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (reads : List Lean.Name) :
+  <a href="api-CertiLean.Contract.Marked.Warm.html#d-CertiLean.CompCert.V318.Concrete.Runtime.markedWarmModule">CertiLean.CompCert.V318.Concrete.Runtime.markedWarmModule</a> P reads []
+      (<a href="api-CertiLean.Contract.Marked.Drops.html#d-CertiLean.CompCert.V318.Concrete.Runtime.memberMarks">CertiLean.CompCert.V318.Concrete.Runtime.memberMarks</a> P) =
+    <a href="api-CertiLean.Contract.DropsOnceModule.html#d-CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModule">CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModule</a> P reads</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.marksOf" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.marksOf"><code>CertiLean.CompCert.V318.Concrete.Runtime.marksOf</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Marked/Warm.lean#L176-L179">Source ↗</a></h2><div class="lean-doc"><p><code>marksOf entries</code>: the marking that gives the indices <code>indices</code> at the name of an entry
+<code>(name, indices)</code> of <code>entries</code> (the first such entry) and no index at any other name.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.marksOf (entries : List (Lean.Name × List Nat))
+  (name : Lean.Name) : Option (List Nat)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.closingMarksStep" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.closingMarksStep"><code>CertiLean.CompCert.V318.Concrete.Runtime.closingMarksStep</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Marked/Warm.lean#L181-L191">Source ↗</a></h2><div class="lean-doc"><p>One round of <code>closingMarks</code>: for each declaration of <code>P</code> with a body <code>code</code>, the indices of
+its parameters whose names a local of `countedDecIds code ++ countedCallIdsAt (marksOf entries)
+code` has.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.closingMarksStep
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (entries : List (Lean.Name × List Nat)) : List (Lean.Name × List Nat)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.closingMarksFrom" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.closingMarksFrom"><code>CertiLean.CompCert.V318.Concrete.Runtime.closingMarksFrom</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Marked/Warm.lean#L193-L200">Source ↗</a></h2><div class="lean-doc"><p><code>closingMarksFrom P fuel entries</code>: <code>closingMarksStep P</code> from <code>entries</code> until a round changes
+nothing, in at most <code>fuel</code> rounds.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.closingMarksFrom
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)) :
+  Nat → List (Lean.Name × List Nat) → List (Lean.Name × List Nat)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.closingMarks" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.closingMarks"><code>CertiLean.CompCert.V318.Concrete.Runtime.closingMarks</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Marked/Warm.lean#L202-L207">Source ↗</a></h2><div class="lean-doc"><p>The entries of the marking of the module <code>P</code> that the contract module route takes:
+<code>closingMarksFrom</code> from no index, in two more rounds than the parameters of <code>P</code> (each round that
+changes the entries adds an index). The kernel decides whether <code>marksOf (closingMarks P)</code> passes
+<code>closedMarks P</code> (a part of <code>markedWarmModule</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.closingMarks
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)) :
+  List (Lean.Name × List Nat)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.markedNamesFrom" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.markedNamesFrom"><code>CertiLean.CompCert.V318.Concrete.Runtime.markedNamesFrom</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Marked/Warm.lean#L209-L221">Source ↗</a></h2><div class="lean-doc"><p><code>markedNamesFrom P reads marks fuel names</code>: the names of <a href="api-CertiLeanAsm.Witness.Native.html#d-names"><code>names</code></a> at which the declarations of
+<code>P</code> with that name pass <code>bigResultBodyAt P names marks reads</code>, from <a href="api-CertiLeanAsm.Witness.Native.html#d-names"><code>names</code></a> until a round removes
+no name, in at most <code>fuel</code> rounds.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.markedNamesFrom
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (reads : List Lean.Name) (marks : Lean.Name → Option (List Nat)) :
+  Nat → List Lean.Name → List Lean.Name</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.markedNames" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.markedNames"><code>CertiLean.CompCert.V318.Concrete.Runtime.markedNames</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Marked/Warm.lean#L223-L230">Source ↗</a></h2><div class="lean-doc"><p>The names of the module <code>P</code> that the contract module route takes at the reads <code>reads</code> and the
+marking <code>marks</code>: <code>markedNamesFrom</code> from the names of <code>P</code> not in <code>reads</code>, in <code>P.length + 1</code> rounds.
+The kernel decides whether they pass <code>bigResultMembersAt P names marks reads</code> (a part of
+<code>markedWarmModule</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.markedNames
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (reads : List Lean.Name) (marks : Lean.Name → Option (List Nat)) : List Lean.Name</code></pre></article><article id="d-CertiLean.EndToEnd.CountedMarkedTablesModuleCallRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.CountedMarkedTablesModuleCallRefines"><code>CertiLean.EndToEnd.CountedMarkedTablesModuleCallRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Marked/Warm.lean#L244-L255">Source ↗</a></h2><div class="lean-doc"><p><code>CountedDropsTablesModuleCallRefines</code> from the calls of <code>countedBigArgumentsAt P marks</code>: the
+arguments are big numbers at the parameters that the body of the declaration of <code>P</code> named
+<code>declaration.name</code> drops or passes to a call at a position that <code>marks</code> gives; every other
+argument is any value.</p></div><pre class="type"><code>CertiLean.EndToEnd.CountedMarkedTablesModuleCallRefines
+  (marks : Lean.Name → Option (List Nat))
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (pointers : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (value : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.mem_names_of_tablesStored" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.mem_names_of_tablesStored"><code>CertiLean.EndToEnd.Closing.mem_names_of_tablesStored</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Marked/Warm.lean#L257-L266">Source ↗</a></h2><div class="lean-doc"><p>A name with a stored value of the tables is a name of the table of statics or of the table
+of once cells (<code>Closing.exists_mem_of_tablesStored</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.mem_names_of_tablesStored
+  {pointers : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {value : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {name : Lean.Name}
+  (found :
+    (<a href="api-CertiLean.EndToEnd.Closing.Warm.Tables.html#d-CertiLean.EndToEnd.Closing.tablesStored">CertiLean.EndToEnd.Closing.tablesStored</a> pointers cells value name).isSome =
+      Bool.true) :
+  name ∈ List.map (fun x =&gt; x.fst) pointers ++ List.map (fun x =&gt; x.fst) cells</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.TablesCallees" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.TablesCallees"><code>CertiLean.EndToEnd.Closing.Input.TablesCallees</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Marked/Warm.lean#L274-L307">Source ↗</a></h2><div class="lean-doc"><p>The callees of the members <code>members</code> of a module at both tables, for every entry block and
+heap: each declaration of a member has a generated callee under the contract layer over the
+dispatcher of <code>input.program</code> whose function is the one of <code>contractModuleTableFunctions</code>, whose
+direct context is that of a member, under which no name of the tables is a standard extern, and
+whose body is ready at the tables with the drops <code>drops</code> (the premise <code>callees</code> of
+<code>CalleeEntryReady.countedDropsTablesModuleCallRefines_linked</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.TablesCallees (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (links : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (selection : <a href="api-CertiLean.Contract.Closing.html#d-CertiLean.EndToEnd.Closing.ContractSelection">CertiLean.EndToEnd.Closing.ContractSelection</a>)
+  (intIds : <a href="api-CertiLean.Runtime.Header.Inline.Nat.ToIntDefinitions.html#d-CertiLean.EmitC.NatToIntClight.Identifiers">CertiLean.EmitC.NatToIntClight.Identifiers</a>)
+  (pointers : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>))
+  (drops : Bool) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedMarkedTablesModuleCallRefines_linked" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedMarkedTablesModuleCallRefines_linked"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedMarkedTablesModuleCallRefines_linked</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Marked/Warm.lean#L309-L364">Source ↗</a></h2><div class="lean-doc"><p>**The members of a module with checked drops, ground statics and once reads refine from big
+arguments at the marked parameters, over the placed statics and the warm cells (compiler IR → C refinement
+under the contract scope).**</p><p>The premises of <code>CalleeEntryReady.countedDropsTablesModuleCallRefines_linked</code>, with the test
+<code>warmBigLetsModule</code> replaced by a marking <code>marks</code> and names <a href="api-CertiLeanAsm.Witness.Native.html#d-names"><code>names</code></a> at which the module passes
+<code>markedWarmModule</code> at the names of the tables (<code>marked</code>, decided by the kernel): every member
+refines under the closed calls of the module and the contracts over the stored values of the
+tables, from the caller worlds where the statics are placed with the values <code>value</code> and the cells
+are warm with them, from the calls of <code>countedBigArgumentsAt P marks</code>
+(<code>CountedMarkedTablesModuleCallRefines</code>). An argument at a position that <code>marks</code> does not give may
+be any value (a structure whose fields the member reads), and a member may drop the result of a
+call of a name of <a href="api-CertiLeanAsm.Witness.Native.html#d-names"><code>names</code></a>. It is <code>CalleeEntryReady.countedDropsTablesModuleCallRefinesOn_linked</code>
+at <code>ids = countedCallIdsAt marks</code> with the precondition <code>countedBigArgumentsAt_dropsPre</code> at the
+closed marking and the <code>let</code>s of <code>warmBigLetsModuleAt_bigLet</code> at the names of the entries
+(<code>Closing.mem_names_of_tablesStored</code>), whose bodies have no <code>del</code>
+(<code>ContractLine.checkCountedWith_delFree</code>). It holds for every program.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.countedMarkedTablesModuleCallRefines_linked
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (ready : input.CalleeEntryReady)
+  {members : List <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  (links : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>))
+  (linked :
+    ∀ (link : Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="api-CertiLean.Simulation.Concrete.Call.ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  {selection : <a href="api-CertiLean.Contract.Closing.html#d-CertiLean.EndToEnd.Closing.ContractSelection">CertiLean.EndToEnd.Closing.ContractSelection</a>}
+  (sliced : selection.Slices input.program)
+  {intIds : <a href="api-CertiLean.Runtime.Header.Inline.Nat.ToIntDefinitions.html#d-CertiLean.EmitC.NatToIntClight.Identifiers">CertiLean.EmitC.NatToIntClight.Identifiers</a>} {drops : Bool}
+  {pointers : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  {cells :
+    List
+      (Lean.Name ×
+        Lean.Expr ×
+          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)}
+  (undeclared :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members →
+        (∀ (pointer : Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+            pointer ∈ pointers → d.name ≠ pointer.fst) ∧
+          ∀
+            (cellEntry :
+              Lean.Name ×
+                Lean.Expr ×
+                  <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> ×
+                    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+            cellEntry ∈ cells → d.name ≠ cellEntry.fst)
+  (callees : input.TablesCallees members links selection intIds pointers cells drops)
+  (notExtern :
+    ∀ (member : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>),
+      member ∈ members → ¬member.declaration.name ∈ <a href="api-CertiLean.Source.Program.html#d-CertiLean.Source.primNames">CertiLean.Source.primNames</a>)
+  {checked : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {excluded : List Lean.Name}
+  (lines :
+    ∀ (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure),
+      d ∈ List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members →
+        ∀ (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          d.value = Lean.Compiler.LCNF.DeclValue.code code →
+            <a href="api-CertiLean.Simulation.Contract.CountedLine.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.checkCountedWith">CertiLean.CompCert.V318.Concrete.Runtime.ContractLine.checkCountedWith</a> drops
+                excluded checked code =
+              Bool.true)
+  {<a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a> : List Lean.Name} {marks : Lean.Name → Option (List Nat)}
+  (marked :
+    <a href="api-CertiLean.Contract.Marked.Warm.html#d-CertiLean.CompCert.V318.Concrete.Runtime.markedWarmModule">CertiLean.CompCert.V318.Concrete.Runtime.markedWarmModule</a>
+        (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)
+        (List.map (fun x =&gt; x.fst) pointers ++ List.map (fun x =&gt; x.fst) cells) <a href="api-CertiLeanAsm.Witness.Native.html#d-names">names</a>
+        marks =
+      Bool.true)
+  (value : Lean.Name → <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>)
+  (valueTyped :
+    ∀
+      (entry :
+        Lean.Name ×
+          Lean.Expr ×
+            <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>),
+      entry ∈ cells →
+        <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType">CertiLean.CompCert.V318.Concrete.Runtime.GeneratedValueType</a> (value entry.fst)
+          entry.snd.fst)
+  {declaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  (member : declaration ∈ List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (isCode : declaration.value = Lean.Compiler.LCNF.DeclValue.code code)
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (mapped :
+    input.contractModuleTableFunctions members links selection Bool.false intIds pointers
+        cells declaration.name =
+      Option.some function) :
+  <a href="api-CertiLean.Contract.Marked.Warm.html#d-CertiLean.EndToEnd.CountedMarkedTablesModuleCallRefines">CertiLean.EndToEnd.CountedMarkedTablesModuleCallRefines</a> marks input.program members
+    pointers cells value (List.map <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input.declaration">CertiLean.EndToEnd.Closing.Input.declaration</a> members)
+    function declaration code</code></pre></article><details class="api-generated"><summary>Generated declarations <code>4</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModule.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModule.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModule.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Marked/Warm.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModule.match_1.congr_eq_1.{u_1}
+  (motive : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.DeclValue.code code))
+  (h_2 : (x : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.DeclValue.code code) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.DeclValue.code code =&gt; h_1 code
+    | x =&gt; h_2 x) ≍
+    h_1 code</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModule.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModule.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModule.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Marked/Warm.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModule.match_1.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.DeclValue.code code))
+  (h_2 : (x : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (x✝¹ : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = x✝¹) :
+  (∀ (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+      x✝¹ = Lean.Compiler.LCNF.DeclValue.code code → False) →
+    (match x✝ with
+      | Lean.Compiler.LCNF.DeclValue.code code =&gt; h_1 code
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Marked/Warm.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt.match_1.congr_eq_1.{u_1}
+  (motive : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.DeclValue.code code))
+  (h_2 : (x : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.DeclValue.code code) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.DeclValue.code code =&gt; h_1 code
+    | x =&gt; h_2 x) ≍
+    h_1 code</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Marked/Warm.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.warmBigLetsModuleAt.match_1.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+      motive (Lean.Compiler.LCNF.DeclValue.code code))
+  (h_2 : (x : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (x✝¹ : Lean.Compiler.LCNF.DeclValue Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = x✝¹) :
+  (∀ (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+      x✝¹ = Lean.Compiler.LCNF.DeclValue.code code → False) →
+    (match x✝ with
+      | Lean.Compiler.LCNF.DeclValue.code code =&gt; h_1 code
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.Rows.Nat.External · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.Rows.Nat.External · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/External.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.Rows.Nat.External</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.Rows.Nat.External</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The external calls of the exported <code>Nat</code> runtime functions, under their contracts</h3><p><code>lean_nat_pow</code>, <code>lean_nat_gcd</code>, <code>lean_nat_log2</code> and <code>lean_nat_powmod</code> (lean.h:1879-1883) are
+exported runtime functions, <code>lean_nat_shiftl</code> (lean.h:1891-1908) is a <code>static inline</code> wrapper
+of <code>lean.h</code> that calls the exported runtime function <code>lean_nat_big_shiftl</code> (lean.h:1877) unless the
+result is a tagged number, and <code>lean_nat_pred</code> (lean.h:3792-3794) is a <code>static inline</code> function of
+<code>lean.h</code> that calls <code>lean_nat_sub</code> with the tagged <code>1</code>. None of them is a header row: the checked
+program declares each as an <code>EF_external</code> declaration, called on every tuple of arguments, so the
+contracts of <code>lean_nat_shiftl</code> and <code>lean_nat_pred</code> cover their whole bodies. Their contracts are the
+entries <code>Contract.NatCall.family.entry op</code> of one family over the table <code>Source.Model.NatCallOp</code>.</p><p>* <code>natOf_of_natReps</code>: the tie reads values related to representations of numbers as those numbers,
+  pointwise.
+* <code>CallInvariant</code>: an invariant under which the calls of the table run: it gives the MPZ tie, the
+  steps that keep every existing block keep it, and it grows with a fresh MPZ object of count 1.
+  <code>CallInvariant.mpzTied</code>: the MPZ tie <code>MpzTied ghost entry</code> is one at every ghost of the route.
+* <code>callRunAt_of_domain</code>: **the external call of a runtime function that builds a number.** For
+  every contract family whose outcomes are those of <code>Contract.NatArith.Returns</code>, the external call
+  of a member whose call is one of its domain at the number <code>n</code> and builds its result refines the
+  literal evaluation of <code>n</code> under every invariant of the calls of the table. One proof for both
+  families below.
+* <code>step_callRunAt</code>: **every source step of the table has the external call of its contract.**
+  At every runtime that includes the contracts of the family at a ghost of the route
+  (<code>MpzGhost.Route</code>), a step of <code>op</code> (<code>Source.Model.NatCallOp.Step</code>) has the external call of the
+  contract of <code>op</code> under every invariant of the calls of the table (<code>ExternalCallRunAt</code>). The
+  contract returns the tagged word below <code>2 ^ 63</code> and one fresh MPZ object from <code>2 ^ 63</code> on
+  (<code>Contract.NatArith.Builds</code>); <code>NatArithRun.literalReturn</code> relates either to the source result
+  (<code>callRunAt_of_domain</code>). One proof for every operation of the table.
+* <code>natCallsRefineAt</code>: in every program that defines the C name of each operation of the table
+  as an <code>EF_external</code> declaration of its contract, the calls of the table refine under every
+  invariant of the calls of the table (<code>NatCallsRefineAt</code>) at every call relation within the closed
+  calls over the primitives with the <code>Nat</code> calls. At <code>CallInvariant.mpzTied</code> this is the
+  refinement under the MPZ tie.</p></div><div class="api-edges"><details><summary>Imports <code>5</code></summary><ul><li><a href="api-CertiLean.Contract.Nat.Call.html"><code>CertiLean.Contract.Nat.Call</code></a></li><li><a href="api-CertiLean.Contract.Rows.Nat.ArithRun.html"><code>CertiLean.Contract.Rows.Nat.ArithRun</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Call.External.html"><code>CertiLean.Simulation.Concrete.Call.External</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Call.NatCalls.html"><code>CertiLean.Simulation.Concrete.Call.NatCalls</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>5</code></summary><ul><li><a href="api-CertiLean.html"><code>CertiLean</code></a></li><li><a href="api-CertiLean.Contract.Rows.Nat.Callees.html"><code>CertiLean.Contract.Rows.Nat.Callees</code></a></li><li><a href="api-CertiLean.Contract.Rows.Nat.Headers.html"><code>CertiLean.Contract.Rows.Nat.Headers</code></a></li><li><a href="api-CertiLean.Contract.Rows.NumberTie.html"><code>CertiLean.Contract.Rows.NumberTie</code></a></li><li><a href="api-CertiLean.Contract.Rows.ToIntRoute.html"><code>CertiLean.Contract.Rows.ToIntRoute</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Header.NatExternal.natOf_of_natReps">Tactic.Header.NatExternal.natOf_of_natReps</a></li><li><a href="#d-CertiLean.Tactic.Header.NatExternal.CallInvariant">Tactic.Header.NatExternal.CallInvariant</a></li><li><a href="#d-CertiLean.Tactic.Header.NatExternal.CallInvariant.mk">Tactic.Header.NatExternal.CallInvariant.mk</a></li><li><a href="#d-CertiLean.Tactic.Header.NatExternal.CallInvariant.tie">Tactic.Header.NatExternal.CallInvariant.tie</a></li><li><a href="#d-CertiLean.Tactic.Header.NatExternal.CallInvariant.keeps">Tactic.Header.NatExternal.CallInvariant.keeps</a></li><li><a href="#d-CertiLean.Tactic.Header.NatExternal.CallInvariant.grows">Tactic.Header.NatExternal.CallInvariant.grows</a></li><li><a href="#d-CertiLean.Tactic.Header.NatExternal.CallInvariant.mpzTied">Tactic.Header.NatExternal.CallInvariant.mpzTied</a></li><li><a href="#d-CertiLean.Tactic.Header.NatExternal.callRunAt_of_domain">Tactic.Header.NatExternal.callRunAt_of_domain</a></li><li><a href="#d-CertiLean.Tactic.Header.NatExternal.step_callRunAt">Tactic.Header.NatExternal.step_callRunAt</a></li><li><a href="#d-CertiLean.Tactic.Header.NatExternal.natCallsRefineAtOver">Tactic.Header.NatExternal.natCallsRefineAtOver</a></li><li><a href="#d-CertiLean.Tactic.Header.NatExternal.natCallsRefineAt">Tactic.Header.NatExternal.natCallsRefineAt</a></li></ul></details></div>
+<article id="d-CertiLean.Tactic.Header.NatExternal.natOf_of_natReps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatExternal.natOf_of_natReps"><code>CertiLean.Tactic.Header.NatExternal.natOf_of_natReps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/External.lean#L59-L72">Source ↗</a></h2><div class="lean-doc"><p>The tie reads values related to representations of the numbers <code>ns</code> as <code>ns</code>, pointwise
+(<code>MpzGhost.natOf_of_natRep</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatExternal.natOf_of_natReps
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  (ties : ghost.Ties allocation state.heap memory)
+  {sources : List <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceValue">CertiLean.CompCert.V318.Concrete.Runtime.SourceValue</a>}
+  {targets : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>} {ns : List Nat}
+  (reps :
+    <a href="api-CertiLean.Source.Forall2.html#d-CertiLean.List.Forall%E2%82%82">CertiLean.List.Forall₂</a> (fun v n =&gt; <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.NatRep">CertiLean.Source.Model.NatRep</a> state n v) sources
+      ns)
+  (related : allocation.ArgumentsRelation sources targets) :
+  <a href="api-CertiLean.Source.Forall2.html#d-CertiLean.List.Forall%E2%82%82">CertiLean.List.Forall₂</a> (fun x a =&gt; ghost.natOf memory x = Option.some a) targets ns</code></pre></article><article id="d-CertiLean.Tactic.Header.NatExternal.CallInvariant" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatExternal.CallInvariant"><code>CertiLean.Tactic.Header.NatExternal.CallInvariant</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/External.lean#L74-L106">Source ↗</a></h2><div class="lean-doc"><p>An invariant <code>good</code> of the world, the source state and the memory under which the calls that
+build a number run, at the ghost <code>ghost</code> and the entry world <code>entry</code>: it gives the MPZ tie
+<code>MpzTied ghost entry</code> (<code>tie</code>), every step that keeps the source state and every existing block
+keeps it (<code>keeps</code>), and it grows with the fresh MPZ object of an integer <code>i</code> at a later world one
+source address larger whose block the ghost reads as <code>i</code>, with the count 1 in a writable <code>m_rc</code>
+field (<code>grows</code>). The object of a natural number <code>n</code> is the one of the integer <code>n</code>, by definition.
+The MPZ tie itself is one at every ghost of the route (<code>CallInvariant.mpzTied</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatExternal.CallInvariant
+  (projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>)
+  (ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>)
+  (entry : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>)
+  (good :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop) :
+  Prop</code></pre></article><article id="d-CertiLean.Tactic.Header.NatExternal.CallInvariant.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatExternal.CallInvariant.mk"><code>CertiLean.Tactic.Header.NatExternal.CallInvariant.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/External.lean#L81">Source ↗</a></h2><pre class="type"><code>CertiLean.Tactic.Header.NatExternal.CallInvariant.mk
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {good :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (tie :
+    ∀ ⦃allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+      ⦃memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      good allocation state memory →
+        <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost entry allocation state
+          memory)
+  (keeps :
+    ∀ ⦃reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation laterAllocation :
+        <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+      ⦃memory laterMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+          reserved allocation state memory →
+        good allocation state memory →
+          allocation.Extends laterAllocation →
+            memory.PreservesExistingBlocks laterMemory →
+              good laterAllocation state laterMemory)
+  (grows :
+    ∀ ⦃i : Int⦄ ⦃reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+      ⦃allocation laterAllocation :
+        <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+      ⦃memory laterMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+      <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds
+          reserved allocation state memory →
+        good allocation state memory →
+          allocation.Extends laterAllocation →
+            laterAllocation.sourceNext = allocation.sourceNext + 1 →
+              memory.PreservesExistingBlocks laterMemory →
+                ghost.mpzOf laterMemory
+                      (laterAllocation.embedding.toBlock allocation.sourceNext) =
+                    Option.some i →
+                  <a href="api-CertiLean.Simulation.Concrete.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt</a> laterMemory
+                      (laterAllocation.embedding.toBlock allocation.sourceNext)
+                      <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a> 1 →
+                    laterMemory.validAccess
+                          <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int32">CertiLean.CompCert.V318.Clight.MemoryChunk.int32</a>
+                          (laterAllocation.embedding.toBlock allocation.sourceNext) 0
+                          <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.Permission.writable">CertiLean.CompCert.V318.Concrete.Memory.Permission.writable</a> =
+                        Bool.true →
+                      good laterAllocation
+                        (state.allocate (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.intObject">CertiLean.Source.Model.intObject</a> i)).fst
+                        laterMemory) :
+  <a href="api-CertiLean.Contract.Rows.Nat.External.html#d-CertiLean.Tactic.Header.NatExternal.CallInvariant">CertiLean.Tactic.Header.NatExternal.CallInvariant</a> projectionIds ghost entry good</code></pre></article><article id="d-CertiLean.Tactic.Header.NatExternal.CallInvariant.tie" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatExternal.CallInvariant.tie"><code>CertiLean.Tactic.Header.NatExternal.CallInvariant.tie</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/External.lean#L85">Source ↗</a></h2><div class="lean-doc"><p>The invariant gives the MPZ tie.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatExternal.CallInvariant.tie
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {good :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (self :
+    <a href="api-CertiLean.Contract.Rows.Nat.External.html#d-CertiLean.Tactic.Header.NatExternal.CallInvariant">CertiLean.Tactic.Header.NatExternal.CallInvariant</a> projectionIds ghost entry good)
+  ⦃allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+  ⦃state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+  ⦃memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄ :
+  good allocation state memory →
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost entry allocation state memory</code></pre></article><article id="d-CertiLean.Tactic.Header.NatExternal.CallInvariant.keeps" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatExternal.CallInvariant.keeps"><code>CertiLean.Tactic.Header.NatExternal.CallInvariant.keeps</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/External.lean#L89">Source ↗</a></h2><div class="lean-doc"><p>A step that keeps the source state and every existing block keeps the invariant.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatExternal.CallInvariant.keeps
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {good :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (self :
+    <a href="api-CertiLean.Contract.Rows.Nat.External.html#d-CertiLean.Tactic.Header.NatExternal.CallInvariant">CertiLean.Tactic.Header.NatExternal.CallInvariant</a> projectionIds ghost entry good)
+  ⦃reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+  ⦃allocation laterAllocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+  ⦃state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+  ⦃memory laterMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄ :
+  <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds reserved
+      allocation state memory →
+    good allocation state memory →
+      allocation.Extends laterAllocation →
+        memory.PreservesExistingBlocks laterMemory →
+          good laterAllocation state laterMemory</code></pre></article><article id="d-CertiLean.Tactic.Header.NatExternal.CallInvariant.grows" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatExternal.CallInvariant.grows"><code>CertiLean.Tactic.Header.NatExternal.CallInvariant.grows</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/External.lean#L95">Source ↗</a></h2><div class="lean-doc"><p>The allocation of the fresh MPZ object of an integer keeps the invariant.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatExternal.CallInvariant.grows
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {good :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (self :
+    <a href="api-CertiLean.Contract.Rows.Nat.External.html#d-CertiLean.Tactic.Header.NatExternal.CallInvariant">CertiLean.Tactic.Header.NatExternal.CallInvariant</a> projectionIds ghost entry good)
+  ⦃i : Int⦄ ⦃reserved : <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop⦄
+  ⦃allocation laterAllocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+  ⦃state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+  ⦃memory laterMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄ :
+  <a href="api-CertiLean.Simulation.Concrete.State.html#d-CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation">CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation</a> projectionIds reserved
+      allocation state memory →
+    good allocation state memory →
+      allocation.Extends laterAllocation →
+        laterAllocation.sourceNext = allocation.sourceNext + 1 →
+          memory.PreservesExistingBlocks laterMemory →
+            ghost.mpzOf laterMemory
+                  (laterAllocation.embedding.toBlock allocation.sourceNext) =
+                Option.some i →
+              <a href="api-CertiLean.Simulation.Concrete.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt">CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt</a> laterMemory
+                  (laterAllocation.embedding.toBlock allocation.sourceNext)
+                  <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Offset.zero">CertiLean.CompCert.V318.Concrete.Offset.zero</a> 1 →
+                laterMemory.validAccess <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.MemoryChunk.int32">CertiLean.CompCert.V318.Clight.MemoryChunk.int32</a>
+                      (laterAllocation.embedding.toBlock allocation.sourceNext) 0
+                      <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.Permission.writable">CertiLean.CompCert.V318.Concrete.Memory.Permission.writable</a> =
+                    Bool.true →
+                  good laterAllocation
+                    (state.allocate (<a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.intObject">CertiLean.Source.Model.intObject</a> i)).fst laterMemory</code></pre></article><article id="d-CertiLean.Tactic.Header.NatExternal.CallInvariant.mpzTied" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatExternal.CallInvariant.mpzTied"><code>CertiLean.Tactic.Header.NatExternal.CallInvariant.mpzTied</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/External.lean#L108-L118">Source ↗</a></h2><div class="lean-doc"><p>**The MPZ tie is an invariant of the calls of the table** at every ghost of the route: it is
+kept by the steps that keep every existing block (<code>MpzTied.of_preservesExistingBlocks</code>) and grows
+with the fresh MPZ object (<code>NatArithRun.mpzTied_grows</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatExternal.CallInvariant.mpzTied
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  [route : ghost.Route entry] :
+  <a href="api-CertiLean.Contract.Rows.Nat.External.html#d-CertiLean.Tactic.Header.NatExternal.CallInvariant">CertiLean.Tactic.Header.NatExternal.CallInvariant</a> projectionIds ghost entry
+    (<a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzTied">CertiLean.CompCert.V318.Concrete.Runtime.MpzTied</a> ghost entry)</code></pre></article><article id="d-CertiLean.Tactic.Header.NatExternal.callRunAt_of_domain" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatExternal.callRunAt_of_domain"><code>CertiLean.Tactic.Header.NatExternal.callRunAt_of_domain</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/External.lean#L120-L182">Source ↗</a></h2><div class="lean-doc"><p>**The external call of a runtime function that builds a number refines its literal evaluation.**
+Let <code>family</code> be a contract family over numbers whose outcomes are those of
+<code>Contract.NatArith.Returns</code>, let the runtime include its contracts at a ghost <code>ghost</code> of the route
+at <code>entry</code>, let <code>good</code> be an invariant of the calls of the table there (<code>CallInvariant</code>), and let
+every list of values related to the arguments at a memory that the ghost ties to the heap be a
+call of the domain of the member <code>s</code> at the number <code>n</code> whose effect builds the result (<code>domain</code>).
+Then the literal evaluation of <code>n</code> from <code>state</code> to <code>finalState</code> with the result <code>result</code> has an
+<code>ExternalCallRunAt good</code> of the external of the contract of <code>s</code>, at every list of parameter types:
+the tie of the invariant gives the arguments to the ghost (<code>NatArithRun.mpzTied_reads</code>), the
+contract returns the result of <code>Contract.NatArith.Builds</code> with the empty trace
+(<code>Contract.Family.call_returns</code>), and <code>NatArithRun.literalReturn</code> relates it to <code>result</code>, the
+invariant kept (<code>CallInvariant.keeps</code>) or grown by the fresh object (<code>CallInvariant.grows</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatExternal.callRunAt_of_domain {S : Type}
+  {family : <a href="api-CertiLean.Simulation.Contract.Extent.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Family">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Family</a> S Nat}
+  (returns_eq :
+    family.Returns = <a href="api-CertiLean.Contract.Nat.Arith.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.Returns">CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatArith.Returns</a>)
+  {s : S} {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>} [ghost.Route entry]
+  {good :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (invariant :
+    <a href="api-CertiLean.Contract.Rows.Nat.External.html#d-CertiLean.Tactic.Header.NatExternal.CallInvariant">CertiLean.Tactic.Header.NatExternal.CallInvariant</a> projectionIds ghost entry good)
+  (includes :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a> family.entries
+      runtime ghost)
+  {parameterTypes : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {resultTyped : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop}
+  {arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state finalState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {n : Nat}
+  (domain :
+    ∀ ⦃allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+      ⦃memory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄
+      ⦃targets : List <a href="api-CertiLean.CompCert.V318.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>⦄,
+      ghost.Ties allocation state.heap memory →
+        allocation.ArgumentsRelation arguments targets →
+          family.Domain s ghost memory targets n ∧
+            family.effect s targets =
+              <a href="api-CertiLean.Simulation.Contract.Extent.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Contract.Effect.built">CertiLean.CompCert.V318.Concrete.Runtime.Contract.Effect.built</a>)
+  (evaluation :
+    <a href="api-CertiLean.Runtime.Literal.html#d-CertiLean.Runtime.LiteralEvaluation">CertiLean.Runtime.LiteralEvaluation</a> <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a>
+      (Lean.Compiler.LCNF.LitValue.nat n) state finalState result)
+  (typed : resultTyped result) :
+  <a href="api-CertiLean.Simulation.Concrete.Call.External.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ExternalCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ExternalCallRunAt</a> good program runtime
+    projectionIds (family.entry s).external parameterTypes resultTyped arguments state
+    finalState result</code></pre></article><article id="d-CertiLean.Tactic.Header.NatExternal.step_callRunAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatExternal.step_callRunAt"><code>CertiLean.Tactic.Header.NatExternal.step_callRunAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/External.lean#L184-L212">Source ↗</a></h2><div class="lean-doc"><p>**Every source step of the table of the exported <code>Nat</code> functions has the external call of its
+contract.** Let the runtime include the contracts of <code>Contract.NatCall.family</code> at a ghost <code>ghost</code>
+of the route at <code>entry</code>, let <code>good</code> be an invariant of the calls of the table there
+(<code>CallInvariant</code>), and let <code>op.Step arguments state finalState result</code> hold: the arguments
+represent the numbers <code>ns</code> (<code>NatRep</code>), the runtime function returns on them (<code>op.Guard ns</code>), and
+<code>result</code> is the literal evaluation of <code>op.apply ns</code>. Then the step has an
+<code>ExternalCallRunAt good</code> of the external of the contract of <code>op</code>, at every list of parameter
+types: <code>callRunAt_of_domain</code>, where the tie reads the arguments as <code>ns</code> (<code>natOf_of_natReps</code>) and
+every call of the family builds its result. One proof for every operation of the table and every
+invariant.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatExternal.step_callRunAt (op : <a href="api-CertiLean.Source.Claim.NatCall.html#d-CertiLean.Source.Model.NatCallOp">CertiLean.Source.Model.NatCallOp</a>)
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>} [ghost.Route entry]
+  {good :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (invariant :
+    <a href="api-CertiLean.Contract.Rows.Nat.External.html#d-CertiLean.Tactic.Header.NatExternal.CallInvariant">CertiLean.Tactic.Header.NatExternal.CallInvariant</a> projectionIds ghost entry good)
+  (includes :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.family.entries runtime
+      ghost)
+  {parameterTypes : List <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.CType">CertiLean.CompCert.V318.Clight.CType</a>}
+  {resultTyped : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop}
+  {arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state finalState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} (step : op.Step arguments state finalState result)
+  (typed : resultTyped result) :
+  <a href="api-CertiLean.Simulation.Concrete.Call.External.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ExternalCallRunAt">CertiLean.CompCert.V318.Concrete.Runtime.ExternalCallRunAt</a> good program runtime
+    projectionIds
+    (CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.family.entry op).external
+    parameterTypes resultTyped arguments state finalState result</code></pre></article><article id="d-CertiLean.Tactic.Header.NatExternal.natCallsRefineAtOver" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatExternal.natCallsRefineAtOver"><code>CertiLean.Tactic.Header.NatExternal.natCallsRefineAtOver</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/External.lean#L214-L274">Source ↗</a></h2><div class="lean-doc"><p>**The calls of the exported <code>Nat</code> runtime functions refine under every invariant of the calls
+of the table, over every call relation with the <code>Nat</code> calls.** When the definition of <code>definitions</code>
+at the identifier of the C name <code>op.symbol</code> of an operation <code>op</code> of the table is an <code>EF_external</code>
+declaration of the contract
+<code>Contract.NatCall.family.entry op</code> (<code>defines</code>, at any parameter types, result type and calling
+convention), at every runtime that includes the contracts of the family at a ghost of the route,
+the calls of the table whose C function is one of <code>definitions</code> refine in every program, under every
+invariant <code>good</code> of the calls of the table
+(<code>CallInvariant</code>, <code>NatCallsRefineAt</code>) at every call relation <code>R</code> within the closed calls of <code>P</code>
+over <code>q</code> with the <code>Nat</code> calls, where <code>q</code> has no call of the name of an operation that <code>primitives</code>
+has no call of (<code>lift</code>): a call of <code>op</code> at a name that no declaration of <code>P</code> has and
+that has no call in <code>primitives</code> is a step of <code>op</code> (<code>Source.Model.CallTable.step_of_closedCall</code>),
+which keeps the locals (<code>Source.Model.NatCallOp.Step.reads</code>) and has the external call of the
+contract (<code>step_callRunAt</code>), a call run of the declaration (<code>ExternalCallRunAt.fundefCallRunAt</code>)
+on every argument, since the callee drops none (<code>presentEntries_of_present</code>).</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatExternal.natCallsRefineAtOver
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {definitions :
+    List (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>)}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>} [ghost.Route entry]
+  {good :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (invariant :
+    <a href="api-CertiLean.Contract.Rows.Nat.External.html#d-CertiLean.Tactic.Header.NatExternal.CallInvariant">CertiLean.Tactic.Header.NatExternal.CallInvariant</a> projectionIds ghost entry good)
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives q : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {R : <a href="api-CertiLean.Runtime.Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (includes :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.family.entries runtime
+      ghost)
+  (defines :
+    ∀ (op : <a href="api-CertiLean.Source.Claim.NatCall.html#d-CertiLean.Source.Model.NatCallOp">CertiLean.Source.Model.NatCallOp</a>)
+      (identifier : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+      (fundef : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>),
+      CertiLean.EmitC.LP64ClightContext.context.identifier op.symbol =
+          Option.some identifier →
+        (identifier, <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> fundef) ∈
+            definitions →
+          ∃ parameterTypes resultType convention,
+            fundef =
+              <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a>
+                (CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.family.entry
+                    op).external
+                parameterTypes resultType convention)
+  (lift :
+    ∀ (op : <a href="api-CertiLean.Source.Claim.NatCall.html#d-CertiLean.Source.Model.NatCallOp">CertiLean.Source.Model.NatCallOp</a>) (values : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+      (state finalState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      ¬primitives.call op.name values state finalState result →
+        ¬q.call op.name values state finalState result)
+  (closed :
+    ∀ (name : Lean.Name) (arguments : List (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value)
+      (state finalState : (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State)
+      (result : (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value),
+      R name arguments state finalState result →
+        <a href="api-CertiLean.Runtime.Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P q.withNatCalls.call <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a>
+          <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> name arguments state finalState result) :
+  <a href="api-CertiLean.Simulation.Concrete.Call.NatCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.NatCallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.NatCallsRefineAt</a> good program runtime
+    projectionIds P primitives directContext caller R definitions</code></pre></article><article id="d-CertiLean.Tactic.Header.NatExternal.natCallsRefineAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.NatExternal.natCallsRefineAt"><code>CertiLean.Tactic.Header.NatExternal.natCallsRefineAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Contract/Rows/Nat/External.lean#L276-L314">Source ↗</a></h2><div class="lean-doc"><p>**The calls of the exported <code>Nat</code> runtime functions refine under every invariant of the calls
+of the table.** When the definition of <code>definitions</code> at the identifier of the C name <code>op.symbol</code> of
+an operation <code>op</code> of the table is an <code>EF_external</code> declaration of the contract
+<code>Contract.NatCall.family.entry op</code> (<code>defines</code>, at any parameter types, result type and calling
+convention), at every runtime that includes the contracts of the family at a ghost of the route,
+the calls of the table whose C function is one of <code>definitions</code> refine in every program, under every
+invariant <code>good</code> of the calls of the table
+(<code>CallInvariant</code>, <code>NatCallsRefineAt</code>) at every call relation <code>R</code> within the closed calls of <code>P</code>
+over <code>primitives</code> with the <code>Nat</code> calls: a call of <code>op</code> at a name that no declaration of <code>P</code> has and
+that has no call in <code>primitives</code> is a step of <code>op</code> (<code>Source.Model.CallTable.step_of_closedCall</code>),
+which keeps the locals (<code>Source.Model.NatCallOp.Step.reads</code>) and has the external call of the
+contract (<code>step_callRunAt</code>), a call run of the declaration (<code>ExternalCallRunAt.fundefCallRunAt</code>)
+on every argument, since the callee drops none (<code>presentEntries_of_present</code>). It is
+<code>natCallsRefineAtOver</code> at <code>q := primitives</code>.</p></div><pre class="type"><code>CertiLean.Tactic.Header.NatExternal.natCallsRefineAt
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {definitions :
+    List (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>)}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {ghost : <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a>}
+  {entry : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>} [ghost.Route entry]
+  {good :
+    <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  (invariant :
+    <a href="api-CertiLean.Contract.Rows.Nat.External.html#d-CertiLean.Tactic.Header.NatExternal.CallInvariant">CertiLean.Tactic.Header.NatExternal.CallInvariant</a> projectionIds ghost entry good)
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {P : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {R : <a href="api-CertiLean.Runtime.Closed.html#d-CertiLean.Source.CallRel">CertiLean.Source.CallRel</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  (includes :
+    <a href="api-CertiLean.Simulation.Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf">CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.IncludesOf</a>
+      CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.family.entries runtime
+      ghost)
+  (defines :
+    ∀ (op : <a href="api-CertiLean.Source.Claim.NatCall.html#d-CertiLean.Source.Model.NatCallOp">CertiLean.Source.Model.NatCallOp</a>)
+      (identifier : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+      (fundef : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>),
+      CertiLean.EmitC.LP64ClightContext.context.identifier op.symbol =
+          Option.some identifier →
+        (identifier, <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> fundef) ∈
+            definitions →
+          ∃ parameterTypes resultType convention,
+            fundef =
+              <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.external">CertiLean.CompCert.V318.Clight.Fundef.external</a>
+                (CertiLean.CompCert.V318.Concrete.Runtime.Contract.NatCall.family.entry
+                    op).external
+                parameterTypes resultType convention)
+  (closed :
+    ∀ (name : Lean.Name) (arguments : List (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value)
+      (state finalState : (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).State)
+      (result : (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives).Value),
+      R name arguments state finalState result →
+        <a href="api-CertiLean.Runtime.Closed.html#d-CertiLean.Source.closedCall">CertiLean.Source.closedCall</a> P primitives.withNatCalls.call
+          <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.enter">CertiLean.Source.Model.enter</a> <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> name arguments state
+          finalState result) :
+  <a href="api-CertiLean.Simulation.Concrete.Call.NatCalls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.NatCallsRefineAt">CertiLean.CompCert.V318.Concrete.Runtime.NatCallsRefineAt</a> good program runtime
+    projectionIds P primitives directContext caller R definitions</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

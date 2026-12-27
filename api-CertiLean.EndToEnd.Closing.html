@@ -1,0 +1,960 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The closing theorem for return, straight-line and cases bodies</h3><p>A <code>Closing.Input</code> is one emitted function of a checked run of the pipeline:
+a recording, the evaluation of the pipeline on it under
+<code>Config.lp64With inlineClosure</code> (<code>Config.lp64</code>, or <code>Config.lp64</code> with the
+inline-closure header when <code>inlineClosure</code> holds) with the facts of every
+stage and the checks <code>evaluate</code> does not compute, and the position of the
+function among the evaluated definitions. It determines the
+assembled program <code>input.program</code>, the impure declaration
+<code>input.declaration</code> the function is emitted from, its body <code>input.code</code>, its
+parameters <code>input.parameters</code>, and the Clight function <code>input.function</code>.</p><p><code>input.check fragment</code> is a <code>Bool</code> computed from that data. It holds when the
+body is in <code>fragment</code> in the emitter context of the declaration and passes
+<code>lexicalCheckBody</code> from the parameters, which implies <code>lexicalCheck</code> with the
+constructor tags <code>bodyGlobals</code> of the body, the declaration is an active code declaration whose C
+definition unpacks no parameter before <code>_start</code>, every parameter has one of
+the scalar rows (<code>ScalarRow</code>) in its type and is lowered to the C parameter of the
+same position (<code>parametersReady</code>), the body is emitted and lowered from the
+parameter lowering state, and the C names of the function and of the local
+table are distinct. The kernel decides it; <code>of_check</code> turns it into the
+facts <code>Ready</code>.</p><p><code>refines</code> is the closing theorem: under <code>Ready</code>, the Clight function of the
+declaration refines its body over <code>clightModel input.program runtime</code>, in the
+sense of <code>Refines</code>, for every primitive set that meets the contract of the
+fragment. <code>returns</code> derives <code>Returns</code> from it and a run of the body under
+<code>literalPrimitives</code> computed by <code>run</code>.</p></div><div class="lean-doc"><h3>The numbers of strings</h3></div><div class="lean-doc"><h3>The check</h3></div><div class="lean-doc"><h3>The body theorem of a fragment</h3></div><div class="lean-doc"><h3>The closing theorem</h3></div><div class="api-edges"><details><summary>Imports <code>8</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Contains.html"><code>CertiLean.EndToEnd.Contains</code></a></li><li><a href="api-CertiLean.EndToEnd.DefinedHeader.Transport.html"><code>CertiLean.EndToEnd.DefinedHeader.Transport</code></a></li><li><a href="api-CertiLean.EndToEnd.Evaluation.Globals.html"><code>CertiLean.EndToEnd.Evaluation.Globals</code></a></li><li><a href="api-CertiLean.EndToEnd.Fragment.html"><code>CertiLean.EndToEnd.Fragment</code></a></li><li><a href="api-CertiLean.EndToEnd.InitialMemory.html"><code>CertiLean.EndToEnd.InitialMemory</code></a></li><li><a href="api-CertiLean.EndToEnd.ParameterEntry.html"><code>CertiLean.EndToEnd.ParameterEntry</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Root.Section.html"><code>CertiLean.Simulation.Concrete.Root.Section</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>5</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Closing.Joins.html"><code>CertiLean.EndToEnd.Closing.Joins</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.Object.html"><code>CertiLean.EndToEnd.Closing.Object</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.WordLiteral.html"><code>CertiLean.EndToEnd.Closing.WordLiteral</code></a></li><li><a href="api-CertiLean.EndToEnd.NameIndex.html"><code>CertiLean.EndToEnd.NameIndex</code></a></li><li><a href="api-CertiLean.Tactic.Certify.Instruction.Rows.html"><code>CertiLean.Tactic.Certify.Instruction.Rows</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.Closing.definableHeaderNames">EndToEnd.Closing.definableHeaderNames</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.fileHeader">EndToEnd.Closing.fileHeader</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.fileHeader_eq">EndToEnd.Closing.fileHeader_eq</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.file">EndToEnd.Closing.file</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.file_contains_self">EndToEnd.Closing.file_contains_self</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.file_initialMemory_exists">EndToEnd.Closing.file_initialMemory_exists</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input">EndToEnd.Closing.Input</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.mk">EndToEnd.Closing.Input.mk</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.recording">EndToEnd.Closing.Input.recording</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.evaluation">EndToEnd.Closing.Input.evaluation</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.inlineClosure">EndToEnd.Closing.Input.inlineClosure</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.valid">EndToEnd.Closing.Input.valid</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.checks">EndToEnd.Closing.Input.checks</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.filtered">EndToEnd.Closing.Input.filtered</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.kept">EndToEnd.Closing.Input.kept</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.clight1">EndToEnd.Closing.Input.clight1</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.definable">EndToEnd.Closing.Input.definable</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.index">EndToEnd.Closing.Input.index</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.index_lt">EndToEnd.Closing.Input.index_lt</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.whole">EndToEnd.Closing.Input.whole</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.contains">EndToEnd.Closing.Input.contains</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.starts">EndToEnd.Closing.Input.starts</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.ofChecks">EndToEnd.Closing.Input.ofChecks</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.forall%E2%82%82_length">EndToEnd.Closing.forall₂_length</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.bytesNat">EndToEnd.Closing.bytesNat</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.stringNat">EndToEnd.Closing.stringNat</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.resolved">EndToEnd.Closing.Input.resolved</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.runtime">EndToEnd.Closing.Input.runtime</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.functionEvaluation">EndToEnd.Closing.Input.functionEvaluation</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.declaration">EndToEnd.Closing.Input.declaration</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.definition">EndToEnd.Closing.Input.definition</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.stringTable">EndToEnd.Closing.Input.stringTable</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.lowered">EndToEnd.Closing.Input.lowered</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.function">EndToEnd.Closing.Input.function</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.identifier">EndToEnd.Closing.Input.identifier</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.parameters">EndToEnd.Closing.Input.parameters</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.code">EndToEnd.Closing.Input.code</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.directContext">EndToEnd.Closing.Input.directContext</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.header">EndToEnd.Closing.Input.header</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.header_eq">EndToEnd.Closing.Input.header_eq</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.header_of_unfiltered">EndToEnd.Closing.Input.header_of_unfiltered</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.unfiltered_of_inline">EndToEnd.Closing.Input.unfiltered_of_inline</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.mem_header">EndToEnd.Closing.Input.mem_header</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.mem_of_mem_header">EndToEnd.Closing.Input.mem_of_mem_header</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.file">EndToEnd.Closing.Input.file</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.within">EndToEnd.Closing.Input.within</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.programCertificate">EndToEnd.Closing.Input.programCertificate</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.program">EndToEnd.Closing.Input.program</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.initialMemory_exists">EndToEnd.Closing.Input.initialMemory_exists</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.mem_program">EndToEnd.Closing.Input.mem_program</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.declaration_mem">EndToEnd.Closing.Input.declaration_mem</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.definition_eq">EndToEnd.Closing.Input.definition_eq</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.lowered_eq">EndToEnd.Closing.Input.lowered_eq</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.function_ordinary">EndToEnd.Closing.Input.function_ordinary</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.lowered_function_mem">EndToEnd.Closing.Input.lowered_function_mem</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.function_mem">EndToEnd.Closing.Input.function_mem</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.isCode">EndToEnd.Closing.Input.isCode</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.unpackCheck">EndToEnd.Closing.Input.unpackCheck</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.functionCheck">EndToEnd.Closing.Input.functionCheck</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.bodyCheck">EndToEnd.Closing.Input.bodyCheck</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.entryCheck">EndToEnd.Closing.Input.entryCheck</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.namesCheck">EndToEnd.Closing.Input.namesCheck</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.localNamesCheck">EndToEnd.Closing.Input.localNamesCheck</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.nonvoidCheck">EndToEnd.Closing.Input.nonvoidCheck</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.nonvoid_of_nonvoidCheck">EndToEnd.Closing.Input.nonvoid_of_nonvoidCheck</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.check">EndToEnd.Closing.Input.check</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.Ready">EndToEnd.Closing.Input.Ready</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.Ready.mk">EndToEnd.Closing.Input.Ready.mk</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.Ready.value">EndToEnd.Closing.Input.Ready.value</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.Ready.accepts">EndToEnd.Closing.Input.Ready.accepts</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.Ready.lexical">EndToEnd.Closing.Input.Ready.lexical</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.Ready.function">EndToEnd.Closing.Input.Ready.function</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.Ready.entry">EndToEnd.Closing.Input.Ready.entry</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.Ready.namesNodup">EndToEnd.Closing.Input.Ready.namesNodup</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.Ready.localNamesNodup">EndToEnd.Closing.Input.Ready.localNamesNodup</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.value_of_isCode">EndToEnd.Closing.Input.value_of_isCode</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.of_functionCheck">EndToEnd.Closing.Input.of_functionCheck</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.of_bodyCheck">EndToEnd.Closing.Input.of_bodyCheck</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.of_entryCheck">EndToEnd.Closing.Input.of_entryCheck</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.of_check">EndToEnd.Closing.Input.of_check</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.withEvaluation">EndToEnd.Closing.Input.withEvaluation</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.withEvaluation_eq">EndToEnd.Closing.Input.withEvaluation_eq</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.of_check_of_evaluation_eq">EndToEnd.Closing.Input.of_check_of_evaluation_eq</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.headerCertificates">EndToEnd.Closing.headerCertificates</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.headerCertificates">EndToEnd.Closing.Input.headerCertificates</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.bodyCertificate">EndToEnd.Closing.bodyCertificate</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.refines">EndToEnd.Closing.Input.refines</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.returns">EndToEnd.Closing.Input.returns</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.Closing.definableHeaderNames" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.definableHeaderNames"><code>CertiLean.EndToEnd.Closing.definableHeaderNames</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L64-L70">Source ↗</a></h2><div class="lean-doc"><p>The names of the header declarations that the lowered definitions of a <code>Closing.Input</code> may define:
+<code>lean_dec</code>, which <code>lean.h</code> defines <code>static inline</code> and the header of <code>Config.lp64WithFacts</code>
+declares as an external (the decrement of the ofBitVec unit <code>OfNatClight.ofBitVecUnit</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.definableHeaderNames : List String</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.fileHeader" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.fileHeader"><code>CertiLean.EndToEnd.Closing.fileHeader</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L72-L81">Source ↗</a></h2><div class="lean-doc"><p>The header of the C file of an evaluation: the header of <code>Config.lp64WithFacts inlineClosure</code>
+without the external declarations that the lowered definitions define when <code>filtered</code>, the header
+itself otherwise.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.fileHeader (evaluation : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>)
+  (inlineClosure filtered : Bool) : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.fileHeader_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.fileHeader_eq"><code>CertiLean.EndToEnd.Closing.fileHeader_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L83-L94">Source ↗</a></h2><div class="lean-doc"><p><code>fileHeader</code> is the filtered header in both cases, when an unfiltered header is its own
+filtered header (<code>kept</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.fileHeader_eq {evaluation : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>}
+  {inlineClosure filtered : Bool}
+  (kept :
+    filtered = Bool.false →
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure).header.withoutDefined
+          evaluation.lowered.definitions =
+        (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure).header) :
+  (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure).header.withoutDefined
+      evaluation.lowered.definitions =
+    <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.fileHeader">CertiLean.EndToEnd.Closing.fileHeader</a> evaluation inlineClosure filtered</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.file" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.file"><code>CertiLean.EndToEnd.Closing.file</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L96-L102">Source ↗</a></h2><div class="lean-doc"><p>**The C file of an evaluation**, assembled with the CompCert helpers and its header
+(<code>fileHeader</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.file (evaluation : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>)
+  (inlineClosure filtered : Bool) : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.file_contains_self" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.file_contains_self"><code>CertiLean.EndToEnd.Closing.file_contains_self</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L104-L114">Source ↗</a></h2><div class="lean-doc"><p>The C file of an evaluation whose checks hold contains itself: its names are distinct.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.file_contains_self {recording : <a href="api-CertiLean.EndToEnd.Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>}
+  {evaluation : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>} {inlineClosure filtered : Bool}
+  (valid :
+    <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation.Valid">CertiLean.EndToEnd.Evaluation.Valid</a> (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64With">CertiLean.EndToEnd.Config.lp64With</a> inlineClosure)
+      recording evaluation)
+  (checks :
+    <a href="api-CertiLean.EndToEnd.DefinedHeader.html#d-CertiLean.EndToEnd.Evaluation.DefinedChecks">CertiLean.EndToEnd.Evaluation.DefinedChecks</a>
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure) recording evaluation)
+  (kept :
+    filtered = Bool.false →
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure).header.withoutDefined
+          evaluation.lowered.definitions =
+        (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure).header) :
+  (<a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.file">CertiLean.EndToEnd.Closing.file</a> evaluation inlineClosure filtered).Contains
+    (<a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.file">CertiLean.EndToEnd.Closing.file</a> evaluation inlineClosure filtered)</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.file_initialMemory_exists" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.file_initialMemory_exists"><code>CertiLean.EndToEnd.Closing.file_initialMemory_exists</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L116-L148">Source ↗</a></h2><div class="lean-doc"><p>**The C file of an evaluation whose checks hold has an initial memory**: by
+<code>Config.lp64WithFacts_initialMemory_exists</code> when it is not <code>filtered</code>, and otherwise (at the
+Clight1 header, <code>clight1</code>) as every definition of its header is one of the header of
+<code>Config.lp64WithFacts</code>, which is initializer-ready (<code>Clight1.RuntimeHeader.build_initializersReady</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.file_initialMemory_exists
+  {recording : <a href="api-CertiLean.EndToEnd.Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>} {evaluation : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>}
+  {inlineClosure filtered : Bool}
+  (valid :
+    <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation.Valid">CertiLean.EndToEnd.Evaluation.Valid</a> (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64With">CertiLean.EndToEnd.Config.lp64With</a> inlineClosure)
+      recording evaluation)
+  (checks :
+    <a href="api-CertiLean.EndToEnd.DefinedHeader.html#d-CertiLean.EndToEnd.Evaluation.DefinedChecks">CertiLean.EndToEnd.Evaluation.DefinedChecks</a>
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure) recording evaluation)
+  (kept :
+    filtered = Bool.false →
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure).header.withoutDefined
+          evaluation.lowered.definitions =
+        (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure).header)
+  (clight1 : filtered = Bool.true → inlineClosure = Bool.false) :
+  ∃ memory,
+    <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a>
+        (<a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.file">CertiLean.EndToEnd.Closing.file</a> evaluation inlineClosure filtered) =
+      Option.some memory</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input"><code>CertiLean.EndToEnd.Closing.Input</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L150-L189">Source ↗</a></h2><div class="lean-doc"><p>One emitted function of a checked run of the pipeline: the recording
+<code>recording</code>, the evaluation <code>evaluation</code> of the pipeline on it under
+<code>Config.lp64With inlineClosure</code>, the facts of every stage of that evaluation,
+the checks of it that <code>evaluate</code> does not compute against the header of
+<code>Config.lp64WithFacts inlineClosure</code> without the external declarations that the lowered
+definitions define (<code>Evaluation.DefinedChecks</code>), the flag <code>filtered</code> that chooses the header of the
+program (<code>Input.header</code>: that filtered header when <code>filtered</code>, the header itself otherwise, which
+<code>kept</code> says is the filtered header; a <code>filtered</code> input is evaluated with the Clight1 header,
+<code>clight1</code>), the check <code>definable</code> that the lowered definitions define no header declaration outside
+<code>definableHeaderNames</code>, and the position <code>index</code> of the function in <code>evaluation.definitions</code>.</p><p>The input also has the program that the function runs in: <code>whole</code>, a program that contains the
+assembled C file (<code>contains</code>) and has an initial memory (<code>starts</code>; CompCert gives no execution to a
+program without one). The constructors take the C file itself. <code>Input.within</code> puts an input into
+any other such program, so that a theorem about every input holds in every program that contains
+the C file.</p><p>The input of an evaluation whose <code>Evaluation.Checks</code> hold (<code>Input.ofChecks</code>) is not <code>filtered</code>:
+its header is the header of <code>Config.lp64WithFacts inlineClosure</code> itself, by definition.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input : Type</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.mk"><code>CertiLean.EndToEnd.Closing.Input.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L171">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.mk (recording : <a href="api-CertiLean.EndToEnd.Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>)
+  (evaluation : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>) (inlineClosure : Bool)
+  (valid :
+    <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation.Valid">CertiLean.EndToEnd.Evaluation.Valid</a> (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64With">CertiLean.EndToEnd.Config.lp64With</a> inlineClosure)
+      recording evaluation)
+  (checks :
+    <a href="api-CertiLean.EndToEnd.DefinedHeader.html#d-CertiLean.EndToEnd.Evaluation.DefinedChecks">CertiLean.EndToEnd.Evaluation.DefinedChecks</a>
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure) recording evaluation)
+  (filtered : Bool)
+  (kept :
+    filtered = Bool.false →
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure).header.withoutDefined
+          evaluation.lowered.definitions =
+        (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure).header)
+  (clight1 : filtered = Bool.true → inlineClosure = Bool.false)
+  (definable :
+    (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure).header.definesOnly
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> evaluation.lowered.definitions
+        <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.definableHeaderNames">CertiLean.EndToEnd.Closing.definableHeaderNames</a> =
+      Bool.true)
+  (index : Nat) (index_lt : index &lt; evaluation.definitions.length)
+  (whole : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>)
+  (contains :
+    whole.Contains (<a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.file">CertiLean.EndToEnd.Closing.file</a> evaluation inlineClosure filtered))
+  (starts :
+    ∃ memory,
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a> whole = Option.some memory) :
+  <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.recording" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.recording"><code>CertiLean.EndToEnd.Closing.Input.recording</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L172">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.recording (self : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  <a href="api-CertiLean.EndToEnd.Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.evaluation" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.evaluation"><code>CertiLean.EndToEnd.Closing.Input.evaluation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L173">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.evaluation (self : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.inlineClosure" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.inlineClosure"><code>CertiLean.EndToEnd.Closing.Input.inlineClosure</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L174">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.inlineClosure (self : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.valid" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.valid"><code>CertiLean.EndToEnd.Closing.Input.valid</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L175">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.valid (self : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation.Valid">CertiLean.EndToEnd.Evaluation.Valid</a>
+    (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64With">CertiLean.EndToEnd.Config.lp64With</a> self.inlineClosure) self.recording self.evaluation</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.checks" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.checks"><code>CertiLean.EndToEnd.Closing.Input.checks</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L176">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.checks (self : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  <a href="api-CertiLean.EndToEnd.DefinedHeader.html#d-CertiLean.EndToEnd.Evaluation.DefinedChecks">CertiLean.EndToEnd.Evaluation.DefinedChecks</a>
+    (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> self.inlineClosure) self.recording
+    self.evaluation</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.filtered" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.filtered"><code>CertiLean.EndToEnd.Closing.Input.filtered</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L177">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.filtered (self : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) : Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.kept" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.kept"><code>CertiLean.EndToEnd.Closing.Input.kept</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L178">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.kept (self : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  self.filtered = Bool.false →
+    (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> self.inlineClosure).header.withoutDefined
+        self.evaluation.lowered.definitions =
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> self.inlineClosure).header</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.clight1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.clight1"><code>CertiLean.EndToEnd.Closing.Input.clight1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L181">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.clight1 (self : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  self.filtered = Bool.true → self.inlineClosure = Bool.false</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.definable" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.definable"><code>CertiLean.EndToEnd.Closing.Input.definable</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L182">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.definable (self : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> self.inlineClosure).header.definesOnly
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> self.evaluation.lowered.definitions
+      <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.definableHeaderNames">CertiLean.EndToEnd.Closing.definableHeaderNames</a> =
+    Bool.true</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.index" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.index"><code>CertiLean.EndToEnd.Closing.Input.index</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L185">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.index (self : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) : Nat</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.index_lt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.index_lt"><code>CertiLean.EndToEnd.Closing.Input.index_lt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L186">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.index_lt (self : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  self.index &lt; self.evaluation.definitions.length</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.whole" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.whole"><code>CertiLean.EndToEnd.Closing.Input.whole</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L187">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.whole (self : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.contains" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.contains"><code>CertiLean.EndToEnd.Closing.Input.contains</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L188">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.contains (self : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  self.whole.Contains
+    (<a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.file">CertiLean.EndToEnd.Closing.file</a> self.evaluation self.inlineClosure self.filtered)</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.starts" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.starts"><code>CertiLean.EndToEnd.Closing.Input.starts</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L189">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.starts (self : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  ∃ memory,
+    <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a> self.whole = Option.some memory</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.ofChecks" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.ofChecks"><code>CertiLean.EndToEnd.Closing.Input.ofChecks</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L191-L215">Source ↗</a></h2><div class="lean-doc"><p>The input of the function at <code>index</code> of an evaluation whose <code>Evaluation.Checks</code> hold against the
+header of <code>Config.lp64WithFacts inlineClosure</code>: it is not <code>filtered</code>, so its header is that header,
+its own filtered header (<code>Evaluation.Checks.withoutDefined_eq</code>), and its lowered definitions define
+no header declaration (<code>Evaluation.Checks.definesOnly</code>). Its program is the C file.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.ofChecks (recording : <a href="api-CertiLean.EndToEnd.Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>)
+  (evaluation : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>) (inlineClosure : Bool)
+  (valid :
+    <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation.Valid">CertiLean.EndToEnd.Evaluation.Valid</a> (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64With">CertiLean.EndToEnd.Config.lp64With</a> inlineClosure)
+      recording evaluation)
+  (checks :
+    <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation.Checks">CertiLean.EndToEnd.Evaluation.Checks</a>
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure) recording evaluation)
+  (index : Nat) (index_lt : index &lt; evaluation.definitions.length) :
+  <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.forall₂_length" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.forall%E2%82%82_length"><code>CertiLean.EndToEnd.Closing.forall₂_length</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L217-L221">Source ↗</a></h2><div class="lean-doc"><p>Two lists related elementwise have the same length.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.forall₂_length.{u_1, u_2} {α : Type u_1} {β : Type u_2}
+  {R : α → β → Prop} {«as» : List α} {bs : List β} :
+  <a href="api-CertiLean.Source.Forall2.html#d-CertiLean.List.Forall%E2%82%82">CertiLean.List.Forall₂</a> R «as» bs → «as».length = bs.length</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.bytesNat" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.bytesNat"><code>CertiLean.EndToEnd.Closing.bytesNat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L225-L231">Source ↗</a></h2><div class="lean-doc"><p>The number with the base-256 digits <code>bytes</code>, the first byte the least significant, below a
+leading digit 1.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.bytesNat : List UInt8 → Nat</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.stringNat" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.stringNat"><code>CertiLean.EndToEnd.Closing.stringNat</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L233-L235">Source ↗</a></h2><div class="lean-doc"><p>The number <code>bytesNat</code> of the UTF-8 bytes of a string.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.stringNat (string : String) : Nat</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.resolved" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.resolved"><code>CertiLean.EndToEnd.Closing.Input.resolved</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L241-L243">Source ↗</a></h2><div class="lean-doc"><p>The function section of the recording.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.resolved (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.runtime" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.runtime"><code>CertiLean.EndToEnd.Closing.Input.runtime</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L245-L247">Source ↗</a></h2><div class="lean-doc"><p>The pinned target and closure-arity limit of the recording.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.runtime (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.functionEvaluation" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.functionEvaluation"><code>CertiLean.EndToEnd.Closing.Input.functionEvaluation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L249-L251">Source ↗</a></h2><div class="lean-doc"><p>The evaluation of the function.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.functionEvaluation
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.FunctionEvaluation">CertiLean.EndToEnd.FunctionEvaluation</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.declaration" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.declaration"><code>CertiLean.EndToEnd.Closing.Input.declaration</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L253-L255">Source ↗</a></h2><div class="lean-doc"><p>The impure declaration the function is emitted from.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.declaration (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.definition" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.definition"><code>CertiLean.EndToEnd.Closing.Input.definition</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L257-L259">Source ↗</a></h2><div class="lean-doc"><p>The C definition the emitter produces for the declaration.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.definition (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.FunctionDefinition">CertiLean.EmitC.Surface.FunctionDefinition</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.stringTable" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.stringTable"><code>CertiLean.EndToEnd.Closing.Input.stringTable</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L261-L263">Source ↗</a></h2><div class="lean-doc"><p>The string table the Clight lowering of the definition starts from.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.stringTable (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.lowered" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.lowered"><code>CertiLean.EndToEnd.Closing.Input.lowered</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L265-L267">Source ↗</a></h2><div class="lean-doc"><p>The checked Clight lowering of the definition.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.lowered (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  <a href="api-CertiLean.ToClight.FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.function" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.function"><code>CertiLean.EndToEnd.Closing.Input.function</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L269-L271">Source ↗</a></h2><div class="lean-doc"><p>The Clight function of the declaration.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.function (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.identifier" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.identifier"><code>CertiLean.EndToEnd.Closing.Input.identifier</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L273-L275">Source ↗</a></h2><div class="lean-doc"><p>The CompCert identifier of the C function.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.identifier (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.parameters" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.parameters"><code>CertiLean.EndToEnd.Closing.Input.parameters</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L277-L279">Source ↗</a></h2><div class="lean-doc"><p>The parameters of the declaration.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.parameters (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.code" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.code"><code>CertiLean.EndToEnd.Closing.Input.code</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L281-L285">Source ↗</a></h2><div class="lean-doc"><p>The body of the declaration, or <code>unreach</code> for an external declaration.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.code (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.directContext" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.directContext"><code>CertiLean.EndToEnd.Closing.Input.directContext</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L287-L289">Source ↗</a></h2><div class="lean-doc"><p>The emitter context inside the declaration.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.directContext
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.header" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.header"><code>CertiLean.EndToEnd.Closing.Input.header</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L291-L297">Source ↗</a></h2><div class="lean-doc"><p>The header of the program of the input: the header of <code>Config.lp64WithFacts input.inlineClosure</code>
+without the external declarations that the lowered definitions define when <code>input.filtered</code>, the
+header itself otherwise.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.header (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.header_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.header_eq"><code>CertiLean.EndToEnd.Closing.Input.header_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L299-L304">Source ↗</a></h2><div class="lean-doc"><p>The header of the input is the filtered header of <code>Config.lp64WithFacts input.inlineClosure</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.header_eq (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> input.inlineClosure).header.withoutDefined
+      input.evaluation.lowered.definitions =
+    input.header</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.header_of_unfiltered" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.header_of_unfiltered"><code>CertiLean.EndToEnd.Closing.Input.header_of_unfiltered</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L306-L312">Source ↗</a></h2><div class="lean-doc"><p>The header of an input that is not <code>filtered</code> is the header of
+<code>Config.lp64WithFacts input.inlineClosure</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.header_of_unfiltered
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) (unfiltered : input.filtered = Bool.false) :
+  input.header = (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> input.inlineClosure).header</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.unfiltered_of_inline" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.unfiltered_of_inline"><code>CertiLean.EndToEnd.Closing.Input.unfiltered_of_inline</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L314-L318">Source ↗</a></h2><div class="lean-doc"><p>An input evaluated with the inline-closure header is not <code>filtered</code> (<code>clight1</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.unfiltered_of_inline
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) (inline : input.inlineClosure = Bool.true) :
+  input.filtered = Bool.false</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.mem_header" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.mem_header"><code>CertiLean.EndToEnd.Closing.Input.mem_header</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L320-L332">Source ↗</a></h2><div class="lean-doc"><p>Every definition of the header of <code>Config.lp64WithFacts input.inlineClosure</code> at the identifier
+of a name outside <code>definableHeaderNames</code> is a definition of <code>input.header</code>
+(<code>HeaderBoundary.keeps_of_definesOnly</code> at <code>input.definable</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.mem_header (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  {name : String} {identifier : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {definition : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>}
+  (fresh : ¬name ∈ <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.definableHeaderNames">CertiLean.EndToEnd.Closing.definableHeaderNames</a>)
+  (resolved :
+    CertiLean.EmitC.LP64ClightContext.context.identifier name = Option.some identifier)
+  (member :
+    (identifier, definition) ∈
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> input.inlineClosure).header.definitions) :
+  (identifier, definition) ∈ input.header.definitions</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.mem_of_mem_header" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.mem_of_mem_header"><code>CertiLean.EndToEnd.Closing.Input.mem_of_mem_header</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L334-L340">Source ↗</a></h2><div class="lean-doc"><p>Every definition of <code>input.header</code> is a definition of the header of
+<code>Config.lp64WithFacts input.inlineClosure</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.mem_of_mem_header
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  {entry : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>}
+  (member : entry ∈ input.header.definitions) :
+  entry ∈ (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> input.inlineClosure).header.definitions</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.file" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.file"><code>CertiLean.EndToEnd.Closing.Input.file</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L342-L344">Source ↗</a></h2><div class="lean-doc"><p>The assembled C file of the input (<code>file</code>), a part of its program.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.file (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.within" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.within"><code>CertiLean.EndToEnd.Closing.Input.within</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L346-L350">Source ↗</a></h2><div class="lean-doc"><p>**The input in another program** <code>whole</code> that contains the program of the input and has an
+initial memory. The function, its declaration, its body and the C file are the same.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.within (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (whole : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>)
+  (contains : whole.Contains input.whole)
+  (starts :
+    ∃ memory,
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a> whole = Option.some memory) :
+  <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.programCertificate" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.programCertificate"><code>CertiLean.EndToEnd.Closing.Input.programCertificate</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L352-L369">Source ↗</a></h2><div class="lean-doc"><p>The complete-program certificate of the C file of the recording against <code>input.header</code>
+(<code>Evaluation.Valid.definedCertificate</code>) in the program of the input: its file is
+<code>Program.assembled</code> of the helpers, <code>input.header</code> and the lowered definitions.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.programCertificate
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  <a href="api-CertiLean.Program.Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> input.recording.moduleName
+    input.recording.declarationNames (input.evaluation.output input.recording)
+    input.resolved input.runtime <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> input.header
+    CertiLean.EndToEnd.Config.lp64.main</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.program" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.program"><code>CertiLean.EndToEnd.Closing.Input.program</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L371-L378">Source ↗</a></h2><div class="lean-doc"><p>The program of the input with the checked composite environment of the header.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.program (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.initialMemory_exists" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.initialMemory_exists"><code>CertiLean.EndToEnd.Closing.Input.initialMemory_exists</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L380-L383">Source ↗</a></h2><div class="lean-doc"><p>The program of an input has an initial memory.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.initialMemory_exists
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  ∃ memory,
+    <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a> input.program.input =
+      Option.some memory</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.mem_program" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.mem_program"><code>CertiLean.EndToEnd.Closing.Input.mem_program</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L385-L391">Source ↗</a></h2><div class="lean-doc"><p>Every lowered definition of the evaluation that is neither the declaration of a function or
+constant of another file nor the initializer of the module (<code>Kept</code>) is a definition of
+<code>input.program</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.mem_program (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  {definition :
+    <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a> × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef">CertiLean.CompCert.V318.Clight.GlobDef</a>}
+  (member : definition ∈ input.evaluation.lowered.definitions)
+  (kept : <a href="api-CertiLean.EndToEnd.Contains.html#d-CertiLean.EndToEnd.Kept">CertiLean.EndToEnd.Kept</a> definition) :
+  definition ∈ input.program.input.definitions</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.declaration_mem" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.declaration_mem"><code>CertiLean.EndToEnd.Closing.Input.declaration_mem</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L393-L396">Source ↗</a></h2><div class="lean-doc"><p>The selected declaration is one of the internalized declarations of the resolved section.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.declaration_mem
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  input.declaration ∈ input.resolved.internalized.declarations.toList</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.definition_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.definition_eq"><code>CertiLean.EndToEnd.Closing.Input.definition_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L398-L402">Source ↗</a></h2><div class="lean-doc"><p>The emitter produces <code>input.definition</code> for the selected declaration.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.definition_eq
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  <a href="api-CertiLean.EmitC.Direct.html#d-CertiLean.EmitC.Direct.emitFunctionDefinition">CertiLean.EmitC.Direct.emitFunctionDefinition</a> (input.resolved.context input.runtime)
+      input.declaration =
+    Except.ok (Option.some input.definition)</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.lowered_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.lowered_eq"><code>CertiLean.EndToEnd.Closing.Input.lowered_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L404-L408">Source ↗</a></h2><div class="lean-doc"><p>The Clight lowering of <code>input.definition</code> over the LP64 context is <code>input.lowered</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.lowered_eq (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  <a href="api-CertiLean.ToClight.FunctionBody.html#d-CertiLean.EmitC.ToClight.lowerFunction">CertiLean.EmitC.ToClight.lowerFunction</a> <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+      input.definition input.stringTable =
+    Except.ok input.lowered</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.function_ordinary" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.function_ordinary"><code>CertiLean.EndToEnd.Closing.Input.function_ordinary</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L410-L413">Source ↗</a></h2><div class="lean-doc"><p>The function of an input does not initialize a module: no emitted function does
+(<code>not_initializesModule</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.function_ordinary
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  <a href="api-CertiLean.Program.ModuleInitializer.html#d-CertiLean.EmitC.Program.isModuleInitializer">CertiLean.EmitC.Program.isModuleInitializer</a> input.function = Bool.false</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.lowered_function_mem" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.lowered_function_mem"><code>CertiLean.EndToEnd.Closing.Input.lowered_function_mem</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L415-L424">Source ↗</a></h2><div class="lean-doc"><p>An internal function of the lowered file at <code>identifier</code> that initializes no module is a
+definition of the program, for example a function of <code>lean.h</code> whose body the lowered file takes from
+<code>UIntHeaderClight.definitions</code> (<code>ToClight.headerBodies</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.lowered_function_mem
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  {identifier : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {function : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  (lookup :
+    List.lookup identifier input.evaluation.lowered.definitions =
+      Option.some
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> function)))
+  (ordinary : <a href="api-CertiLean.Program.ModuleInitializer.html#d-CertiLean.EmitC.Program.isModuleInitializer">CertiLean.EmitC.Program.isModuleInitializer</a> function = Bool.false) :
+  (identifier,
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> function)) ∈
+    input.program.input.definitions</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.function_mem" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.function_mem"><code>CertiLean.EndToEnd.Closing.Input.function_mem</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L426-L433">Source ↗</a></h2><div class="lean-doc"><p>The lowered file defines <code>input.identifier</code> as the function when it is found there.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.function_mem (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (lookup :
+    List.lookup input.identifier input.evaluation.lowered.definitions =
+      Option.some
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+          (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> input.function))) :
+  (input.identifier,
+      <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a>
+        (<a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef.internal">CertiLean.CompCert.V318.Clight.Fundef.internal</a> input.function)) ∈
+    input.program.input.definitions</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.isCode" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.isCode"><code>CertiLean.EndToEnd.Closing.Input.isCode</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L437-L441">Source ↗</a></h2><div class="lean-doc"><p>Whether the declaration has a body.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.isCode (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) : Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.unpackCheck" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.unpackCheck"><code>CertiLean.EndToEnd.Closing.Input.unpackCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L443-L449">Source ↗</a></h2><div class="lean-doc"><p>Whether the C definition unpacks no parameter before <code>_start</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.unpackCheck (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (info : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.FunctionInfo">CertiLean.EmitC.Direct.FunctionInfo</a>) : Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.functionCheck" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.functionCheck"><code>CertiLean.EndToEnd.Closing.Input.functionCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L451-L461">Source ↗</a></h2><div class="lean-doc"><p>Whether the declaration is a function of the emitter context that is neither
+an initializer nor a simple ground constant, and its C definition unpacks no
+parameter.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.functionCheck
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) : Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.bodyCheck" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.bodyCheck"><code>CertiLean.EndToEnd.Closing.Input.bodyCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L463-L470">Source ↗</a></h2><div class="lean-doc"><p>Whether the body is emitted and its emission lowered from <code>parameterState</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.bodyCheck (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (parameterState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>) : Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.entryCheck" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.entryCheck"><code>CertiLean.EndToEnd.Closing.Input.entryCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L472-L484">Source ↗</a></h2><div class="lean-doc"><p>Whether the parameters lower, each parameter is ready for the C parameter of
+its position (<code>parametersReady</code>), the lowering identifiers agree with the
+LP64 identifier map, and the body is emitted and lowered.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.entryCheck (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.namesCheck" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.namesCheck"><code>CertiLean.EndToEnd.Closing.Input.namesCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L486-L492">Source ↗</a></h2><div class="lean-doc"><p>Whether the parameters and variables of the Clight function have distinct names: their
+numbers <code>Clight.Positive.toNat</code> pass <code>natNodupCheck</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.namesCheck (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.localNamesCheck" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.localNamesCheck"><code>CertiLean.EndToEnd.Closing.Input.localNamesCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L494-L499">Source ↗</a></h2><div class="lean-doc"><p>Whether the local table gives distinct locals distinct C names: their numbers <code>stringNat</code>
+pass <code>natNodupCheck</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.localNamesCheck
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) : Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.nonvoidCheck" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.nonvoidCheck"><code>CertiLean.EndToEnd.Closing.Input.nonvoidCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L501-L504">Source ↗</a></h2><div class="lean-doc"><p>Whether no parameter has the void type. The heads of the types are compared by UTF-8 bytes
+(<code>Utf8.Expr.bytesIsVoid</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.nonvoidCheck (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.nonvoid_of_nonvoidCheck" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.nonvoid_of_nonvoidCheck"><code>CertiLean.EndToEnd.Closing.Input.nonvoid_of_nonvoidCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L507-L512">Source ↗</a></h2><div class="lean-doc"><p><code>nonvoidCheck</code> is sound: no parameter of the declaration has the void type.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.nonvoid_of_nonvoidCheck
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} (checked : input.nonvoidCheck = Bool.true)
+  (parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure) :
+  parameter ∈ input.parameters → parameter.type.isVoid = Bool.false</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.check" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.check"><code>CertiLean.EndToEnd.Closing.Input.check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L514-L518">Source ↗</a></h2><div class="lean-doc"><p>The readiness check of the closing theorem for the fragment <code>fragment</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.check (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (fragment : <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a>) : Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.Ready" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.Ready"><code>CertiLean.EndToEnd.Closing.Input.Ready</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L520-L559">Source ↗</a></h2><div class="lean-doc"><p>The facts <code>refines</code> needs about the emitted function, for the fragment
+<code>fragment</code>: the declaration has the body <code>input.code</code>, which is in
+<code>fragment</code> in the emitter context <code>input.directContext</code>, binds no variable
+twice, and whose <code>cases</code> blocks inspect bound variables and meet the tag
+conditions of <code>CasesReady</code> with the tags <code>bodyGlobals input.code</code>; it is an active function whose C
+definition unpacks no parameter; the parameters lower to a lowering state in
+which each parameter is ready for its C parameter and whose identifiers agree
+with the LP64 map, and from which the emitted body lowers; and the C names
+of the function and of the local table are distinct.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.Ready (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (fragment : <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a>) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.Ready.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.Ready.mk"><code>CertiLean.EndToEnd.Closing.Input.Ready.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L531">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.Ready.mk {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {fragment : <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a>}
+  (value : input.declaration.value = Lean.Compiler.LCNF.DeclValue.code input.code)
+  (accepts : fragment.accepts input.directContext input.code = Bool.true)
+  (lexical :
+    <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.lexicalCheck">CertiLean.EndToEnd.lexicalCheck</a> (<a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.bodyGlobals">CertiLean.EndToEnd.bodyGlobals</a> input.code)
+        (List.map (fun x =&gt; x.fvarId) input.parameters) input.code =
+      Bool.true)
+  (function :
+    ∃ info,
+      <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.requireFunction">CertiLean.EmitC.Direct.requireFunction</a> (input.resolved.context input.runtime)
+            input.declaration.name =
+          Except.ok info ∧
+        ¬(info.hasInitAttribute ||
+                Decidable.decide
+                  (info.declarationMode =
+                    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.ReferenceMode.simpleGround">CertiLean.EmitC.Direct.ReferenceMode.simpleGround</a>)) =
+              Bool.true ∧
+          <a href="api-CertiLean.EmitC.Direct.html#d-CertiLean.EmitC.ConstructorCorrespondence.emitDefinitionUnpack">CertiLean.EmitC.ConstructorCorrespondence.emitDefinitionUnpack</a>
+              input.directContext
+              (Decidable.decide
+                  (input.declaration.params.size &gt; input.directContext.closureMaxArgs) &amp;&amp;
+                info.boxedName)
+              input.declaration =
+            Except.ok [])
+  (entry :
+    ∃ parameters parameterState,
+      StateT.run
+            (List.mapM
+              (<a href="api-CertiLean.ToClight.Parameters.html#d-CertiLean.EmitC.ToClight.addParameter">CertiLean.EmitC.ToClight.addParameter</a>
+                <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>)
+              input.definition.parameters)
+            { stringTable := input.stringTable } =
+          Except.ok (parameters, parameterState) ∧
+        <a href="api-CertiLean.Source.Forall2.html#d-CertiLean.List.Forall%E2%82%82">CertiLean.List.Forall₂</a>
+            (<a href="api-CertiLean.EndToEnd.ParameterEntry.html#d-CertiLean.EndToEnd.ParameterReady">CertiLean.EndToEnd.ParameterReady</a> input.directContext parameterState.locals)
+            input.parameters input.function.parameters ∧
+          <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State.SourceIdentifiersAgree">CertiLean.EmitC.ToClight.State.SourceIdentifiersAgree</a>
+              <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> parameterState ∧
+            ∃ body,
+              <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitCode">CertiLean.EmitC.Direct.emitCode</a> input.directContext input.code =
+                  Except.ok body ∧
+                ∃ statements finalState,
+                  StateT.run
+                      (<a href="api-CertiLean.ToClight.Expr.html#d-CertiLean.EmitC.ToClight.lowerStatements">CertiLean.EmitC.ToClight.lowerStatements</a>
+                        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> [body])
+                      parameterState =
+                    Except.ok (statements, finalState))
+  (namesNodup :
+    (List.map Prod.fst (input.function.parameters ++ input.function.variables)).Nodup)
+  (localNamesNodup :
+    (List.map Prod.snd
+        (<a href="api-CertiLean.EndToEnd.ParameterEntry.html#d-CertiLean.EndToEnd.localCNames">CertiLean.EndToEnd.localCNames</a> input.resolved.internalized.locals)).Nodup) :
+  input.Ready fragment</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.Ready.value" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.Ready.value"><code>CertiLean.EndToEnd.Closing.Input.Ready.value</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L532">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.Ready.value {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {fragment : <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a>} (self : input.Ready fragment) :
+  input.declaration.value = Lean.Compiler.LCNF.DeclValue.code input.code</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.Ready.accepts" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.Ready.accepts"><code>CertiLean.EndToEnd.Closing.Input.Ready.accepts</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L533">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.Ready.accepts {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {fragment : <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a>} (self : input.Ready fragment) :
+  fragment.accepts input.directContext input.code = Bool.true</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.Ready.lexical" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.Ready.lexical"><code>CertiLean.EndToEnd.Closing.Input.Ready.lexical</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L534">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.Ready.lexical {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {fragment : <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a>} (self : input.Ready fragment) :
+  <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.lexicalCheck">CertiLean.EndToEnd.lexicalCheck</a> (<a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.bodyGlobals">CertiLean.EndToEnd.bodyGlobals</a> input.code)
+      (List.map (fun x =&gt; x.fvarId) input.parameters) input.code =
+    Bool.true</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.Ready.function" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.Ready.function"><code>CertiLean.EndToEnd.Closing.Input.Ready.function</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L536">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.Ready.function {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {fragment : <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a>} (self : input.Ready fragment) :
+  ∃ info,
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.requireFunction">CertiLean.EmitC.Direct.requireFunction</a> (input.resolved.context input.runtime)
+          input.declaration.name =
+        Except.ok info ∧
+      ¬(info.hasInitAttribute ||
+              Decidable.decide
+                (info.declarationMode =
+                  <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.ReferenceMode.simpleGround">CertiLean.EmitC.Direct.ReferenceMode.simpleGround</a>)) =
+            Bool.true ∧
+        <a href="api-CertiLean.EmitC.Direct.html#d-CertiLean.EmitC.ConstructorCorrespondence.emitDefinitionUnpack">CertiLean.EmitC.ConstructorCorrespondence.emitDefinitionUnpack</a> input.directContext
+            (Decidable.decide
+                (input.declaration.params.size &gt; input.directContext.closureMaxArgs) &amp;&amp;
+              info.boxedName)
+            input.declaration =
+          Except.ok []</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.Ready.entry" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.Ready.entry"><code>CertiLean.EndToEnd.Closing.Input.Ready.entry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L546">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.Ready.entry {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {fragment : <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a>} (self : input.Ready fragment) :
+  ∃ parameters parameterState,
+    StateT.run
+          (List.mapM
+            (<a href="api-CertiLean.ToClight.Parameters.html#d-CertiLean.EmitC.ToClight.addParameter">CertiLean.EmitC.ToClight.addParameter</a>
+              <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>)
+            input.definition.parameters)
+          { stringTable := input.stringTable } =
+        Except.ok (parameters, parameterState) ∧
+      <a href="api-CertiLean.Source.Forall2.html#d-CertiLean.List.Forall%E2%82%82">CertiLean.List.Forall₂</a>
+          (<a href="api-CertiLean.EndToEnd.ParameterEntry.html#d-CertiLean.EndToEnd.ParameterReady">CertiLean.EndToEnd.ParameterReady</a> input.directContext parameterState.locals)
+          input.parameters input.function.parameters ∧
+        <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State.SourceIdentifiersAgree">CertiLean.EmitC.ToClight.State.SourceIdentifiersAgree</a>
+            <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> parameterState ∧
+          ∃ body,
+            <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitCode">CertiLean.EmitC.Direct.emitCode</a> input.directContext input.code =
+                Except.ok body ∧
+              ∃ statements finalState,
+                StateT.run
+                    (<a href="api-CertiLean.ToClight.Expr.html#d-CertiLean.EmitC.ToClight.lowerStatements">CertiLean.EmitC.ToClight.lowerStatements</a>
+                      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> [body])
+                    parameterState =
+                  Except.ok (statements, finalState)</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.Ready.namesNodup" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.Ready.namesNodup"><code>CertiLean.EndToEnd.Closing.Input.Ready.namesNodup</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L558">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.Ready.namesNodup
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {fragment : <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a>}
+  (self : input.Ready fragment) :
+  (List.map Prod.fst (input.function.parameters ++ input.function.variables)).Nodup</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.Ready.localNamesNodup" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.Ready.localNamesNodup"><code>CertiLean.EndToEnd.Closing.Input.Ready.localNamesNodup</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L559">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.Ready.localNamesNodup
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {fragment : <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a>}
+  (self : input.Ready fragment) :
+  (List.map Prod.snd
+      (<a href="api-CertiLean.EndToEnd.ParameterEntry.html#d-CertiLean.EndToEnd.localCNames">CertiLean.EndToEnd.localCNames</a> input.resolved.internalized.locals)).Nodup</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.value_of_isCode" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.value_of_isCode"><code>CertiLean.EndToEnd.Closing.Input.value_of_isCode</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L561-L568">Source ↗</a></h2><div class="lean-doc"><p>When <code>isCode</code> accepts the input, the declaration&#x27;s value is the code <code>input.code</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.value_of_isCode
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) (checked : input.isCode = Bool.true) :
+  input.declaration.value = Lean.Compiler.LCNF.DeclValue.code input.code</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.of_functionCheck" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.of_functionCheck"><code>CertiLean.EndToEnd.Closing.Input.of_functionCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L570-L596">Source ↗</a></h2><div class="lean-doc"><p>When <code>functionCheck</code> accepts the input, <code>Direct.requireFunction</code> finds the function information, the
+function is neither an <code>[init]</code> declaration nor a simple ground declaration, and the definition&#x27;s
+parameter unpacking emits no statement.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.of_functionCheck
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) (checked : input.functionCheck = Bool.true) :
+  ∃ info,
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.requireFunction">CertiLean.EmitC.Direct.requireFunction</a> (input.resolved.context input.runtime)
+          input.declaration.name =
+        Except.ok info ∧
+      ¬(info.hasInitAttribute ||
+              Decidable.decide
+                (info.declarationMode =
+                  <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.ReferenceMode.simpleGround">CertiLean.EmitC.Direct.ReferenceMode.simpleGround</a>)) =
+            Bool.true ∧
+        <a href="api-CertiLean.EmitC.Direct.html#d-CertiLean.EmitC.ConstructorCorrespondence.emitDefinitionUnpack">CertiLean.EmitC.ConstructorCorrespondence.emitDefinitionUnpack</a> input.directContext
+            (Decidable.decide
+                (input.declaration.params.size &gt; input.directContext.closureMaxArgs) &amp;&amp;
+              info.boxedName)
+            input.declaration =
+          Except.ok []</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.of_bodyCheck" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.of_bodyCheck"><code>CertiLean.EndToEnd.Closing.Input.of_bodyCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L598-L612">Source ↗</a></h2><div class="lean-doc"><p>When <code>bodyCheck</code> accepts the input at <code>parameterState</code>, the code emits a body and that body lowers
+to Clight statements from <code>parameterState</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.of_bodyCheck (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  {parameterState : <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State">CertiLean.EmitC.ToClight.State</a>}
+  (checked : input.bodyCheck parameterState = Bool.true) :
+  ∃ body,
+    <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitCode">CertiLean.EmitC.Direct.emitCode</a> input.directContext input.code = Except.ok body ∧
+      ∃ statements finalState,
+        StateT.run
+            (<a href="api-CertiLean.ToClight.Expr.html#d-CertiLean.EmitC.ToClight.lowerStatements">CertiLean.EmitC.ToClight.lowerStatements</a>
+              <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> [body])
+            parameterState =
+          Except.ok (statements, finalState)</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.of_entryCheck" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.of_entryCheck"><code>CertiLean.EndToEnd.Closing.Input.of_entryCheck</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L614-L635">Source ↗</a></h2><div class="lean-doc"><p>When <code>entryCheck</code> accepts the input, the definition&#x27;s parameters lower from the string table, every
+emitted parameter is ready for its source parameter, the source identifiers agree, and the body
+emits and lowers (<code>of_bodyCheck</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.of_entryCheck (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (checked : input.entryCheck = Bool.true) :
+  ∃ parameters parameterState,
+    StateT.run
+          (List.mapM
+            (<a href="api-CertiLean.ToClight.Parameters.html#d-CertiLean.EmitC.ToClight.addParameter">CertiLean.EmitC.ToClight.addParameter</a>
+              <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>)
+            input.definition.parameters)
+          { stringTable := input.stringTable } =
+        Except.ok (parameters, parameterState) ∧
+      <a href="api-CertiLean.Source.Forall2.html#d-CertiLean.List.Forall%E2%82%82">CertiLean.List.Forall₂</a>
+          (<a href="api-CertiLean.EndToEnd.ParameterEntry.html#d-CertiLean.EndToEnd.ParameterReady">CertiLean.EndToEnd.ParameterReady</a> input.directContext parameterState.locals)
+          input.parameters input.function.parameters ∧
+        <a href="api-CertiLean.Runtime.Lowering.Basic.html#d-CertiLean.EmitC.ToClight.State.SourceIdentifiersAgree">CertiLean.EmitC.ToClight.State.SourceIdentifiersAgree</a>
+            <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> parameterState ∧
+          ∃ body,
+            <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitCode">CertiLean.EmitC.Direct.emitCode</a> input.directContext input.code =
+                Except.ok body ∧
+              ∃ statements finalState,
+                StateT.run
+                    (<a href="api-CertiLean.ToClight.Expr.html#d-CertiLean.EmitC.ToClight.lowerStatements">CertiLean.EmitC.ToClight.lowerStatements</a>
+                      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> [body])
+                    parameterState =
+                  Except.ok (statements, finalState)</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.of_check" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.of_check"><code>CertiLean.EndToEnd.Closing.Input.of_check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L637-L649">Source ↗</a></h2><div class="lean-doc"><p><code>check</code> is sound.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.of_check (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  {fragment : <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a>} (checked : input.check fragment = Bool.true) :
+  input.Ready fragment</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.withEvaluation" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.withEvaluation"><code>CertiLean.EndToEnd.Closing.Input.withEvaluation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L651-L670">Source ↗</a></h2><div class="lean-doc"><p>The input with the evaluation <code>evaluation</code>, equal to <code>input.evaluation</code>, and the other fields
+of <code>input</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.withEvaluation (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (evaluation : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>)
+  (evaluation_eq : input.evaluation = evaluation) : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a></code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.withEvaluation_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.withEvaluation_eq"><code>CertiLean.EndToEnd.Closing.Input.withEvaluation_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L672-L678">Source ↗</a></h2><div class="lean-doc"><p>The input with an evaluation equal to its own is <code>input</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.withEvaluation_eq
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) (evaluation : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>)
+  (evaluation_eq : input.evaluation = evaluation) :
+  input.withEvaluation evaluation evaluation_eq = input</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.of_check_of_evaluation_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.of_check_of_evaluation_eq"><code>CertiLean.EndToEnd.Closing.Input.of_check_of_evaluation_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L680-L690">Source ↗</a></h2><div class="lean-doc"><p><code>of_check</code> with the test run on the input with an evaluation equal to its own
+(<code>withEvaluation</code>). The certifier passes the evaluation with each source identifier given by its
+digits, which the kernel evaluates without decoding strings.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.of_check_of_evaluation_eq
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) {fragment : <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a>}
+  {evaluation : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>}
+  (evaluation_eq : input.evaluation = evaluation)
+  (checked : (input.withEvaluation evaluation evaluation_eq).check fragment = Bool.true) :
+  input.Ready fragment</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.headerCertificates" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.headerCertificates"><code>CertiLean.EndToEnd.Closing.headerCertificates</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L696-L715">Source ↗</a></h2><div class="lean-doc"><p>The header of <code>Config.lp64WithFacts inlineClosure</code> supplies the source-stage <code>lean_box</code> and
+literal boundaries: from <code>Clight1.RuntimeHeader.build</code> for <code>false</code>, and from
+<code>InlineRuntimeHeaderClight.build</code> for <code>true</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.headerCertificates (inlineClosure : Bool) :
+  Nonempty
+      (<a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate">CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+        (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure).header) ∧
+    Nonempty
+      (<a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.LiteralRuntimeHeader.BoundaryCertificate">CertiLean.EmitC.Clight1.LiteralRuntimeHeader.BoundaryCertificate</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+        (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure).header)</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.headerCertificates" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.headerCertificates"><code>CertiLean.EndToEnd.Closing.Input.headerCertificates</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L717-L736">Source ↗</a></h2><div class="lean-doc"><p>The header <code>input.header</code> supplies the source-stage <code>lean_box</code> and literal boundaries: those of
+the header of <code>Config.lp64WithFacts input.inlineClosure</code> (<code>headerCertificates</code>), moved to its
+filtered header (<code>withoutDefined</code>), which keeps <code>lean_alloc_ctor</code>, <code>lean_ctor_set</code> and the three
+literal externs since the lowered definitions define no header declaration outside
+<code>definableHeaderNames</code> (<code>input.definable</code>, <code>HeaderBoundary.keeps_of_definesOnly</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.headerCertificates
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) :
+  Nonempty
+      (<a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate">CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> input.header) ∧
+    Nonempty
+      (<a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.LiteralRuntimeHeader.BoundaryCertificate">CertiLean.EmitC.Clight1.LiteralRuntimeHeader.BoundaryCertificate</a>
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> input.header)</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.bodyCertificate" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.bodyCertificate"><code>CertiLean.EndToEnd.Closing.bodyCertificate</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L738-L811">Source ↗</a></h2><div class="lean-doc"><p>The exact body certificate of a located root whose body is in the fragment
+<code>fragment</code>, for a primitive set that meets the contract of the fragment:
+<code>returnBodyCertificate</code> for a bare return, and <code>body_of_casesLine</code>
+for a straight-line body or a body with <code>cases</code> blocks on bytes, from the <code>lean_box</code> and literal
+boundaries <code>headers</code> of the header <code>header</code> of the program certificate <code>certified</code> (for the
+header of <code>Config.lp64WithFacts inlineClosure</code>, <code>headerCertificates inlineClosure</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.bodyCertificate {moduleName : Lean.Name}
+  {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {<a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a> : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {header : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {certified :
+    <a href="api-CertiLean.Program.Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> header <a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {functionDeclaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="api-CertiLean.ToClight.FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {continuation :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {entryLocals :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {entryTemps :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {allocation : <a href="api-CertiLean.Runtime.Concrete.Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {outerMemory : <a href="api-CertiLean.CompCert.V318.Concrete.Memory.Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {sourceState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {sourceResult : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  {emitted :
+    <a href="api-CertiLean.Simulation.Block.Placement.html#d-CertiLean.EmitC.SemanticBridge.EmittedFunctionStartPlacement">CertiLean.EmitC.SemanticBridge.EmittedFunctionStartPlacement</a> directContext code
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> lowered continuation}
+  {fragment : <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a>}
+  (root :
+    <a href="api-CertiLean.Simulation.Concrete.Root.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRoot">CertiLean.CompCert.V318.Concrete.Runtime.LocatedRoot</a> program runtime projectionIds
+      directContext lowered continuation entryLocals entryTemps allocation outerMemory
+      <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> sourceState code emitted)
+  (checkedProgramInput : program.input = certified.program)
+  (directContext_eq :
+    directContext =
+      have __src := resolved.context runtimeBoundary;
+      { localName := __src.localName, localType := __src.localType,
+        functionInfo := __src.functionInfo, joinInfo := __src.joinInfo,
+        currentFunction := functionDeclaration.name,
+        currentParameters := functionDeclaration.params,
+        closureMaxArgs := __src.closureMaxArgs, target := __src.target, targetValid := ⋯,
+        inlineExpansion := __src.inlineExpansion })
+  (functionNames :
+    <a href="api-CertiLean.Simulation.Names.html#d-CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate">CertiLean.EmitC.OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate</a>
+      directContext lowered.function)
+  (accepts : fragment.accepts directContext code = Bool.true)
+  (contract : fragment.Contract primitives)
+  (sourceTyped :
+    <a href="api-CertiLean.Simulation.Concrete.Lexical.html#d-CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped">CertiLean.CompCert.V318.Concrete.Runtime.SourceStateTyped</a> directContext sourceState)
+  (sourceExecution :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a>
+      sourceState code sourceResult)
+  (headers :
+    Nonempty
+        (<a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate">CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate</a>
+          <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> header) ∧
+      Nonempty
+        (<a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.LiteralRuntimeHeader.BoundaryCertificate">CertiLean.EmitC.Clight1.LiteralRuntimeHeader.BoundaryCertificate</a>
+          <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> header)) :
+  Nonempty
+    (<a href="api-CertiLean.Simulation.Body.html#d-CertiLean.EmitC.Simulation.BodyCertificate">CertiLean.EmitC.Simulation.BodyCertificate</a>
+      (<a href="api-CertiLean.Simulation.Concrete.Leaf.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ResultRelation">CertiLean.CompCert.V318.Concrete.Runtime.ResultRelation</a> program runtime primitives
+        projectionIds continuation.callContinuation entryLocals allocation)
+      directContext <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> program runtime) lowered
+      continuation entryLocals entryTemps outerMemory <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv.empty">CertiLean.JoinEnv.empty</a> sourceState
+      code sourceResult emitted)</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.refines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.refines"><code>CertiLean.EndToEnd.Closing.Input.refines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L819-L955">Source ↗</a></h2><div class="lean-doc"><p>**The Clight function of a ready declaration refines its impure LCNF body.**</p><p>For an input whose check for <code>fragment</code> holds (<code>Ready</code>), the Clight function
+<code>input.function</code> of the assembled program <code>input.program</code> refines the body
+<code>input.code</code> with parameters <code>input.parameters</code> under the contract of
+<code>fragment</code> (<code>Refines</code>): for every runtime interface, every primitive set that
+meets the contract, every choice of projection-helper identifiers, every list
+of scalar arguments of the parameters&#x27; types, every memory and continuation,
+and every source execution of the body from the entry state binding the
+parameters to the arguments, the call of the function on the Clight values of
+the arguments in <code>clightModel input.program runtime</code> takes Clight steps to a
+state related to the same source result by <code>ResultRelation</code>
+with the return continuation <code>continuation.callContinuation</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.refines (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  {fragment : <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a>} (ready : input.Ready fragment) :
+  <a href="api-CertiLean.EndToEnd.Refinement.html#d-CertiLean.EndToEnd.Refines">CertiLean.EndToEnd.Refines</a> input.program input.function input.parameters input.code
+    fragment.Contract</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.returns" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.returns"><code>CertiLean.EndToEnd.Closing.Input.returns</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean#L957-L975">Source ↗</a></h2><div class="lean-doc"><p>**The Clight function of a ready declaration returns the value its body computes.**</p><p>When the body returns the scalar <code>result</code> under <code>literalPrimitives</code> on the
+typed scalar arguments <code>arguments</code>, as computed by <code>run</code>, the call of
+<code>input.function</code> on the Clight values of <code>arguments</code> returns the Clight value
+of <code>result</code> (<code>Returns</code>), from every memory and continuation of every runtime
+interface.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.returns (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  {fragment : <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a>} (ready : input.Ready fragment)
+  {arguments : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>}
+  (typed :
+    List.map <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.Scalar.impureType">CertiLean.Runtime.Scalar.impureType</a> arguments =
+      List.map (fun x =&gt; x.type) input.parameters)
+  {result : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Scalar">CertiLean.Runtime.Scalar</a>} {finalState : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (ran :
+    <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.run">CertiLean.EndToEnd.run</a> (<a href="api-CertiLean.EndToEnd.Refinement.html#d-CertiLean.EndToEnd.entryState">CertiLean.EndToEnd.entryState</a> input.parameters arguments)
+        input.code =
+      Option.some (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.scalar">CertiLean.Runtime.Value.scalar</a> result, finalState)) :
+  <a href="api-CertiLean.EndToEnd.Returns.html#d-CertiLean.EndToEnd.Returns">CertiLean.EndToEnd.Returns</a> input.program input.function arguments result</code></pre></article><details class="api-generated"><summary>Generated declarations <code>11</code></summary><article id="d-CertiLean.EndToEnd.Closing.Input.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.ctorIdx"><code>CertiLean.EndToEnd.Closing.Input.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.ctorIdx : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a> → Nat</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.mk.inj"><code>CertiLean.EndToEnd.Closing.Input.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.mk.inj {recording : <a href="api-CertiLean.EndToEnd.Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>}
+  {evaluation : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>} {inlineClosure : Bool}
+  {valid :
+    <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation.Valid">CertiLean.EndToEnd.Evaluation.Valid</a> (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64With">CertiLean.EndToEnd.Config.lp64With</a> inlineClosure)
+      recording evaluation}
+  {checks :
+    <a href="api-CertiLean.EndToEnd.DefinedHeader.html#d-CertiLean.EndToEnd.Evaluation.DefinedChecks">CertiLean.EndToEnd.Evaluation.DefinedChecks</a>
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure) recording evaluation}
+  {filtered : Bool}
+  {kept :
+    filtered = Bool.false →
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure).header.withoutDefined
+          evaluation.lowered.definitions =
+        (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure).header}
+  {clight1 : filtered = Bool.true → inlineClosure = Bool.false}
+  {definable :
+    (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure).header.definesOnly
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> evaluation.lowered.definitions
+        <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.definableHeaderNames">CertiLean.EndToEnd.Closing.definableHeaderNames</a> =
+      Bool.true}
+  {index : Nat} {index_lt : index &lt; evaluation.definitions.length}
+  {whole : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>}
+  {contains :
+    whole.Contains (<a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.file">CertiLean.EndToEnd.Closing.file</a> evaluation inlineClosure filtered)}
+  {starts :
+    ∃ memory,
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a> whole = Option.some memory}
+  {recording✝ : <a href="api-CertiLean.EndToEnd.Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>}
+  {evaluation✝ : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>} {inlineClosure✝ : Bool}
+  {valid✝ :
+    <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation.Valid">CertiLean.EndToEnd.Evaluation.Valid</a>
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64With">CertiLean.EndToEnd.Config.lp64With</a> inlineClosure✝) recording✝ evaluation✝}
+  {checks✝ :
+    <a href="api-CertiLean.EndToEnd.DefinedHeader.html#d-CertiLean.EndToEnd.Evaluation.DefinedChecks">CertiLean.EndToEnd.Evaluation.DefinedChecks</a>
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure✝) recording✝ evaluation✝}
+  {filtered✝ : Bool}
+  {kept✝ :
+    filtered✝ = Bool.false →
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure✝).header.withoutDefined
+          evaluation✝.lowered.definitions =
+        (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure✝).header}
+  {clight1✝ : filtered✝ = Bool.true → inlineClosure✝ = Bool.false}
+  {definable✝ :
+    (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure✝).header.definesOnly
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> evaluation✝.lowered.definitions
+        <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.definableHeaderNames">CertiLean.EndToEnd.Closing.definableHeaderNames</a> =
+      Bool.true}
+  {index✝ : Nat} {index_lt✝ : index✝ &lt; evaluation✝.definitions.length}
+  {whole✝ : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>}
+  {contains✝ :
+    whole✝.Contains
+      (<a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.file">CertiLean.EndToEnd.Closing.file</a> evaluation✝ inlineClosure✝ filtered✝)}
+  {starts✝ :
+    ∃ memory,
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a> whole✝ = Option.some memory} :
+  { recording := recording, evaluation := evaluation, inlineClosure := inlineClosure,
+        valid := valid, checks := checks, filtered := filtered, kept := kept,
+        clight1 := clight1, definable := definable, index := index, index_lt := index_lt,
+        whole := whole, contains := contains, starts := starts } =
+      { recording := recording✝, evaluation := evaluation✝,
+        inlineClosure := inlineClosure✝, valid := valid✝, checks := checks✝,
+        filtered := filtered✝, kept := kept✝, clight1 := clight1✝,
+        definable := definable✝, index := index✝, index_lt := index_lt✝, whole := whole✝,
+        contains := contains✝, starts := starts✝ } →
+    recording = recording✝ ∧
+      evaluation = evaluation✝ ∧
+        inlineClosure = inlineClosure✝ ∧
+          filtered = filtered✝ ∧ index = index✝ ∧ whole = whole✝</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.mk.injEq"><code>CertiLean.EndToEnd.Closing.Input.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.mk.injEq (recording : <a href="api-CertiLean.EndToEnd.Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>)
+  (evaluation : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>) (inlineClosure : Bool)
+  (valid :
+    <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation.Valid">CertiLean.EndToEnd.Evaluation.Valid</a> (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64With">CertiLean.EndToEnd.Config.lp64With</a> inlineClosure)
+      recording evaluation)
+  (checks :
+    <a href="api-CertiLean.EndToEnd.DefinedHeader.html#d-CertiLean.EndToEnd.Evaluation.DefinedChecks">CertiLean.EndToEnd.Evaluation.DefinedChecks</a>
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure) recording evaluation)
+  (filtered : Bool)
+  (kept :
+    filtered = Bool.false →
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure).header.withoutDefined
+          evaluation.lowered.definitions =
+        (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure).header)
+  (clight1 : filtered = Bool.true → inlineClosure = Bool.false)
+  (definable :
+    (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure).header.definesOnly
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> evaluation.lowered.definitions
+        <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.definableHeaderNames">CertiLean.EndToEnd.Closing.definableHeaderNames</a> =
+      Bool.true)
+  (index : Nat) (index_lt : index &lt; evaluation.definitions.length)
+  (whole : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>)
+  (contains :
+    whole.Contains (<a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.file">CertiLean.EndToEnd.Closing.file</a> evaluation inlineClosure filtered))
+  (starts :
+    ∃ memory,
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a> whole = Option.some memory)
+  (recording✝ : <a href="api-CertiLean.EndToEnd.Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>)
+  (evaluation✝ : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>) (inlineClosure✝ : Bool)
+  (valid✝ :
+    <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation.Valid">CertiLean.EndToEnd.Evaluation.Valid</a>
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64With">CertiLean.EndToEnd.Config.lp64With</a> inlineClosure✝) recording✝ evaluation✝)
+  (checks✝ :
+    <a href="api-CertiLean.EndToEnd.DefinedHeader.html#d-CertiLean.EndToEnd.Evaluation.DefinedChecks">CertiLean.EndToEnd.Evaluation.DefinedChecks</a>
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure✝) recording✝ evaluation✝)
+  (filtered✝ : Bool)
+  (kept✝ :
+    filtered✝ = Bool.false →
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure✝).header.withoutDefined
+          evaluation✝.lowered.definitions =
+        (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure✝).header)
+  (clight1✝ : filtered✝ = Bool.true → inlineClosure✝ = Bool.false)
+  (definable✝ :
+    (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure✝).header.definesOnly
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> evaluation✝.lowered.definitions
+        <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.definableHeaderNames">CertiLean.EndToEnd.Closing.definableHeaderNames</a> =
+      Bool.true)
+  (index✝ : Nat) (index_lt✝ : index✝ &lt; evaluation✝.definitions.length)
+  (whole✝ : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>)
+  (contains✝ :
+    whole✝.Contains
+      (<a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.file">CertiLean.EndToEnd.Closing.file</a> evaluation✝ inlineClosure✝ filtered✝))
+  (starts✝ :
+    ∃ memory,
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a> whole✝ = Option.some memory) :
+  ({ recording := recording, evaluation := evaluation, inlineClosure := inlineClosure,
+        valid := valid, checks := checks, filtered := filtered, kept := kept,
+        clight1 := clight1, definable := definable, index := index, index_lt := index_lt,
+        whole := whole, contains := contains, starts := starts } =
+      { recording := recording✝, evaluation := evaluation✝,
+        inlineClosure := inlineClosure✝, valid := valid✝, checks := checks✝,
+        filtered := filtered✝, kept := kept✝, clight1 := clight1✝,
+        definable := definable✝, index := index✝, index_lt := index_lt✝, whole := whole✝,
+        contains := contains✝, starts := starts✝ }) =
+    (recording = recording✝ ∧
+      evaluation = evaluation✝ ∧
+        inlineClosure = inlineClosure✝ ∧
+          filtered = filtered✝ ∧ index = index✝ ∧ whole = whole✝)</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.mk.sizeOf_spec"><code>CertiLean.EndToEnd.Closing.Input.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.mk.sizeOf_spec (recording : <a href="api-CertiLean.EndToEnd.Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>)
+  (evaluation : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>) (inlineClosure : Bool)
+  (valid :
+    <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation.Valid">CertiLean.EndToEnd.Evaluation.Valid</a> (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64With">CertiLean.EndToEnd.Config.lp64With</a> inlineClosure)
+      recording evaluation)
+  (checks :
+    <a href="api-CertiLean.EndToEnd.DefinedHeader.html#d-CertiLean.EndToEnd.Evaluation.DefinedChecks">CertiLean.EndToEnd.Evaluation.DefinedChecks</a>
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure) recording evaluation)
+  (filtered : Bool)
+  (kept :
+    filtered = Bool.false →
+      (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure).header.withoutDefined
+          evaluation.lowered.definitions =
+        (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure).header)
+  (clight1 : filtered = Bool.true → inlineClosure = Bool.false)
+  (definable :
+    (<a href="api-CertiLean.EndToEnd.Config.html#d-CertiLean.EndToEnd.Config.lp64WithFacts">CertiLean.EndToEnd.Config.lp64WithFacts</a> inlineClosure).header.definesOnly
+        <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> evaluation.lowered.definitions
+        <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.definableHeaderNames">CertiLean.EndToEnd.Closing.definableHeaderNames</a> =
+      Bool.true)
+  (index : Nat) (index_lt : index &lt; evaluation.definitions.length)
+  (whole : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.ProgramInput">CertiLean.CompCert.V318.Clight.ProgramInput</a>)
+  (contains :
+    whole.Contains (<a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.file">CertiLean.EndToEnd.Closing.file</a> evaluation inlineClosure filtered))
+  (starts :
+    ∃ memory,
+      <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Global.initialMemory">CertiLean.CompCert.V318.Concrete.Global.initialMemory</a> whole = Option.some memory) :
+  SizeOf.sizeOf
+      { recording := recording, evaluation := evaluation, inlineClosure := inlineClosure,
+        valid := valid, checks := checks, filtered := filtered, kept := kept,
+        clight1 := clight1, definable := definable, index := index, index_lt := index_lt,
+        whole := whole, contains := contains, starts := starts } =
+    1 + SizeOf.sizeOf recording + SizeOf.sizeOf evaluation + SizeOf.sizeOf inlineClosure +
+                      SizeOf.sizeOf valid +
+                    SizeOf.sizeOf checks +
+                  SizeOf.sizeOf filtered +
+                SizeOf.sizeOf definable +
+              SizeOf.sizeOf index +
+            SizeOf.sizeOf index_lt +
+          SizeOf.sizeOf whole +
+        SizeOf.sizeOf contains +
+      SizeOf.sizeOf starts</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.noConfusionType"><code>CertiLean.EndToEnd.Closing.Input.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.noConfusionType.{u} (P : Sort u)
+  (t t&#x27; : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) : Sort u</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.unpackCheck.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.unpackCheck.match_1.congr_eq_2"><code>CertiLean.EndToEnd.Closing.Input.unpackCheck.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.unpackCheck.match_1.congr_eq_2.{u_1}
+  (motive :
+    Except <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> (List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>) →
+      Sort u_1)
+  (x✝ : Except <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> (List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>))
+  (h_1 : Unit → motive (Except.ok []))
+  (h_2 :
+    (x : Except <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> (List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>)) →
+      motive x)
+  (x✝¹ : Except <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> (List <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.Statement">CertiLean.EmitC.Surface.Statement</a>))
+  (heq_1 : x✝ = x✝¹) :
+  (x✝¹ = Except.ok [] → False) →
+    (match x✝ with
+      | Except.ok [] =&gt; h_1 ()
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article><article id="d-CertiLean.EndToEnd.Fragment.accepts.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Fragment.accepts.eq_def"><code>CertiLean.EndToEnd.Fragment.accepts.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Fragment.accepts.eq_def (x✝ : <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a>)
+  (x✝¹ : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (x✝² : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) :
+  x✝.accepts x✝¹ x✝² =
+    match x✝, x✝¹, x✝² with
+    | <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.return">CertiLean.EndToEnd.Fragment.return</a>, x, Lean.Compiler.LCNF.Code.return fvarId =&gt;
+      Bool.true
+    | <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.return">CertiLean.EndToEnd.Fragment.return</a>, x, x_1 =&gt; Bool.false
+    | <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.straightLine">CertiLean.EndToEnd.Fragment.straightLine</a>, x, code =&gt;
+      <a href="api-CertiLean.Simulation.Concrete.StraightLine.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.check">CertiLean.CompCert.V318.Concrete.Runtime.StraightLineReady.check</a> code
+    | <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.casesLine">CertiLean.EndToEnd.Fragment.casesLine</a>, directContext, code =&gt;
+      <a href="api-CertiLean.Simulation.Concrete.Cases.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CasesLineReady.check">CertiLean.CompCert.V318.Concrete.Runtime.CasesLineReady.check</a> directContext code</code></pre></article><article id="d-CertiLean.EndToEnd.Fragment.accepts.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Fragment.accepts.match_1.congr_eq_1"><code>CertiLean.EndToEnd.Fragment.accepts.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Fragment.accepts.match_1.congr_eq_1.{u_1}
+  (motive :
+    <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a> →
+      <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a> →
+        Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a>) (x✝¹ : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (x✝² : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) →
+      (fvarId : Lean.FVarId) →
+        motive <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.return">CertiLean.EndToEnd.Fragment.return</a> x
+          (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_2 :
+    (x : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) →
+      (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.return">CertiLean.EndToEnd.Fragment.return</a> x x_1)
+  (h_3 :
+    (x : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) →
+      (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.straightLine">CertiLean.EndToEnd.Fragment.straightLine</a> x code)
+  (h_4 :
+    (directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) →
+      (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.casesLine">CertiLean.EndToEnd.Fragment.casesLine</a> directContext code)
+  (x✝³ : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) (fvarId✝ : Lean.FVarId)
+  (heq_1 : x✝ = <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.return">CertiLean.EndToEnd.Fragment.return</a>) (heq_2 : x✝¹ = x✝³)
+  (heq_3 : x✝² = Lean.Compiler.LCNF.Code.return fvarId✝) :
+  (match x✝, x✝¹, x✝² with
+    | <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.return">CertiLean.EndToEnd.Fragment.return</a>, x, Lean.Compiler.LCNF.Code.return fvarId =&gt;
+      h_1 x fvarId
+    | <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.return">CertiLean.EndToEnd.Fragment.return</a>, x, x_1 =&gt; h_2 x x_1
+    | <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.straightLine">CertiLean.EndToEnd.Fragment.straightLine</a>, x, code =&gt; h_3 x code
+    | <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.casesLine">CertiLean.EndToEnd.Fragment.casesLine</a>, directContext, code =&gt;
+      h_4 directContext code) ≍
+    h_1 x✝³ fvarId✝</code></pre></article><article id="d-CertiLean.EndToEnd.Fragment.accepts.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Fragment.accepts.match_1.congr_eq_2"><code>CertiLean.EndToEnd.Fragment.accepts.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Fragment.accepts.match_1.congr_eq_2.{u_1}
+  (motive :
+    <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a> →
+      <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a> →
+        Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a>) (x✝¹ : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (x✝² : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) →
+      (fvarId : Lean.FVarId) →
+        motive <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.return">CertiLean.EndToEnd.Fragment.return</a> x
+          (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_2 :
+    (x : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) →
+      (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.return">CertiLean.EndToEnd.Fragment.return</a> x x_1)
+  (h_3 :
+    (x : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) →
+      (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.straightLine">CertiLean.EndToEnd.Fragment.straightLine</a> x code)
+  (h_4 :
+    (directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) →
+      (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.casesLine">CertiLean.EndToEnd.Fragment.casesLine</a> directContext code)
+  (x✝³ : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (x✝⁴ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.return">CertiLean.EndToEnd.Fragment.return</a>) (heq_2 : x✝¹ = x✝³)
+  (heq_3 : x✝² = x✝⁴) :
+  (∀ (fvarId : Lean.FVarId), x✝⁴ = Lean.Compiler.LCNF.Code.return fvarId → False) →
+    (match x✝, x✝¹, x✝² with
+      | <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.return">CertiLean.EndToEnd.Fragment.return</a>, x, Lean.Compiler.LCNF.Code.return fvarId =&gt;
+        h_1 x fvarId
+      | <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.return">CertiLean.EndToEnd.Fragment.return</a>, x, x_1 =&gt; h_2 x x_1
+      | <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.straightLine">CertiLean.EndToEnd.Fragment.straightLine</a>, x, code =&gt; h_3 x code
+      | <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.casesLine">CertiLean.EndToEnd.Fragment.casesLine</a>, directContext, code =&gt;
+        h_4 directContext code) ≍
+      h_2 x✝³ x✝⁴</code></pre></article><article id="d-CertiLean.EndToEnd.Fragment.accepts.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Fragment.accepts.match_1.congr_eq_3"><code>CertiLean.EndToEnd.Fragment.accepts.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Fragment.accepts.match_1.congr_eq_3.{u_1}
+  (motive :
+    <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a> →
+      <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a> →
+        Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a>) (x✝¹ : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (x✝² : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) →
+      (fvarId : Lean.FVarId) →
+        motive <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.return">CertiLean.EndToEnd.Fragment.return</a> x
+          (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_2 :
+    (x : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) →
+      (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.return">CertiLean.EndToEnd.Fragment.return</a> x x_1)
+  (h_3 :
+    (x : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) →
+      (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.straightLine">CertiLean.EndToEnd.Fragment.straightLine</a> x code)
+  (h_4 :
+    (directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) →
+      (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.casesLine">CertiLean.EndToEnd.Fragment.casesLine</a> directContext code)
+  (x✝³ : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.straightLine">CertiLean.EndToEnd.Fragment.straightLine</a>) (heq_2 : x✝¹ = x✝³)
+  (heq_3 : x✝² = code) :
+  (match x✝, x✝¹, x✝² with
+    | <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.return">CertiLean.EndToEnd.Fragment.return</a>, x, Lean.Compiler.LCNF.Code.return fvarId =&gt;
+      h_1 x fvarId
+    | <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.return">CertiLean.EndToEnd.Fragment.return</a>, x, x_1 =&gt; h_2 x x_1
+    | <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.straightLine">CertiLean.EndToEnd.Fragment.straightLine</a>, x, code =&gt; h_3 x code
+    | <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.casesLine">CertiLean.EndToEnd.Fragment.casesLine</a>, directContext, code =&gt;
+      h_4 directContext code) ≍
+    h_3 x✝³ code</code></pre></article><article id="d-CertiLean.EndToEnd.Fragment.accepts.match_1.congr_eq_4" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Fragment.accepts.match_1.congr_eq_4"><code>CertiLean.EndToEnd.Fragment.accepts.match_1.congr_eq_4</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Fragment.accepts.match_1.congr_eq_4.{u_1}
+  (motive :
+    <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a> →
+      <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a> →
+        Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment">CertiLean.EndToEnd.Fragment</a>) (x✝¹ : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (x✝² : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) →
+      (fvarId : Lean.FVarId) →
+        motive <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.return">CertiLean.EndToEnd.Fragment.return</a> x
+          (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_2 :
+    (x : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) →
+      (x_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.return">CertiLean.EndToEnd.Fragment.return</a> x x_1)
+  (h_3 :
+    (x : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) →
+      (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.straightLine">CertiLean.EndToEnd.Fragment.straightLine</a> x code)
+  (h_4 :
+    (directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) →
+      (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        motive <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.casesLine">CertiLean.EndToEnd.Fragment.casesLine</a> directContext code)
+  (directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.casesLine">CertiLean.EndToEnd.Fragment.casesLine</a>) (heq_2 : x✝¹ = directContext)
+  (heq_3 : x✝² = code) :
+  (match x✝, x✝¹, x✝² with
+    | <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.return">CertiLean.EndToEnd.Fragment.return</a>, x, Lean.Compiler.LCNF.Code.return fvarId =&gt;
+      h_1 x fvarId
+    | <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.return">CertiLean.EndToEnd.Fragment.return</a>, x, x_1 =&gt; h_2 x x_1
+    | <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.straightLine">CertiLean.EndToEnd.Fragment.straightLine</a>, x, code =&gt; h_3 x code
+    | <a href="api-CertiLean.EndToEnd.Fragment.html#d-CertiLean.EndToEnd.Fragment.casesLine">CertiLean.EndToEnd.Fragment.casesLine</a>, directContext, code =&gt;
+      h_4 directContext code) ≍
+    h_4 directContext code</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

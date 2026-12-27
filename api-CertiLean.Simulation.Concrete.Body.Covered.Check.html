@@ -1,0 +1,1815 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Simulation.Concrete.Body.Covered.Check · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Simulation.Concrete.Body.Covered.Check · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Simulation">CertiLean.Simulation</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Simulation.Concrete.Body.Covered.Check</code></h1>
+<div class="api-import"><code>import CertiLean.Simulation.Concrete.Body.Covered.Check</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The owned locals left after a node of a covered body</h3><p>A covered body (<code>CoveredRunReady</code>, Simulation/Concrete/Heap/Covered/Run.lean) tracks its owned
+locals, a list with one entry per owned reference. A nonpersistent <code>dec x</code> consumes one copy of <code>x</code>
+and a call consumes one copy of each argument at an owned parameter: the constructors <code>decCall</code>
+and <code>call</code> take the remaining owned locals <code>kept</code> with a permutation `owned.Perm (consumed ++
+kept)<code>. This module computes </code>kept` by construction, so a checker needs no permutation search:</p><p>* <code>consumeOwned consumed owned</code>: remove one copy of each local of <code>consumed</code> from <code>owned</code>, in
+  order, or <code>none</code> when one is missing. The locals are compared by the UTF-8 bytes of their names
+  (<code>Utf8.FVarId.bytesBEq</code>); the cost is the length of <code>consumed</code> times the length of <code>owned</code>.
+* <code>consumeOwned_perm</code>: when it returns <code>some kept</code>, <code>owned</code> is a permutation of
+  <code>consumed ++ kept</code>, for every pair of lists.
+* <code>CoveredRunReady.mono</code>: a covered body stays covered at every larger headroom, for every body.
+* <code>CoveredCallsChecked directContext caller signatures call</code>: the call check <code>call</code> accepts only
+  call <code>let</code>s with the premises of the <code>call</code> constructor that do not read the owned locals, at
+  the borrow flags and the cost of the callee; <code>CoveredCallsChecked.none</code>, the check that accepts
+  no call.
+* <code>checkCoveredBody context call fuel budget owned code</code>: the check of a covered body in the
+  direct context <code>context</code> with the call check <code>call</code>, with at most <code>fuel</code> nested nodes, within
+  the headroom <code>budget</code> (each path spends at most <code>budget</code> on its <code>inc</code> counts and the costs of its
+  calls): <code>return x</code> of an owned local, a nonpersistent <code>inc x n</code> with <code>n ≤ LEAN_RC_INC_MAX</code>
+  (<code>x</code> gains <code>n</code> owned copies),
+  a nonpersistent <code>dec x 1 c false none</code> or <code>dec x 1 c false (some n)</code> with <code>n &lt; 2 ^ 32</code> of an
+  owned local (one copy consumed by <code>consumeOwned</code>),
+  the persistent <code>inc</code> and <code>dec</code>, the <code>let</code> of a projection with an object type (a borrowed local),
+  of a <code>UInt8</code>, <code>UInt16</code> or <code>UInt32</code> unbox, of a scalar literal or of a <code>Nat</code> literal below
+  <code>UInt32.size</code> with an object type (an owned scalar local), a call <code>let</code> that <code>call</code>
+  accepts on owned locals (the copies at the owned parameters consumed by <code>consumeOwned</code>, the
+  result owned), whose local is not owned, and a <code>cases</code> on a <code>UInt8</code> local whose alternatives
+  emit no join points and pass the check on the same owned locals. Linear in the nodes of the
+  body.
+* <code>checkCoveredBody_sound</code>: for every body that passes <code>checkCoveredBody</code> with a
+  <code>CoveredCallsChecked</code> call check and whose returns have the result representation
+  (<code>ReturnTypeReadiness.CodeReady</code>), at every runtime interface with the reference-count layer,
+  decrement, boxing and literal steps of the primitives, the increment, decrement and literal header
+  certificates, the projection identifiers, certificate and composites of the generated main and a
+  function declaration of the direct context, and every final headroom <code>finalHeadroom</code>, the body
+  is <code>CoveredRunReady</code> on <code>owned</code> from <code>finalHeadroom + budget</code> to <code>finalHeadroom</code>.</p></div><div class="api-edges"><details><summary>Imports <code>5</code></summary><ul><li><a href="api-CertiLean.EmitC.NameBytes.html"><code>CertiLean.EmitC.NameBytes</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Body.Check.html"><code>CertiLean.Simulation.Concrete.Body.Check</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Run.html"><code>CertiLean.Simulation.Concrete.Heap.Covered.Run</code></a></li><li><code>Init</code></li><li><code>Lean.Compiler.LCNF.Basic</code></li></ul></details><details><summary>Imported by <code>10</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.Body.Covered.CallAt.html"><code>CertiLean.Simulation.Concrete.Body.Covered.CallAt</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Body.Covered.Cases.html"><code>CertiLean.Simulation.Concrete.Body.Covered.Cases</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Body.Covered.Read.html"><code>CertiLean.Simulation.Concrete.Body.Covered.Read</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Body.ResetCallsCheck.html"><code>CertiLean.Simulation.Concrete.Body.ResetCallsCheck</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Body.ResetHeldCheck.html"><code>CertiLean.Simulation.Concrete.Body.ResetHeldCheck</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Body.RunValidate.html"><code>CertiLean.Simulation.Concrete.Body.RunValidate</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.Covered.CalleeJoinsCheck.html"><code>CertiLean.Simulation.Concrete.Heap.Covered.CalleeJoinsCheck</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Heap.Covered.RunBound.html"><code>CertiLean.Simulation.Concrete.Heap.Covered.RunBound</code></a></li><li><a href="api-CertiLean.Simulation.Contract.CoveredContract.html"><code>CertiLean.Simulation.Contract.CoveredContract</code></a></li><li><a href="api-CertiLean.Simulation.Ownership.Covered.html"><code>CertiLean.Simulation.Ownership.Covered</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Runtime.consumeOwned">Runtime.consumeOwned</a></li><li><a href="#d-CertiLean.Runtime.consumeOwned_perm">Runtime.consumeOwned_perm</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredRunReady.mono">CompCert.V318.Concrete.Runtime.CoveredRunReady.mono</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked">CompCert.V318.Concrete.Runtime.CoveredCallsChecked</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked.none">CompCert.V318.Concrete.Runtime.CoveredCallsChecked.none</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet">CompCert.V318.Concrete.Runtime.boxedScalarLet</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet_sound">CompCert.V318.Concrete.Runtime.boxedScalarLet_sound</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal">CompCert.V318.Concrete.Runtime.scalarLocal</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal_sound">CompCert.V318.Concrete.Runtime.scalarLocal_sound</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.objectArguments">CompCert.V318.Concrete.Runtime.objectArguments</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.objectArguments_sound">CompCert.V318.Concrete.Runtime.objectArguments_sound</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.argumentUses">CompCert.V318.Concrete.Runtime.argumentUses</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody">CompCert.V318.Concrete.Runtime.checkCoveredBody</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody_sound">CompCert.V318.Concrete.Runtime.checkCoveredBody_sound</a></li></ul></details></div>
+<article id="d-CertiLean.Runtime.consumeOwned" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Runtime.consumeOwned"><code>CertiLean.Runtime.consumeOwned</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean#L67-L71">Source ↗</a></h2><div class="lean-doc"><p>Remove one copy of each local of <code>consumed</code> from <code>owned</code>, in order, or <code>none</code> when one is
+missing. The locals are compared by the UTF-8 bytes of their names (<code>Utf8.FVarId.bytesBEq</code>).</p></div><pre class="type"><code>CertiLean.Runtime.consumeOwned :
+  List Lean.FVarId → List Lean.FVarId → Option (List Lean.FVarId)</code></pre></article><article id="d-CertiLean.Runtime.consumeOwned_perm" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.consumeOwned_perm"><code>CertiLean.Runtime.consumeOwned_perm</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean#L73-L88">Source ↗</a></h2><div class="lean-doc"><p>When <code>consumeOwned consumed owned</code> returns <code>some kept</code>, <code>owned</code> is a permutation of
+<code>consumed ++ kept</code>.</p></div><pre class="type"><code>CertiLean.Runtime.consumeOwned_perm {consumed owned kept : List Lean.FVarId} :
+  <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.Runtime.consumeOwned">CertiLean.Runtime.consumeOwned</a> consumed owned = Option.some kept →
+    owned.Perm (consumed ++ kept)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredRunReady.mono" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredRunReady.mono"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredRunReady.mono</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean#L113-L154">Source ↗</a></h2><div class="lean-doc"><p><code>CoveredRunReady</code> at a larger headroom: the headroom is a bound that only the <code>return</code> reads
+(<code>finalHeadroom ≤ headroom</code>), and <code>inc</code> and <code>call</code> add their counts to it. So a body checked within
+a budget is covered at every larger cost.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredRunReady.mono {moduleName : Lean.Name}
+  {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a> : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="api-CertiLean.Program.Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>} {returnType : Lean.Expr}
+  {caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {signatures :
+    Lean.Name →
+      Option
+        (<a href="api-CertiLean.Simulation.Concrete.Heap.Module.CallRec.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature">CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature</a> certified program
+          runtime)}
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {finalHeadroom headroom : Nat}
+  {owned : List Lean.FVarId}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (ready :
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Return.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredRunReady">CertiLean.CompCert.V318.Concrete.Runtime.CoveredRunReady</a> certified program runtime
+      projectionIds primitives directContext returnType caller signatures frame
+      finalHeadroom headroom owned code)
+  {headroom&#x27; : Nat} :
+  headroom ≤ headroom&#x27; →
+    <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Return.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredRunReady">CertiLean.CompCert.V318.Concrete.Runtime.CoveredRunReady</a> certified program runtime
+      projectionIds primitives directContext returnType caller signatures frame
+      finalHeadroom headroom&#x27; owned code</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean#L156-L182">Source ↗</a></h2><div class="lean-doc"><p><code>CoveredCallsChecked directContext caller signatures call</code>: every call <code>let</code> that <code>call</code>
+accepts, with the borrow flags <code>flags</code> on the locals <code>ids</code> at the cost <code>cost</code>, has the premises of
+the <code>call</code> constructor of <code>CoveredRunReady</code> that do not read the owned locals. It is a non-tail
+full application of a counted declaration of <code>signatures</code> in the generated function <code>caller</code>
+(<code>CallLet</code>), on the locals <code>ids</code>, with the argument types of the parameters of the declaration and
+a result of the type of the <code>let</code>, whose parameters have the borrow flags <code>flags</code>, whose
+signature has the cost <code>cost</code>, and whose <code>let</code> local has no object type when the callee has no
+object result.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked {moduleName : Lean.Name}
+  {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a> : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="api-CertiLean.Program.Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  (directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)
+  (signatures :
+    Lean.Name →
+      Option
+        (<a href="api-CertiLean.Simulation.Concrete.Heap.Module.CallRec.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature">CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature</a> certified program
+          runtime))
+  (call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat)) :
+  Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked.none" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked.none"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked.none</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean#L184-L189">Source ↗</a></h2><div class="lean-doc"><p>The call check that accepts no call is <code>CoveredCallsChecked</code>, at every direct context,
+generated function and signatures.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked.none {moduleName : Lean.Name}
+  {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a> : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="api-CertiLean.Program.Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {signatures :
+    Lean.Name →
+      Option
+        (<a href="api-CertiLean.Simulation.Concrete.Heap.Module.CallRec.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature">CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature</a> certified program
+          runtime)} :
+  <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked</a> directContext caller
+    signatures fun x x_1 =&gt; Option.none</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet"><code>CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean#L195-L203">Source ↗</a></h2><div class="lean-doc"><p>Whether a <code>let</code> binds, at an object type, a value that lowers to <code>lean_box(index)</code> with
+<code>index &lt; 2 ^ 31</code>: <code>◾</code>, or a constructor without runtime fields (<code>Clight1.BoxedScalarValue</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet
+  (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) : Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet_sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet_sound"><code>CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet_sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean#L205-L222">Source ↗</a></h2><div class="lean-doc"><p>A <code>let</code> that passes <code>boxedScalarLet</code> binds a value that lowers to <code>lean_box(index)</code> for an
+<code>index &lt; 2 ^ 31</code>, at an object type.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet_sound
+  {declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
+  (checked :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet">CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet</a> declaration = Bool.true) :
+  (∃ index,
+      <a href="api-CertiLean.Simulation.Let.BoxedScalar.html#d-CertiLean.EmitC.Clight1.BoxedScalarValue">CertiLean.EmitC.Clight1.BoxedScalarValue</a> index declaration.value ∧ index &lt; 2 ^ 31) ∧
+    <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> declaration.type = Bool.true</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal"><code>CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean#L224-L229">Source ↗</a></h2><div class="lean-doc"><p>Whether the local <code>id</code> has no object type in <code>context</code>: its type is no object type, or it
+has none.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal
+  (context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) (id : Lean.FVarId) : Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal_sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal_sound"><code>CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal_sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean#L231-L235">Source ↗</a></h2><div class="lean-doc"><p>A local that passes <code>scalarLocal</code> has no object type (<code>ScalarLocal</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal_sound
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>} {id : Lean.FVarId}
+  (checked :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal">CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal</a> context id = Bool.true) :
+  <a href="api-CertiLean.Simulation.Concrete.Heap.BoxedLocals.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarLocal">CertiLean.CompCert.V318.Concrete.Runtime.ScalarLocal</a> context id</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.objectArguments" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.objectArguments"><code>CertiLean.CompCert.V318.Concrete.Runtime.objectArguments</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean#L237-L247">Source ↗</a></h2><div class="lean-doc"><p>The locals of the arguments <code>arguments</code>, when each argument is a local of object type in
+<code>context</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.objectArguments
+  (context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) :
+  List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+    Option (List Lean.FVarId)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.objectArguments_sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.objectArguments_sound"><code>CertiLean.CompCert.V318.Concrete.Runtime.objectArguments_sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean#L249-L280">Source ↗</a></h2><div class="lean-doc"><p><code>objectArguments</code> is sound: the arguments are the locals it returns, each of object type.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.objectArguments_sound
+  {context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {ids : List Lean.FVarId} :
+  <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.objectArguments">CertiLean.CompCert.V318.Concrete.Runtime.objectArguments</a> context arguments =
+      Option.some ids →
+    arguments = List.map (fun id =&gt; Lean.Compiler.LCNF.Arg.fvar id) ids ∧
+      ∀ (id : Lean.FVarId),
+        id ∈ ids →
+          ∃ type,
+            context.localType id = Option.some type ∧
+              <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> type = Bool.true</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.argumentUses" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.argumentUses"><code>CertiLean.CompCert.V318.Concrete.Runtime.argumentUses</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean#L282-L304">Source ↗</a></h2><div class="lean-doc"><p>How often <code>id</code> is an argument of a full application or a constructor <code>let</code> in <code>code</code>, within
+<code>fuel</code> nodes, summed over the alternatives of a <code>cases</code>: the owned copies that a boxed-scalar <code>let</code>
+of <code>id</code> gives the rest of the body (<code>checkCoveredBody</code>), one for each call or constructor that may
+consume it, since a value that is not a heap reference may be owned any number of times
+(<code>OwnedLocalsCovered.share</code>).</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.argumentUses (id : Lean.FVarId) :
+  Nat → Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Nat</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean#L306-L412">Source ↗</a></h2><div class="lean-doc"><p>The check of a covered body on the owned locals <code>owned</code>, in the direct context <code>context</code>, with
+the call check <code>call</code>, with at most <code>fuel</code> nested nodes, within the headroom <code>budget</code>: <code>return x</code> of
+an owned local, a nonpersistent <code>inc x n</code> with <code>n ≤ LEAN_RC_INC_MAX</code> and <code>n ≤ budget</code> (the rest of
+the body within <code>budget - n</code>), a nonpersistent <code>dec x 1 c false none</code> or <code>dec x 1 c false (some n)</code>
+with <code>n &lt; 2 ^ 32</code> of an owned local (<code>consumeOwned</code>), the persistent <code>inc</code> and <code>dec</code>, <code>let y := x.i</code>
+with an object type (<code>y</code> is borrowed, not owned), <code>let y := unbox x</code> with type <code>UInt8</code>, <code>UInt16</code> or
+<code>UInt32</code> and <code>let y := l</code> of a scalar literal <code>l</code> (<code>y</code> is owned, holds a scalar and has no object
+type, <code>scalarLocal</code>), <code>let y := n</code> of a <code>Nat</code> literal <code>n</code> below <code>UInt32.size</code> with an object type
+(<code>y</code> is owned and holds a tagged scalar), <code>let y := v</code> of a value <code>v</code> that <code>boxedScalarLet</code> takes
+(<code>y</code> is owned <code>1 + argumentUses</code> times, once more per call or constructor argument after it, and
+holds a boxed scalar), any other <code>let y</code> that <code>call</code> accepts with the borrow flags
+<code>flags</code> on owned locals <code>ids</code> at a cost <code>cost ≤ budget</code> (the copies of <code>ids</code> at the owned positions
+of <code>flags</code> are consumed by <code>consumeOwned</code>, <code>y</code> is owned after the call, and the rest of the body is
+within <code>budget - cost</code>), <code>let y := ctor x₁ … xₙ</code> of a constructor with fields or scalar data whose
+arguments are locals of object types (<code>objectArguments</code>; their copies are consumed by <code>consumeOwned</code>
+and <code>y</code> is owned), where <code>y</code> is not an owned local, with the front chain of stores into <code>y</code> that
+follows it (<code>ScalarSetChain.strip</code>: scalar stores <code>sset y[i, o] := v : t</code> whose offset <code>8 * i + o</code>
+fits in 32 bits and whose address <code>8 + 8 * i + o</code> is aligned for the store of <code>t</code>, and
+machine-word stores <code>uset y[i] := v</code> whose index <code>i</code> fits in 32 bits), and a <code>cases</code> on a
+<code>UInt8</code> local (of a type that emits to <code>uint8_t</code> on the <code>switch</code> route) whose alternatives emit no
+join points and pass the check on the same owned locals within the same budget. The locals are
+compared by the UTF-8 bytes of their names (<code>Utf8.FVarId.bytesBEq</code>). The cost is linear in the
+nodes of the body, each node at most the cost of <code>call</code> and the length of <code>owned</code> times the number
+of locals it consumes.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody
+  (context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat)) :
+  Nat →
+    Nat →
+      List Lean.FVarId → Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Bool</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody_sound" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody_sound"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody_sound</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean#L414-L688">Source ↗</a></h2><div class="lean-doc"><p>A body that passes <code>checkCoveredBody</code> in its direct context on <code>owned</code> within the headroom
+<code>budget</code>, with a call check <code>call</code> that is <code>CoveredCallsChecked</code> at the generated function <code>caller</code>
+and the signatures <code>signatures</code>, whose returns have the result representation, is
+<code>CoveredRunReady</code> on <code>owned</code> from <code>finalHeadroom + budget</code> to <code>finalHeadroom</code>, for every final
+headroom <code>finalHeadroom</code>, at every runtime interface with the reference-count layer, decrement and
+boxing steps of the primitives, the increment and decrement header certificates, and the
+projection identifiers, certificate and composites of the generated main and the box header
+certificate (<code>lets</code>, the facts of the projection, unbox and boxed-scalar arms), and the function
+declaration of the direct context, the literal steps and the literal header certificate
+(<code>literals</code>, the facts of the literal and boxed-scalar arms), and the constructor layer with the
+header certificate of <code>lean_ctor_set</code>, the scalar-store layer, the scalar setters of the runtime
+header and the little-endian byte order of the primitives (<code>constructors</code>, the facts of the
+constructor, scalar-store and machine-word-store arms). An <code>inc</code> spends its count and a call the
+cost of its signature out of the budget; the alternatives of a <code>cases</code> share it.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody_sound {moduleName : Lean.Name}
+  {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="api-CertiLean.EmitC.Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="api-CertiLean.Program.Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a> : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="api-CertiLean.Program.Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="api-CertiLeanExamples.ExitSeven.Source.html#d-main">main</a>}
+  {program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {projectionIds : <a href="api-CertiLean.Runtime.Header.Inline.DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {directContext : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  (includes :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.RefCount.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.Includes</a> runtime)
+  (decrementRefinement : <a href="api-CertiLean.Runtime.DecrementRefinement.html#d-CertiLean.Runtime.DecrementRefinement">CertiLean.Runtime.DecrementRefinement</a> primitives)
+  (incrementHeader :
+    <a href="api-CertiLean.Runtime.Header.Extern.html#d-CertiLean.EmitC.OwnershipHeaderClight.HeaderBoundaryCertificate">CertiLean.EmitC.OwnershipHeaderClight.HeaderBoundaryCertificate</a>
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader)
+  (decrementHeader :
+    <a href="api-CertiLean.Runtime.Header.Extern.html#d-CertiLean.EmitC.OwnershipDecrementHeaderClight.HeaderBoundaryCertificate">CertiLean.EmitC.OwnershipDecrementHeaderClight.HeaderBoundaryCertificate</a>
+      <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader)
+  (lets :
+    projectionIds =
+        CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection ∧
+      <a href="api-CertiLean.Simulation.Concrete.Main.Program.html#d-CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate">CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate</a>
+          program ∧
+        program.composites =
+            <a href="api-CertiLean.Simulation.Concrete.Main.Header.html#d-CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.Layout.composites">CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.Layout.composites</a> ∧
+          <a href="api-CertiLean.Runtime.Box.html#d-CertiLean.Runtime.BoxingRefinement">CertiLean.Runtime.BoxingRefinement</a> primitives ∧
+            Nonempty
+              (<a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate">CertiLean.EmitC.Clight1.BoxHeader.HeaderBoundaryCertificate</a>
+                <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader))
+  (literals :
+    (∃ functionDeclaration,
+        directContext =
+          have __src := resolved.context runtimeBoundary;
+          { localName := __src.localName, localType := __src.localType,
+            functionInfo := __src.functionInfo, joinInfo := __src.joinInfo,
+            currentFunction := functionDeclaration.name,
+            currentParameters := functionDeclaration.params,
+            closureMaxArgs := __src.closureMaxArgs, target := __src.target,
+            targetValid := ⋯, inlineExpansion := __src.inlineExpansion }) ∧
+      <a href="api-CertiLean.Runtime.Literal.html#d-CertiLean.Runtime.LiteralRefinement">CertiLean.Runtime.LiteralRefinement</a> primitives <a href="api-CertiLean.Impure.Ready.html#d-CertiLean.RuntimeLimits.lean64">CertiLean.RuntimeLimits.lean64</a> ∧
+        Nonempty
+          (<a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.LiteralRuntimeHeader.BoundaryCertificate">CertiLean.EmitC.Clight1.LiteralRuntimeHeader.BoundaryCertificate</a>
+            <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader))
+  (constructors :
+    <a href="api-CertiLean.Simulation.Concrete.Layers.Includes.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ConstructorRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ConstructorRuntimeLayer.Includes</a> runtime
+        program projectionIds ∧
+      Nonempty
+          (<a href="api-CertiLean.Runtime.Header.Clight1.html#d-CertiLean.EmitC.Clight1.ObjectSet.HeaderBoundaryCertificate">CertiLean.EmitC.Clight1.ObjectSet.HeaderBoundaryCertificate</a>
+            <a href="api-CertiLean.Runtime.Lowering.LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader) ∧
+        <a href="api-CertiLean.Simulation.Concrete.Layers.ScalarSet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.Includes</a> runtime
+            program ∧
+          Nonempty
+              (<a href="api-CertiLean.Simulation.Concrete.Data.ScalarSetInternal.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetters">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetters</a> program
+                runtimeHeader) ∧
+            primitives.byteOrder = <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ByteOrder.little">CertiLean.Runtime.ByteOrder.little</a>)
+  {returnType : Lean.Expr} {caller : <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {signatures :
+    Lean.Name →
+      Option
+        (<a href="api-CertiLean.Simulation.Concrete.Heap.Module.CallRec.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature">CertiLean.CompCert.V318.Concrete.Runtime.CountedSignature</a> certified program
+          runtime)}
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat)}
+  (calls :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked">CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallsChecked</a> directContext caller
+      signatures call)
+  (finalHeadroom : Nat) {fuel budget : Nat} {owned : List Lean.FVarId}
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="api-CertiLean.EmitC.Ready.Returns.html#d-CertiLean.EmitC.ReturnTypeReadiness.CodeReady">CertiLean.EmitC.ReturnTypeReadiness.CodeReady</a> directContext returnType code →
+    <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody">CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody</a> directContext call fuel
+          budget owned code =
+        Bool.true →
+      <a href="api-CertiLean.Simulation.Concrete.Heap.Covered.Return.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CoveredRunReady">CertiLean.CompCert.V318.Concrete.Runtime.CoveredRunReady</a> certified program runtime
+        projectionIds primitives directContext returnType caller signatures frame
+        finalHeadroom (finalHeadroom + budget) owned code</code></pre></article><details class="api-generated"><summary>Generated declarations <code>39</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet.match_2.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet.match_2.congr_eq_3"><code>CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet.match_2.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet.match_2.congr_eq_3.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 : Unit → motive Lean.Compiler.LCNF.LetValue.erased)
+  (h_2 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info args ⋯))
+  (h_3 : (x : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (x✝¹ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = x✝¹) :
+  (x✝¹ = Lean.Compiler.LCNF.LetValue.erased → False) →
+    (∀ (info : Lean.Compiler.LCNF.CtorInfo)
+        (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)),
+        x✝¹ = Lean.Compiler.LCNF.LetValue.ctor info args ⋯ → False) →
+      (match x✝ with
+        | Lean.Compiler.LCNF.LetValue.erased =&gt; h_1 ()
+        | Lean.Compiler.LCNF.LetValue.ctor info args ⋯ =&gt; h_2 info args
+        | x =&gt; h_3 x) ≍
+        h_3 x✝¹</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.eq_def"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.eq_def
+  (context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (call :
+    Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure →
+      Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure →
+        Option (List Bool × List Lean.FVarId × Nat))
+  (x✝ x✝¹ : Nat) (x✝² : List Lean.FVarId)
+  (x✝³ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) :
+  <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody">CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody</a> context call x✝ x✝¹ x✝² x✝³ =
+    match x✝, x✝¹, x✝², x✝³ with
+    | 0, x, x_1, x_2 =&gt; Bool.false
+    | n.succ, x, owned, Lean.Compiler.LCNF.Code.return fvarId =&gt; List.elem fvarId owned
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      if persistent = Bool.true then
+        <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody">CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody</a> context call fuel budget
+          owned next
+      else
+        Decidable.decide (count ≤ 65536) &amp;&amp; Decidable.decide (count ≤ budget) &amp;&amp;
+          <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody">CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody</a> context call fuel
+            (budget - count) (List.replicate count objectId ++ owned) next
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      if persistent = Bool.true then
+        <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody">CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody</a> context call fuel budget
+          owned next
+      else
+        (count == 1 &amp;&amp;
+            match objects with
+            | Option.none =&gt; Bool.true
+            | Option.some objectCount =&gt; Decidable.decide (objectCount &lt; 2 ^ 32)) &amp;&amp;
+          match <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.Runtime.consumeOwned">CertiLean.Runtime.consumeOwned</a> [objectId] owned with
+          | Option.some kept =&gt;
+            <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody">CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody</a> context call fuel
+              budget kept next
+          | Option.none =&gt; Bool.false
+    | fuel.succ, budget, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      !List.elem declaration.fvarId owned &amp;&amp;
+        match declaration.value with
+        | Lean.Compiler.LCNF.LetValue.oproj i var ⋯ =&gt;
+          <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> declaration.type &amp;&amp;
+            <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody">CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody</a> context call fuel
+              budget owned next
+        | Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ =&gt;
+          (<a href="api-CertiLean.Simulation.Concrete.Body.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.isConstType">CertiLean.CompCert.V318.Concrete.Runtime.isConstType</a> `UInt32
+                    declaration.type ||
+                  <a href="api-CertiLean.Simulation.Concrete.Body.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.isConstType">CertiLean.CompCert.V318.Concrete.Runtime.isConstType</a> `UInt8
+                    declaration.type ||
+                <a href="api-CertiLean.Simulation.Concrete.Body.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.isConstType">CertiLean.CompCert.V318.Concrete.Runtime.isConstType</a> `UInt16
+                  declaration.type) &amp;&amp;
+              <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal">CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal</a> context
+                declaration.fvarId &amp;&amp;
+            <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody">CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody</a> context call fuel
+              budget (declaration.fvarId :: owned) next
+        | Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal) =&gt;
+          Decidable.decide (literal &lt; UInt32.size) &amp;&amp;
+              <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> declaration.type &amp;&amp;
+            <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody">CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody</a> context call fuel
+              budget (declaration.fvarId :: owned) next
+        | Lean.Compiler.LCNF.LetValue.lit literal =&gt;
+          <a href="api-CertiLean.Simulation.Concrete.Body.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.isScalarLiteral">CertiLean.CompCert.V318.Concrete.Runtime.isScalarLiteral</a> literal &amp;&amp;
+              <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal">CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal</a> context
+                declaration.fvarId &amp;&amp;
+            <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody">CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody</a> context call fuel
+              budget (declaration.fvarId :: owned) next
+        | x =&gt;
+          <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet">CertiLean.CompCert.V318.Concrete.Runtime.boxedScalarLet</a> declaration &amp;&amp;
+              <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody">CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody</a> context call fuel
+                budget
+                (List.replicate
+                    (<a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.argumentUses">CertiLean.CompCert.V318.Concrete.Runtime.argumentUses</a>
+                      declaration.fvarId fuel next)
+                    declaration.fvarId ++
+                  declaration.fvarId :: owned)
+                next ||
+            ((match call declaration next with
+              | Option.some (flags, ids, cost) =&gt;
+                (Decidable.decide (cost ≤ budget) &amp;&amp;
+                    ids.all fun id =&gt; List.elem id owned) &amp;&amp;
+                  match
+                    <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.Runtime.consumeOwned">CertiLean.Runtime.consumeOwned</a>
+                      (<a href="api-CertiLean.Simulation.Concrete.Heap.Call.Contract.html#d-CertiLean.Runtime.ownedArguments">CertiLean.Runtime.ownedArguments</a> flags ids) owned with
+                  | Option.some kept =&gt;
+                    <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody">CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody</a> context call
+                      fuel (budget - cost) (declaration.fvarId :: kept) next
+                  | Option.none =&gt; Bool.false
+              | Option.none =&gt; Bool.false) ||
+              match declaration.value with
+              | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt;
+                !(info.size == 0 &amp;&amp; info.usize == 0 &amp;&amp; info.ssize == 0) &amp;&amp;
+                  match
+                    <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.objectArguments">CertiLean.CompCert.V318.Concrete.Runtime.objectArguments</a> context
+                      arguments.toList with
+                  | Option.some ids =&gt;
+                    match <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.Runtime.consumeOwned">CertiLean.Runtime.consumeOwned</a> ids owned with
+                    | Option.some kept =&gt;
+                      <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody">CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody</a> context
+                        call fuel budget (declaration.fvarId :: kept)
+                        (<a href="api-CertiLean.Simulation.Concrete.Data.ScalarSet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetChain.strip">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetChain.strip</a>
+                          declaration.fvarId next)
+                    | Option.none =&gt; Bool.false
+                  | Option.none =&gt; Bool.false
+              | x =&gt; Bool.false)
+    | n.succ, x, x_1, Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k ⋯ =&gt; Bool.false
+    | n.succ, x, x_1, Lean.Compiler.LCNF.Code.uset fvarId i y k ⋯ =&gt; Bool.false
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.cases
+        (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+          { toList := alternatives }) =&gt;
+      (match context.localType discriminant with
+        | Option.some type =&gt;
+          match <a href="api-CertiLean.Simulation.Block.Switch.html#d-CertiLean.EmitC.SemanticBridge.caseAlternativesUseSwitch">CertiLean.EmitC.SemanticBridge.caseAlternativesUseSwitch</a> alternatives with
+          | Bool.true =&gt;
+            match <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.ofImpureType%3F">CertiLean.EmitC.Direct.ofImpureType?</a> type with
+            | Option.some <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType.uint8">CertiLean.EmitC.Surface.CType.uint8</a> =&gt; Bool.true
+            | x =&gt; Bool.false
+          | Bool.false =&gt; <a href="api-CertiLean.Simulation.Concrete.Body.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.isConstType">CertiLean.CompCert.V318.Concrete.Runtime.isConstType</a> `UInt8 type
+        | Option.none =&gt; Bool.false) &amp;&amp;
+        alternatives.all fun alternative =&gt;
+          (match <a href="api-CertiLean.EmitC.Direct.Body.html#d-CertiLean.EmitC.Direct.emitJoinPoints">CertiLean.EmitC.Direct.emitJoinPoints</a> context alternative.getCode with
+            | Except.ok [] =&gt; Bool.true
+            | x =&gt; Bool.false) &amp;&amp;
+            <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody">CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody</a> context call fuel
+              budget owned alternative.getCode
+    | x, x_1, x_2, x_3 =&gt; Bool.false</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_1.congr_eq_1.{u_1}
+  (motive : Option Nat → Sort u_1) (objects✝ : Option Nat)
+  (h_1 : Unit → motive Option.none)
+  (h_2 : (objectCount : Nat) → motive (Option.some objectCount))
+  (heq_1 : objects✝ = Option.none) :
+  (match objects✝ with
+    | Option.none =&gt; h_1 ()
+    | Option.some objectCount =&gt; h_2 objectCount) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_1.congr_eq_2.{u_1}
+  (motive : Option Nat → Sort u_1) (objects✝ : Option Nat)
+  (h_1 : Unit → motive Option.none)
+  (h_2 : (objectCount : Nat) → motive (Option.some objectCount)) (objectCount : Nat)
+  (heq_1 : objects✝ = Option.some objectCount) :
+  (match objects✝ with
+    | Option.none =&gt; h_1 ()
+    | Option.some objectCount =&gt; h_2 objectCount) ≍
+    h_2 objectCount</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_10.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_10.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_10.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_10.congr_eq_1.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (i : Nat) → (var : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj i var ⋯))
+  (h_2 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯))
+  (h_3 :
+    (literal : Nat) →
+      motive (Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal)))
+  (h_4 :
+    (literal : Lean.Compiler.LCNF.LitValue) →
+      motive (Lean.Compiler.LCNF.LetValue.lit literal))
+  (h_5 : (x : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (i✝ : Nat) (var✝ : Lean.FVarId)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.oproj i✝ var✝ ⋯) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.oproj i var ⋯ =&gt; h_1 i var
+    | Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ =&gt; h_2 fvarId
+    | Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal) =&gt;
+      h_3 literal
+    | Lean.Compiler.LCNF.LetValue.lit literal =&gt; h_4 literal
+    | x =&gt; h_5 x) ≍
+    h_1 i✝ var✝</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_10.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_10.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_10.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_10.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (i : Nat) → (var : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj i var ⋯))
+  (h_2 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯))
+  (h_3 :
+    (literal : Nat) →
+      motive (Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal)))
+  (h_4 :
+    (literal : Lean.Compiler.LCNF.LitValue) →
+      motive (Lean.Compiler.LCNF.LetValue.lit literal))
+  (h_5 : (x : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (fvarId✝ : Lean.FVarId) (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.unbox fvarId✝ ⋯) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.oproj i var ⋯ =&gt; h_1 i var
+    | Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ =&gt; h_2 fvarId
+    | Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal) =&gt;
+      h_3 literal
+    | Lean.Compiler.LCNF.LetValue.lit literal =&gt; h_4 literal
+    | x =&gt; h_5 x) ≍
+    h_2 fvarId✝</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_10.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_10.congr_eq_3"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_10.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_10.congr_eq_3.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (i : Nat) → (var : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj i var ⋯))
+  (h_2 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯))
+  (h_3 :
+    (literal : Nat) →
+      motive (Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal)))
+  (h_4 :
+    (literal : Lean.Compiler.LCNF.LitValue) →
+      motive (Lean.Compiler.LCNF.LetValue.lit literal))
+  (h_5 : (x : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (literal : Nat)
+  (heq_1 :
+    x✝ = Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal)) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.oproj i var ⋯ =&gt; h_1 i var
+    | Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ =&gt; h_2 fvarId
+    | Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal) =&gt;
+      h_3 literal
+    | Lean.Compiler.LCNF.LetValue.lit literal =&gt; h_4 literal
+    | x =&gt; h_5 x) ≍
+    h_3 literal</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_10.congr_eq_4" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_10.congr_eq_4"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_10.congr_eq_4</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_10.congr_eq_4.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (i : Nat) → (var : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj i var ⋯))
+  (h_2 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯))
+  (h_3 :
+    (literal : Nat) →
+      motive (Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal)))
+  (h_4 :
+    (literal : Lean.Compiler.LCNF.LitValue) →
+      motive (Lean.Compiler.LCNF.LetValue.lit literal))
+  (h_5 : (x : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (literal : Lean.Compiler.LCNF.LitValue)
+  (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.lit literal) :
+  (∀ (literal_1 : Nat), literal = Lean.Compiler.LCNF.LitValue.nat literal_1 → False) →
+    (match x✝ with
+      | Lean.Compiler.LCNF.LetValue.oproj i var ⋯ =&gt; h_1 i var
+      | Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ =&gt; h_2 fvarId
+      | Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal) =&gt;
+        h_3 literal
+      | Lean.Compiler.LCNF.LetValue.lit literal =&gt; h_4 literal
+      | x =&gt; h_5 x) ≍
+      h_4 literal</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_10.congr_eq_5" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_10.congr_eq_5"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_10.congr_eq_5</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_10.congr_eq_5.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (i : Nat) → (var : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.oproj i var ⋯))
+  (h_2 : (fvarId : Lean.FVarId) → motive (Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯))
+  (h_3 :
+    (literal : Nat) →
+      motive (Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal)))
+  (h_4 :
+    (literal : Lean.Compiler.LCNF.LitValue) →
+      motive (Lean.Compiler.LCNF.LetValue.lit literal))
+  (h_5 : (x : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (x✝¹ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = x✝¹) :
+  (∀ (i : Nat) (var : Lean.FVarId),
+      x✝¹ = Lean.Compiler.LCNF.LetValue.oproj i var ⋯ → False) →
+    (∀ (fvarId : Lean.FVarId), x✝¹ = Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ → False) →
+      (∀ (literal : Nat),
+          x✝¹ =
+              Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal) →
+            False) →
+        (∀ (literal : Lean.Compiler.LCNF.LitValue),
+            x✝¹ = Lean.Compiler.LCNF.LetValue.lit literal → False) →
+          (match x✝ with
+            | Lean.Compiler.LCNF.LetValue.oproj i var ⋯ =&gt; h_1 i var
+            | Lean.Compiler.LCNF.LetValue.unbox fvarId ⋯ =&gt; h_2 fvarId
+            | Lean.Compiler.LCNF.LetValue.lit (Lean.Compiler.LCNF.LitValue.nat literal) =&gt;
+              h_3 literal
+            | Lean.Compiler.LCNF.LetValue.lit literal =&gt; h_4 literal
+            | x =&gt; h_5 x) ≍
+            h_5 x✝¹</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_14.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_14.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_14.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_14.congr_eq_1.{u_1}
+  (motive : Option <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SType">CertiLean.EmitC.Direct.SType</a> → Sort u_1)
+  (x✝ : Option <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SType">CertiLean.EmitC.Direct.SType</a>)
+  (h_1 : Unit → motive (Option.some <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType.uint8">CertiLean.EmitC.Surface.CType.uint8</a>))
+  (h_2 : (x : Option <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SType">CertiLean.EmitC.Direct.SType</a>) → motive x)
+  (heq_1 : x✝ = Option.some <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType.uint8">CertiLean.EmitC.Surface.CType.uint8</a>) :
+  (match x✝ with
+    | Option.some <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType.uint8">CertiLean.EmitC.Surface.CType.uint8</a> =&gt; h_1 ()
+    | x =&gt; h_2 x) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_14.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_14.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_14.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_14.congr_eq_2.{u_1}
+  (motive : Option <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SType">CertiLean.EmitC.Direct.SType</a> → Sort u_1)
+  (x✝ : Option <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SType">CertiLean.EmitC.Direct.SType</a>)
+  (h_1 : Unit → motive (Option.some <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType.uint8">CertiLean.EmitC.Surface.CType.uint8</a>))
+  (h_2 : (x : Option <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SType">CertiLean.EmitC.Direct.SType</a>) → motive x)
+  (x✝¹ : Option <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SType">CertiLean.EmitC.Direct.SType</a>) (heq_1 : x✝ = x✝¹) :
+  (x✝¹ = Option.some <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType.uint8">CertiLean.EmitC.Surface.CType.uint8</a> → False) →
+    (match x✝ with
+      | Option.some <a href="api-CertiLean.EmitC.Surface.html#d-CertiLean.EmitC.Surface.CType.uint8">CertiLean.EmitC.Surface.CType.uint8</a> =&gt; h_1 ()
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_18.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_18.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_18.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_18.congr_eq_1.{u_1}
+  (motive : Bool → Sort u_1) (x✝ : Bool) (h_1 : Unit → motive Bool.true)
+  (h_2 : Unit → motive Bool.false) (heq_1 : x✝ = Bool.true) :
+  (match x✝ with
+    | Bool.true =&gt; h_1 ()
+    | Bool.false =&gt; h_2 ()) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_18.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_18.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_18.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_18.congr_eq_2.{u_1}
+  (motive : Bool → Sort u_1) (x✝ : Bool) (h_1 : Unit → motive Bool.true)
+  (h_2 : Unit → motive Bool.false) (heq_1 : x✝ = Bool.false) :
+  (match x✝ with
+    | Bool.true =&gt; h_1 ()
+    | Bool.false =&gt; h_2 ()) ≍
+    h_2 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_20.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_20.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_20.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_20.congr_eq_1.{u_1}
+  (motive :
+    Except <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> (List <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SStatement">CertiLean.EmitC.Direct.SStatement</a>) →
+      Sort u_1)
+  (x✝ : Except <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> (List <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SStatement">CertiLean.EmitC.Direct.SStatement</a>))
+  (h_1 : Unit → motive (Except.ok []))
+  (h_2 :
+    (x : Except <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> (List <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SStatement">CertiLean.EmitC.Direct.SStatement</a>)) →
+      motive x)
+  (heq_1 : x✝ = Except.ok []) :
+  (match x✝ with
+    | Except.ok [] =&gt; h_1 ()
+    | x =&gt; h_2 x) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_20.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_20.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_20.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_20.congr_eq_2.{u_1}
+  (motive :
+    Except <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> (List <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SStatement">CertiLean.EmitC.Direct.SStatement</a>) →
+      Sort u_1)
+  (x✝ : Except <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> (List <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SStatement">CertiLean.EmitC.Direct.SStatement</a>))
+  (h_1 : Unit → motive (Except.ok []))
+  (h_2 :
+    (x : Except <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> (List <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SStatement">CertiLean.EmitC.Direct.SStatement</a>)) →
+      motive x)
+  (x✝¹ : Except <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Error">CertiLean.EmitC.Direct.Error</a> (List <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.SStatement">CertiLean.EmitC.Direct.SStatement</a>))
+  (heq_1 : x✝ = x✝¹) :
+  (x✝¹ = Except.ok [] → False) →
+    (match x✝ with
+      | Except.ok [] =&gt; h_1 ()
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_1.{u_1}
+  (motive :
+    Nat →
+      Nat →
+        List Lean.FVarId →
+          Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ x✝¹ : Nat) (x✝² : List Lean.FVarId)
+  (x✝³ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (x_2 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive 0 x x_1 x_2)
+  (h_2 :
+    (n x : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          motive n.succ x owned (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_3 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ budget owned
+                  (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_4 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (objects : Option Nat) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ budget owned
+                    (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                      next ⋯))
+  (h_5 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive fuel.succ budget owned (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_6 :
+    (n x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i offset : Nat) →
+            (y : Lean.FVarId) →
+              (ty : Lean.Expr) →
+                (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive n.succ x x_1
+                    (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k ⋯))
+  (h_7 :
+    (n x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i : Nat) →
+            (y : Lean.FVarId) →
+              (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive n.succ x x_1 (Lean.Compiler.LCNF.Code.uset fvarId i y k ⋯))
+  (h_8 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (typeName : Lean.Name) →
+          (resultType : Lean.Expr) →
+            (discriminant : Lean.FVarId) →
+              (alternatives :
+                  List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+                motive fuel.succ budget owned
+                  (Lean.Compiler.LCNF.Code.cases
+                    (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                      { toList := alternatives })))
+  (h_9 :
+    (x x_1 : Nat) →
+      (x_2 : List Lean.FVarId) →
+        (x_3 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive x x_1 x_2 x_3)
+  (x✝⁴ : Nat) (x✝⁵ : List Lean.FVarId)
+  (x✝⁶ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) (heq_1 : x✝ = 0)
+  (heq_2 : x✝¹ = x✝⁴) (heq_3 : x✝² = x✝⁵) (heq_4 : x✝³ = x✝⁶) :
+  (match x✝, x✝¹, x✝², x✝³ with
+    | 0, x, x_1, x_2 =&gt; h_1 x x_1 x_2
+    | n.succ, x, owned, Lean.Compiler.LCNF.Code.return fvarId =&gt; h_2 n x owned fvarId
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_3 fuel budget owned objectId count check persistent next
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_4 fuel budget owned objectId count check persistent objects next
+    | fuel.succ, budget, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      h_5 fuel budget owned declaration next
+    | n.succ, x, x_1, Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k ⋯ =&gt;
+      h_6 n x x_1 fvarId i offset y ty k
+    | n.succ, x, x_1, Lean.Compiler.LCNF.Code.uset fvarId i y k ⋯ =&gt;
+      h_7 n x x_1 fvarId i y k
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.cases
+        (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+          { toList := alternatives }) =&gt;
+      h_8 fuel budget owned typeName resultType discriminant alternatives
+    | x, x_1, x_2, x_3 =&gt; h_9 x x_1 x_2 x_3) ≍
+    h_1 x✝⁴ x✝⁵ x✝⁶</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_2.{u_1}
+  (motive :
+    Nat →
+      Nat →
+        List Lean.FVarId →
+          Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ x✝¹ : Nat) (x✝² : List Lean.FVarId)
+  (x✝³ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (x_2 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive 0 x x_1 x_2)
+  (h_2 :
+    (n x : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          motive n.succ x owned (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_3 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ budget owned
+                  (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_4 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (objects : Option Nat) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ budget owned
+                    (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                      next ⋯))
+  (h_5 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive fuel.succ budget owned (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_6 :
+    (n x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i offset : Nat) →
+            (y : Lean.FVarId) →
+              (ty : Lean.Expr) →
+                (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive n.succ x x_1
+                    (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k ⋯))
+  (h_7 :
+    (n x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i : Nat) →
+            (y : Lean.FVarId) →
+              (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive n.succ x x_1 (Lean.Compiler.LCNF.Code.uset fvarId i y k ⋯))
+  (h_8 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (typeName : Lean.Name) →
+          (resultType : Lean.Expr) →
+            (discriminant : Lean.FVarId) →
+              (alternatives :
+                  List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+                motive fuel.succ budget owned
+                  (Lean.Compiler.LCNF.Code.cases
+                    (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                      { toList := alternatives })))
+  (h_9 :
+    (x x_1 : Nat) →
+      (x_2 : List Lean.FVarId) →
+        (x_3 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive x x_1 x_2 x_3)
+  (n✝ x✝⁴ : Nat) (owned : List Lean.FVarId) (fvarId : Lean.FVarId) (heq_1 : x✝ = n✝.succ)
+  (heq_2 : x✝¹ = x✝⁴) (heq_3 : x✝² = owned)
+  (heq_4 : x✝³ = Lean.Compiler.LCNF.Code.return fvarId) :
+  (match x✝, x✝¹, x✝², x✝³ with
+    | 0, x, x_1, x_2 =&gt; h_1 x x_1 x_2
+    | n.succ, x, owned, Lean.Compiler.LCNF.Code.return fvarId =&gt; h_2 n x owned fvarId
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_3 fuel budget owned objectId count check persistent next
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_4 fuel budget owned objectId count check persistent objects next
+    | fuel.succ, budget, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      h_5 fuel budget owned declaration next
+    | n.succ, x, x_1, Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k ⋯ =&gt;
+      h_6 n x x_1 fvarId i offset y ty k
+    | n.succ, x, x_1, Lean.Compiler.LCNF.Code.uset fvarId i y k ⋯ =&gt;
+      h_7 n x x_1 fvarId i y k
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.cases
+        (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+          { toList := alternatives }) =&gt;
+      h_8 fuel budget owned typeName resultType discriminant alternatives
+    | x, x_1, x_2, x_3 =&gt; h_9 x x_1 x_2 x_3) ≍
+    h_2 n✝ x✝⁴ owned fvarId</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_3"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_3.{u_1}
+  (motive :
+    Nat →
+      Nat →
+        List Lean.FVarId →
+          Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ x✝¹ : Nat) (x✝² : List Lean.FVarId)
+  (x✝³ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (x_2 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive 0 x x_1 x_2)
+  (h_2 :
+    (n x : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          motive n.succ x owned (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_3 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ budget owned
+                  (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_4 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (objects : Option Nat) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ budget owned
+                    (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                      next ⋯))
+  (h_5 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive fuel.succ budget owned (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_6 :
+    (n x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i offset : Nat) →
+            (y : Lean.FVarId) →
+              (ty : Lean.Expr) →
+                (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive n.succ x x_1
+                    (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k ⋯))
+  (h_7 :
+    (n x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i : Nat) →
+            (y : Lean.FVarId) →
+              (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive n.succ x x_1 (Lean.Compiler.LCNF.Code.uset fvarId i y k ⋯))
+  (h_8 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (typeName : Lean.Name) →
+          (resultType : Lean.Expr) →
+            (discriminant : Lean.FVarId) →
+              (alternatives :
+                  List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+                motive fuel.succ budget owned
+                  (Lean.Compiler.LCNF.Code.cases
+                    (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                      { toList := alternatives })))
+  (h_9 :
+    (x x_1 : Nat) →
+      (x_2 : List Lean.FVarId) →
+        (x_3 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive x x_1 x_2 x_3)
+  (fuel budget : Nat) (owned : List Lean.FVarId) (objectId : Lean.FVarId) (count : Nat)
+  (check✝ persistent : Bool)
+  (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = fuel.succ) (heq_2 : x✝¹ = budget) (heq_3 : x✝² = owned)
+  (heq_4 : x✝³ = Lean.Compiler.LCNF.Code.inc objectId count check✝ persistent next ⋯) :
+  (match x✝, x✝¹, x✝², x✝³ with
+    | 0, x, x_1, x_2 =&gt; h_1 x x_1 x_2
+    | n.succ, x, owned, Lean.Compiler.LCNF.Code.return fvarId =&gt; h_2 n x owned fvarId
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_3 fuel budget owned objectId count check persistent next
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_4 fuel budget owned objectId count check persistent objects next
+    | fuel.succ, budget, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      h_5 fuel budget owned declaration next
+    | n.succ, x, x_1, Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k ⋯ =&gt;
+      h_6 n x x_1 fvarId i offset y ty k
+    | n.succ, x, x_1, Lean.Compiler.LCNF.Code.uset fvarId i y k ⋯ =&gt;
+      h_7 n x x_1 fvarId i y k
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.cases
+        (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+          { toList := alternatives }) =&gt;
+      h_8 fuel budget owned typeName resultType discriminant alternatives
+    | x, x_1, x_2, x_3 =&gt; h_9 x x_1 x_2 x_3) ≍
+    h_3 fuel budget owned objectId count check✝ persistent next</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_4" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_4"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_4</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_4.{u_1}
+  (motive :
+    Nat →
+      Nat →
+        List Lean.FVarId →
+          Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ x✝¹ : Nat) (x✝² : List Lean.FVarId)
+  (x✝³ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (x_2 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive 0 x x_1 x_2)
+  (h_2 :
+    (n x : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          motive n.succ x owned (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_3 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ budget owned
+                  (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_4 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (objects : Option Nat) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ budget owned
+                    (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                      next ⋯))
+  (h_5 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive fuel.succ budget owned (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_6 :
+    (n x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i offset : Nat) →
+            (y : Lean.FVarId) →
+              (ty : Lean.Expr) →
+                (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive n.succ x x_1
+                    (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k ⋯))
+  (h_7 :
+    (n x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i : Nat) →
+            (y : Lean.FVarId) →
+              (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive n.succ x x_1 (Lean.Compiler.LCNF.Code.uset fvarId i y k ⋯))
+  (h_8 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (typeName : Lean.Name) →
+          (resultType : Lean.Expr) →
+            (discriminant : Lean.FVarId) →
+              (alternatives :
+                  List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+                motive fuel.succ budget owned
+                  (Lean.Compiler.LCNF.Code.cases
+                    (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                      { toList := alternatives })))
+  (h_9 :
+    (x x_1 : Nat) →
+      (x_2 : List Lean.FVarId) →
+        (x_3 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive x x_1 x_2 x_3)
+  (fuel budget : Nat) (owned : List Lean.FVarId) (objectId : Lean.FVarId) (count : Nat)
+  (check✝ persistent : Bool) (objects : Option Nat)
+  (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = fuel.succ) (heq_2 : x✝¹ = budget) (heq_3 : x✝² = owned)
+  (heq_4 :
+    x✝³ = Lean.Compiler.LCNF.Code.dec objectId count check✝ persistent objects next ⋯) :
+  (match x✝, x✝¹, x✝², x✝³ with
+    | 0, x, x_1, x_2 =&gt; h_1 x x_1 x_2
+    | n.succ, x, owned, Lean.Compiler.LCNF.Code.return fvarId =&gt; h_2 n x owned fvarId
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_3 fuel budget owned objectId count check persistent next
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_4 fuel budget owned objectId count check persistent objects next
+    | fuel.succ, budget, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      h_5 fuel budget owned declaration next
+    | n.succ, x, x_1, Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k ⋯ =&gt;
+      h_6 n x x_1 fvarId i offset y ty k
+    | n.succ, x, x_1, Lean.Compiler.LCNF.Code.uset fvarId i y k ⋯ =&gt;
+      h_7 n x x_1 fvarId i y k
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.cases
+        (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+          { toList := alternatives }) =&gt;
+      h_8 fuel budget owned typeName resultType discriminant alternatives
+    | x, x_1, x_2, x_3 =&gt; h_9 x x_1 x_2 x_3) ≍
+    h_4 fuel budget owned objectId count check✝ persistent objects next</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_5" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_5"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_5</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_5.{u_1}
+  (motive :
+    Nat →
+      Nat →
+        List Lean.FVarId →
+          Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ x✝¹ : Nat) (x✝² : List Lean.FVarId)
+  (x✝³ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (x_2 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive 0 x x_1 x_2)
+  (h_2 :
+    (n x : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          motive n.succ x owned (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_3 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ budget owned
+                  (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_4 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (objects : Option Nat) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ budget owned
+                    (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                      next ⋯))
+  (h_5 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive fuel.succ budget owned (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_6 :
+    (n x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i offset : Nat) →
+            (y : Lean.FVarId) →
+              (ty : Lean.Expr) →
+                (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive n.succ x x_1
+                    (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k ⋯))
+  (h_7 :
+    (n x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i : Nat) →
+            (y : Lean.FVarId) →
+              (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive n.succ x x_1 (Lean.Compiler.LCNF.Code.uset fvarId i y k ⋯))
+  (h_8 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (typeName : Lean.Name) →
+          (resultType : Lean.Expr) →
+            (discriminant : Lean.FVarId) →
+              (alternatives :
+                  List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+                motive fuel.succ budget owned
+                  (Lean.Compiler.LCNF.Code.cases
+                    (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                      { toList := alternatives })))
+  (h_9 :
+    (x x_1 : Nat) →
+      (x_2 : List Lean.FVarId) →
+        (x_3 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive x x_1 x_2 x_3)
+  (fuel budget : Nat) (owned : List Lean.FVarId)
+  (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+  (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = fuel.succ) (heq_2 : x✝¹ = budget) (heq_3 : x✝² = owned)
+  (heq_4 : x✝³ = Lean.Compiler.LCNF.Code.let declaration next) :
+  (match x✝, x✝¹, x✝², x✝³ with
+    | 0, x, x_1, x_2 =&gt; h_1 x x_1 x_2
+    | n.succ, x, owned, Lean.Compiler.LCNF.Code.return fvarId =&gt; h_2 n x owned fvarId
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_3 fuel budget owned objectId count check persistent next
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_4 fuel budget owned objectId count check persistent objects next
+    | fuel.succ, budget, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      h_5 fuel budget owned declaration next
+    | n.succ, x, x_1, Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k ⋯ =&gt;
+      h_6 n x x_1 fvarId i offset y ty k
+    | n.succ, x, x_1, Lean.Compiler.LCNF.Code.uset fvarId i y k ⋯ =&gt;
+      h_7 n x x_1 fvarId i y k
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.cases
+        (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+          { toList := alternatives }) =&gt;
+      h_8 fuel budget owned typeName resultType discriminant alternatives
+    | x, x_1, x_2, x_3 =&gt; h_9 x x_1 x_2 x_3) ≍
+    h_5 fuel budget owned declaration next</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_6" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_6"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_6</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_6.{u_1}
+  (motive :
+    Nat →
+      Nat →
+        List Lean.FVarId →
+          Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ x✝¹ : Nat) (x✝² : List Lean.FVarId)
+  (x✝³ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (x_2 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive 0 x x_1 x_2)
+  (h_2 :
+    (n x : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          motive n.succ x owned (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_3 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ budget owned
+                  (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_4 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (objects : Option Nat) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ budget owned
+                    (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                      next ⋯))
+  (h_5 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive fuel.succ budget owned (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_6 :
+    (n x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i offset : Nat) →
+            (y : Lean.FVarId) →
+              (ty : Lean.Expr) →
+                (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive n.succ x x_1
+                    (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k ⋯))
+  (h_7 :
+    (n x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i : Nat) →
+            (y : Lean.FVarId) →
+              (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive n.succ x x_1 (Lean.Compiler.LCNF.Code.uset fvarId i y k ⋯))
+  (h_8 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (typeName : Lean.Name) →
+          (resultType : Lean.Expr) →
+            (discriminant : Lean.FVarId) →
+              (alternatives :
+                  List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+                motive fuel.succ budget owned
+                  (Lean.Compiler.LCNF.Code.cases
+                    (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                      { toList := alternatives })))
+  (h_9 :
+    (x x_1 : Nat) →
+      (x_2 : List Lean.FVarId) →
+        (x_3 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive x x_1 x_2 x_3)
+  (n✝ x✝⁴ : Nat) (x✝⁵ : List Lean.FVarId) (fvarId✝ : Lean.FVarId) (i✝ offset✝ : Nat)
+  (y✝ : Lean.FVarId) (ty✝ : Lean.Expr)
+  (k✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) (heq_1 : x✝ = n✝.succ)
+  (heq_2 : x✝¹ = x✝⁴) (heq_3 : x✝² = x✝⁵)
+  (heq_4 : x✝³ = Lean.Compiler.LCNF.Code.sset fvarId✝ i✝ offset✝ y✝ ty✝ k✝ ⋯) :
+  (match x✝, x✝¹, x✝², x✝³ with
+    | 0, x, x_1, x_2 =&gt; h_1 x x_1 x_2
+    | n.succ, x, owned, Lean.Compiler.LCNF.Code.return fvarId =&gt; h_2 n x owned fvarId
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_3 fuel budget owned objectId count check persistent next
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_4 fuel budget owned objectId count check persistent objects next
+    | fuel.succ, budget, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      h_5 fuel budget owned declaration next
+    | n.succ, x, x_1, Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k ⋯ =&gt;
+      h_6 n x x_1 fvarId i offset y ty k
+    | n.succ, x, x_1, Lean.Compiler.LCNF.Code.uset fvarId i y k ⋯ =&gt;
+      h_7 n x x_1 fvarId i y k
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.cases
+        (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+          { toList := alternatives }) =&gt;
+      h_8 fuel budget owned typeName resultType discriminant alternatives
+    | x, x_1, x_2, x_3 =&gt; h_9 x x_1 x_2 x_3) ≍
+    h_6 n✝ x✝⁴ x✝⁵ fvarId✝ i✝ offset✝ y✝ ty✝ k✝</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_7" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_7"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_7</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_7.{u_1}
+  (motive :
+    Nat →
+      Nat →
+        List Lean.FVarId →
+          Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ x✝¹ : Nat) (x✝² : List Lean.FVarId)
+  (x✝³ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (x_2 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive 0 x x_1 x_2)
+  (h_2 :
+    (n x : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          motive n.succ x owned (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_3 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ budget owned
+                  (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_4 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (objects : Option Nat) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ budget owned
+                    (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                      next ⋯))
+  (h_5 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive fuel.succ budget owned (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_6 :
+    (n x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i offset : Nat) →
+            (y : Lean.FVarId) →
+              (ty : Lean.Expr) →
+                (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive n.succ x x_1
+                    (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k ⋯))
+  (h_7 :
+    (n x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i : Nat) →
+            (y : Lean.FVarId) →
+              (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive n.succ x x_1 (Lean.Compiler.LCNF.Code.uset fvarId i y k ⋯))
+  (h_8 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (typeName : Lean.Name) →
+          (resultType : Lean.Expr) →
+            (discriminant : Lean.FVarId) →
+              (alternatives :
+                  List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+                motive fuel.succ budget owned
+                  (Lean.Compiler.LCNF.Code.cases
+                    (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                      { toList := alternatives })))
+  (h_9 :
+    (x x_1 : Nat) →
+      (x_2 : List Lean.FVarId) →
+        (x_3 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive x x_1 x_2 x_3)
+  (n✝ x✝⁴ : Nat) (x✝⁵ : List Lean.FVarId) (fvarId✝ : Lean.FVarId) (i✝ : Nat)
+  (y✝ : Lean.FVarId) (k✝ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = n✝.succ) (heq_2 : x✝¹ = x✝⁴) (heq_3 : x✝² = x✝⁵)
+  (heq_4 : x✝³ = Lean.Compiler.LCNF.Code.uset fvarId✝ i✝ y✝ k✝ ⋯) :
+  (match x✝, x✝¹, x✝², x✝³ with
+    | 0, x, x_1, x_2 =&gt; h_1 x x_1 x_2
+    | n.succ, x, owned, Lean.Compiler.LCNF.Code.return fvarId =&gt; h_2 n x owned fvarId
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_3 fuel budget owned objectId count check persistent next
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_4 fuel budget owned objectId count check persistent objects next
+    | fuel.succ, budget, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      h_5 fuel budget owned declaration next
+    | n.succ, x, x_1, Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k ⋯ =&gt;
+      h_6 n x x_1 fvarId i offset y ty k
+    | n.succ, x, x_1, Lean.Compiler.LCNF.Code.uset fvarId i y k ⋯ =&gt;
+      h_7 n x x_1 fvarId i y k
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.cases
+        (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+          { toList := alternatives }) =&gt;
+      h_8 fuel budget owned typeName resultType discriminant alternatives
+    | x, x_1, x_2, x_3 =&gt; h_9 x x_1 x_2 x_3) ≍
+    h_7 n✝ x✝⁴ x✝⁵ fvarId✝ i✝ y✝ k✝</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_8" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_8"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_8</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_8.{u_1}
+  (motive :
+    Nat →
+      Nat →
+        List Lean.FVarId →
+          Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ x✝¹ : Nat) (x✝² : List Lean.FVarId)
+  (x✝³ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (x_2 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive 0 x x_1 x_2)
+  (h_2 :
+    (n x : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          motive n.succ x owned (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_3 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ budget owned
+                  (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_4 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (objects : Option Nat) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ budget owned
+                    (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                      next ⋯))
+  (h_5 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive fuel.succ budget owned (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_6 :
+    (n x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i offset : Nat) →
+            (y : Lean.FVarId) →
+              (ty : Lean.Expr) →
+                (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive n.succ x x_1
+                    (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k ⋯))
+  (h_7 :
+    (n x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i : Nat) →
+            (y : Lean.FVarId) →
+              (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive n.succ x x_1 (Lean.Compiler.LCNF.Code.uset fvarId i y k ⋯))
+  (h_8 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (typeName : Lean.Name) →
+          (resultType : Lean.Expr) →
+            (discriminant : Lean.FVarId) →
+              (alternatives :
+                  List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+                motive fuel.succ budget owned
+                  (Lean.Compiler.LCNF.Code.cases
+                    (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                      { toList := alternatives })))
+  (h_9 :
+    (x x_1 : Nat) →
+      (x_2 : List Lean.FVarId) →
+        (x_3 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive x x_1 x_2 x_3)
+  (fuel budget : Nat) (owned : List Lean.FVarId) (typeName✝ : Lean.Name)
+  (resultType✝ : Lean.Expr) (discriminant : Lean.FVarId)
+  (alternatives : List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = fuel.succ) (heq_2 : x✝¹ = budget) (heq_3 : x✝² = owned)
+  (heq_4 :
+    x✝³ =
+      Lean.Compiler.LCNF.Code.cases
+        (Lean.Compiler.LCNF.Cases.mk typeName✝ resultType✝ discriminant
+          { toList := alternatives })) :
+  (match x✝, x✝¹, x✝², x✝³ with
+    | 0, x, x_1, x_2 =&gt; h_1 x x_1 x_2
+    | n.succ, x, owned, Lean.Compiler.LCNF.Code.return fvarId =&gt; h_2 n x owned fvarId
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ =&gt;
+      h_3 fuel budget owned objectId count check persistent next
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next ⋯ =&gt;
+      h_4 fuel budget owned objectId count check persistent objects next
+    | fuel.succ, budget, owned, Lean.Compiler.LCNF.Code.let declaration next =&gt;
+      h_5 fuel budget owned declaration next
+    | n.succ, x, x_1, Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k ⋯ =&gt;
+      h_6 n x x_1 fvarId i offset y ty k
+    | n.succ, x, x_1, Lean.Compiler.LCNF.Code.uset fvarId i y k ⋯ =&gt;
+      h_7 n x x_1 fvarId i y k
+    | fuel.succ, budget, owned,
+      Lean.Compiler.LCNF.Code.cases
+        (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+          { toList := alternatives }) =&gt;
+      h_8 fuel budget owned typeName resultType discriminant alternatives
+    | x, x_1, x_2, x_3 =&gt; h_9 x x_1 x_2 x_3) ≍
+    h_8 fuel budget owned typeName✝ resultType✝ discriminant alternatives</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_9" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_9"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_9</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_24.congr_eq_9.{u_1}
+  (motive :
+    Nat →
+      Nat →
+        List Lean.FVarId →
+          Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ x✝¹ : Nat) (x✝² : List Lean.FVarId)
+  (x✝³ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (x_2 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive 0 x x_1 x_2)
+  (h_2 :
+    (n x : Nat) →
+      (owned : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          motive n.succ x owned (Lean.Compiler.LCNF.Code.return fvarId))
+  (h_3 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive fuel.succ budget owned
+                  (Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯))
+  (h_4 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (objectId : Lean.FVarId) →
+          (count : Nat) →
+            (check persistent : Bool) →
+              (objects : Option Nat) →
+                (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive fuel.succ budget owned
+                    (Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                      next ⋯))
+  (h_5 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure) →
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+            motive fuel.succ budget owned (Lean.Compiler.LCNF.Code.let declaration next))
+  (h_6 :
+    (n x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i offset : Nat) →
+            (y : Lean.FVarId) →
+              (ty : Lean.Expr) →
+                (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                  motive n.succ x x_1
+                    (Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k ⋯))
+  (h_7 :
+    (n x : Nat) →
+      (x_1 : List Lean.FVarId) →
+        (fvarId : Lean.FVarId) →
+          (i : Nat) →
+            (y : Lean.FVarId) →
+              (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+                motive n.succ x x_1 (Lean.Compiler.LCNF.Code.uset fvarId i y k ⋯))
+  (h_8 :
+    (fuel budget : Nat) →
+      (owned : List Lean.FVarId) →
+        (typeName : Lean.Name) →
+          (resultType : Lean.Expr) →
+            (discriminant : Lean.FVarId) →
+              (alternatives :
+                  List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)) →
+                motive fuel.succ budget owned
+                  (Lean.Compiler.LCNF.Code.cases
+                    (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                      { toList := alternatives })))
+  (h_9 :
+    (x x_1 : Nat) →
+      (x_2 : List Lean.FVarId) →
+        (x_3 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+          motive x x_1 x_2 x_3)
+  (x✝⁴ x✝⁵ : Nat) (x✝⁶ : List Lean.FVarId)
+  (x✝⁷ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) (heq_1 : x✝ = x✝⁴)
+  (heq_2 : x✝¹ = x✝⁵) (heq_3 : x✝² = x✝⁶) (heq_4 : x✝³ = x✝⁷) :
+  (x✝⁴ = 0 → False) →
+    (∀ (n : Nat) (fvarId : Lean.FVarId),
+        x✝⁴ = n.succ → x✝⁷ = Lean.Compiler.LCNF.Code.return fvarId → False) →
+      (∀ (fuel : Nat) (objectId : Lean.FVarId) (count : Nat) (check persistent : Bool)
+          (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+          x✝⁴ = fuel.succ →
+            x✝⁷ = Lean.Compiler.LCNF.Code.inc objectId count check persistent next ⋯ →
+              False) →
+        (∀ (fuel : Nat) (objectId : Lean.FVarId) (count : Nat) (check persistent : Bool)
+            (objects : Option Nat)
+            (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+            x✝⁴ = fuel.succ →
+              x✝⁷ =
+                  Lean.Compiler.LCNF.Code.dec objectId count check persistent objects next
+                    ⋯ →
+                False) →
+          (∀ (fuel : Nat)
+              (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure)
+              (next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+              x✝⁴ = fuel.succ →
+                x✝⁷ = Lean.Compiler.LCNF.Code.let declaration next → False) →
+            (∀ (n : Nat) (fvarId : Lean.FVarId) (i offset : Nat) (y : Lean.FVarId)
+                (ty : Lean.Expr)
+                (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+                x✝⁴ = n.succ →
+                  x✝⁷ = Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k ⋯ → False) →
+              (∀ (n : Nat) (fvarId : Lean.FVarId) (i : Nat) (y : Lean.FVarId)
+                  (k : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure),
+                  x✝⁴ = n.succ →
+                    x✝⁷ = Lean.Compiler.LCNF.Code.uset fvarId i y k ⋯ → False) →
+                (∀ (fuel : Nat) (typeName : Lean.Name) (resultType : Lean.Expr)
+                    (discriminant : Lean.FVarId)
+                    (alternatives :
+                      List (Lean.Compiler.LCNF.Alt Lean.Compiler.LCNF.Purity.impure)),
+                    x✝⁴ = fuel.succ →
+                      x✝⁷ =
+                          Lean.Compiler.LCNF.Code.cases
+                            (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                              { toList := alternatives }) →
+                        False) →
+                  (match x✝, x✝¹, x✝², x✝³ with
+                    | 0, x, x_1, x_2 =&gt; h_1 x x_1 x_2
+                    | n.succ, x, owned, Lean.Compiler.LCNF.Code.return fvarId =&gt;
+                      h_2 n x owned fvarId
+                    | fuel.succ, budget, owned,
+                      Lean.Compiler.LCNF.Code.inc objectId count check persistent next
+                        ⋯ =&gt;
+                      h_3 fuel budget owned objectId count check persistent next
+                    | fuel.succ, budget, owned,
+                      Lean.Compiler.LCNF.Code.dec objectId count check persistent objects
+                        next ⋯ =&gt;
+                      h_4 fuel budget owned objectId count check persistent objects next
+                    | fuel.succ, budget, owned,
+                      Lean.Compiler.LCNF.Code.let declaration next =&gt;
+                      h_5 fuel budget owned declaration next
+                    | n.succ, x, x_1,
+                      Lean.Compiler.LCNF.Code.sset fvarId i offset y ty k ⋯ =&gt;
+                      h_6 n x x_1 fvarId i offset y ty k
+                    | n.succ, x, x_1, Lean.Compiler.LCNF.Code.uset fvarId i y k ⋯ =&gt;
+                      h_7 n x x_1 fvarId i y k
+                    | fuel.succ, budget, owned,
+                      Lean.Compiler.LCNF.Code.cases
+                        (Lean.Compiler.LCNF.Cases.mk typeName resultType discriminant
+                          { toList := alternatives }) =&gt;
+                      h_8 fuel budget owned typeName resultType discriminant alternatives
+                    | x, x_1, x_2, x_3 =&gt; h_9 x x_1 x_2 x_3) ≍
+                    h_9 x✝⁴ x✝⁵ x✝⁶ x✝⁷</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_3.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_3.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_3.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_3.congr_eq_1.{u_1}
+  (motive : Option (List Lean.FVarId) → Sort u_1) (x✝ : Option (List Lean.FVarId))
+  (h_1 : (kept : List Lean.FVarId) → motive (Option.some kept))
+  (h_2 : Unit → motive Option.none) (kept : List Lean.FVarId)
+  (heq_1 : x✝ = Option.some kept) :
+  (match x✝ with
+    | Option.some kept =&gt; h_1 kept
+    | Option.none =&gt; h_2 ()) ≍
+    h_1 kept</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_3.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_3.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_3.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_3.congr_eq_2.{u_1}
+  (motive : Option (List Lean.FVarId) → Sort u_1) (x✝ : Option (List Lean.FVarId))
+  (h_1 : (kept : List Lean.FVarId) → motive (Option.some kept))
+  (h_2 : Unit → motive Option.none) (heq_1 : x✝ = Option.none) :
+  (match x✝ with
+    | Option.some kept =&gt; h_1 kept
+    | Option.none =&gt; h_2 ()) ≍
+    h_2 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_5.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_5.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_5.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_5.congr_eq_1.{u_1}
+  (motive : Option (List Bool × List Lean.FVarId × Nat) → Sort u_1)
+  (x✝ : Option (List Bool × List Lean.FVarId × Nat))
+  (h_1 :
+    (flags : List Bool) →
+      (ids : List Lean.FVarId) → (cost : Nat) → motive (Option.some (flags, ids, cost)))
+  (h_2 : Unit → motive Option.none) (flags : List Bool) (ids : List Lean.FVarId)
+  (cost : Nat) (heq_1 : x✝ = Option.some (flags, ids, cost)) :
+  (match x✝ with
+    | Option.some (flags, ids, cost) =&gt; h_1 flags ids cost
+    | Option.none =&gt; h_2 ()) ≍
+    h_1 flags ids cost</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_5.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_5.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_5.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_5.congr_eq_2.{u_1}
+  (motive : Option (List Bool × List Lean.FVarId × Nat) → Sort u_1)
+  (x✝ : Option (List Bool × List Lean.FVarId × Nat))
+  (h_1 :
+    (flags : List Bool) →
+      (ids : List Lean.FVarId) → (cost : Nat) → motive (Option.some (flags, ids, cost)))
+  (h_2 : Unit → motive Option.none) (heq_1 : x✝ = Option.none) :
+  (match x✝ with
+    | Option.some (flags, ids, cost) =&gt; h_1 flags ids cost
+    | Option.none =&gt; h_2 ()) ≍
+    h_2 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_7.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_7.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_7.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_7.congr_eq_1.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯))
+  (h_2 : (x : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (info : Lean.Compiler.LCNF.CtorInfo)
+  (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt; h_1 info arguments
+    | x =&gt; h_2 x) ≍
+    h_1 info arguments</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_7.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_7.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_7.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredBody.match_7.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (info : Lean.Compiler.LCNF.CtorInfo) →
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯))
+  (h_2 : (x : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (x✝¹ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = x✝¹) :
+  (∀ (info : Lean.Compiler.LCNF.CtorInfo)
+      (arguments : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)),
+      x✝¹ = Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ → False) →
+    (match x✝ with
+      | Lean.Compiler.LCNF.LetValue.ctor info arguments ⋯ =&gt; h_1 info arguments
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.objectArguments.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.objectArguments.eq_def"><code>CertiLean.CompCert.V318.Concrete.Runtime.objectArguments.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.objectArguments.eq_def
+  (context : <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (x✝ : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) :
+  <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.objectArguments">CertiLean.CompCert.V318.Concrete.Runtime.objectArguments</a> context x✝ =
+    match x✝ with
+    | [] =&gt; Option.some []
+    | Lean.Compiler.LCNF.Arg.fvar id :: arguments =&gt;
+      match context.localType id with
+      | Option.some type =&gt;
+        if <a href="api-CertiLean.EmitC.Direct.Basic.html#d-CertiLean.EmitC.Direct.isObjectType">CertiLean.EmitC.Direct.isObjectType</a> type = Bool.true then
+          Option.map (fun x =&gt; id :: x)
+            (<a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.objectArguments">CertiLean.CompCert.V318.Concrete.Runtime.objectArguments</a> context arguments)
+        else Option.none
+      | Option.none =&gt; Option.none
+    | head :: tail =&gt; Option.none</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.objectArguments.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.objectArguments.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.objectArguments.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.objectArguments.match_1.congr_eq_1.{u_1}
+  (motive : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) → Sort u_1)
+  (x✝ : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (h_1 : Unit → motive [])
+  (h_2 :
+    (id : Lean.FVarId) →
+      (arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Arg.fvar id :: arguments))
+  (h_3 :
+    (head : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+      (tail : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (head :: tail))
+  (heq_1 : x✝ = []) :
+  (match x✝ with
+    | [] =&gt; h_1 ()
+    | Lean.Compiler.LCNF.Arg.fvar id :: arguments =&gt; h_2 id arguments
+    | head :: tail =&gt; h_3 head tail) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.objectArguments.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.objectArguments.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.objectArguments.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.objectArguments.match_1.congr_eq_2.{u_1}
+  (motive : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) → Sort u_1)
+  (x✝ : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (h_1 : Unit → motive [])
+  (h_2 :
+    (id : Lean.FVarId) →
+      (arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Arg.fvar id :: arguments))
+  (h_3 :
+    (head : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+      (tail : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (head :: tail))
+  (id : Lean.FVarId)
+  (arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = Lean.Compiler.LCNF.Arg.fvar id :: arguments) :
+  (match x✝ with
+    | [] =&gt; h_1 ()
+    | Lean.Compiler.LCNF.Arg.fvar id :: arguments =&gt; h_2 id arguments
+    | head :: tail =&gt; h_3 head tail) ≍
+    h_2 id arguments</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.objectArguments.match_1.congr_eq_3" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.objectArguments.match_1.congr_eq_3"><code>CertiLean.CompCert.V318.Concrete.Runtime.objectArguments.match_1.congr_eq_3</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.objectArguments.match_1.congr_eq_3.{u_1}
+  (motive : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) → Sort u_1)
+  (x✝ : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (h_1 : Unit → motive [])
+  (h_2 :
+    (id : Lean.FVarId) →
+      (arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.Arg.fvar id :: arguments))
+  (h_3 :
+    (head : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) →
+      (tail : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (head :: tail))
+  (head✝ : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)
+  (tail✝ : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = head✝ :: tail✝) :
+  (∀ (id : Lean.FVarId), head✝ = Lean.Compiler.LCNF.Arg.fvar id → False) →
+    (match x✝ with
+      | [] =&gt; h_1 ()
+      | Lean.Compiler.LCNF.Arg.fvar id :: arguments =&gt; h_2 id arguments
+      | head :: tail =&gt; h_3 head tail) ≍
+      h_3 head✝ tail✝</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal.match_1.congr_eq_1"><code>CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal.match_1.congr_eq_1.{u_1}
+  (motive : Option Lean.Expr → Sort u_1) (x✝ : Option Lean.Expr)
+  (h_1 : (type : Lean.Expr) → motive (Option.some type)) (h_2 : Unit → motive Option.none)
+  (type : Lean.Expr) (heq_1 : x✝ = Option.some type) :
+  (match x✝ with
+    | Option.some type =&gt; h_1 type
+    | Option.none =&gt; h_2 ()) ≍
+    h_1 type</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal.match_1.congr_eq_2"><code>CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.scalarLocal.match_1.congr_eq_2.{u_1}
+  (motive : Option Lean.Expr → Sort u_1) (x✝ : Option Lean.Expr)
+  (h_1 : (type : Lean.Expr) → motive (Option.some type)) (h_2 : Unit → motive Option.none)
+  (heq_1 : x✝ = Option.none) :
+  (match x✝ with
+    | Option.some type =&gt; h_1 type
+    | Option.none =&gt; h_2 ()) ≍
+    h_2 ()</code></pre></article><article id="d-CertiLean.Runtime.consumeOwned.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.consumeOwned.eq_def"><code>CertiLean.Runtime.consumeOwned.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.consumeOwned.eq_def (x✝ x✝¹ : List Lean.FVarId) :
+  <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.Runtime.consumeOwned">CertiLean.Runtime.consumeOwned</a> x✝ x✝¹ =
+    match x✝, x✝¹ with
+    | [], owned =&gt; Option.some owned
+    | id :: ids, owned =&gt;
+      if List.elem id owned = Bool.true then
+        <a href="api-CertiLean.Simulation.Concrete.Body.Covered.Check.html#d-CertiLean.Runtime.consumeOwned">CertiLean.Runtime.consumeOwned</a> ids (owned.erase id)
+      else Option.none</code></pre></article><article id="d-CertiLean.Runtime.consumeOwned.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.consumeOwned.match_1.congr_eq_1"><code>CertiLean.Runtime.consumeOwned.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.consumeOwned.match_1.congr_eq_1.{u_1}
+  (motive : List Lean.FVarId → List Lean.FVarId → Sort u_1) (x✝ x✝¹ : List Lean.FVarId)
+  (h_1 : (owned : List Lean.FVarId) → motive [] owned)
+  (h_2 : (id : Lean.FVarId) → (ids owned : List Lean.FVarId) → motive (id :: ids) owned)
+  (owned : List Lean.FVarId) (heq_1 : x✝ = []) (heq_2 : x✝¹ = owned) :
+  (match x✝, x✝¹ with
+    | [], owned =&gt; h_1 owned
+    | id :: ids, owned =&gt; h_2 id ids owned) ≍
+    h_1 owned</code></pre></article><article id="d-CertiLean.Runtime.consumeOwned.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Runtime.consumeOwned.match_1.congr_eq_2"><code>CertiLean.Runtime.consumeOwned.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Simulation/Concrete/Body/Covered/Check.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Runtime.consumeOwned.match_1.congr_eq_2.{u_1}
+  (motive : List Lean.FVarId → List Lean.FVarId → Sort u_1) (x✝ x✝¹ : List Lean.FVarId)
+  (h_1 : (owned : List Lean.FVarId) → motive [] owned)
+  (h_2 : (id : Lean.FVarId) → (ids owned : List Lean.FVarId) → motive (id :: ids) owned)
+  (id : Lean.FVarId) (ids owned : List Lean.FVarId) (heq_1 : x✝ = id :: ids)
+  (heq_2 : x✝¹ = owned) :
+  (match x✝, x✝¹ with
+    | [], owned =&gt; h_1 owned
+    | id :: ids, owned =&gt; h_2 id ids owned) ≍
+    h_2 id ids owned</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

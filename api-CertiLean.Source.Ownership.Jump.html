@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Source.Ownership.Jump · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Source.Ownership.Jump · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.Source">CertiLean.Source</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Source.Ownership.Jump</code></h1>
+<div class="api-import"><code>import CertiLean.Source.Ownership.Jump</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Checked jumps: the entry state of a join point and the lift of a jump</h3><p>The checker (<code>Source.Ownership.check</code>, walk <code>checkCodeWithFuel</code>) checks the body of a join point
+<code>jp k params := body</code> from the entry state of its witness, and at each <code>jmp k args</code> in check mode
+it compares the site with that entry state (<code>checkCodeWithFuel_jump</code>). This module shows, for
+every program and every such jump, that the comparison carries the invariant <code>Tracks</code> (<code>Holds</code>
+with <code>Values</code>) from the site to the entry state:</p><p>* <code>checkCodeWithFuel_jp_entry</code>: what the acceptance of <code>jp k params := body; next</code> in check mode
+  gives (the entry state of the witness, its domain and kinds, the body, and the <code>isShared</code> switch
+  or <code>next</code> that follows); <code>checkCodeWithFuel_joinPoint_entry</code> is the case without a switch.
+* <code>Values.jump_params</code>: after the binding of the parameters (<code>bindParams</code>) the entry records of
+  the parameters hold of the values of the arguments (<code>VarHolds.of_paramImplies</code>, from what the
+  checker compares, <code>checkCodeWithFuel_jump_paramImplies</code>, carried through the binding by
+  <code>VarHolds.bindParams</code>).
+* <code>Tracks.jump_entry</code>: <code>Tracks</code> holds for <code>join.entry</code> after the binding, from
+  <code>Tracks.check_jump_bindParams</code> (<code>Holds</code>), <code>Values.jump_entry</code> (<code>Values</code> of the visible site with
+  the entry records, and of the parameters) and <code>perm_of_get?</code> (the entry state is that state up to
+  order).
+* <code>Tracks.lift_jump</code>: a run of the jump to a join point whose body lifts from its entry state
+  (<code>BodyLifts</code>) lifts to a counted run (the lift of the body from <code>Tracks.jump_entry</code>).
+  <code>bindParams_heap</code>: the variables of the body hold objects after the binding when each is a
+  variable of the site that holds an object and has no parameter name, or a parameter whose
+  argument is such a variable of the site.</p><p>The jump must start from <code>Tracks</code> (<code>Holds</code> and <code>Values</code>): inside a <code>FinalTree</code>, whose lift carries
+only <code>Holds</code>, jumps are not covered. <code>Values.pushFresh</code> is the step of <code>Values</code> at a new variable
+with the record <code>freshVar</code> of its type (as at <code>box</code> and at calls), at a type that is not a
+reference for a value that is not a heap reference.
+The lifts of a <code>FinalTree</code> body and of <code>jp k params := body; jmp k args</code> are in
+<code>Ownership/Tree.lean</code>.</p><p>The premises beyond the checker&#x27;s acceptance are static facts about the witness and the scope
+(<code>EntryOrigins</code>, the variables of the entry state, which <code>Tracks.lift_joinPoint</code>
+(<code>Ownership/Tree.lean</code>) derives from the domain check (<code>mem_of_entryDomain</code>,
+<code>nodup_of_entryDomain</code>), the domain of the join point among the variables of the site), and that a
+parameter of entry kind <code>scalar</code> or <code>persistent</code> receives a persistent value: for such a parameter
+the checker also accepts an owned variable, or an argument that is not a variable of the site.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="api-CertiLean.Simulation.Concrete.SelfTail.Bind.html"><code>CertiLean.Simulation.Concrete.SelfTail.Bind</code></a></li><li><a href="api-CertiLean.Source.Ownership.Final.html"><code>CertiLean.Source.Ownership.Final</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>4</code></summary><ul><li><a href="api-CertiLean.Source.Ownership.Call.html"><code>CertiLean.Source.Ownership.Call</code></a></li><li><a href="api-CertiLean.Source.Ownership.Enter.html"><code>CertiLean.Source.Ownership.Enter</code></a></li><li><a href="api-CertiLean.Source.Ownership.JumpBacked.html"><code>CertiLean.Source.Ownership.JumpBacked</code></a></li><li><a href="api-CertiLean.Source.Ownership.Tree.html"><code>CertiLean.Source.Ownership.Tree</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Source.Ownership.Invariant.VarHolds.bindParams">Source.Ownership.Invariant.VarHolds.bindParams</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.checkCodeWithFuel_jump_paramImplies">Source.Ownership.Invariant.checkCodeWithFuel_jump_paramImplies</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.VarHolds.of_paramImplies">Source.Ownership.Invariant.VarHolds.of_paramImplies</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.mem_zip_evalArgs">Source.Ownership.Invariant.mem_zip_evalArgs</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.Values.jump_params">Source.Ownership.Invariant.Values.jump_params</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.Tracks.jump_entry">Source.Ownership.Invariant.Tracks.jump_entry</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.ObjectsPresent.evalArgs_heap">Source.Ownership.Invariant.ObjectsPresent.evalArgs_heap</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.ObjectsPresent.bindParams">Source.Ownership.Invariant.ObjectsPresent.bindParams</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.Values.pushFresh">Source.Ownership.Invariant.Values.pushFresh</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.exists_zip_evalArgs">Source.Ownership.Invariant.exists_zip_evalArgs</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.bindParams_heap">Source.Ownership.Invariant.bindParams_heap</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.BodyLifts">Source.Ownership.Invariant.BodyLifts</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.Tracks.lift_jumpWith">Source.Ownership.Invariant.Tracks.lift_jumpWith</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.Tracks.lift_jump">Source.Ownership.Invariant.Tracks.lift_jump</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.checkCodeWithFuel_jp_entry">Source.Ownership.Invariant.checkCodeWithFuel_jp_entry</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.checkCodeWithFuel_joinPoint_entry">Source.Ownership.Invariant.checkCodeWithFuel_joinPoint_entry</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.subset_of_length_le">Source.Ownership.Invariant.subset_of_length_le</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.nodup_of_length_le">Source.Ownership.Invariant.nodup_of_length_le</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.entryDomain_required">Source.Ownership.Invariant.entryDomain_required</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.mem_of_entryDomain">Source.Ownership.Invariant.mem_of_entryDomain</a></li><li><a href="#d-CertiLean.Source.Ownership.Invariant.nodup_of_entryDomain">Source.Ownership.Invariant.nodup_of_entryDomain</a></li></ul></details></div>
+<article id="d-CertiLean.Source.Ownership.Invariant.VarHolds.bindParams" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.VarHolds.bindParams"><code>CertiLean.Source.Ownership.Invariant.VarHolds.bindParams</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean#L60-L130">Source ↗</a></h2><div class="lean-doc"><p>Binding the parameters <code>params</code> to the values <code>values</code> in both states (<code>bindParams</code> in
+<code>model primitives</code> and <code>model primitives&#x27;</code>) gives <code>VarHolds</code> for the parameter records
+<code>paramRecords params records</code> and the entries of <code>acc</code>, when each record holds of its value, the
+entries of <code>acc</code> hold of their values, the variables in scope <code>keys</code> and the entries of <code>acc</code> have
+no parameter name, and the parameters have distinct names.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.VarHolds.bindParams
+  {byteOrder : <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ByteOrder">CertiLean.Runtime.ByteOrder</a>} {keys : List Lean.FVarId}
+  {primitives primitives&#x27; : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {records : List <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>} {values : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {acc : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>}
+  {logical counted bound countedBound : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} :
+  counted.HeapBelowNext →
+    (∀ (y : Lean.FVarId),
+        y ∈ keys →
+          ∀ (param : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure),
+            param ∈ params → y.name ≠ param.fvarId.name) →
+      (∀ (entry : Lean.FVarId × <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>),
+          entry ∈ acc →
+            ∀ (param : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure),
+              param ∈ params → entry.fst.name ≠ param.fvarId.name) →
+        (List.map (fun x =&gt; x.fvarId.name) params).Nodup →
+          records.length = values.length →
+            (∀ (pair : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a> × <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+                pair ∈ records.zip values →
+                  <a href="api-CertiLean.Source.Ownership.Values.html#d-CertiLean.Source.Ownership.Invariant.VarHolds">CertiLean.Source.Ownership.Invariant.VarHolds</a> byteOrder keys logical
+                    counted pair.fst pair.snd) →
+              (∀ (entry : Lean.FVarId × <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>),
+                  entry ∈ acc →
+                    ∀ (value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+                      logical.read entry.fst = Option.some value →
+                        <a href="api-CertiLean.Source.Ownership.Values.html#d-CertiLean.Source.Ownership.Invariant.VarHolds">CertiLean.Source.Ownership.Invariant.VarHolds</a> byteOrder keys
+                          logical counted entry.snd value) →
+                <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) params values
+                      logical =
+                    Option.some bound →
+                  <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives&#x27;) params values
+                        counted =
+                      Option.some countedBound →
+                    ∀ (entry : Lean.FVarId × <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>),
+                      entry ∈
+                          <a href="api-CertiLean.Source.Ownership.Holds.html#d-CertiLean.Source.Ownership.Invariant.paramRecords">CertiLean.Source.Ownership.Invariant.paramRecords</a> params
+                              records ++
+                            acc →
+                        ∀ (value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+                          bound.read entry.fst = Option.some value →
+                            <a href="api-CertiLean.Source.Ownership.Values.html#d-CertiLean.Source.Ownership.Invariant.VarHolds">CertiLean.Source.Ownership.Invariant.VarHolds</a> byteOrder keys
+                              bound countedBound entry.snd value</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.checkCodeWithFuel_jump_paramImplies" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.checkCodeWithFuel_jump_paramImplies"><code>CertiLean.Source.Ownership.Invariant.checkCodeWithFuel_jump_paramImplies</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean#L132-L155">Source ↗</a></h2><div class="lean-doc"><p>The checker accepts <code>jmp target args</code> with <code>fuel + 1</code> in check mode to the join point <code>join</code>:
+for each parameter, what the record of its argument in <code>state</code> claims (none for an argument that
+is not a variable) implies its entry record (<code>paramImplies</code>).</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.checkCodeWithFuel_jump_paramImplies {fuel : Nat}
+  {ctx : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Ctx">CertiLean.Source.Ownership.Ctx</a>} {state : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>}
+  {target : Lean.FVarId}
+  {args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {out : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Out">CertiLean.Source.Ownership.Out</a>} {join : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Join">CertiLean.Source.Ownership.Join</a>}
+  (h :
+    <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.checkCodeWithFuel">CertiLean.Source.Ownership.checkCodeWithFuel</a> (fuel + 1) ctx state
+        (Lean.Compiler.LCNF.Code.jmp target args) =
+      Except.ok out)
+  (hsearch : ctx.search = Bool.false)
+  (hjoin : List.lookup target ctx.joins = Option.some join) :
+  (((join.params.zip args.toList).zip
+          (<a href="api-CertiLean.Source.Ownership.Holds.html#d-CertiLean.Source.Ownership.Invariant.entryParams">CertiLean.Source.Ownership.Invariant.entryParams</a> join args.toList)).all
+      fun x =&gt;
+      match x with
+      | ((param, arg), entry) =&gt;
+        <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.paramImplies">CertiLean.Source.Ownership.paramImplies</a> param
+          (match arg with
+          | Lean.Compiler.LCNF.Arg.fvar x =&gt; state.get? x
+          | x =&gt; Option.none)
+          entry) =
+    Bool.true</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.VarHolds.of_paramImplies" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.VarHolds.of_paramImplies"><code>CertiLean.Source.Ownership.Invariant.VarHolds.of_paramImplies</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean#L159-L195">Source ↗</a></h2><div class="lean-doc"><p>An entry record of a parameter holds of the value of its argument, when the record of the
+argument (if the argument is a variable) holds of it, <code>paramImplies</code> accepts the pair, a record of
+kind <code>scalar</code> or <code>persistent</code> receives a persistent value, and the origins of the field and slot
+facts of the record are among <code>keys&#x27;</code>.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.VarHolds.of_paramImplies
+  {byteOrder : <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ByteOrder">CertiLean.Runtime.ByteOrder</a>} {keys keys&#x27; : List Lean.FVarId}
+  {logical counted : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {param : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+  {argument : Option <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>}
+  {record : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>} {value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (hsite :
+    ∀ (var : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>),
+      argument = Option.some var →
+        <a href="api-CertiLean.Source.Ownership.Values.html#d-CertiLean.Source.Ownership.Invariant.VarHolds">CertiLean.Source.Ownership.Invariant.VarHolds</a> byteOrder keys logical counted var
+          value)
+  (himplies : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.paramImplies">CertiLean.Source.Ownership.paramImplies</a> param argument record = Bool.true)
+  (hpersistent :
+    record.kind = <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Kind.scalar">CertiLean.Source.Ownership.Kind.scalar</a> ∨
+        record.kind = <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Kind.persistent">CertiLean.Source.Ownership.Kind.persistent</a> →
+      counted.Persistent value)
+  (hfield :
+    ∀ (origin : Lean.FVarId) (index : Nat),
+      record.field? = Option.some (origin, index) → origin ∈ keys&#x27;)
+  (hslot :
+    ∀ (origin : Lean.FVarId) (slot : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Slot">CertiLean.Source.Ownership.Slot</a>),
+      record.slot? = Option.some (origin, slot) → origin ∈ keys&#x27;) :
+  <a href="api-CertiLean.Source.Ownership.Values.html#d-CertiLean.Source.Ownership.Invariant.VarHolds">CertiLean.Source.Ownership.Invariant.VarHolds</a> byteOrder keys&#x27; logical counted record
+    value</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.mem_zip_evalArgs" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.mem_zip_evalArgs"><code>CertiLean.Source.Ownership.Invariant.mem_zip_evalArgs</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean#L197-L213">Source ↗</a></h2><div class="lean-doc"><p>A pair of the records <code>f param</code> of the parameters and the values of the arguments (<code>EvalArgs</code>)
+comes from a parameter and an argument at the same position, and its value is that of the
+argument.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.mem_zip_evalArgs {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {logical : rt.State}
+  (f :
+    Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure →
+      <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>)
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {args : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {values : List rt.Value} :
+  <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> rt logical args values →
+    ∀ (pair : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a> × rt.Value),
+      pair ∈ (List.map (fun pa =&gt; f pa.fst) (params.zip args)).zip values →
+        ∃ param arg,
+          (param, arg) ∈ params.zip args ∧
+            pair.fst = f param ∧ <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArg">CertiLean.EvalArg</a> rt logical arg pair.snd</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.Values.jump_params" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.Values.jump_params"><code>CertiLean.Source.Ownership.Invariant.Values.jump_params</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean#L215-L282">Source ↗</a></h2><div class="lean-doc"><p><code>jmp target args</code> in check mode from a state with <code>Values</code>, followed by the binding of the
+parameters of <code>join</code> to the values of the arguments: the parameter records <code>paramRecords</code> hold of
+their values, with the variables <code>keys</code> in scope, when no variable of <code>keys</code> has a parameter name,
+the parameters have distinct names, a parameter whose entry kind is <code>scalar</code> or <code>persistent</code>
+receives a persistent value, and the origins of the field and slot facts of the entry records of
+the parameters are among <code>keys</code>.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.Values.jump_params
+  {primitives primitives&#x27; : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {byteOrder : <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ByteOrder">CertiLean.Runtime.ByteOrder</a>} {fuel : Nat}
+  {ctx : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Ctx">CertiLean.Source.Ownership.Ctx</a>} {state : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>}
+  {keys : List Lean.FVarId} {logical counted bound countedBound : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {target : Lean.FVarId}
+  {args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {out : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Out">CertiLean.Source.Ownership.Out</a>} {join : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Join">CertiLean.Source.Ownership.Join</a>}
+  {values : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  (h : <a href="api-CertiLean.Source.Ownership.Values.html#d-CertiLean.Source.Ownership.Invariant.Values">CertiLean.Source.Ownership.Invariant.Values</a> byteOrder state logical counted)
+  (hbelow : counted.HeapBelowNext)
+  (hcheck :
+    <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.checkCodeWithFuel">CertiLean.Source.Ownership.checkCodeWithFuel</a> (fuel + 1) ctx state
+        (Lean.Compiler.LCNF.Code.jmp target args) =
+      Except.ok out)
+  (hsearch : ctx.search = Bool.false)
+  (hjoin : List.lookup target ctx.joins = Option.some join)
+  (hargs :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))
+      logical args.toList values)
+  (hkeys :
+    ∀ (y : Lean.FVarId),
+      y ∈ keys →
+        ∀ (param : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure),
+          param ∈ join.params → y.name ≠ param.fvarId.name)
+  (hnodup : (List.map (fun x =&gt; x.fvarId.name) join.params).Nodup)
+  (hbind :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) join.params values logical =
+      Option.some bound)
+  (hcounted :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives&#x27;) join.params values
+        counted =
+      Option.some countedBound)
+  (hpersistent :
+    ∀ (param : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)
+      (arg : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure),
+      (param, arg) ∈ join.params.zip args.toList →
+        ((List.lookup param.fvarId join.entry).getD
+                  { kind := <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Kind.owned">CertiLean.Source.Ownership.Kind.owned</a> 0 }).kind =
+              <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Kind.scalar">CertiLean.Source.Ownership.Kind.scalar</a> ∨
+            ((List.lookup param.fvarId join.entry).getD
+                  { kind := <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Kind.owned">CertiLean.Source.Ownership.Kind.owned</a> 0 }).kind =
+              <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Kind.persistent">CertiLean.Source.Ownership.Kind.persistent</a> →
+          ∀
+            (value :
+              (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value),
+            <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArg">CertiLean.EvalArg</a>
+                (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) logical
+                arg value →
+              counted.Persistent value)
+  (horigins :
+    ∀ (param : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure),
+      param ∈ join.params →
+        (∀ (origin : Lean.FVarId) (index : Nat),
+            ((List.lookup param.fvarId join.entry).getD
+                    { kind := <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Kind.owned">CertiLean.Source.Ownership.Kind.owned</a> 0 }).field? =
+                Option.some (origin, index) →
+              origin ∈ keys) ∧
+          ∀ (origin : Lean.FVarId) (slot : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Slot">CertiLean.Source.Ownership.Slot</a>),
+            ((List.lookup param.fvarId join.entry).getD
+                    { kind := <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Kind.owned">CertiLean.Source.Ownership.Kind.owned</a> 0 }).slot? =
+                Option.some (origin, slot) →
+              origin ∈ keys)
+  (entry : Lean.FVarId × <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>) :
+  entry ∈
+      <a href="api-CertiLean.Source.Ownership.Holds.html#d-CertiLean.Source.Ownership.Invariant.paramRecords">CertiLean.Source.Ownership.Invariant.paramRecords</a> join.params
+        (<a href="api-CertiLean.Source.Ownership.Holds.html#d-CertiLean.Source.Ownership.Invariant.entryParams">CertiLean.Source.Ownership.Invariant.entryParams</a> join args.toList) →
+    ∀ (value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      bound.read entry.fst = Option.some value →
+        <a href="api-CertiLean.Source.Ownership.Values.html#d-CertiLean.Source.Ownership.Invariant.VarHolds">CertiLean.Source.Ownership.Invariant.VarHolds</a> byteOrder keys bound countedBound
+          entry.snd value</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.Tracks.jump_entry" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.Tracks.jump_entry"><code>CertiLean.Source.Ownership.Invariant.Tracks.jump_entry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean#L284-L428">Source ↗</a></h2><div class="lean-doc"><p><code>jmp target args</code> in check mode under <code>Tracks</code> to the join point <code>join</code>, followed by the
+binding of the parameters of <code>join</code> to the values of the arguments: the counted state binds the
+parameters as well, and <code>Tracks</code> holds for the entry state <code>join.entry</code> (the state from which the
+checker checks the body of the join point), when
+* the entry records of the parameters have their entry kinds (<code>paramEntryKind</code>), no variable of
+  <code>state</code> has the name of a parameter and the parameters have distinct names (as in
+  <code>Tracks.check_jump_bindParams</code>);
+* the variables of <code>join.entry</code> are distinct and are variables of the domain of <code>join</code> or
+  parameters, and the domain of <code>join</code> is among the variables of <code>state</code>;
+* the origins of the field and slot facts of the entry records are in the domain of <code>join</code>
+  (<code>EntryOrigins</code>), and a parameter whose entry kind is <code>scalar</code> or <code>persistent</code> receives a
+  persistent value.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.Tracks.jump_entry
+  {primitives primitives&#x27; : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {byteOrder : <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ByteOrder">CertiLean.Runtime.ByteOrder</a>} {fuel : Nat}
+  {ctx : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Ctx">CertiLean.Source.Ownership.Ctx</a>} {state : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>}
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {cells : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>}
+  {logical counted bound : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} {target : Lean.FVarId}
+  {args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {out : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Out">CertiLean.Source.Ownership.Out</a>} {values : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>}
+  {join : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Join">CertiLean.Source.Ownership.Join</a>}
+  (h :
+    <a href="api-CertiLean.Source.Ownership.Values.html#d-CertiLean.Source.Ownership.Invariant.Tracks">CertiLean.Source.Ownership.Invariant.Tracks</a> byteOrder state frame cells logical
+      counted)
+  (hcheck :
+    <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.checkCodeWithFuel">CertiLean.Source.Ownership.checkCodeWithFuel</a> (fuel + 1) ctx state
+        (Lean.Compiler.LCNF.Code.jmp target args) =
+      Except.ok out)
+  (hsearch : ctx.search = Bool.false)
+  (hjoin : List.lookup target ctx.joins = Option.some join)
+  (hentry :
+    (join.params.all fun param =&gt;
+        match List.lookup param.fvarId join.entry with
+        | Option.some var =&gt; <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.paramEntryKind">CertiLean.Source.Ownership.paramEntryKind</a> param var
+        | Option.none =&gt; Bool.false) =
+      Bool.true)
+  (hargs :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))
+      logical args.toList values)
+  (hfresh :
+    ∀ (x : Lean.FVarId),
+      x ∈ List.map (fun x =&gt; x.fst) state →
+        ∀ (param : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure),
+          param ∈ join.params → x.name ≠ param.fvarId.name)
+  (hnodup : (List.map (fun x =&gt; x.fvarId.name) join.params).Nodup)
+  (hbind :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))
+        join.params values logical =
+      Option.some bound)
+  (hnodupEntry : (List.map (fun x =&gt; x.fst) join.entry).Nodup)
+  (hentryKeys :
+    ∀ (x : Lean.FVarId),
+      x ∈ List.map (fun x =&gt; x.fst) join.entry →
+        x ∈ join.domain ∨ x ∈ List.map (fun x =&gt; x.fvarId) join.params)
+  (horigins : <a href="api-CertiLean.Source.Ownership.Final.html#d-CertiLean.Source.Ownership.Invariant.EntryOrigins">CertiLean.Source.Ownership.Invariant.EntryOrigins</a> join)
+  (hscope : ∀ (x : Lean.FVarId), x ∈ join.domain → x ∈ List.map (fun x =&gt; x.fst) state)
+  (hpersistent :
+    ∀ (param : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)
+      (arg : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure),
+      (param, arg) ∈ join.params.zip args.toList →
+        ((List.lookup param.fvarId join.entry).getD
+                  { kind := <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Kind.owned">CertiLean.Source.Ownership.Kind.owned</a> 0 }).kind =
+              <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Kind.scalar">CertiLean.Source.Ownership.Kind.scalar</a> ∨
+            ((List.lookup param.fvarId join.entry).getD
+                  { kind := <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Kind.owned">CertiLean.Source.Ownership.Kind.owned</a> 0 }).kind =
+              <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Kind.persistent">CertiLean.Source.Ownership.Kind.persistent</a> →
+          ∀
+            (value :
+              (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value),
+            <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArg">CertiLean.EvalArg</a>
+                (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) logical
+                arg value →
+              counted.Persistent value) :
+  ∃ countedBound,
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives&#x27;) join.params values
+          counted =
+        Option.some countedBound ∧
+      <a href="api-CertiLean.Source.Ownership.Values.html#d-CertiLean.Source.Ownership.Invariant.Tracks">CertiLean.Source.Ownership.Invariant.Tracks</a> byteOrder join.entry frame cells bound
+        countedBound</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.ObjectsPresent.evalArgs_heap" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.ObjectsPresent.evalArgs_heap"><code>CertiLean.Source.Ownership.Invariant.ObjectsPresent.evalArgs_heap</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean#L430-L446">Source ↗</a></h2><div class="lean-doc"><p>In a state with <code>ObjectsPresent</code>, the values of arguments (<code>EvalArgs</code>) that are objects are
+present.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.ObjectsPresent.evalArgs_heap
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>} {state : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (hpresent : <a href="api-CertiLean.Source.Ownership.Final.html#d-CertiLean.Source.Ownership.Invariant.ObjectsPresent">CertiLean.Source.Ownership.Invariant.ObjectsPresent</a> state)
+  {arguments : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {values : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} :
+  <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) state arguments values →
+    ∀ (value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+      value ∈ values →
+        ∀ (address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+          value = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address →
+            (state.heap address).isSome = Bool.true</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.ObjectsPresent.bindParams" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.ObjectsPresent.bindParams"><code>CertiLean.Source.Ownership.Invariant.ObjectsPresent.bindParams</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean#L448-L464">Source ↗</a></h2><div class="lean-doc"><p>Binding parameters to values whose objects are present keeps <code>ObjectsPresent</code>.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.ObjectsPresent.bindParams
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {values : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {state bound : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>} :
+  <a href="api-CertiLean.Source.Ownership.Final.html#d-CertiLean.Source.Ownership.Invariant.ObjectsPresent">CertiLean.Source.Ownership.Invariant.ObjectsPresent</a> state →
+    (∀ (value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>),
+        value ∈ values →
+          ∀ (address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+            value = <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address →
+              (state.heap address).isSome = Bool.true) →
+      <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) params values state =
+          Option.some bound →
+        <a href="api-CertiLean.Source.Ownership.Final.html#d-CertiLean.Source.Ownership.Invariant.ObjectsPresent">CertiLean.Source.Ownership.Invariant.ObjectsPresent</a> bound</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.Values.pushFresh" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.Values.pushFresh"><code>CertiLean.Source.Ownership.Invariant.Values.pushFresh</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean#L466-L486">Source ↗</a></h2><div class="lean-doc"><p>A new variable <code>x</code> of type <code>type</code>, whose name no variable of <code>state</code> has, with the record
+<code>freshVar type</code> (one token at a reference type, otherwise <code>scalar</code>; no field, constructor or slot
+fact): <code>Values</code> holds after both states write the same value to <code>x</code>, when <code>type</code> is a reference
+type or the value is not a heap reference. With <code>Values.allocate</code> before it, this is the step of
+<code>Values</code> at <code>box</code>, at a call that allocates a new object in both states, at a call that changes
+neither state and at the result of a call under <code>OwningCall</code>.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.Values.pushFresh
+  {byteOrder : <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ByteOrder">CertiLean.Runtime.ByteOrder</a>} {state : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>}
+  {logical counted : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  (h : <a href="api-CertiLean.Source.Ownership.Values.html#d-CertiLean.Source.Ownership.Invariant.Values">CertiLean.Source.Ownership.Invariant.Values</a> byteOrder state logical counted)
+  (hbelow : counted.HeapBelowNext) {x : Lean.FVarId} {type : Lean.Expr}
+  (hfresh :
+    ∀ (entry : Lean.FVarId × <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Var">CertiLean.Source.Ownership.Var</a>),
+      entry ∈ state → entry.fst.name ≠ x.name)
+  (value : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
+  (htype :
+    (<a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.refType">CertiLean.Source.Ownership.refType</a> type).isSome = Bool.true ∨
+      ∀ (address : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Address">CertiLean.Runtime.Address</a>),
+        value ≠ <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address) :
+  <a href="api-CertiLean.Source.Ownership.Values.html#d-CertiLean.Source.Ownership.Invariant.Values">CertiLean.Source.Ownership.Invariant.Values</a> byteOrder
+    ((x, <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.freshVar">CertiLean.Source.Ownership.freshVar</a> type) :: state) (logical.write x value)
+    (counted.write x value)</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.exists_zip_evalArgs" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.exists_zip_evalArgs"><code>CertiLean.Source.Ownership.Invariant.exists_zip_evalArgs</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean#L488-L502">Source ↗</a></h2><div class="lean-doc"><p>A parameter paired with an argument (<code>params.zip args</code>) is paired with the value of that
+argument (<code>EvalArgs</code>) in <code>params.zip values</code>.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.exists_zip_evalArgs {rt : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.RuntimeModel">CertiLean.RuntimeModel</a>}
+  {logical : rt.State}
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {args : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {values : List rt.Value} :
+  <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> rt logical args values →
+    ∀ {param : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
+      {arg : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure},
+      (param, arg) ∈ params.zip args →
+        ∃ value,
+          (param, value) ∈ params.zip values ∧ <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArg">CertiLean.EvalArg</a> rt logical arg value</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.bindParams_heap" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.bindParams_heap"><code>CertiLean.Source.Ownership.Invariant.bindParams_heap</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean#L504-L532">Source ↗</a></h2><div class="lean-doc"><p>After a jump binds the parameters <code>params</code>, with distinct names, to the values of the
+arguments <code>args</code> (<code>EvalArgs</code>, <code>bindParams</code> of <code>ghostRC (model primitives)</code>), every variable of
+<code>vars</code> holds an object when it is a variable of the site that holds an object and has no
+parameter name, or a parameter whose argument is a variable of the site that holds an object.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.bindParams_heap
+  {primitives : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {args : List (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {values : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {logical bound : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {vars : List Lean.FVarId}
+  (hargs :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))
+      logical args values)
+  (hbind :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a> (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))
+        params values logical =
+      Option.some bound)
+  (hnodup : (List.map (fun x =&gt; x.fvarId.name) params).Nodup)
+  (hvars :
+    ∀ (x : Lean.FVarId),
+      x ∈ vars →
+        ((∃ address,
+              logical.read x = Option.some (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address)) ∧
+            ∀ (param : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure),
+              param ∈ params → param.fvarId.name ≠ x.name) ∨
+          ∃ param y,
+            (param, Lean.Compiler.LCNF.Arg.fvar y) ∈ params.zip args ∧
+              param.fvarId = x ∧
+                ∃ address,
+                  logical.read y = Option.some (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address))
+  (x : Lean.FVarId) :
+  x ∈ vars → ∃ address, bound.read x = Option.some (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address)</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.BodyLifts" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.BodyLifts"><code>CertiLean.Source.Ownership.Invariant.BodyLifts</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean#L534-L549">Source ↗</a></h2><div class="lean-doc"><p><code>BodyLifts primitives primitives&#x27; byteOrder joins entry vars body</code>: every logical run of <code>body</code>
+under <code>ghostRC (model primitives)</code> and the join environment <code>joins</code>, from a logical state that the
+checker state <code>entry</code> tracks (<code>Tracks</code> with no reuse cells) and in which every variable of <code>vars</code>
+holds an object, lifts from every counted state with <code>ObjectsPresent</code> and <code>ChildrenPresent</code> to a
+counted run under <code>Runtime.model primitives&#x27;</code> with the concrete <code>dec</code> and the same outcome
+(<code>Lifted</code>, with the frame of the <code>Tracks</code>).</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.BodyLifts
+  (primitives primitives&#x27; : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>)
+  (byteOrder : <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ByteOrder">CertiLean.Runtime.ByteOrder</a>) (joins : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>)
+  (entry : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>) (vars : List Lean.FVarId)
+  (body : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) : Prop</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.Tracks.lift_jumpWith" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.Tracks.lift_jumpWith"><code>CertiLean.Source.Ownership.Invariant.Tracks.lift_jumpWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean#L551-L603">Source ↗</a></h2><div class="lean-doc"><p>For a jump <code>jmp target args</code> that the checker accepts in check mode to the join point <code>join</code>
+from a state with <code>Tracks</code> and no reuse cells, under a join environment that maps <code>target</code> to a
+declaration <code>decl</code> with the parameters of <code>join</code>, and under the premises of <code>Tracks.jump_entry</code>:
+when every run of the body from the states that bind the parameters, with <code>Tracks</code> for
+<code>join.entry</code> there, has a counted run related by <a href="api-CertiLeanAsm.Witness.Native.html#d-outcome"><code>outcome</code></a>, so has every logical run of the
+jump.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.Tracks.lift_jumpWith
+  {primitives primitives&#x27; : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {byteOrder : <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ByteOrder">CertiLean.Runtime.ByteOrder</a>} {joins : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {fuel : Nat}
+  {ctx : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Ctx">CertiLean.Source.Ownership.Ctx</a>} {state : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>}
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {logical counted : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {target : Lean.FVarId}
+  {args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {out : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Out">CertiLean.Source.Ownership.Out</a>} {join : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Join">CertiLean.Source.Ownership.Join</a>}
+  {decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure}
+  {result :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))}
+  {<a href="api-CertiLeanAsm.Witness.Native.html#d-outcome">outcome</a> :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) →
+      <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a>
+          (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives&#x27;.withConcreteReferenceEffects) →
+        Prop}
+  (h :
+    <a href="api-CertiLean.Source.Ownership.Values.html#d-CertiLean.Source.Ownership.Invariant.Tracks">CertiLean.Source.Ownership.Invariant.Tracks</a> byteOrder state frame [] logical counted)
+  (hexec :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) joins
+      logical (Lean.Compiler.LCNF.Code.jmp target args) result)
+  (hcheck :
+    <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.checkCodeWithFuel">CertiLean.Source.Ownership.checkCodeWithFuel</a> (fuel + 1) ctx state
+        (Lean.Compiler.LCNF.Code.jmp target args) =
+      Except.ok out)
+  (hsearch : ctx.search = Bool.false)
+  (hjoin : List.lookup target ctx.joins = Option.some join)
+  (hdecl : joins target = Option.some decl) (hparams : decl.params.toList = join.params)
+  (hentry :
+    (join.params.all fun param =&gt;
+        match List.lookup param.fvarId join.entry with
+        | Option.some var =&gt; <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.paramEntryKind">CertiLean.Source.Ownership.paramEntryKind</a> param var
+        | Option.none =&gt; Bool.false) =
+      Bool.true)
+  (hfresh :
+    ∀ (x : Lean.FVarId),
+      x ∈ List.map (fun x =&gt; x.fst) state →
+        ∀ (param : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure),
+          param ∈ join.params → x.name ≠ param.fvarId.name)
+  (hnodup : (List.map (fun x =&gt; x.fvarId.name) join.params).Nodup)
+  (hnodupEntry : (List.map (fun x =&gt; x.fst) join.entry).Nodup)
+  (hentryKeys :
+    ∀ (x : Lean.FVarId),
+      x ∈ List.map (fun x =&gt; x.fst) join.entry →
+        x ∈ join.domain ∨ x ∈ List.map (fun x =&gt; x.fvarId) join.params)
+  (horigins : <a href="api-CertiLean.Source.Ownership.Final.html#d-CertiLean.Source.Ownership.Invariant.EntryOrigins">CertiLean.Source.Ownership.Invariant.EntryOrigins</a> join)
+  (hscope : ∀ (x : Lean.FVarId), x ∈ join.domain → x ∈ List.map (fun x =&gt; x.fst) state)
+  (hpersistent :
+    ∀ (param : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)
+      (arg : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure),
+      (param, arg) ∈ join.params.zip args.toList →
+        ((List.lookup param.fvarId join.entry).getD
+                  { kind := <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Kind.owned">CertiLean.Source.Ownership.Kind.owned</a> 0 }).kind =
+              <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Kind.scalar">CertiLean.Source.Ownership.Kind.scalar</a> ∨
+            ((List.lookup param.fvarId join.entry).getD
+                  { kind := <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Kind.owned">CertiLean.Source.Ownership.Kind.owned</a> 0 }).kind =
+              <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Kind.persistent">CertiLean.Source.Ownership.Kind.persistent</a> →
+          ∀
+            (value :
+              (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value),
+            <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArg">CertiLean.EvalArg</a>
+                (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) logical
+                arg value →
+              counted.Persistent value)
+  (hbody :
+    ∀
+      (values :
+        List (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value)
+      (bound : (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).State)
+      (countedBound :
+        (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives&#x27;.withConcreteReferenceEffects).State),
+      <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))
+          logical args.toList values →
+        <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a>
+              (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) join.params
+              values logical =
+            Option.some bound →
+          <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a>
+                (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives&#x27;.withConcreteReferenceEffects)
+                join.params values counted =
+              Option.some countedBound →
+            <a href="api-CertiLean.Source.Ownership.Values.html#d-CertiLean.Source.Ownership.Invariant.Tracks">CertiLean.Source.Ownership.Invariant.Tracks</a> byteOrder join.entry frame []
+                bound countedBound →
+              <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+                  (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) joins
+                  bound decl.value result →
+                ∃ resultC,
+                  <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a>
+                      (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives&#x27;.withConcreteReferenceEffects)
+                      joins countedBound decl.value resultC ∧
+                    <a href="api-CertiLeanAsm.Witness.Native.html#d-outcome">outcome</a> result resultC) :
+  ∃ resultC,
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives&#x27;.withConcreteReferenceEffects)
+        joins counted (Lean.Compiler.LCNF.Code.jmp target args) resultC ∧
+      <a href="api-CertiLeanAsm.Witness.Native.html#d-outcome">outcome</a> result resultC</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.Tracks.lift_jump" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.Tracks.lift_jump"><code>CertiLean.Source.Ownership.Invariant.Tracks.lift_jump</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean#L605-L650">Source ↗</a></h2><div class="lean-doc"><p>For a jump <code>jmp target args</code> that the checker accepts in check mode to the join point <code>join</code>
+from a state with <code>Tracks</code> and no reuse cells, under a join environment that maps <code>target</code> to a
+declaration <code>decl</code> with the parameters of <code>join</code> whose body lifts from the entry state
+<code>join.entry</code> (<code>BodyLifts</code>, for example a <code>FinalTree</code> that the checker accepts there,
+<code>FinalTree.bodyLifts</code>): under the premises of <code>Tracks.jump_entry</code>, when the variables <code>vars</code> hold
+objects after the binding of the parameters, and a counted state with <code>ObjectsPresent</code> and
+<code>ChildrenPresent</code>, every logical run of the jump lifts to a counted run with the concrete <code>dec</code>
+and the same outcome (<code>Lifted</code>, with the frame of the site).</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.Tracks.lift_jump
+  {primitives primitives&#x27; : <a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {byteOrder : <a href="api-CertiLean.Runtime.Scalar.html#d-CertiLean.Runtime.ByteOrder">CertiLean.Runtime.ByteOrder</a>} {joins : <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>} {fuel : Nat}
+  {ctx : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Ctx">CertiLean.Source.Ownership.Ctx</a>} {state : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>}
+  {frame : List <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>} {logical counted : <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>}
+  {target : Lean.FVarId}
+  {args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)}
+  {out : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Out">CertiLean.Source.Ownership.Out</a>} {join : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Join">CertiLean.Source.Ownership.Join</a>}
+  {decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure}
+  {vars : List Lean.FVarId}
+  {result :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))}
+  (h :
+    <a href="api-CertiLean.Source.Ownership.Values.html#d-CertiLean.Source.Ownership.Invariant.Tracks">CertiLean.Source.Ownership.Invariant.Tracks</a> byteOrder state frame [] logical counted)
+  (hexec :
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) joins
+      logical (Lean.Compiler.LCNF.Code.jmp target args) result)
+  (hcheck :
+    <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.checkCodeWithFuel">CertiLean.Source.Ownership.checkCodeWithFuel</a> (fuel + 1) ctx state
+        (Lean.Compiler.LCNF.Code.jmp target args) =
+      Except.ok out)
+  (hsearch : ctx.search = Bool.false)
+  (hjoin : List.lookup target ctx.joins = Option.some join)
+  (hdecl : joins target = Option.some decl) (hparams : decl.params.toList = join.params)
+  (hlifts :
+    <a href="api-CertiLean.Source.Ownership.Jump.html#d-CertiLean.Source.Ownership.Invariant.BodyLifts">CertiLean.Source.Ownership.Invariant.BodyLifts</a> primitives primitives&#x27; byteOrder joins
+      join.entry vars decl.value)
+  (hentry :
+    (join.params.all fun param =&gt;
+        match List.lookup param.fvarId join.entry with
+        | Option.some var =&gt; <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.paramEntryKind">CertiLean.Source.Ownership.paramEntryKind</a> param var
+        | Option.none =&gt; Bool.false) =
+      Bool.true)
+  (hfresh :
+    ∀ (x : Lean.FVarId),
+      x ∈ List.map (fun x =&gt; x.fst) state →
+        ∀ (param : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure),
+          param ∈ join.params → x.name ≠ param.fvarId.name)
+  (hnodup : (List.map (fun x =&gt; x.fvarId.name) join.params).Nodup)
+  (hnodupEntry : (List.map (fun x =&gt; x.fst) join.entry).Nodup)
+  (hentryKeys :
+    ∀ (x : Lean.FVarId),
+      x ∈ List.map (fun x =&gt; x.fst) join.entry →
+        x ∈ join.domain ∨ x ∈ List.map (fun x =&gt; x.fvarId) join.params)
+  (horigins : <a href="api-CertiLean.Source.Ownership.Final.html#d-CertiLean.Source.Ownership.Invariant.EntryOrigins">CertiLean.Source.Ownership.Invariant.EntryOrigins</a> join)
+  (hscope : ∀ (x : Lean.FVarId), x ∈ join.domain → x ∈ List.map (fun x =&gt; x.fst) state)
+  (hpersistent :
+    ∀ (param : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)
+      (arg : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure),
+      (param, arg) ∈ join.params.zip args.toList →
+        ((List.lookup param.fvarId join.entry).getD
+                  { kind := <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Kind.owned">CertiLean.Source.Ownership.Kind.owned</a> 0 }).kind =
+              <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Kind.scalar">CertiLean.Source.Ownership.Kind.scalar</a> ∨
+            ((List.lookup param.fvarId join.entry).getD
+                  { kind := <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Kind.owned">CertiLean.Source.Ownership.Kind.owned</a> 0 }).kind =
+              <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Kind.persistent">CertiLean.Source.Ownership.Kind.persistent</a> →
+          ∀
+            (value :
+              (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value),
+            <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArg">CertiLean.EvalArg</a>
+                (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) logical
+                arg value →
+              counted.Persistent value)
+  (hvars :
+    ∀
+      (values :
+        List (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).Value)
+      (bound : (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)).State),
+      <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.EvalArgs">CertiLean.EvalArgs</a> (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives))
+          logical args.toList values →
+        <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.bindParams">CertiLean.bindParams</a>
+              (<a href="api-CertiLean.Source.EraseRC.html#d-CertiLean.Source.ghostRC">CertiLean.Source.ghostRC</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)) join.params
+              values logical =
+            Option.some bound →
+          ∀ (x : Lean.FVarId),
+            x ∈ vars →
+              ∃ address,
+                <a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.State.read">CertiLean.Runtime.State.read</a> bound x =
+                  Option.some (<a href="api-CertiLean.Runtime.Object.html#d-CertiLean.Runtime.Value.heap">CertiLean.Runtime.Value.heap</a> address))
+  (hpresent : <a href="api-CertiLean.Source.Ownership.Final.html#d-CertiLean.Source.Ownership.Invariant.ObjectsPresent">CertiLean.Source.Ownership.Invariant.ObjectsPresent</a> counted)
+  (hchildren : <a href="api-CertiLean.Source.Ownership.Invariant.html#d-CertiLean.Source.Ownership.Invariant.ChildrenPresent">CertiLean.Source.Ownership.Invariant.ChildrenPresent</a> counted) :
+  ∃ resultC,
+    <a href="api-CertiLean.Impure.Semantics.html#d-CertiLean.Exec">CertiLean.Exec</a> (<a href="api-CertiLean.Runtime.Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives&#x27;.withConcreteReferenceEffects)
+        joins counted (Lean.Compiler.LCNF.Code.jmp target args) resultC ∧
+      <a href="api-CertiLean.Source.Ownership.Invariant.html#d-CertiLean.Source.Ownership.Invariant.Lifted">CertiLean.Source.Ownership.Invariant.Lifted</a> frame result resultC</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.checkCodeWithFuel_jp_entry" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.checkCodeWithFuel_jp_entry"><code>CertiLean.Source.Ownership.Invariant.checkCodeWithFuel_jp_entry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean#L652-L697">Source ↗</a></h2><div class="lean-doc"><p>The checker accepts <code>jp decl next</code> with <code>fuel + 1</code> in check mode: the witness gives <code>decl</code> an
+entry state <code>entry</code> with the variables of <code>state</code> and the parameters (<code>entryDomain</code>), the checker
+accepts the body from <code>entry</code>, and, under the context with the join point
+<code>⟨decl.params.toList, state.map (·.1), entry⟩</code>: when an <code>isShared</code> switch <code>sw</code> follows
+(<code>resetSwitchOf?</code>), <code>entry</code> has the kinds of <code>ResetSwitch.entryKinds</code> and <code>resetSwitch</code> accepts
+the switch from <code>state</code>; otherwise <code>entry</code> has the entry kinds of the parameters
+(<code>paramEntryKind</code>) and the checker accepts <code>next</code> from <code>state</code>.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.checkCodeWithFuel_jp_entry {fuel : Nat}
+  {ctx : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Ctx">CertiLean.Source.Ownership.Ctx</a>} {state : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>}
+  {decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {out : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Out">CertiLean.Source.Ownership.Out</a>} (hsearch : ctx.search = Bool.false)
+  (h :
+    <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.checkCodeWithFuel">CertiLean.Source.Ownership.checkCodeWithFuel</a> (fuel + 1) ctx state
+        (Lean.Compiler.LCNF.Code.jp decl next) =
+      Except.ok out) :
+  ∃ entry,
+    List.lookup decl.fvarId ctx.entries = Option.some entry ∧
+      <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.entryDomain">CertiLean.Source.Ownership.entryDomain</a> state decl.params.toList entry = Bool.true ∧
+        (∃ outBody,
+            <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.checkCodeWithFuel">CertiLean.Source.Ownership.checkCodeWithFuel</a> fuel ctx entry decl.value =
+              Except.ok outBody) ∧
+          match <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.resetSwitchOf%3F">CertiLean.Source.Ownership.resetSwitchOf?</a> fuel decl next with
+          | Option.some sw =&gt;
+            sw.entryKinds entry = Bool.true ∧
+              <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.resetSwitch">CertiLean.Source.Ownership.resetSwitch</a>
+                  { program := ctx.program, witness := ctx.witness,
+                    entries := ctx.entries,
+                    joins :=
+                      (decl.fvarId,
+                          { params := decl.params.toList,
+                            domain := List.map (fun x =&gt; x.fst) state,
+                            entry := entry }) ::
+                        ctx.joins,
+                    search := ctx.search, calls := ctx.calls }
+                  state decl.fvarId
+                  { params := decl.params.toList,
+                    domain := List.map (fun x =&gt; x.fst) state, entry := entry }
+                  sw =
+                Except.ok out
+          | Option.none =&gt;
+            (decl.params.toList.all fun param =&gt;
+                  match List.lookup param.fvarId entry with
+                  | Option.some var =&gt; <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.paramEntryKind">CertiLean.Source.Ownership.paramEntryKind</a> param var
+                  | Option.none =&gt; Bool.false) =
+                Bool.true ∧
+              <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.checkCodeWithFuel">CertiLean.Source.Ownership.checkCodeWithFuel</a> fuel
+                  { program := ctx.program, witness := ctx.witness,
+                    entries := ctx.entries,
+                    joins :=
+                      (decl.fvarId,
+                          { params := decl.params.toList,
+                            domain := List.map (fun x =&gt; x.fst) state,
+                            entry := entry }) ::
+                        ctx.joins,
+                    search := ctx.search, calls := ctx.calls }
+                  state next =
+                Except.ok out</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.checkCodeWithFuel_joinPoint_entry" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.checkCodeWithFuel_joinPoint_entry"><code>CertiLean.Source.Ownership.Invariant.checkCodeWithFuel_joinPoint_entry</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean#L699-L714">Source ↗</a></h2><div class="lean-doc"><p><code>checkCodeWithFuel_jp_entry</code> when no <code>isShared</code> switch follows the join point.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.checkCodeWithFuel_joinPoint_entry {fuel : Nat}
+  {ctx : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Ctx">CertiLean.Source.Ownership.Ctx</a>} {state : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>}
+  {decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {out : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Out">CertiLean.Source.Ownership.Out</a>}
+  (hswitch : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.resetSwitchOf%3F">CertiLean.Source.Ownership.resetSwitchOf?</a> fuel decl next = Option.none)
+  (hsearch : ctx.search = Bool.false)
+  (h :
+    <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.checkCodeWithFuel">CertiLean.Source.Ownership.checkCodeWithFuel</a> (fuel + 1) ctx state
+        (Lean.Compiler.LCNF.Code.jp decl next) =
+      Except.ok out) :
+  ∃ entry,
+    List.lookup decl.fvarId ctx.entries = Option.some entry ∧
+      <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.entryDomain">CertiLean.Source.Ownership.entryDomain</a> state decl.params.toList entry = Bool.true ∧
+        (decl.params.toList.all fun param =&gt;
+              match List.lookup param.fvarId entry with
+              | Option.some var =&gt; <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.paramEntryKind">CertiLean.Source.Ownership.paramEntryKind</a> param var
+              | Option.none =&gt; Bool.false) =
+            Bool.true ∧
+          (∃ outBody,
+              <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.checkCodeWithFuel">CertiLean.Source.Ownership.checkCodeWithFuel</a> fuel ctx entry decl.value =
+                Except.ok outBody) ∧
+            <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.checkCodeWithFuel">CertiLean.Source.Ownership.checkCodeWithFuel</a> fuel
+                { program := ctx.program, witness := ctx.witness, entries := ctx.entries,
+                  joins :=
+                    (decl.fvarId,
+                        { params := decl.params.toList,
+                          domain := List.map (fun x =&gt; x.fst) state, entry := entry }) ::
+                      ctx.joins,
+                  search := ctx.search, calls := ctx.calls }
+                state next =
+              Except.ok out</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.subset_of_length_le" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.subset_of_length_le"><code>CertiLean.Source.Ownership.Invariant.subset_of_length_le</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean#L716-L727">Source ↗</a></h2><div class="lean-doc"><p>A list that contains every element of a list <code>r</code> without duplicates and is no longer than
+<code>r</code> has no other element.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.subset_of_length_le {α : Type} [BEq α] [LawfulBEq α]
+  {l r : List α} (hr : r.Nodup) (hsub : r ⊆ l) (hlength : l.length ≤ r.length) : l ⊆ r</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.nodup_of_length_le" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.nodup_of_length_le"><code>CertiLean.Source.Ownership.Invariant.nodup_of_length_le</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean#L729-L755">Source ↗</a></h2><div class="lean-doc"><p>A list that contains every element of a list <code>r</code> without duplicates and is no longer than
+<code>r</code> has no duplicates.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.nodup_of_length_le {α : Type} [BEq α] [LawfulBEq α]
+  {l r : List α} (hr : r.Nodup) (hsub : r ⊆ l) (hlength : l.length ≤ r.length) : l.Nodup</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.entryDomain_required" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.entryDomain_required"><code>CertiLean.Source.Ownership.Invariant.entryDomain_required</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean#L757-L785">Source ↗</a></h2><div class="lean-doc"><p>The checker&#x27;s domain check at a join point (<code>entryDomain</code>: the entry state has one record
+more than the state per parameter and a record for every variable of the state and every
+parameter), with distinct variables of the state, distinct names of the parameters and no
+variable of the state named as a parameter: the variables of the state and the parameters are
+distinct, all among the variables of the entry state, which has no more records.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.entryDomain_required
+  {state : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>}
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {entry : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Entry">CertiLean.Source.Ownership.Entry</a>}
+  (h : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.entryDomain">CertiLean.Source.Ownership.entryDomain</a> state params entry = Bool.true)
+  (hnodupState : (List.map (fun x =&gt; x.fst) state).Nodup)
+  (hnodup : (List.map (fun x =&gt; x.fvarId.name) params).Nodup)
+  (hfresh :
+    ∀ (x : Lean.FVarId),
+      x ∈ List.map (fun x =&gt; x.fst) state →
+        ∀ (param : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure),
+          param ∈ params → x.name ≠ param.fvarId.name) :
+  (List.map (fun x =&gt; x.fst) state ++ List.map (fun x =&gt; x.fvarId) params).Nodup ∧
+    List.map (fun x =&gt; x.fst) state ++ List.map (fun x =&gt; x.fvarId) params ⊆
+        List.map (fun x =&gt; x.fst) entry ∧
+      (List.map (fun x =&gt; x.fst) entry).length ≤
+        (List.map (fun x =&gt; x.fst) state ++ List.map (fun x =&gt; x.fvarId) params).length</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.mem_of_entryDomain" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.mem_of_entryDomain"><code>CertiLean.Source.Ownership.Invariant.mem_of_entryDomain</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean#L787-L795">Source ↗</a></h2><div class="lean-doc"><p>Under the premises of <code>entryDomain_required</code>, the entry state has no variable but those of the
+state and the parameters.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.mem_of_entryDomain
+  {state : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>}
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {entry : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Entry">CertiLean.Source.Ownership.Entry</a>}
+  (h : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.entryDomain">CertiLean.Source.Ownership.entryDomain</a> state params entry = Bool.true)
+  (hnodupState : (List.map (fun x =&gt; x.fst) state).Nodup)
+  (hnodup : (List.map (fun x =&gt; x.fvarId.name) params).Nodup)
+  (hfresh :
+    ∀ (x : Lean.FVarId),
+      x ∈ List.map (fun x =&gt; x.fst) state →
+        ∀ (param : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure),
+          param ∈ params → x.name ≠ param.fvarId.name)
+  (x : Lean.FVarId) :
+  x ∈ List.map (fun x =&gt; x.fst) entry →
+    x ∈ List.map (fun x =&gt; x.fst) state ∨ x ∈ List.map (fun x =&gt; x.fvarId) params</code></pre></article><article id="d-CertiLean.Source.Ownership.Invariant.nodup_of_entryDomain" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.nodup_of_entryDomain"><code>CertiLean.Source.Ownership.Invariant.nodup_of_entryDomain</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean#L797-L804">Source ↗</a></h2><div class="lean-doc"><p>Under the premises of <code>entryDomain_required</code>, the variables of the entry state are distinct.</p></div><pre class="type"><code>CertiLean.Source.Ownership.Invariant.nodup_of_entryDomain
+  {state : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.State">CertiLean.Source.Ownership.State</a>}
+  {params : List (Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure)}
+  {entry : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.Entry">CertiLean.Source.Ownership.Entry</a>}
+  (h : <a href="api-CertiLean.Source.Ownership.Check.html#d-CertiLean.Source.Ownership.entryDomain">CertiLean.Source.Ownership.entryDomain</a> state params entry = Bool.true)
+  (hnodupState : (List.map (fun x =&gt; x.fst) state).Nodup)
+  (hnodup : (List.map (fun x =&gt; x.fvarId.name) params).Nodup)
+  (hfresh :
+    ∀ (x : Lean.FVarId),
+      x ∈ List.map (fun x =&gt; x.fst) state →
+        ∀ (param : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure),
+          param ∈ params → x.name ≠ param.fvarId.name) :
+  (List.map (fun x =&gt; x.fst) entry).Nodup</code></pre></article><details class="api-generated"><summary>Generated declarations <code>1</code></summary><article id="d-CertiLean.Source.Ownership.Invariant.checkCodeWithFuel_jump_paramImplies.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Source.Ownership.Invariant.checkCodeWithFuel_jump_paramImplies.match_1.congr_eq_2"><code>CertiLean.Source.Ownership.Invariant.checkCodeWithFuel_jump_paramImplies.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/Source/Ownership/Jump.lean">File ↗</a></h2><pre class="type"><code>CertiLean.Source.Ownership.Invariant.checkCodeWithFuel_jump_paramImplies.match_1.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (arg✝ : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)
+  (h_1 : (x : Lean.FVarId) → motive (Lean.Compiler.LCNF.Arg.fvar x))
+  (h_2 : (x : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (x✝ : Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure) (heq_1 : arg✝ = x✝) :
+  (∀ (x : Lean.FVarId), x✝ = Lean.Compiler.LCNF.Arg.fvar x → False) →
+    (match arg✝ with
+      | Lean.Compiler.LCNF.Arg.fvar x =&gt; h_1 x
+      | x =&gt; h_2 x) ≍
+      h_2 x✝</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

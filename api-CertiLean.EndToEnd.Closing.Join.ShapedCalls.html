@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Closing.Join.ShapedCalls · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Closing.Join.ShapedCalls · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Join/ShapedCalls.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Join.ShapedCalls</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Closing.Join.ShapedCalls</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>The closing theorem of a body with join points, object <code>cases</code> and call <code>let</code>s</h3><p>The shaped join route (<code>Closing.Input.JoinShapedReady</code>) takes a body with join points and object
+<code>cases</code> whose <code>let</code>s call no function. This module adds the call <code>let</code>s of other functions and the
+projection and unbox <code>let</code>s: a
+body that <code>JoinBodyReady.checkWith</code> accepts at the heap-shape tests of a shape context <code>shapes</code>
+with call <code>let</code>s (<code>letShapedWith [input.declaration] ... true</code>) and the <code>let</code> check <code>letCheck</code>,
+that applies no function named as the declaration, and that passes the lexical check of the join
+route over the arities of the emitter context.</p><p>* <code>Closing.Input.JoinShapedCallsBody shapes letCheck</code>: those facts of the body, with at most
+  <code>closureMaxArgs</code> parameters, none of the void type.
+* <code>Closing.Input.joinShapedCallsBodyWith shapes letCheck</code> and
+  <code>Closing.Input.JoinShapedCallsBody.of_check</code> (and
+  <code>Closing.Input.JoinShapedCallsBody.of_check_of_evaluation_eq</code>, the form <code>certilean</code> uses):
+  its Boolean check and the soundness of that check.
+* <code>Closing.Input.CalleeEntryReady.joinShapedCallsCallee</code>: the <code>JoinedCallee</code> of such a
+  declaration, when every <code>let</code> that <code>letCheck</code> accepts is a full application of a function other
+  than the current one, an object field, an unbox or a scalar or <code>usize</code> field read.
+* <code>Closing.Input.CalleeEntryReady.joinShapedStepsRefines_linked</code>: **the closing theorem (claim
+  compiler IR → C refinement)** at every <code>let</code> check whose <code>let</code>s are call <code>let</code>s over the lookup of a list of
+  header-row and conversion links at the top-half primitives (<code>JoinCallStep</code>) or projection and
+  unbox <code>let</code>s at the projection identifiers of the generated-main inline header
+  (<code>JoinDataStep</code>): <code>JoinedCallee.shapedStepsRefines</code>, whose closed calls refine over the links
+  (<code>Header.closedCallsRefine_externLinks</code>) and whose primitive calls are shaped
+  (<code>CallsShaped.prim</code>).
+* <code>Closing.Input.CalleeEntryReady.joinShapedDataRefines_linked</code>: the closing theorem at the <code>let</code>
+  check <code>joinStepCheck</code> of the profile <code>BodyProfile.header</code> of the inline-closure header and a call
+  table over the lookup of the links (<code>joinStepCheck_sound</code>), the one <code>certilean</code> states.</p><p>For every declaration, shape context, list of links, call table and body that the checks accept.</p></div><div class="api-edges"><details><summary>Imports <code>5</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Body.Profile.html"><code>CertiLean.EndToEnd.Body.Profile</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.Join.Shaped.html"><code>CertiLean.EndToEnd.Closing.Join.Shaped</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.Shaped.Linked.html"><code>CertiLean.EndToEnd.Closing.Shaped.Linked</code></a></li><li><a href="api-CertiLean.Simulation.Concrete.Jump.ShapedCallsRun.html"><code>CertiLean.Simulation.Concrete.Jump.ShapedCallsRun</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="api-CertiLean.EndToEnd.Closing.Join.Contract.html"><code>CertiLean.EndToEnd.Closing.Join.Contract</code></a></li><li><a href="api-CertiLean.EndToEnd.Closing.Join.ShapedReads.html"><code>CertiLean.EndToEnd.Closing.Join.ShapedReads</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody">EndToEnd.Closing.Input.JoinShapedCallsBody</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.mk">EndToEnd.Closing.Input.JoinShapedCallsBody.mk</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.shapedBody">EndToEnd.Closing.Input.JoinShapedCallsBody.shapedBody</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.selfFree">EndToEnd.Closing.Input.JoinShapedCallsBody.selfFree</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.lexical">EndToEnd.Closing.Input.JoinShapedCallsBody.lexical</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.unboxed">EndToEnd.Closing.Input.JoinShapedCallsBody.unboxed</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.nonvoid">EndToEnd.Closing.Input.JoinShapedCallsBody.nonvoid</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.joinShapedCallsBodyWith">EndToEnd.Closing.Input.joinShapedCallsBodyWith</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.of_check">EndToEnd.Closing.Input.JoinShapedCallsBody.of_check</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.of_check_of_evaluation_eq">EndToEnd.Closing.Input.JoinShapedCallsBody.of_check_of_evaluation_eq</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinShapedCallsCallee">EndToEnd.Closing.Input.CalleeEntryReady.joinShapedCallsCallee</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinShapedStepsRefines_linked">EndToEnd.Closing.Input.CalleeEntryReady.joinShapedStepsRefines_linked</a></li><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinShapedDataRefines_linked">EndToEnd.Closing.Input.CalleeEntryReady.joinShapedDataRefines_linked</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Join/ShapedCalls.lean#L68-L99">Source ↗</a></h2><div class="lean-doc"><p>The body facts of the shaped join route with call <code>let</code>s at <code>shapes</code> and the <code>let</code> check
+<code>letCheck</code>: a body that <code>JoinBodyReady.checkWith</code> accepts at the heap-shape tests of <code>shapes</code>, with
+the call <code>let</code>s of <code>letShapedWith [input.declaration] ⟨fun _ =&gt; shapes, fun _ =&gt; none⟩ shapes true</code>
+and the <code>let</code> steps of <code>letCheck</code> (<code>shapedBody</code>), in which no <code>let</code> applies a function named as
+the declaration (<code>selfFree</code>), that passes <code>joinLexicalCheck</code> from the parameters over the arities
+<code>lineArity</code> of the emitter context (<code>lexical</code>), and at most <code>closureMaxArgs</code> parameters, none of
+them of the void type.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (shapes : <a href="api-CertiLean.Simulation.Concrete.Heap.Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeContext">CertiLean.Simulation.Concrete.Heap.ShapeContext</a>)
+  (letCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool) : Prop</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.mk"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Join/ShapedCalls.lean#L75">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.mk
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {shapes : <a href="api-CertiLean.Simulation.Concrete.Heap.Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeContext">CertiLean.Simulation.Concrete.Heap.ShapeContext</a>}
+  {letCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  (shapedBody :
+    <a href="api-CertiLean.Simulation.Concrete.Jump.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinBodyReady.checkWith">CertiLean.CompCert.V318.Concrete.Runtime.JoinBodyReady.checkWith</a>
+        (fun declaration =&gt;
+          declaration.params.toList.all fun parameter =&gt; (shapes parameter.fvarId).isNone)
+        (fun declaration =&gt;
+          <a href="api-CertiLean.Simulation.Concrete.Jump.Shaped.html#d-CertiLean.Simulation.Concrete.Heap.letShapedWith">CertiLean.Simulation.Concrete.Heap.letShapedWith</a> [input.declaration]
+            { locals := fun x =&gt; shapes, result := fun x =&gt; Option.none } shapes Bool.true
+            declaration.fvarId declaration.value)
+        (<a href="api-CertiLean.Simulation.Concrete.Jump.Shaped.html#d-CertiLean.Simulation.Concrete.Heap.constructorShaped">CertiLean.Simulation.Concrete.Heap.constructorShaped</a> shapes) input.directContext
+        input.declaration.type (fun x =&gt; Bool.false) letCheck [] input.code =
+      Bool.true)
+  (selfFree :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Scalar.FreeRun.html#d-CertiLean.letsAll">CertiLean.letsAll</a>
+        (fun declaration =&gt;
+          match declaration.value with
+          | Lean.Compiler.LCNF.LetValue.fap name args ⋯ =&gt; name != input.declaration.name
+          | x =&gt; Bool.true)
+        input.code =
+      Bool.true)
+  (lexical :
+    <a href="api-CertiLean.EndToEnd.Closing.Joins.html#d-CertiLean.EndToEnd.Closing.joinLexicalCheck">CertiLean.EndToEnd.Closing.joinLexicalCheck</a>
+        (<a href="api-CertiLean.EndToEnd.Closing.Joins.html#d-CertiLean.EndToEnd.Closing.joinTagRoot">CertiLean.EndToEnd.Closing.joinTagRoot</a> input.code)
+        (<a href="api-CertiLean.EndToEnd.Closing.Object.html#d-CertiLean.EndToEnd.Closing.lineArity">CertiLean.EndToEnd.Closing.lineArity</a> input.directContext)
+        (List.map (fun x =&gt; x.fvarId) input.parameters)
+        (List.map (fun x =&gt; x.fvarId) input.parameters) [] input.code =
+      Bool.true)
+  (unboxed :
+    input.declaration.params.size ≤ (input.resolved.context input.runtime).closureMaxArgs)
+  (nonvoid :
+    ∀ (parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure),
+      parameter ∈ input.parameters → parameter.type.isVoid = Bool.false) :
+  input.JoinShapedCallsBody shapes letCheck</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.shapedBody" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.shapedBody"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.shapedBody</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Join/ShapedCalls.lean#L77">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.shapedBody
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {shapes : <a href="api-CertiLean.Simulation.Concrete.Heap.Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeContext">CertiLean.Simulation.Concrete.Heap.ShapeContext</a>}
+  {letCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  (self : input.JoinShapedCallsBody shapes letCheck) :
+  <a href="api-CertiLean.Simulation.Concrete.Jump.Check.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinBodyReady.checkWith">CertiLean.CompCert.V318.Concrete.Runtime.JoinBodyReady.checkWith</a>
+      (fun declaration =&gt;
+        declaration.params.toList.all fun parameter =&gt; (shapes parameter.fvarId).isNone)
+      (fun declaration =&gt;
+        <a href="api-CertiLean.Simulation.Concrete.Jump.Shaped.html#d-CertiLean.Simulation.Concrete.Heap.letShapedWith">CertiLean.Simulation.Concrete.Heap.letShapedWith</a> [input.declaration]
+          { locals := fun x =&gt; shapes, result := fun x =&gt; Option.none } shapes Bool.true
+          declaration.fvarId declaration.value)
+      (<a href="api-CertiLean.Simulation.Concrete.Jump.Shaped.html#d-CertiLean.Simulation.Concrete.Heap.constructorShaped">CertiLean.Simulation.Concrete.Heap.constructorShaped</a> shapes) input.directContext
+      input.declaration.type (fun x =&gt; Bool.false) letCheck [] input.code =
+    Bool.true</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.selfFree" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.selfFree"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.selfFree</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Join/ShapedCalls.lean#L87">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.selfFree
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {shapes : <a href="api-CertiLean.Simulation.Concrete.Heap.Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeContext">CertiLean.Simulation.Concrete.Heap.ShapeContext</a>}
+  {letCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  (self : input.JoinShapedCallsBody shapes letCheck) :
+  <a href="api-CertiLean.Simulation.Concrete.Body.Scalar.FreeRun.html#d-CertiLean.letsAll">CertiLean.letsAll</a>
+      (fun declaration =&gt;
+        match declaration.value with
+        | Lean.Compiler.LCNF.LetValue.fap name args ⋯ =&gt; name != input.declaration.name
+        | x =&gt; Bool.true)
+      input.code =
+    Bool.true</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.lexical" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.lexical"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.lexical</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Join/ShapedCalls.lean#L95">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.lexical
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {shapes : <a href="api-CertiLean.Simulation.Concrete.Heap.Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeContext">CertiLean.Simulation.Concrete.Heap.ShapeContext</a>}
+  {letCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  (self : input.JoinShapedCallsBody shapes letCheck) :
+  <a href="api-CertiLean.EndToEnd.Closing.Joins.html#d-CertiLean.EndToEnd.Closing.joinLexicalCheck">CertiLean.EndToEnd.Closing.joinLexicalCheck</a>
+      (<a href="api-CertiLean.EndToEnd.Closing.Joins.html#d-CertiLean.EndToEnd.Closing.joinTagRoot">CertiLean.EndToEnd.Closing.joinTagRoot</a> input.code)
+      (<a href="api-CertiLean.EndToEnd.Closing.Object.html#d-CertiLean.EndToEnd.Closing.lineArity">CertiLean.EndToEnd.Closing.lineArity</a> input.directContext)
+      (List.map (fun x =&gt; x.fvarId) input.parameters)
+      (List.map (fun x =&gt; x.fvarId) input.parameters) [] input.code =
+    Bool.true</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.unboxed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.unboxed"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.unboxed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Join/ShapedCalls.lean#L98">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.unboxed
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {shapes : <a href="api-CertiLean.Simulation.Concrete.Heap.Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeContext">CertiLean.Simulation.Concrete.Heap.ShapeContext</a>}
+  {letCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  (self : input.JoinShapedCallsBody shapes letCheck) :
+  input.declaration.params.size ≤ (input.resolved.context input.runtime).closureMaxArgs</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.nonvoid" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.nonvoid"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.nonvoid</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Join/ShapedCalls.lean#L99">Source ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.nonvoid
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {shapes : <a href="api-CertiLean.Simulation.Concrete.Heap.Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeContext">CertiLean.Simulation.Concrete.Heap.ShapeContext</a>}
+  {letCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  (self : input.JoinShapedCallsBody shapes letCheck)
+  (parameter : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure) :
+  parameter ∈ input.parameters → parameter.type.isVoid = Bool.false</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.joinShapedCallsBodyWith" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.joinShapedCallsBodyWith"><code>CertiLean.EndToEnd.Closing.Input.joinShapedCallsBodyWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Join/ShapedCalls.lean#L102-L123">Source ↗</a></h2><div class="lean-doc"><p>The Boolean check of <code>JoinShapedCallsBody shapes letCheck</code>, which the kernel evaluates:
+<code>JoinBodyReady.checkWith</code> at the heap-shape tests of <code>shapes</code> with call <code>let</code>s and the <code>let</code> check
+<code>letCheck</code>, <code>letsAll</code> of the <code>let</code>s that apply no function named as the declaration,
+<code>joinLexicalCheck</code> from the parameters over <code>lineArity</code>, <code>unboxedCheck</code> and <code>nonvoidCheck</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.joinShapedCallsBodyWith
+  (input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (shapes : <a href="api-CertiLean.Simulation.Concrete.Heap.Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeContext">CertiLean.Simulation.Concrete.Heap.ShapeContext</a>)
+  (letCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool) : Bool</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.of_check" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.of_check"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.of_check</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Join/ShapedCalls.lean#L125-L132">Source ↗</a></h2><div class="lean-doc"><p><code>joinShapedCallsBodyWith</code> is sound: a body that it accepts has the facts
+<code>JoinShapedCallsBody</code>.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.of_check
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {shapes : <a href="api-CertiLean.Simulation.Concrete.Heap.Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeContext">CertiLean.Simulation.Concrete.Heap.ShapeContext</a>}
+  {letCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  (checked : input.joinShapedCallsBodyWith shapes letCheck = Bool.true) :
+  input.JoinShapedCallsBody shapes letCheck</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.of_check_of_evaluation_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.of_check_of_evaluation_eq"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.of_check_of_evaluation_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Join/ShapedCalls.lean#L134-L143">Source ↗</a></h2><div class="lean-doc"><p><code>joinShapedCallsBodyWith</code> is sound, with the check run on the input with an evaluation equal
+to the input&#x27;s (<code>withEvaluation</code>), the form <code>certilean</code> evaluates in the kernel.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.of_check_of_evaluation_eq
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {shapes : <a href="api-CertiLean.Simulation.Concrete.Heap.Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeContext">CertiLean.Simulation.Concrete.Heap.ShapeContext</a>}
+  {letCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  {evaluation : <a href="api-CertiLean.EndToEnd.Evaluation.html#d-CertiLean.EndToEnd.Evaluation">CertiLean.EndToEnd.Evaluation</a>}
+  (evaluation_eq : input.evaluation = evaluation)
+  (checked :
+    (input.withEvaluation evaluation evaluation_eq).joinShapedCallsBodyWith shapes
+        letCheck =
+      Bool.true) :
+  input.JoinShapedCallsBody shapes letCheck</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinShapedCallsCallee" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinShapedCallsCallee"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinShapedCallsCallee</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Join/ShapedCalls.lean#L145-L195">Source ↗</a></h2><div class="lean-doc"><p>The callee of a declaration with the entry facts <code>CalleeEntryReady</code> and the body facts
+<code>JoinShapedCallsBody shapes letCheck</code>, in which every <code>let</code> that <code>letCheck</code> accepts is a full
+application of a function other than the current one, an object field, an unbox or a scalar or
+<code>usize</code> field read (<code>letShape</code>):
+<code>CalleeEntryReady.joinedCallee</code> at the facts of the body from <code>JoinBodyReady.checkWith_sound</code> at
+the empty invariant, where every invariant premise holds, and from <code>joinLexicalCheck</code>
+(<code>codeReady_of_joinLexicalCheck_parameters</code>), with the globals of the constructor tags of
+<code>joinTagRoot input.code</code> and the arities <code>lineArity</code> of the emitter context.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinShapedCallsCallee
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {shapes : <a href="api-CertiLean.Simulation.Concrete.Heap.Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeContext">CertiLean.Simulation.Concrete.Heap.ShapeContext</a>}
+  (ready : input.CalleeEntryReady)
+  {letCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  (body : input.JoinShapedCallsBody shapes letCheck)
+  (letShape :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      letCheck declaration = Bool.true →
+        (∃ name arguments,
+            declaration.value =
+                Lean.Compiler.LCNF.LetValue.fap name arguments
+                  CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody._proof_1 ∧
+              name ≠ input.directContext.currentFunction) ∨
+          (∃ index objectId,
+              declaration.value =
+                Lean.Compiler.LCNF.LetValue.oproj index objectId
+                  CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody._proof_1) ∨
+            (∃ valueId,
+                declaration.value =
+                  Lean.Compiler.LCNF.LetValue.unbox valueId
+                    CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody._proof_1) ∨
+              (∃ wordIndex offset objectId,
+                  declaration.value =
+                    Lean.Compiler.LCNF.LetValue.sproj wordIndex offset objectId
+                      CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody._proof_1) ∨
+                ∃ index objectId,
+                  declaration.value =
+                    Lean.Compiler.LCNF.LetValue.uproj index objectId
+                      CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody._proof_1)
+  (program : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (runtime : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  [<a href="api-CertiLean.EndToEnd.Closing.Callee.html#d-CertiLean.EndToEnd.Closing.Input.SameInput">CertiLean.EndToEnd.Closing.Input.SameInput</a> program input.program] :
+  <a href="api-CertiLean.Simulation.Concrete.Call.Callee.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee">CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee</a> program runtime</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinShapedStepsRefines_linked" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinShapedStepsRefines_linked"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinShapedStepsRefines_linked</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Join/ShapedCalls.lean#L197-L253">Source ↗</a></h2><div class="lean-doc"><p>**The closing theorem of a body with join points, object <code>cases</code>, call <code>let</code>s and projection and
+unbox <code>let</code>s (compiler IR → C refinement).** For an input evaluated with the inline-closure header (<code>inline</code>)
+with the entry facts <code>CalleeEntryReady</code> and a list <code>links</code> of names and Clight functions with
+<code>Header.ExternLink</code> of each (<code>linked</code>), let the body have the facts <code>JoinShapedCallsBody shapes</code>
+at a <code>let</code> check <code>letCheck</code> (<code>body</code>), every <code>let</code> of which is a call <code>let</code> of the declaration&#x27;s
+module over the lookup of <code>links</code> at the top-half primitives with the partial applications of its
+arity (<code>JoinCallStep</code>) or a projection or unbox <code>let</code> at the projection identifiers of the
+generated-main inline header (<code>JoinDataStep</code>) (<code>letSound</code>). Then, over
+<code>input.headerProgram inline</code> and <code>input.headerRuntime inline</code>, the Clight function of the input
+refines its body in the model of the closed calls of the declaration over the top-half
+primitives, from typed arguments with the parameter shapes of <code>shapes</code> (<code>ShapedCallRefines</code>):
+<code>JoinedCallee.shapedStepsRefines</code> at
+<code>CalleeEntryReady.joinShapedCallsCallee</code>, the closed calls of
+<code>Header.closedCallsRefine_externLinks</code>, the shaped primitive calls of <code>CallsShaped.prim</code> (no
+primitive claims a result shape) and the object-tag layer <code>ObjectTagLayer.header</code>. For every such
+input, shape context, list of links, <code>let</code> check and body.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinShapedStepsRefines_linked
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {shapes : <a href="api-CertiLean.Simulation.Concrete.Heap.Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeContext">CertiLean.Simulation.Concrete.Heap.ShapeContext</a>}
+  (ready : input.CalleeEntryReady) (inline : input.inlineClosure = Bool.true)
+  {links : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)}
+  (linked :
+    ∀ (link : Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="api-CertiLean.Simulation.Concrete.Call.ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  {letCheck : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure → Bool}
+  (body : input.JoinShapedCallsBody shapes letCheck)
+  (letSound :
+    ∀ (declaration : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure),
+      letCheck declaration = Bool.true →
+        <a href="api-CertiLean.Simulation.Concrete.Jump.Calls.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep">CertiLean.CompCert.V318.Concrete.Runtime.JoinCallStep</a> (input.headerProgram inline)
+            (CertiLean.Source.Model.prims.withPartialApply
+              (<a href="api-CertiLean.Runtime.PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> [input.declaration]))
+            input.directContext input.function (fun name =&gt; List.lookup name links)
+            [input.declaration] declaration ∨
+          <a href="api-CertiLean.Simulation.Concrete.Jump.Data.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep">CertiLean.CompCert.V318.Concrete.Runtime.JoinDataStep</a>
+            (input.headerProgram inline)
+            CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+            declaration) :
+  <a href="api-CertiLean.Simulation.Concrete.Body.ShapedClosed.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ShapedCallRefines">CertiLean.CompCert.V318.Concrete.Runtime.ShapedCallRefines</a> (input.headerProgram inline)
+    (input.headerRuntime inline)
+    CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+    <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a> shapes input.function input.declaration input.code</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinShapedDataRefines_linked" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinShapedDataRefines_linked"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinShapedDataRefines_linked</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Join/ShapedCalls.lean#L255-L275">Source ↗</a></h2><div class="lean-doc"><p>**The closing theorem of a body with join points, object <code>cases</code>, call <code>let</code>s and projection
+and unbox <code>let</code>s at the <code>let</code> check of the tactic (compiler IR → C refinement).**
+<code>CalleeEntryReady.joinShapedStepsRefines_linked</code> at the <code>let</code> check <code>joinStepCheck</code> of the profile
+<code>BodyProfile.header</code> of the inline-closure header and a call table <code>module</code> over the lookup of
+<code>links</code>, whose <code>let</code>s are call <code>let</code>s or projection and unbox <code>let</code>s (<code>joinStepCheck_sound</code>). For
+every such input, shape context, list of links, call table and body.</p></div><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.joinShapedDataRefines_linked
+  {input : <a href="api-CertiLean.EndToEnd.Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {shapes : <a href="api-CertiLean.Simulation.Concrete.Heap.Shape.html#d-CertiLean.Simulation.Concrete.Heap.ShapeContext">CertiLean.Simulation.Concrete.Heap.ShapeContext</a>}
+  (ready : input.CalleeEntryReady) (inline : input.inlineClosure = Bool.true)
+  {links : List (Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>)}
+  (linked :
+    ∀ (link : Lean.Name × <a href="api-CertiLean.CompCert.V318.Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>),
+      link ∈ links →
+        <a href="api-CertiLean.Simulation.Concrete.Call.ExternLink.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink">CertiLean.CompCert.V318.Concrete.Runtime.Header.ExternLink</a> link.fst link.snd)
+  (module :
+    <a href="api-CertiLean.Simulation.Concrete.Body.Table.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyModule">CertiLean.CompCert.V318.Concrete.Runtime.BodyModule</a> (input.headerProgram inline)
+      fun name =&gt; List.lookup name links)
+  (body :
+    input.JoinShapedCallsBody shapes
+      (<a href="api-CertiLean.Simulation.Concrete.Jump.Data.html#d-CertiLean.CompCert.V318.Concrete.Runtime.joinStepCheck">CertiLean.CompCert.V318.Concrete.Runtime.joinStepCheck</a>
+        (<a href="api-CertiLean.EndToEnd.Body.Profile.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.header">CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.header</a>
+          input.programCertificate [] ⋯
+          (<a href="api-CertiLean.Runtime.PartialApply.html#d-CertiLean.GlobalInfo.ofDecls">CertiLean.GlobalInfo.ofDecls</a> [input.declaration]))
+        module [input.declaration] input.directContext input.function)) :
+  <a href="api-CertiLean.Simulation.Concrete.Body.ShapedClosed.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ShapedCallRefines">CertiLean.CompCert.V318.Concrete.Runtime.ShapedCallRefines</a> (input.headerProgram inline)
+    (input.headerRuntime inline)
+    CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+    <a href="api-CertiLean.Source.Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a> shapes input.function input.declaration input.code</code></pre></article><details class="api-generated"><summary>Generated declarations <code>2</code></summary><article id="d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.match_2.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.match_2.congr_eq_1"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.match_2.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Join/ShapedCalls.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.match_2.congr_eq_1.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (name : Lean.Name) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap name args ⋯))
+  (h_2 : (x : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (name : Lean.Name)
+  (args✝ : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = Lean.Compiler.LCNF.LetValue.fap name args✝ ⋯) :
+  (match x✝ with
+    | Lean.Compiler.LCNF.LetValue.fap name args ⋯ =&gt; h_1 name args
+    | x =&gt; h_2 x) ≍
+    h_1 name args✝</code></pre></article><article id="d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.match_2.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.match_2.congr_eq_2"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.match_2.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/CertiLean/EndToEnd/Closing/Join/ShapedCalls.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.Closing.Input.JoinShapedCallsBody.match_2.congr_eq_2.{u_1}
+  (motive : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure → Sort u_1)
+  (x✝ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (h_1 :
+    (name : Lean.Name) →
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)) →
+        motive (Lean.Compiler.LCNF.LetValue.fap name args ⋯))
+  (h_2 : (x : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure) → motive x)
+  (x✝¹ : Lean.Compiler.LCNF.LetValue Lean.Compiler.LCNF.Purity.impure)
+  (heq_1 : x✝ = x✝¹) :
+  (∀ (name : Lean.Name)
+      (args : Array (Lean.Compiler.LCNF.Arg Lean.Compiler.LCNF.Purity.impure)),
+      x✝¹ = Lean.Compiler.LCNF.LetValue.fap name args ⋯ → False) →
+    (match x✝ with
+      | Lean.Compiler.LCNF.LetValue.fap name args ⋯ =&gt; h_1 name args
+      | x =&gt; h_2 x) ≍
+      h_2 x✝¹</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

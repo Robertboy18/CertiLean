@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLeanAsm.Simulation · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLeanAsm.Simulation · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-FibdGjKvif72iYd8BEH8U/jBWLNieVYE7vedtbCrKYc2dwmVqpTgbV13F8TylpuX"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="api.html">Lean API</a> / <a href="api.html#CertiLeanAsm">CertiLeanAsm</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/Simulation.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLeanAsm.Simulation</code></h1>
+<div class="api-import"><code>import CertiLeanAsm.Simulation</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>H1 from a lockstep simulation</h3><p>For every checked program <code>p</code> and every translation <code>q</code> of it, H1 (<code>ClightAgrees p</code>) follows from a
+lockstep simulation (<code>Lockstep</code>) of our Clight semantics of <code>p</code> at the runtime interface <code>closed</code> by
+CompCert4Lean&#x27;s <code>Clight.semantics1 xi q</code>, at every external-call model <code>xi</code>: a relation <code>R</code> between
+the states such that
+* every initial state of ours is related to an initial state of CompCert4Lean&#x27;s;
+* every step of ours from a state related to <code>s&#x27;</code> is matched by one step of <code>Clight.step1</code> from <code>s&#x27;</code>
+  with the empty trace, to a related state;
+* a final state of ours with result <code>w</code> is related only to final states with result
+  <code>Translate.int32 w</code>.</p><p><code>star</code> carries a run of ours to a run of CompCert4Lean&#x27;s, and <code>clightAgrees</code> gives H1. The relation is
+a parameter here.</p></div><div class="lean-doc"><h3>Checks</h3></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="api-CertiLeanAsm.Expr.html"><code>CertiLeanAsm.Expr</code></a></li><li><a href="api-CertiLeanAsm.Hypotheses.html"><code>CertiLeanAsm.Hypotheses</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="api-CertiLeanAsm.Lockstep.html"><code>CertiLeanAsm.Lockstep</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.ClightSimulation.Lockstep">ClightSimulation.Lockstep</a></li><li><a href="#d-CertiLean.ClightSimulation.Lockstep.mk">ClightSimulation.Lockstep.mk</a></li><li><a href="#d-CertiLean.ClightSimulation.Lockstep.initial">ClightSimulation.Lockstep.initial</a></li><li><a href="#d-CertiLean.ClightSimulation.Lockstep.step">ClightSimulation.Lockstep.step</a></li><li><a href="#d-CertiLean.ClightSimulation.Lockstep.final">ClightSimulation.Lockstep.final</a></li><li><a href="#d-CertiLean.ClightSimulation.star">ClightSimulation.star</a></li><li><a href="#d-CertiLean.ClightSimulation.clightAgrees">ClightSimulation.clightAgrees</a></li><li><a href="#d-CertiLean.ClightSimulation.Lockstep.of_noInitial">ClightSimulation.Lockstep.of_noInitial</a></li></ul></details></div>
+<article id="d-CertiLean.ClightSimulation.Lockstep" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.ClightSimulation.Lockstep"><code>CertiLean.ClightSimulation.Lockstep</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/Simulation.lean#L36-L46">Source ↗</a></h2><div class="lean-doc"><p>A lockstep simulation of our Clight semantics of <code>p</code> at <code>closed</code> by CompCert4Lean&#x27;s
+<code>Clight.semantics1 xi q</code>, through the relation <code>R</code>.</p></div><pre class="type"><code>CertiLean.ClightSimulation.Lockstep (p : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (q : CompCert4Lean.Cfrontend.Clight.program)
+  (xi : CompCert4Lean.Common.ExternalCalls.ExternalCalls)
+  (R :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>) →
+      CompCert4Lean.Cfrontend.Clight.state → Prop) :
+  Prop</code></pre></article><article id="d-CertiLean.ClightSimulation.Lockstep.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.ClightSimulation.Lockstep.mk"><code>CertiLean.ClightSimulation.Lockstep.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/Simulation.lean#L38">Source ↗</a></h2><pre class="type"><code>CertiLean.ClightSimulation.Lockstep.mk
+  {p : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {q : CompCert4Lean.Cfrontend.Clight.program}
+  {xi : CompCert4Lean.Common.ExternalCalls.ExternalCalls}
+  {R :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>) →
+      CompCert4Lean.Cfrontend.Clight.state → Prop}
+  (initial :
+    ∀
+      (s :
+        <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>)),
+      <a href="api-CertiLean.CompCert.V318.Semantics.Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.InitialState">CertiLean.CompCert.V318.ClightSemantics.InitialState</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>) p.input s →
+        ∃ s&#x27;, CompCert4Lean.Cfrontend.Clight.initial_state q s&#x27; ∧ R s s&#x27;)
+  (step :
+    ∀
+      {s :
+        <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>)}
+      {t : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>).Trace}
+      {s2 :
+        <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>)}
+      {s&#x27; : CompCert4Lean.Cfrontend.Clight.state},
+      R s s&#x27; →
+        <a href="api-CertiLean.CompCert.V318.Semantics.Step.html#d-CertiLean.CompCert.V318.ClightSemantics.Step">CertiLean.CompCert.V318.ClightSemantics.Step</a>
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>)
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> p
+              <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>)
+            s t s2 →
+          ∃ s2&#x27;,
+            CompCert4Lean.Cfrontend.Clight.step1 xi
+                (CompCert4Lean.Cfrontend.Clight.globalenv q) s&#x27;
+                CompCert4Lean.Common.Events.E0 s2&#x27; ∧
+              R s2 s2&#x27;)
+  (final :
+    ∀
+      {s :
+        <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>)}
+      {w : UInt32} {s&#x27; : CompCert4Lean.Cfrontend.Clight.state},
+      R s s&#x27; →
+        <a href="api-CertiLean.CompCert.V318.Semantics.Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.FinalState">CertiLean.CompCert.V318.ClightSemantics.FinalState</a>
+            (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>) s w →
+          CompCert4Lean.Cfrontend.Clight.final_state s&#x27; (<a href="api-CertiLeanAsm.Translate.html#d-CertiLean.Translate.int32">CertiLean.Translate.int32</a> w)) :
+  <a href="api-CertiLeanAsm.Simulation.html#d-CertiLean.ClightSimulation.Lockstep">CertiLean.ClightSimulation.Lockstep</a> p q xi R</code></pre></article><article id="d-CertiLean.ClightSimulation.Lockstep.initial" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.ClightSimulation.Lockstep.initial"><code>CertiLean.ClightSimulation.Lockstep.initial</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/Simulation.lean#L40">Source ↗</a></h2><pre class="type"><code>CertiLean.ClightSimulation.Lockstep.initial
+  {p : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {q : CompCert4Lean.Cfrontend.Clight.program}
+  {xi : CompCert4Lean.Common.ExternalCalls.ExternalCalls}
+  {R :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>) →
+      CompCert4Lean.Cfrontend.Clight.state → Prop}
+  (self : <a href="api-CertiLeanAsm.Simulation.html#d-CertiLean.ClightSimulation.Lockstep">CertiLean.ClightSimulation.Lockstep</a> p q xi R)
+  (s :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>)) :
+  <a href="api-CertiLean.CompCert.V318.Semantics.Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.InitialState">CertiLean.CompCert.V318.ClightSemantics.InitialState</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>) p.input s →
+    ∃ s&#x27;, CompCert4Lean.Cfrontend.Clight.initial_state q s&#x27; ∧ R s s&#x27;</code></pre></article><article id="d-CertiLean.ClightSimulation.Lockstep.step" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.ClightSimulation.Lockstep.step"><code>CertiLean.ClightSimulation.Lockstep.step</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/Simulation.lean#L42">Source ↗</a></h2><pre class="type"><code>CertiLean.ClightSimulation.Lockstep.step
+  {p : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {q : CompCert4Lean.Cfrontend.Clight.program}
+  {xi : CompCert4Lean.Common.ExternalCalls.ExternalCalls}
+  {R :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>) →
+      CompCert4Lean.Cfrontend.Clight.state → Prop}
+  (self : <a href="api-CertiLeanAsm.Simulation.html#d-CertiLean.ClightSimulation.Lockstep">CertiLean.ClightSimulation.Lockstep</a> p q xi R)
+  {s :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>)}
+  {t : (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>).Trace}
+  {s2 :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>)}
+  {s&#x27; : CompCert4Lean.Cfrontend.Clight.state} :
+  R s s&#x27; →
+    <a href="api-CertiLean.CompCert.V318.Semantics.Step.html#d-CertiLean.CompCert.V318.ClightSemantics.Step">CertiLean.CompCert.V318.ClightSemantics.Step</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>)
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>) s
+        t s2 →
+      ∃ s2&#x27;,
+        CompCert4Lean.Cfrontend.Clight.step1 xi
+            (CompCert4Lean.Cfrontend.Clight.globalenv q) s&#x27; CompCert4Lean.Common.Events.E0
+            s2&#x27; ∧
+          R s2 s2&#x27;</code></pre></article><article id="d-CertiLean.ClightSimulation.Lockstep.final" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.ClightSimulation.Lockstep.final"><code>CertiLean.ClightSimulation.Lockstep.final</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/Simulation.lean#L45">Source ↗</a></h2><pre class="type"><code>CertiLean.ClightSimulation.Lockstep.final
+  {p : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {q : CompCert4Lean.Cfrontend.Clight.program}
+  {xi : CompCert4Lean.Common.ExternalCalls.ExternalCalls}
+  {R :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>) →
+      CompCert4Lean.Cfrontend.Clight.state → Prop}
+  (self : <a href="api-CertiLeanAsm.Simulation.html#d-CertiLean.ClightSimulation.Lockstep">CertiLean.ClightSimulation.Lockstep</a> p q xi R)
+  {s :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>)}
+  {w : UInt32} {s&#x27; : CompCert4Lean.Cfrontend.Clight.state} :
+  R s s&#x27; →
+    <a href="api-CertiLean.CompCert.V318.Semantics.Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.FinalState">CertiLean.CompCert.V318.ClightSemantics.FinalState</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>) s w →
+      CompCert4Lean.Cfrontend.Clight.final_state s&#x27; (<a href="api-CertiLeanAsm.Translate.html#d-CertiLean.Translate.int32">CertiLean.Translate.int32</a> w)</code></pre></article><article id="d-CertiLean.ClightSimulation.star" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.ClightSimulation.star"><code>CertiLean.ClightSimulation.star</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/Simulation.lean#L51-L61">Source ↗</a></h2><div class="lean-doc"><p>Given <code>Lockstep</code>, every run of ours from a state related to <code>s&#x27;</code> is matched by a run of
+<code>Clight.step1</code> from <code>s&#x27;</code> with the empty trace, to a related state.</p></div><pre class="type"><code>CertiLean.ClightSimulation.star {p : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {q : CompCert4Lean.Cfrontend.Clight.program}
+  {xi : CompCert4Lean.Common.ExternalCalls.ExternalCalls}
+  {R :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+        (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>) →
+      CompCert4Lean.Cfrontend.Clight.state → Prop}
+  (h : <a href="api-CertiLeanAsm.Simulation.html#d-CertiLean.ClightSimulation.Lockstep">CertiLean.ClightSimulation.Lockstep</a> p q xi R)
+  {s :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>)}
+  {ts : List (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>).Trace}
+  {f :
+    <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>)}
+  {s&#x27; : CompCert4Lean.Cfrontend.Clight.state} :
+  <a href="api-CertiLean.CompCert.V318.Semantics.Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.Steps">CertiLean.CompCert.V318.ClightSemantics.Steps</a>
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>)
+      (<a href="api-CertiLean.CompCert.V318.Concrete.Laws.html#d-CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry">CertiLean.CompCert.V318.Concrete.Laws.Clight1FunctionEntry</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>) s ts
+      f →
+    R s s&#x27; →
+      ∃ f&#x27;,
+        CompCert4Lean.Common.Smallstep.star (CompCert4Lean.Cfrontend.Clight.step1 xi)
+            (CompCert4Lean.Cfrontend.Clight.globalenv q) s&#x27; CompCert4Lean.Common.Events.E0
+            f&#x27; ∧
+          R f f&#x27;</code></pre></article><article id="d-CertiLean.ClightSimulation.clightAgrees" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.ClightSimulation.clightAgrees"><code>CertiLean.ClightSimulation.clightAgrees</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/Simulation.lean#L63-L73">Source ↗</a></h2><div class="lean-doc"><p>**H1 from a lockstep simulation.** For every checked program <code>p</code>: if every translation <code>q</code> of
+<code>p</code> has a lockstep simulation at every external-call model, then <code>ClightAgrees p</code>.</p></div><pre class="type"><code>CertiLean.ClightSimulation.clightAgrees
+  {p : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  (h :
+    ∀ (q : CompCert4Lean.Cfrontend.Clight.program),
+      <a href="api-CertiLeanAsm.Translate.html#d-CertiLean.Translate.program">CertiLean.Translate.program</a> p.input = CompCert4Lean.Common.Errors.res.OK q →
+        ∀ (xi : CompCert4Lean.Common.ExternalCalls.ExternalCalls),
+          ∃ R, <a href="api-CertiLeanAsm.Simulation.html#d-CertiLean.ClightSimulation.Lockstep">CertiLean.ClightSimulation.Lockstep</a> p q xi R) :
+  <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.ClightAgrees">CertiLean.ClightAgrees</a> p</code></pre></article><article id="d-CertiLean.ClightSimulation.Lockstep.of_noInitial" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.ClightSimulation.Lockstep.of_noInitial"><code>CertiLean.ClightSimulation.Lockstep.of_noInitial</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/packages/Asm/CertiLeanAsm/Simulation.lean#L75-L81">Source ↗</a></h2><div class="lean-doc"><p>A program with no initial state of ours has a lockstep simulation, through the empty relation.</p></div><pre class="type"><code>CertiLean.ClightSimulation.Lockstep.of_noInitial
+  {p : <a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {q : CompCert4Lean.Cfrontend.Clight.program}
+  {xi : CompCert4Lean.Common.ExternalCalls.ExternalCalls}
+  (h :
+    ∀
+      (s :
+        <a href="api-CertiLean.CompCert.V318.Semantics.Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>)),
+      ¬<a href="api-CertiLean.CompCert.V318.Semantics.Steps.html#d-CertiLean.CompCert.V318.ClightSemantics.InitialState">CertiLean.CompCert.V318.ClightSemantics.InitialState</a>
+          (<a href="api-CertiLean.CompCert.V318.Concrete.Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p <a href="api-CertiLeanAsm.Hypotheses.html#d-CertiLean.closed">CertiLean.closed</a>) p.input s) :
+  <a href="api-CertiLeanAsm.Simulation.html#d-CertiLean.ClightSimulation.Lockstep">CertiLean.ClightSimulation.Lockstep</a> p q xi fun x x_1 =&gt; False</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/6666319f0680527f4e1f285f0d7fe50fb25fc9d1"><code>6666319f0680</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/6666319f0680527f4e1f285f0d7fe50fb25fc9d1/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>
