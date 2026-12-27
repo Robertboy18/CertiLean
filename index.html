@@ -28,9 +28,9 @@
 </div>
 <aside class="coverage-lead" aria-label="Coverage of Lean’s core and standard libraries">
 <p>Lean’s core and standard libraries</p>
-<div class="share"><data value="98.30" data-k="green/names">98.30%</data></div>
-<p><strong><data value="11275" data-k="green">11,275</data> of <data value="11470" data-k="names">11,470</data> eligible functions</strong> have a proof from optimized Lean to C under the stated conditions.</p>
-<p>For <a href="source.html"><data value="842" data-k="green_source">842</data> of these functions</a>, we’ve proved the full path from the original Lean definition to C.</p>
+<div class="share"><data value="99.35" data-k="green/names">99.35%</data></div>
+<p><strong><data value="11396" data-k="green">11,396</data> of <data value="11470" data-k="names">11,470</data> eligible functions</strong> have a proof from optimized Lean to C under the stated conditions.</p>
+<p>For <a href="source.html"><data value="919" data-k="green_source">919</data> of these functions</a>, we’ve proved the full path from the original Lean definition to C.</p>
 <a href="#now">See the three proof levels ↓</a>
 </aside>
 </section>
@@ -49,7 +49,7 @@
 <p class="scope">We proved the Lean function correct</p>
 <div class="code"><pre><code><span class="kw">#eval</span> bubbleSort [4, 2, 7, 2, 1]
 <span class="kw">#check</span> bubbleSort_correct</code></pre></div>
-<p>Run the function and you get the list above. Our <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/CertiLeanExamples/BubbleSort.lean">Lean proof</a> covers every list of <code>UInt32</code> values. The result is in order and each value appears just as often as it did in the input.</p>
+<p>Run the function and you get the list above. Our <a href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/CertiLeanExamples/BubbleSort.lean">Lean proof</a> covers every list of <code>UInt32</code> values. The result is in order and each value appears just as often as it did in the input.</p>
 <p>That proof ends at the definition. Can the compiler reuse list cells without losing a value?</p>
 </article>
 <article>
@@ -58,10 +58,10 @@
 <div class="code"><pre><code><span class="kw">#check</span> bubbleSortC
 <span class="kw">#check</span> sortedPermutationC</code></pre></div>
 <p>Lean checks how the compiled loops read, copy and reuse cells. We prove that the generated C terminates and returns exactly the list that the Lean function computes.</p>
-<p>Now we can <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/CertiLeanExamples/BubbleSort/Correctness.lean">apply the sorting proof to C</a>. The output is in order, and both copies of <code>2</code> are there.</p>
+<p>Now we can <a href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/CertiLeanExamples/BubbleSort/Correctness.lean">apply the sorting proof to C</a>. The output is in order, and both copies of <code>2</code> are there.</p>
 </article>
 </div>
-<p class="takeaway"><strong>One proof covers lists of any length.</strong> The command <code>certilean bubbleSort</code> checks the optimized loop against C. We connect the loop to the Lean definition with <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/CertiLean/EndToEnd/Claim/TaggedList/Sweep.lean">general proofs about list traversal</a>. This last step is what lets us carry the sorting guarantee through compilation.</p>
+<p class="takeaway"><strong>One proof covers lists of any length.</strong> The command <code>certilean bubbleSort</code> checks the optimized loop against C. We connect the loop to the Lean definition with <a href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/CertiLean/EndToEnd/Claim/TaggedList/Sweep.lean">general proofs about list traversal</a>. This last step is what lets us carry the sorting guarantee through compilation.</p>
 <p class="sample-links"><a href="start.html#sort">Run bubble sort</a> · <a href="start.html#use-proof">Use a certificate in a proof</a> · <a href="start.html#retry">HTTP retries</a> · <a href="start.html#float">FloatLib</a></p>
 </section>
 
@@ -72,16 +72,16 @@
 <div class="stages" aria-hidden="true"><span>Lean source</span><span>Optimized Lean</span><span>C</span><span>Assembly</span></div>
 <div class="span-ir" aria-hidden="true"></div>
 <h3>Level 1 · Optimized Lean → C</h3>
-<p>Lean has already turned a list operation into loops, pointer accesses and reference counts. For each terminating run of that optimized code, the C can match its result and memory changes under the theorem’s conditions. <a href="#census">See all <data value="11275" data-k="green">11,275</data> green functions</a>.</p>
+<p>Lean has already turned a list operation into loops, pointer accesses and reference counts. For each terminating run of that optimized code, the C can match its result and memory changes under the theorem’s conditions. <a href="#census">See all <data value="11396" data-k="green">11,396</data> green functions</a>.</p>
 <div class="span-source" aria-hidden="true"></div>
 <h3>Level 2 · Lean source → C</h3>
-<p>We go back to the definition you wrote. On every input covered by the proof, the C terminates and returns the Lean result. The entire list sort reaches this level. <a href="source.html">Explore the <data value="842" data-k="green_source">842</data> Level 2 functions in Init and Std</a>.</p>
+<p>We go back to the definition you wrote. On every input covered by the proof, the C terminates and returns the Lean result. The entire list sort reaches this level. <a href="source.html">Explore the <data value="919" data-k="green_source">919</data> Level 2 functions in Init and Std</a>.</p>
 <div class="span-asm" aria-hidden="true"></div>
 <h3>Level 3 · Lean source → assembly</h3>
 <p>Take the <a href="assembly.html#sort">comparison inside the sort</a>. For every pair of values, the entry that calls it compiles to x86-64. The assembly model returns <code>1</code> when the left value is larger and <code>0</code> otherwise. Assembling and linking a binary remain outside the proof.</p>
 </div>
 <p class="threshold"><strong>What would 100% green mean?</strong> Every eligible function in Init and Std would have at least Level 1. We track Level 2 separately. Level 3 covers selected calls and families of calls.</p>
-<p class="source-note">Init and Std at <a href="https://github.com/Robertboy18/CertiLean/commit/17e17baa96112d2e29db2e6f5432a1d71f77a5bb"><code>17e17ba</code></a> · <a href="how.html#verdicts">Caller and runtime conditions</a> · <a href="#what-does-certified_decide-prove">Replacing <code>native_decide</code></a></p>
+<p class="source-note">Init and Std at <a href="https://github.com/Robertboy18/CertiLean/commit/3c2cfc2aab305afbc1d3893e60bc1c3ea2472935"><code>3c2cfc2</code></a> · <a href="how.html#verdicts">Caller and runtime conditions</a> · <a href="#what-does-certified_decide-prove">Replacing <code>native_decide</code></a></p>
 </section>
 
 <div class="reading">
@@ -95,7 +95,7 @@
 certilean addOne
 #check addOne.certified.total</code></pre></div>
 <p class="say"><code>certilean addOne
-#check addOne.certified.total</code> generates a theorem about the compiled function. See the <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/tests/CertiLeanTest/Certify/Calls.lean">full example in the tests</a>.</p></div><div class="panel p2"><div class="code"><pre><code><span class="kw">def</span> addOne x : UInt32 :=
+#check addOne.certified.total</code> generates a theorem about the compiled function. See the <a href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/tests/CertiLeanTest/Certify/Calls.lean">full example in the tests</a>.</p></div><div class="panel p2"><div class="code"><pre><code><span class="kw">def</span> addOne x : UInt32 :=
   <span class="kw">let</span> _x.1 := <span class="nu">1</span>;
   <span class="kw">let</span> _x.2 := UInt32.add x _x.1;
   <span class="kw">return</span> _x.2</code></pre></div><p class="say">Impure LCNF is the last intermediate form before C. Here it makes the call to <code>UInt32.add</code> explicit.</p></div><div class="panel p3"><div class="code"><pre><code><span class="kw">LEAN_EXPORT</span> <span class="kw">uint32_t</span> l_addOne(<span class="kw">uint32_t</span> v_x_1_){
@@ -126,10 +126,10 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <p>The green part of each bar shows functions with at least a Level 1 proof under their stated conditions. Dark green marks the Level 2 subset. We count each function once.</p>
 <figure class="fig plot" id="plot-coverage"><div class="scroll" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" width="800" height="461" viewBox="0 0 800 461" role="img" font-family="DejaVu Sans, Arial, sans-serif">
 <title>Compiler verification in Init and Std</title>
-<desc>Census at 17e17baa96. Each row shows all green claims and the subset with a Level 2 proof from Lean source to C. All areas: 11,275 of 11,470 green, including 842 at Level 2. Init.Data: 3,666 of 3,685 green, including 395 at Level 2. Std.Data: 2,521 of 2,542 green, including 7 at Level 2. Std.Time: 1,201 of 1,248 green, including 152 at Level 2. Std.Http: 739 of 779 green, including 73 at Level 2. Init.Prelude: 353 of 355 green, including 50 at Level 2. Std.Tactic: 279 of 289 green, including 20 at Level 2. Other areas: 2,516 of 2,572 green, including 145 at Level 2.</desc>
+<desc>Census at 3c2cfc2aab. Each row shows all green claims and the subset with a Level 2 proof from Lean source to C. All areas: 11,396 of 11,470 green, including 919 at Level 2. Init.Data: 3,674 of 3,685 green, including 444 at Level 2. Std.Data: 2,535 of 2,542 green, including 7 at Level 2. Std.Time: 1,245 of 1,248 green, including 152 at Level 2. Std.Http: 770 of 779 green, including 73 at Level 2. Init.Prelude: 355 of 355 green, including 78 at Level 2. Std.Tactic: 280 of 289 green, including 20 at Level 2. Other areas: 2,537 of 2,572 green, including 145 at Level 2.</desc>
 <rect width="100%" height="100%" rx="14" fill="#f6f9fa"/>
 <text x="24" y="38" font-size="22" fill="#152e38" text-anchor="start" font-weight="700">Compiler verification in Init and Std</text>
-<text x="776" y="38" font-size="15" fill="#455e6b" text-anchor="end" font-weight="400">17e17baa96</text>
+<text x="776" y="38" font-size="15" fill="#455e6b" text-anchor="end" font-weight="400">3c2cfc2aab</text>
 <rect x="24" y="58" width="15" height="15" rx="2" fill="#08664f"/>
 <text x="47" y="71" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Level 2 · Lean source → C</text>
 <rect x="271" y="58" width="15" height="15" rx="2" fill="#75b6a5"/>
@@ -142,67 +142,67 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <text x="776" y="109" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">Source → C</text>
 <text x="24" y="141" font-size="15" fill="#152e38" text-anchor="start" font-weight="700">All areas</text>
 <rect x="149" y="127" width="285.00" height="16" fill="#dce5eb"/>
-<rect x="149" y="127" width="280.15" height="16" fill="#75b6a5"/>
-<rect x="149" y="127" width="20.92" height="16" fill="#08664f"/>
-<text x="573" y="141" font-size="15" fill="#152e38" text-anchor="end" font-weight="700">11,275 / 11,470</text>
-<text x="664" y="141" font-size="15" fill="#152e38" text-anchor="end" font-weight="700">98.30%</text>
-<text x="776" y="141" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">842</text>
+<rect x="149" y="127" width="283.16" height="16" fill="#75b6a5"/>
+<rect x="149" y="127" width="22.83" height="16" fill="#08664f"/>
+<text x="573" y="141" font-size="15" fill="#152e38" text-anchor="end" font-weight="700">11,396 / 11,470</text>
+<text x="664" y="141" font-size="15" fill="#152e38" text-anchor="end" font-weight="700">99.35%</text>
+<text x="776" y="141" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">919</text>
 <text x="24" y="185" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Init.Data</text>
 <rect x="149" y="171" width="285.00" height="16" fill="#dce5eb"/>
-<rect x="149" y="171" width="283.53" height="16" fill="#75b6a5"/>
-<rect x="149" y="171" width="30.55" height="16" fill="#08664f"/>
-<text x="573" y="185" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">3,666 / 3,685</text>
-<text x="664" y="185" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">99.48%</text>
-<text x="776" y="185" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">395</text>
+<rect x="149" y="171" width="284.15" height="16" fill="#75b6a5"/>
+<rect x="149" y="171" width="34.34" height="16" fill="#08664f"/>
+<text x="573" y="185" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">3,674 / 3,685</text>
+<text x="664" y="185" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">99.70%</text>
+<text x="776" y="185" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">444</text>
 <text x="24" y="220" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Std.Data</text>
 <rect x="149" y="206" width="285.00" height="16" fill="#dce5eb"/>
-<rect x="149" y="206" width="282.65" height="16" fill="#75b6a5"/>
+<rect x="149" y="206" width="284.22" height="16" fill="#75b6a5"/>
 <rect x="149" y="206" width="0.78" height="16" fill="#08664f"/>
-<text x="573" y="220" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">2,521 / 2,542</text>
-<text x="664" y="220" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">99.17%</text>
+<text x="573" y="220" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">2,535 / 2,542</text>
+<text x="664" y="220" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">99.72%</text>
 <text x="776" y="220" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">7</text>
 <text x="24" y="255" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Std.Time</text>
 <rect x="149" y="241" width="285.00" height="16" fill="#dce5eb"/>
-<rect x="149" y="241" width="274.27" height="16" fill="#75b6a5"/>
+<rect x="149" y="241" width="284.31" height="16" fill="#75b6a5"/>
 <rect x="149" y="241" width="34.71" height="16" fill="#08664f"/>
-<text x="573" y="255" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">1,201 / 1,248</text>
-<text x="664" y="255" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">96.23%</text>
+<text x="573" y="255" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">1,245 / 1,248</text>
+<text x="664" y="255" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">99.76%</text>
 <text x="776" y="255" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">152</text>
 <text x="24" y="290" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Std.Http</text>
 <rect x="149" y="276" width="285.00" height="16" fill="#dce5eb"/>
-<rect x="149" y="276" width="270.37" height="16" fill="#75b6a5"/>
+<rect x="149" y="276" width="281.71" height="16" fill="#75b6a5"/>
 <rect x="149" y="276" width="26.71" height="16" fill="#08664f"/>
-<text x="573" y="290" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">739 / 779</text>
-<text x="664" y="290" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">94.87%</text>
+<text x="573" y="290" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">770 / 779</text>
+<text x="664" y="290" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">98.84%</text>
 <text x="776" y="290" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">73</text>
 <text x="24" y="325" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Init.Prelude</text>
 <rect x="149" y="311" width="285.00" height="16" fill="#dce5eb"/>
-<rect x="149" y="311" width="283.39" height="16" fill="#75b6a5"/>
-<rect x="149" y="311" width="40.14" height="16" fill="#08664f"/>
-<text x="573" y="325" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">353 / 355</text>
-<text x="664" y="325" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">99.44%</text>
-<text x="776" y="325" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">50</text>
+<rect x="149" y="311" width="285.00" height="16" fill="#75b6a5"/>
+<rect x="149" y="311" width="62.62" height="16" fill="#08664f"/>
+<text x="573" y="325" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">355 / 355</text>
+<text x="664" y="325" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">100.00%</text>
+<text x="776" y="325" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">78</text>
 <text x="24" y="360" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Std.Tactic</text>
 <rect x="149" y="346" width="285.00" height="16" fill="#dce5eb"/>
-<rect x="149" y="346" width="275.14" height="16" fill="#75b6a5"/>
+<rect x="149" y="346" width="276.12" height="16" fill="#75b6a5"/>
 <rect x="149" y="346" width="19.72" height="16" fill="#08664f"/>
-<text x="573" y="360" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">279 / 289</text>
-<text x="664" y="360" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">96.54%</text>
+<text x="573" y="360" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">280 / 289</text>
+<text x="664" y="360" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">96.89%</text>
 <text x="776" y="360" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">20</text>
 <text x="24" y="395" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Other areas</text>
 <rect x="149" y="381" width="285.00" height="16" fill="#dce5eb"/>
-<rect x="149" y="381" width="278.79" height="16" fill="#75b6a5"/>
+<rect x="149" y="381" width="281.12" height="16" fill="#75b6a5"/>
 <rect x="149" y="381" width="16.07" height="16" fill="#08664f"/>
-<text x="573" y="395" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">2,516 / 2,572</text>
-<text x="664" y="395" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">97.82%</text>
+<text x="573" y="395" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">2,537 / 2,572</text>
+<text x="664" y="395" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">98.64%</text>
 <text x="776" y="395" font-size="16" fill="#08664f" text-anchor="end" font-weight="700">145</text>
 <path d="M24 156H776" stroke="#dce5eb"/>
 <text x="24" y="437" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Green counts all functions at Level 1 or higher. Dark green shows the Level 2 subset.</text>
 </svg>
 </div></figure>
-<p>Of the <data value="11470" data-k="names">11,470</data> eligible names, <data value="98.30" data-k="green/names">98.30%</data> are green. The <a href="never.html"><data value="247" data-k="never">247</data> excluded names</a> have no declaration or no code of their own. The chart shows the largest areas by number of eligible names. The <a href="progress.html#areas">full table</a> lists each area.</p>
-<details class="more"><summary>See all verdicts and conditions at <a href="https://github.com/Robertboy18/CertiLean/commit/17e17baa96112d2e29db2e6f5432a1d71f77a5bb"><code>17e17ba</code></a></summary>
-<div class="stats"><div class="stat "><div class="n"><data value="11275" data-k="green">11,275</data></div><div class="l">Green</div></div><div class="stat open"><div class="n"><data value="0" data-k="assumed">0</data></div><div class="l">Under registered assumptions</div></div><div class="stat open"><div class="n"><data value="1" data-k="initializers">1</data></div><div class="l">Awaiting initializer proofs</div></div><div class="stat open"><div class="n"><data value="96" data-k="conditional">96</data></div><div class="l">Other conditions remain</div></div><div class="stat left"><div class="n"><data value="98" data-k="red">98</data></div><div class="l">No certificate</div></div><div class="stat "><div class="n"><data value="0" data-k="unmeasured">0</data></div><div class="l">Missing from reports</div></div></div><p>Of the green functions, <data value="3737" data-k="given">3,737</data> require callbacks supplied by the caller to run correctly and <data value="8319" data-k="memory">8,319</data> have extra memory conditions. A function can appear in both groups.</p><p>Of the functions with the callback condition, <data value="1715" data-k="given:worlds">1,715</data> have a second claim without it. That claim is about callers whose callbacks come from certified functions in one program. The program must contain their C code and meet their runtime and memory conditions. For <data value="1314" data-k="given:certified">1,314</data> of them every function the claim needs has a certificate too. Another <data value="255" data-k="given:program">255</data> also need code without a certificate to leave the constants that they read unchanged.</p>
+<p>Of the <data value="11470" data-k="names">11,470</data> eligible names, <data value="99.35" data-k="green/names">99.35%</data> are green. The <a href="never.html"><data value="247" data-k="never">247</data> excluded names</a> have no declaration or no code of their own. The chart shows the largest areas by number of eligible names. The <a href="progress.html#areas">full table</a> lists each area.</p>
+<details class="more"><summary>See all verdicts and conditions at <a href="https://github.com/Robertboy18/CertiLean/commit/3c2cfc2aab305afbc1d3893e60bc1c3ea2472935"><code>3c2cfc2</code></a></summary>
+<div class="stats"><div class="stat "><div class="n"><data value="11396" data-k="green">11,396</data></div><div class="l">Green</div></div><div class="stat open"><div class="n"><data value="0" data-k="assumed">0</data></div><div class="l">Under registered assumptions</div></div><div class="stat open"><div class="n"><data value="1" data-k="initializers">1</data></div><div class="l">Awaiting initializer proofs</div></div><div class="stat open"><div class="n"><data value="23" data-k="conditional">23</data></div><div class="l">Other conditions remain</div></div><div class="stat left"><div class="n"><data value="50" data-k="red">50</data></div><div class="l">No certificate</div></div><div class="stat "><div class="n"><data value="0" data-k="unmeasured">0</data></div><div class="l">Missing from reports</div></div></div><p>Of the green functions, <data value="3835" data-k="given">3,835</data> require callbacks supplied by the caller to run correctly and <data value="8430" data-k="memory">8,430</data> have extra memory conditions. A function can appear in both groups.</p><p>Of the functions with the callback condition, <data value="3835" data-k="given:worlds">3,835</data> have a second claim without it. That claim is about callers whose callbacks come from certified functions in one program. The program must contain their C code and meet their runtime and memory conditions. For <data value="2104" data-k="given:certified">2,104</data> of them every function the claim needs has a certificate too. Another <data value="1614" data-k="given:program">1,614</data> also need code without a certificate to leave the constants that they read unchanged.</p>
 <p><a href="how.html#verdicts">How to read the results</a> · <a href="progress.html#graph">See module dependencies</a> · <a href="census.tsv">Download the table</a></p>
 </details>
 <div class="buttons"><a class="btn primary" href="source.html">See Level 2 functions</a><a class="btn" href="names-A.html">Find a function</a><a class="btn" href="progress.html">All results</a></div>
@@ -210,17 +210,17 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 
 <section id="applications">
 <h2 id="what-does-certified_decide-prove">Can I replace <code>native_decide</code>?</h2>
-<p>At <strong><data value="284" data-k="src:replaced">284</data> of <data value="344" data-k="src:uses">344</data> sampled uses</strong>, changing the tactic to <code>certified_decide</code> proved every goal. Lean’s kernel checked the proofs without taking the compiled result as an axiom. This benchmark measures proof automation separately from compiler coverage.</p>
+<p>At <strong><data value="290" data-k="src:replaced">290</data> of <data value="344" data-k="src:uses">344</data> sampled uses</strong>, changing the tactic to <code>certified_decide</code> proved every goal. Lean’s kernel checked the proofs without taking the compiled result as an axiom. This benchmark measures proof automation separately from compiler coverage.</p>
 <div class="code"><pre><code><span class="kw">import</span> CertiLean
 
 <span class="kw">example</span> : (4294967295 : UInt32) + 1 = 0 := <span class="kw">by</span>
   certified_decide</code></pre></div>
 <p>The kernel can evaluate this example directly. The tactic can also use symbolic evaluation or rewriting. If those fail, it tries to certify the compiled decision. Use <code>certified_decide +fast</code> to skip the C step.</p>
 <h3>How often did it find a proof?</h3>
-<p>In <data value="350" data-k="src:public">350</data> public goals accepted by <code>native_decide</code>, we found both false statements and computations with partial or opaque operations for which we know of no proof. After <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/audit/decide/native/results.md#goals-that-do-not-count">setting those aside</a>, the default tactic proved <strong><data value="290" data-k="src:proved">290</data> of <data value="312" data-k="src:eligible">312</data> eligible goals</strong>.</p>
+<p>In <data value="350" data-k="src:public">350</data> public goals accepted by <code>native_decide</code>, we found both false statements and computations with partial or opaque operations for which we know of no proof. After <a href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/audit/decide/native/results.md#goals-that-do-not-count">setting those aside</a>, the default tactic proved <strong><data value="296" data-k="src:proved">296</data> of <data value="312" data-k="src:eligible">312</data> eligible goals</strong>.</p>
 <figure class="fig plot" id="plot-goals"><div class="scroll" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" width="800" height="318" viewBox="0 0 800 318" role="img" font-family="DejaVu Sans, Arial, sans-serif">
 <title>How many public goals did each tactic prove?</title>
-<desc>decide +kernel proved 216 of 312. certified_decide proved 290 of 312. certified_decide +fast proved 290 of 312. Through C only proved 125 of 312. Default proof routes. Direct check 208   ·   Symbolic evaluation 70   ·   Rewriting 12   ·   Via C 0</desc>
+<desc>decide +kernel proved 216 of 312. certified_decide proved 296 of 312. certified_decide +fast proved 296 of 312. Through C only proved 128 of 312. Default proof routes. Direct check 204   ·   Symbolic evaluation 65   ·   Rewriting 27   ·   Via C 0</desc>
 <rect width="100%" height="100%" rx="14" fill="#f6f9fa"/>
 <text x="24" y="38" font-size="22" fill="#152e38" text-anchor="start" font-weight="700">How many public goals did each tactic prove?</text>
 <text x="24" y="65" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Eligible goals only. Each proof stays within Lean’s three standard axioms.</text>
@@ -231,44 +231,44 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <text x="776" y="105" font-size="15" fill="#275891" text-anchor="end" font-weight="700">69.2%</text>
 <text x="24" y="141" font-size="15" fill="#152e38" text-anchor="start" font-weight="700">certified_decide</text>
 <rect x="270" y="128" width="324" height="14" rx="3" fill="#d8e3e8"/>
-<rect x="270" y="128" width="301.15" height="14" rx="3" fill="#08664f"/>
-<text x="702" y="141" font-size="15" fill="#152e38" text-anchor="end" font-weight="700">290 / 312</text>
-<text x="776" y="141" font-size="15" fill="#08664f" text-anchor="end" font-weight="700">92.9%</text>
+<rect x="270" y="128" width="307.38" height="14" rx="3" fill="#08664f"/>
+<text x="702" y="141" font-size="15" fill="#152e38" text-anchor="end" font-weight="700">296 / 312</text>
+<text x="776" y="141" font-size="15" fill="#08664f" text-anchor="end" font-weight="700">94.9%</text>
 <text x="24" y="177" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">certified_decide +fast</text>
 <rect x="270" y="164" width="324" height="14" rx="3" fill="#d8e3e8"/>
-<rect x="270" y="164" width="301.15" height="14" rx="3" fill="#08664f"/>
-<text x="702" y="177" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">290 / 312</text>
-<text x="776" y="177" font-size="15" fill="#08664f" text-anchor="end" font-weight="700">92.9%</text>
+<rect x="270" y="164" width="307.38" height="14" rx="3" fill="#08664f"/>
+<text x="702" y="177" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">296 / 312</text>
+<text x="776" y="177" font-size="15" fill="#08664f" text-anchor="end" font-weight="700">94.9%</text>
 <text x="24" y="213" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Through C only</text>
 <rect x="270" y="200" width="324" height="14" rx="3" fill="#d8e3e8"/>
-<rect x="270" y="200" width="129.81" height="14" rx="3" fill="#a24918"/>
-<text x="702" y="213" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">125 / 312</text>
-<text x="776" y="213" font-size="15" fill="#a24918" text-anchor="end" font-weight="700">40.1%</text>
+<rect x="270" y="200" width="132.92" height="14" rx="3" fill="#a24918"/>
+<text x="702" y="213" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">128 / 312</text>
+<text x="776" y="213" font-size="15" fill="#a24918" text-anchor="end" font-weight="700">41.0%</text>
 <path d="M24 240H776" stroke="#d8e3e8"/>
 <text x="24" y="269" font-size="16" fill="#152e38" text-anchor="start" font-weight="700">How the default tactic proved its goals</text>
-<text x="24" y="295" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Direct check 208   ·   Symbolic evaluation 70   ·   Rewriting 12   ·   Via C 0</text>
+<text x="24" y="295" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Direct check 204   ·   Symbolic evaluation 65   ·   Rewriting 27   ·   Via C 0</text>
 </svg>
 </div></figure>
-<p>The default and <code>+fast</code> runs measured revision <code>5e4f218745</code>. All the default proofs succeeded in Lean. In a separate run on earlier code, forcing the C route with <code>(share := 0)</code> proved <data value="125" data-k="src:compiled">125</data> of the eligible goals.</p>
+<p>All the default proofs succeeded in Lean. We also tested the C route on its own at <a href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/audit/decide/native/results.md"><code>3c2cfc2aab</code></a>. Forcing it with <code>(share := 0)</code> proved <data value="128" data-k="src:compiled">128</data> of the eligible goals.</p>
 <h3>What if a single use has several goals?</h3>
 <p>A use counts as replaced only if every goal at that location passes. The plot includes uses with excluded goals. It covers selected files in each project.</p>
 <figure class="fig plot" id="plot-replacement"><div class="scroll" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" width="800" height="499" viewBox="0 0 800 499" role="img" font-family="DejaVu Sans, Arial, sans-serif">
 <title>Where did certified_decide replace native_decide?</title>
-<desc>All projects 284 of 344. lean4 92 of 114. LNSym 41 of 41. cedar-spec 16 of 16. arr-research.github.io 11 of 15. interactor-tool-godot-curvenet 14 of 14. mathlib4 5 of 13. lean-lang-sandbox 11 of 11. project-euler-solutions 11 of 11. logicaffeine 9 of 10. Other 24 projects 74 of 99. Projects with fewer than ten sampled uses are grouped. Counts include excluded goals.</desc>
+<desc>All projects 290 of 344. lean4 97 of 114. LNSym 41 of 41. cedar-spec 16 of 16. arr-research.github.io 11 of 15. interactor-tool-godot-curvenet 14 of 14. mathlib4 5 of 13. lean-lang-sandbox 11 of 11. project-euler-solutions 11 of 11. logicaffeine 10 of 10. Other 24 projects 74 of 99. Projects with fewer than ten sampled uses are grouped. Counts include excluded goals.</desc>
 <rect width="100%" height="100%" rx="14" fill="#f6f9fa"/>
 <text x="24" y="38" font-size="22" fill="#152e38" text-anchor="start" font-weight="700">Where did certified_decide replace native_decide?</text>
 <text x="24" y="65" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">A use counts only if the default tactic proved every sampled goal at that location.</text>
 <path d="M24 124H776" stroke="#d8e3e8"/>
 <text x="24" y="105" font-size="15" fill="#152e38" text-anchor="start" font-weight="700">All projects</text>
 <rect x="270" y="92" width="324" height="14" rx="3" fill="#d8e3e8"/>
-<rect x="270" y="92" width="267.49" height="14" rx="3" fill="#08664f"/>
-<text x="702" y="105" font-size="15" fill="#152e38" text-anchor="end" font-weight="700">284 / 344</text>
-<text x="776" y="105" font-size="15" fill="#08664f" text-anchor="end" font-weight="700">82.6%</text>
+<rect x="270" y="92" width="273.14" height="14" rx="3" fill="#08664f"/>
+<text x="702" y="105" font-size="15" fill="#152e38" text-anchor="end" font-weight="700">290 / 344</text>
+<text x="776" y="105" font-size="15" fill="#08664f" text-anchor="end" font-weight="700">84.3%</text>
 <text x="24" y="149" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">lean4</text>
 <rect x="270" y="136" width="324" height="14" rx="3" fill="#d8e3e8"/>
-<rect x="270" y="136" width="261.47" height="14" rx="3" fill="#275891"/>
-<text x="702" y="149" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">92 / 114</text>
-<text x="776" y="149" font-size="15" fill="#275891" text-anchor="end" font-weight="700">80.7%</text>
+<rect x="270" y="136" width="275.68" height="14" rx="3" fill="#275891"/>
+<text x="702" y="149" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">97 / 114</text>
+<text x="776" y="149" font-size="15" fill="#275891" text-anchor="end" font-weight="700">85.1%</text>
 <text x="24" y="182" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">LNSym</text>
 <rect x="270" y="169" width="324" height="14" rx="3" fill="#d8e3e8"/>
 <rect x="270" y="169" width="324.00" height="14" rx="3" fill="#275891"/>
@@ -306,9 +306,9 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <text x="776" y="380" font-size="15" fill="#275891" text-anchor="end" font-weight="700">100.0%</text>
 <text x="24" y="413" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">logicaffeine</text>
 <rect x="270" y="400" width="324" height="14" rx="3" fill="#d8e3e8"/>
-<rect x="270" y="400" width="291.60" height="14" rx="3" fill="#275891"/>
-<text x="702" y="413" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">9 / 10</text>
-<text x="776" y="413" font-size="15" fill="#275891" text-anchor="end" font-weight="700">90.0%</text>
+<rect x="270" y="400" width="324.00" height="14" rx="3" fill="#275891"/>
+<text x="702" y="413" font-size="15" fill="#152e38" text-anchor="end" font-weight="400">10 / 10</text>
+<text x="776" y="413" font-size="15" fill="#275891" text-anchor="end" font-weight="700">100.0%</text>
 <text x="24" y="446" font-size="15" fill="#152e38" text-anchor="start" font-weight="400">Other 24 projects</text>
 <rect x="270" y="433" width="324" height="14" rx="3" fill="#d8e3e8"/>
 <rect x="270" y="433" width="242.18" height="14" rx="3" fill="#275891"/>
@@ -317,15 +317,17 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <text x="24" y="475" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Projects with fewer than ten sampled uses are grouped. Counts include excluded goals.</text>
 </svg>
 </div></figure>
-<div class="buttons"><a class="btn primary" href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/audit/decide/native/results.md#replacement-by-project">Results by project</a><a class="btn" href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/audit/decide/native/results.md#every-goal">Every goal</a><a class="btn" href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/audit/comparator/README.md">Check with Comparator</a></div>
-<h3>How much does checking the proof cost?</h3>
-<p>On the same <data value="290" data-k="src:timed">290</data> public goals solved by all three tactics, median CPU time was <strong><data value="13.3" data-k="src:native_ms">13.3</data> ms</strong> for <code>native_decide</code>, <strong><data value="50.0" data-k="src:default_ms">50.0</data> ms</strong> for <code>certified_decide</code> and <strong><data value="50.0" data-k="src:fast_ms">50.0</data> ms</strong> with <code>+fast</code>. These times include the tactic and kernel check. They exclude imports and <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/audit/decide/native/results.md#cost">failed attempts</a>.</p>
+<div class="buttons"><a class="btn primary" href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/audit/decide/native/results.md#replacement-by-project">Results by project</a><a class="btn" href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/audit/decide/native/results.md#every-goal">Every goal</a><a class="btn" href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/audit/comparator/README.md">Check with Comparator</a></div>
+<h3>How fast is it compared with <code>native_decide</code>?</h3>
+<p>For each goal we ran the three tactics on the same processor. Median elapsed time on the <data value="296" data-k="src:timed">296</data> goals all three solved was <strong><data value="8.70" data-k="src:elapsed_native">8.70</data> ms</strong> with <code>native_decide</code>, <strong><data value="86.71" data-k="src:elapsed_default">86.71</data> ms</strong> with <code>certified_decide</code> and <strong><data value="86.35" data-k="src:elapsed_fast">86.35</data> ms</strong> with <code>+fast</code>. The median final kernel check for <code>certified_decide</code> took <data value="0.34" data-k="src:elapsed_kernel">0.34</data> ms.</p>
+<p>The default tactic was faster on <data value="3" data-k="src:elapsed_wins">3</data> goals. For <code>countdown 100000000 = 0</code>, it proved the result by induction in <strong><data value="25" data-k="src:loop_default">25</data> ms</strong>. Running all the iterations with <code>native_decide</code> took <strong><data value="14.10" data-k="src:loop_native">14.10</data> seconds</strong>.</p>
+<p>On the same <data value="296" data-k="src:timed">296</data> public goals solved by all three tactics, median CPU time was <strong><data value="10.0" data-k="src:native_ms">10.0</data> ms</strong> for <code>native_decide</code>, <strong><data value="89.3" data-k="src:default_ms">89.3</data> ms</strong> for <code>certified_decide</code> and <strong><data value="90.0" data-k="src:fast_ms">90.0</data> ms</strong> with <code>+fast</code>. These times include the tactic and kernel check. They exclude imports and <a href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/audit/decide/native/results.md#cost">failed attempts</a>.</p>
 <figure class="fig plot" id="plot-timing"><div class="scroll" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" width="800" height="475" viewBox="0 0 800 475" role="img" font-family="DejaVu Sans, Arial, sans-serif">
 <title>What share of goals finished within each time?</title>
-<desc>Share of 290 matched goals by CPU time. native_decide median 13.3 ms. certified_decide median 50.0 ms. +fast median 50.0 ms. CPU time includes kernel checking. Each tick takes ten times as long.</desc>
+<desc>Share of 296 matched goals by CPU time. native_decide median 10.0 ms. certified_decide median 89.3 ms. +fast median 90.0 ms. CPU time includes kernel checking. Each tick takes ten times as long.</desc>
 <rect width="100%" height="100%" rx="14" fill="#f6f9fa"/>
 <text x="24" y="38" font-size="22" fill="#152e38" text-anchor="start" font-weight="700">What share of goals finished within each time?</text>
-<text x="24" y="65" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">The same 290 solved goals. The key shows medians. Imports and failures are excluded.</text>
+<text x="24" y="65" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">The same 296 solved goals. The key shows medians. Imports and failures are excluded.</text>
 <text x="64" y="402.0" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">0%</text>
 <path d="M78 397.0H752" stroke="#d8e3e8"/>
 <text x="64" y="338.5" font-size="14" fill="#455e6b" text-anchor="end" font-weight="400">25%</text>
@@ -351,18 +353,18 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <text x="752.0" y="421" font-size="14" fill="#455e6b" text-anchor="middle" font-weight="400">1000 s</text>
 <path d="M752.0 143V397" stroke="#d8e3e8"/>
 <path d="M30 103h31" stroke="#275891" stroke-width="4" stroke-dasharray="2 4"/>
-<text x="70" y="108" font-size="15" fill="#275891" text-anchor="start" font-weight="700">native_decide  13.3 ms</text>
-<path d="M78 397H126.69V396.12H132.21V395.25H143.87V394.37H148.85V393.50H149.37V392.62H149.46V391.74H152.06V390.87H156.96V389.99H157.87V389.12H162.83V388.24H172.61V387.37H173.73V386.49H177.59V385.61H177.63V384.74H177.92V383.86H178.85V382.99H178.86V382.11H180.38V381.23H182.35V380.36H182.94V379.48H186.13V378.61H190.33V340.07H190.46V339.19H190.93V338.32H191.26V337.44H191.47V336.57H191.48V335.69H191.49V334.81H191.66V333.94H191.85V333.06H192.04V332.19H192.08V331.31H192.86V330.43H192.92V329.56H193.05V328.68H193.13V327.81H193.24V326.93H193.48V326.06H193.68V325.18H194.25V324.30H194.71V323.43H194.74V322.55H194.79V321.68H194.83V320.80H195.1V319.92H195.22V319.05H195.3V318.17H195.58V317.30H195.67V316.42H195.81V315.54H195.91V314.67H195.97V313.79H196.13V312.92H196.33V312.04H196.54V311.17H196.65V310.29H196.68V309.41H197.2V308.54H197.34V307.66H197.42V306.79H197.75V305.91H197.96V304.16H198.03V303.28H198.08V302.41H198.46V301.53H198.51V300.66H198.6V299.78H198.67V298.90H198.82V298.03H198.83V297.15H198.86V296.28H198.96V295.40H199.13V294.52H199.18V293.65H199.18V292.77H199.51V291.90H200.01V291.02H200.02V290.14H200.14V289.27H200.26V288.39H200.39V287.52H200.42V286.64H200.67V285.77H200.74V284.89H200.86V284.01H201.0V283.14H201.2V282.26H201.25V281.39H201.53V280.51H201.6V279.63H201.99V278.76H202.3V277.88H202.37V277.01H203.48V276.13H203.61V275.26H203.69V274.38H203.8V273.50H203.81V272.63H203.9V271.75H204.01V270.88H204.1V270.00H204.21V269.12H204.22V268.25H204.43V267.37H204.45V266.50H204.88V265.62H204.95V264.74H205.02V263.87H205.2V262.99H205.26V262.12H205.29V261.24H205.34V260.37H205.52V259.49H206.12V258.61H206.51V257.74H206.67V256.86H206.78V255.99H206.95V255.11H207.08V254.23H208.07V253.36H208.72V252.48H209.57V251.61H210.5V250.73H210.91V249.86H211.39V248.98H211.73V248.10H211.79V247.23H211.98V246.35H212.21V245.48H212.33V244.60H212.45V243.72H212.99V242.85H213.19V241.97H213.43V241.10H214.61V240.22H215.44V239.34H216.69V238.47H218.64V237.59H220.14V236.72H224.15V174.53H224.35V173.66H225.49V172.78H225.88V171.90H226.05V171.03H227.14V170.15H227.89V169.28H229.99V168.40H230.17V167.52H232.82V166.65H234.77V165.77H243.93V157.89H245.71V157.01H245.83V156.14H247.7V155.26H257.96V150.88H268.85V150.01H284.96V149.13H291.78V148.26H311.56V147.38H343.3V146.50H357.86V145.63H360.19V144.75H365.16V143.88H369.26V143.00H752" fill="none" stroke="#275891" stroke-width="3" stroke-dasharray="2 4"/>
+<text x="70" y="108" font-size="15" fill="#275891" text-anchor="start" font-weight="700">native_decide  10.0 ms</text>
+<path d="M78 397H125.65V396.14H125.95V395.28H126.06V394.43H128.97V393.57H129.04V392.71H129.69V391.85H130.33V390.99H133.1V390.14H133.49V389.28H136.54V388.42H142.44V387.56H144.02V386.70H151.42V385.84H153.2V384.99H156.61V384.13H161.03V383.27H162.98V382.41H164.86V381.55H165.39V380.70H166.57V379.84H166.64V378.98H168.73V378.12H168.74V377.26H169.08V376.41H169.18V375.55H169.4V374.69H170.28V372.97H170.8V372.11H171.81V371.26H172.51V370.40H172.75V369.54H173.02V368.68H173.44V367.82H173.48V366.97H174.19V366.11H174.55V365.25H174.68V364.39H176.08V363.53H176.76V362.68H176.93V361.82H177.35V360.96H177.78V360.10H178.4V359.24H179.2V358.39H179.5V357.53H179.6V356.67H179.68V355.81H182.9V354.95H183.81V354.09H186.2V353.24H187.96V352.38H188.31V351.52H190.33V225.38H190.35V224.52H190.35V223.66H190.46V222.80H190.55V221.95H191.35V221.09H191.91V220.23H192.05V219.37H192.09V218.51H192.2V217.66H192.45V216.80H192.67V215.94H193.12V215.08H193.3V214.22H193.52V213.36H193.7V212.51H193.87V211.65H193.97V210.79H194.58V209.93H194.58V209.07H194.82V208.22H195.0V207.36H195.06V206.50H195.12V205.64H195.15V204.78H195.25V203.93H195.47V203.07H195.67V202.21H195.92V201.35H196.82V200.49H197.01V199.64H197.03V198.78H197.38V197.92H197.45V197.06H197.78V196.20H197.95V195.34H198.05V194.49H198.89V193.63H198.93V192.77H200.61V191.91H200.63V191.05H200.75V190.20H201.15V189.34H201.26V188.48H202.2V187.62H202.45V186.76H203.49V185.91H204.03V185.05H205.57V184.19H206.88V183.33H208.03V182.47H209.1V181.61H213.55V180.76H214.17V179.90H215.27V179.04H215.37V178.18H215.94V177.32H224.15V155.01H228.4V154.16H243.93V151.58H271.44V150.72H274.8V149.86H285.27V149.01H291.78V148.15H331.34V147.29H333.98V146.43H338.86V144.72H347.37V143.86H543.92V143.00H752" fill="none" stroke="#275891" stroke-width="3" stroke-dasharray="2 4"/>
 <path d="M292 103h31" stroke="#08664f" stroke-width="4"/>
-<text x="332" y="108" font-size="15" fill="#08664f" text-anchor="start" font-weight="700">certified_decide  50.0 ms</text>
-<path d="M78 397H172.24V396.12H176.0V395.25H189.09V394.37H194.66V393.50H200.28V392.62H205.77V391.74H213.31V390.87H218.67V389.99H220.62V389.12H224.15V376.86H224.51V375.98H225.03V375.10H225.5V374.23H225.63V373.35H225.96V372.48H226.65V371.60H226.96V370.72H226.98V369.85H228.21V368.97H228.44V368.10H228.8V367.22H230.12V366.34H231.93V365.47H232.11V364.59H233.73V363.72H233.87V362.84H235.4V361.97H235.52V361.09H235.64V360.21H235.82V359.34H236.05V358.46H237.07V357.59H237.67V356.71H238.24V355.83H238.8V354.96H240.62V354.08H240.66V353.21H243.07V352.33H243.93V322.55H243.98V321.68H244.86V320.80H245.65V319.92H245.86V319.05H245.86V318.17H246.0V317.30H246.47V316.42H246.65V315.54H246.82V314.67H246.88V313.79H247.48V312.92H247.56V312.04H247.67V311.17H248.22V310.29H248.32V309.41H248.33V308.54H249.01V307.66H249.22V306.79H250.73V305.91H250.96V305.03H251.01V304.16H251.92V303.28H252.39V302.41H252.91V301.53H253.08V300.66H254.34V299.78H257.11V298.90H257.96V279.63H257.97V278.76H259.19V277.88H259.6V277.01H259.71V276.13H259.81V275.26H261.02V274.38H261.9V273.50H264.61V272.63H268.85V261.24H270.54V260.37H270.74V259.49H272.23V258.61H272.25V257.74H273.04V256.86H277.75V249.86H277.88V248.98H279.51V248.10H280.09V247.23H283.44V246.35H285.27V243.72H288.58V242.85H288.67V241.97H289.55V241.10H290.24V240.22H291.26V239.34H291.78V236.72H297.53V234.09H298.92V233.21H300.58V232.34H302.67V228.83H302.77V227.96H304.32V227.08H307.32V222.70H311.97V221.83H314.07V220.95H315.47V220.08H319.08V217.45H322.45V215.70H326.03V214.82H327.82V213.94H328.55V213.07H331.34V212.19H332.92V211.32H333.98V210.44H336.48V208.69H338.86V206.94H341.13V204.31H343.3V203.43H349.28V202.56H352.9V201.68H354.61V200.81H357.86V199.93H359.83V199.06H362.37V198.18H366.87V197.30H367.8V196.43H368.94V195.55H370.3V194.68H374.95V193.80H383.1V192.92H389.26V190.30H396.19V189.42H396.9V188.54H398.29V187.67H398.56V186.79H402.25V185.92H402.88V184.17H407.64V183.29H409.86V182.41H415.49V181.54H421.82V180.66H423.25V179.79H423.89V178.91H428.54V178.03H430.0V177.16H434.13V176.28H442.3V175.41H444.48V174.53H447.39V173.66H451.89V172.78H464.35V171.90H468.6V171.03H470.35V170.15H478.03V169.28H481.27V168.40H483.0V167.52H485.7V166.65H486.72V165.77H490.29V164.90H490.71V164.02H492.93V163.14H494.86V162.27H514.61V161.39H555.79V160.52H558.78V159.64H560.29V158.77H562.5V157.89H568.88V157.01H571.35V156.14H575.68V155.26H602.03V154.39H606.71V153.51H616.29V152.63H616.44V151.76H618.08V150.88H621.12V150.01H644.45V149.13H644.62V148.26H663.76V147.38H664.18V146.50H664.26V145.63H668.63V144.75H673.99V143.88H710.83V143.00H752" fill="none" stroke="#08664f" stroke-width="3"/>
+<text x="332" y="108" font-size="15" fill="#08664f" text-anchor="start" font-weight="700">certified_decide  89.3 ms</text>
+<path d="M78 397H190.33V394.43H196.76V393.57H207.04V392.71H224.15V384.99H225.13V384.13H225.41V383.27H225.71V382.41H225.75V381.55H226.39V380.70H227.49V379.84H227.71V378.98H228.03V378.12H228.78V377.26H228.95V376.41H229.08V375.55H229.11V374.69H229.57V373.83H229.65V372.97H230.23V372.11H230.72V371.26H230.78V370.40H231.0V369.54H231.8V368.68H231.84V367.82H232.43V366.97H232.91V366.11H232.96V365.25H232.98V364.39H233.8V363.53H235.06V362.68H235.38V361.82H235.87V360.96H238.19V360.10H238.44V359.24H240.85V358.39H243.93V337.79H243.97V336.93H243.98V335.22H244.9V334.36H246.99V333.50H247.25V332.64H248.45V331.78H250.64V330.93H253.78V330.07H254.44V329.21H257.96V323.20H259.65V322.34H260.29V321.49H261.49V320.63H262.33V319.77H262.77V318.91H263.41V318.05H263.79V317.20H268.85V309.47H268.92V308.61H269.52V307.76H269.71V306.90H269.84V306.04H271.4V305.18H271.46V304.32H272.44V303.47H275.45V302.61H277.75V297.46H278.23V296.60H280.19V295.74H280.96V294.89H281.08V294.03H285.27V291.45H285.74V290.59H287.24V289.74H287.63V288.88H287.66V288.02H288.57V287.16H289.58V286.30H291.78V280.30H291.84V279.44H291.95V278.58H292.12V277.72H292.22V276.86H292.42V276.01H293.91V275.15H294.39V274.29H295.15V273.43H295.78V272.57H295.88V271.72H296.79V270.86H296.81V270.00H297.53V263.14H297.79V262.28H298.45V261.42H298.96V260.56H299.62V259.70H300.13V258.84H300.88V257.99H302.35V257.13H302.67V251.98H302.81V251.12H303.39V250.26H304.7V249.41H304.91V248.55H307.32V241.68H307.44V240.82H309.91V239.97H311.56V235.68H312.12V234.82H313.84V233.96H315.47V228.81H316.1V227.95H316.43V227.09H319.08V225.38H322.2V224.52H322.45V222.80H324.56V221.95H324.89V221.09H325.6V215.94H326.21V215.08H328.55V214.22H329.54V213.36H331.34V211.65H331.74V210.79H332.82V209.93H333.98V206.50H335.4V205.64H336.48V204.78H338.86V203.93H339.68V203.07H339.91V202.21H341.13V200.49H347.37V199.64H347.85V198.78H349.83V197.92H351.12V197.06H357.86V196.20H359.34V195.34H359.41V194.49H363.78V193.63H370.3V192.77H374.95V191.91H380.2V191.05H381.18V189.34H383.1V188.48H384.03V187.62H386.26V186.76H390.89V185.91H393.98V185.05H396.19V184.19H397.6V183.33H405.32V182.47H405.91V180.76H407.07V179.90H410.4V179.04H411.46V178.18H412.5V177.32H415.49V176.47H423.07V175.61H424.13V174.75H429.64V173.89H430.36V172.18H430.9V171.32H451.66V170.46H453.02V169.60H453.91V168.74H455.42V167.89H455.85V167.03H456.68V166.17H461.8V165.31H467.28V164.45H469.08V163.59H471.59V162.74H476.67V161.88H513.23V161.02H518.36V160.16H521.43V159.30H532.38V158.45H547.37V157.59H552.7V156.73H553.28V155.87H563.3V155.01H564.4V154.16H572.23V153.30H588.78V152.44H598.76V151.58H601.6V150.72H605.48V149.86H613.46V149.01H617.67V148.15H638.84V147.29H639.05V146.43H640.24V145.57H644.37V144.72H645.91V143.86H663.88V143.00H752" fill="none" stroke="#08664f" stroke-width="3"/>
 <path d="M594 103h31" stroke="#a24918" stroke-width="4" stroke-dasharray="9 6"/>
-<text x="634" y="108" font-size="15" fill="#a24918" text-anchor="start" font-weight="700">+fast  50.0 ms</text>
-<path d="M78 397H174.79V396.12H190.33V394.37H198.21V393.50H202.35V392.62H205.16V391.74H212.0V390.87H212.32V389.99H217.12V389.12H217.51V388.24H219.03V387.37H219.57V386.49H224.15V376.86H224.28V375.98H224.44V375.10H224.94V374.23H227.52V373.35H228.49V372.48H228.87V371.60H230.13V370.72H230.43V369.85H230.77V368.97H231.51V368.10H231.93V367.22H232.87V366.34H233.42V365.47H233.64V364.59H233.7V363.72H234.1V362.84H235.46V361.97H236.29V361.09H236.7V360.21H238.55V359.34H240.15V358.46H240.89V357.59H241.63V356.71H243.21V355.83H243.93V328.68H244.21V327.81H244.98V326.93H245.07V326.06H245.11V325.18H245.36V324.30H245.66V323.43H246.21V322.55H246.41V321.68H246.43V320.80H246.69V319.92H246.89V319.05H247.77V318.17H247.82V317.30H248.21V316.42H248.72V315.54H248.82V314.67H249.06V313.79H249.12V312.92H249.22V312.04H249.38V311.17H249.91V310.29H250.38V309.41H250.58V308.54H250.62V307.66H250.71V306.79H251.93V305.91H252.31V305.03H252.56V304.16H253.65V303.28H253.87V302.41H254.05V301.53H256.22V300.66H257.96V284.01H258.63V283.14H258.96V282.26H260.73V281.39H261.16V280.51H261.83V279.63H262.64V278.76H263.67V277.88H264.01V277.01H264.35V276.13H265.91V275.26H266.41V274.38H268.85V260.37H269.1V259.49H269.79V258.61H269.92V257.74H269.95V256.86H270.54V255.99H273.55V255.11H277.75V250.73H277.95V249.86H278.69V248.98H282.45V248.10H285.27V246.35H285.65V245.48H287.22V244.60H288.03V243.72H291.78V241.10H291.79V240.22H291.98V239.34H294.48V238.47H297.53V236.72H299.53V235.84H302.67V231.46H305.63V230.59H307.32V227.08H308.46V226.21H311.56V224.46H311.67V223.58H315.47V220.95H322.45V219.20H325.6V218.32H328.55V217.45H328.96V216.57H331.34V213.94H336.48V212.19H336.54V211.32H338.86V207.81H341.13V206.06H343.3V203.43H345.38V202.56H349.28V200.81H352.9V199.06H359.41V198.18H362.06V197.30H362.37V196.43H363.78V195.55H366.49V193.80H373.83V192.92H376.04V192.05H386.02V191.17H390.08V189.42H393.23V188.54H395.46V187.67H396.19V186.79H396.9V185.92H400.97V185.04H402.25V184.17H404.72V183.29H411.46V182.41H415.49V181.54H421.13V180.66H422.24V179.79H427.04V178.91H430.71V178.03H436.69V177.16H443.13V176.28H444.8V175.41H445.8V174.53H446.31V173.66H447.84V172.78H460.28V171.90H467.78V171.03H472.2V170.15H477.08V169.28H483.72V168.40H485.24V167.52H486.16V165.77H487.83V164.90H488.05V164.02H489.02V163.14H491.42V162.27H513.94V161.39H550.23V160.52H552.5V159.64H560.26V158.77H561.34V157.89H570.45V157.01H572.13V156.14H573.78V155.26H604.62V154.39H617.76V153.51H617.82V152.63H621.71V151.76H630.05V150.88H650.46V150.01H657.35V149.13H657.94V148.26H661.71V147.38H662.72V146.50H663.15V145.63H667.96V144.75H671.32V143.88H672.67V143.00H752" fill="none" stroke="#a24918" stroke-width="3" stroke-dasharray="9 6"/>
+<text x="634" y="108" font-size="15" fill="#a24918" text-anchor="start" font-weight="700">+fast  90.0 ms</text>
+<path d="M78 397H182.79V396.14H190.33V393.57H199.08V392.71H203.52V391.85H205.26V390.99H224.15V386.70H224.22V385.84H224.77V384.99H224.99V384.13H225.47V382.41H225.53V381.55H226.03V380.70H228.67V379.84H228.79V378.98H228.8V378.12H228.91V377.26H229.37V376.41H229.48V375.55H229.49V374.69H229.51V373.83H229.6V372.97H230.91V372.11H231.25V371.26H231.79V370.40H231.82V369.54H231.84V368.68H232.13V367.82H232.48V366.97H233.64V366.11H234.19V365.25H234.94V364.39H235.15V363.53H236.41V362.68H236.46V361.82H236.72V360.96H236.84V360.10H238.13V359.24H238.31V358.39H243.33V357.53H243.93V334.36H245.63V333.50H246.03V332.64H246.85V331.78H250.22V330.93H251.13V330.07H257.96V323.20H258.45V322.34H258.53V321.49H262.23V320.63H262.67V319.77H262.99V318.91H263.95V318.05H268.85V311.19H269.71V310.33H270.88V309.47H270.91V308.61H271.18V307.76H272.08V306.90H272.16V306.04H272.74V305.18H273.36V304.32H273.99V303.47H277.75V296.60H282.04V295.74H282.14V294.89H283.83V294.03H285.23V293.17H285.27V289.74H291.78V276.86H292.08V276.01H293.0V275.15H294.7V274.29H297.53V263.99H299.62V263.14H302.08V262.28H302.67V253.70H303.49V252.84H304.16V251.98H304.44V251.12H304.6V250.26H304.7V249.41H304.97V248.55H307.32V244.26H307.72V243.40H307.82V242.54H308.76V241.68H309.08V240.82H309.49V239.97H311.27V239.11H311.56V234.82H312.24V233.96H312.32V233.10H312.7V232.24H315.47V229.67H316.21V228.81H316.69V227.95H317.37V227.09H319.08V226.24H319.94V225.38H322.45V221.95H324.89V221.09H325.6V216.80H328.55V215.94H330.6V215.08H331.34V211.65H331.56V210.79H331.95V209.93H332.22V209.07H333.98V205.64H336.48V203.93H338.86V203.07H343.3V201.35H347.37V200.49H351.12V198.78H353.9V197.92H354.61V197.06H357.86V196.20H362.53V195.34H365.16V194.49H373.83V193.63H374.95V192.77H376.04V191.91H379.19V191.05H380.2V190.20H383.1V189.34H384.03V188.48H384.94V187.62H385.91V186.76H391.68V185.91H395.46V185.05H395.99V184.19H398.97V183.33H404.72V182.47H405.32V181.61H405.91V180.76H410.4V179.90H411.46V179.04H412.5V178.18H415.97V177.32H420.96V176.47H423.07V175.61H424.9V174.75H426.66V173.89H428.91V173.03H430.0V172.18H441.46V171.32H450.26V170.46H454.99V169.60H457.1V168.74H457.3V167.03H462.36V166.17H462.91V165.31H467.61V164.45H468.43V163.59H469.24V162.74H476.95V161.88H514.2V161.02H516.14V160.16H523.16V159.30H532.82V158.45H545.16V157.59H553.16V156.73H553.39V155.87H563.06V155.01H564.45V154.16H577.41V153.30H592.56V152.44H598.79V151.58H601.5V150.72H605.13V149.86H615.38V149.01H618.19V148.15H628.09V147.29H640.9V146.43H643.41V145.57H643.85V144.72H649.68V143.86H650.96V143.00H752" fill="none" stroke="#a24918" stroke-width="3" stroke-dasharray="9 6"/>
 <text x="400" y="453" font-size="15" fill="#455e6b" text-anchor="middle" font-weight="400">CPU time includes kernel checking. Each tick takes ten times as long.</text>
 </svg>
 </div></figure>
-<h3>Elapsed time by proof route</h3>
+<h3>A separate timing study by proof route</h3>
 <figure class="fig plot" id="plot-paired"><div class="scroll" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" width="800" height="498" viewBox="0 0 800 498" role="img" font-family="DejaVu Sans, Arial, sans-serif">
 <title>How long did each proof take compared with native_decide?</title>
 <desc>All public goals, 45 goals. native_decide 8.41 ms. certified_decide 75.87 ms. certified_decide +fast 76.34 ms. Direct check, 29 goals. native_decide 8.27 ms. certified_decide 59.72 ms. certified_decide +fast 60.80 ms. Symbolic evaluation, 14 goals. native_decide 11.40 ms. certified_decide 142.34 ms. certified_decide +fast 137.53 ms. Rewriting, 2 goals. native_decide 8.78 ms. certified_decide 39.53 ms. certified_decide +fast 48.93 ms.</desc>
@@ -413,10 +415,10 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <text x="380.14" y="464" font-size="14" fill="#152e38" text-anchor="start" font-weight="400">48.93 ms</text>
 </svg>
 </div></figure>
-<p>In a <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/audit/decide/native/paired.md">separate timing run</a>, both certified modes proved <data value="45" data-k="src:paired_solved">45</data> of <data value="45" data-k="src:paired_total">45</data> public goals, including <data value="25" data-k="src:heldout_solved">25</data> of <data value="25" data-k="src:heldout_total">25</data> held-out goals. These goals use only standard library imports and come from files also used during development. Each proof stayed within Lean’s three standard axioms.</p>
+<p>In a <a href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/audit/decide/native/paired.md">separate timing run</a>, both certified modes proved <data value="45" data-k="src:paired_solved">45</data> of <data value="45" data-k="src:paired_total">45</data> public goals, including <data value="25" data-k="src:heldout_solved">25</data> of <data value="25" data-k="src:heldout_total">25</data> held-out goals. These goals use only standard library imports and come from files also used during development. Each proof stayed within Lean’s three standard axioms.</p>
 <p>Across the sample, median elapsed time was <data value="8.41" data-k="src:paired_native">8.41</data> ms for <code>native_decide</code>, <data value="75.87" data-k="src:paired_default">75.87</data> ms for <code>certified_decide</code> and <data value="76.34" data-k="src:paired_fast">76.34</data> ms with <code>+fast</code>. The proofs used direct evaluation, symbolic evaluation or rewriting.</p>
 <p>Median elapsed time per held-out goal was <data value="8.51" data-k="src:heldout_native">8.51</data> ms for <code>native_decide</code>, <data value="77.98" data-k="src:heldout_default">77.98</data> ms for <code>certified_decide</code> and <data value="77.66" data-k="src:heldout_fast">77.66</data> ms with <code>+fast</code>. These times include proof checking and exclude imports. The larger benchmark above measures CPU time on a different sample.</p>
-<p>Both certified modes stopped on the separate JSON controls. Parsing and pretty-printing reach partial definitions that the kernel cannot unfold. <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/audit/decide/native/results.md#every-goal">Look up a goal in the full benchmark</a>.</p>
+<p>Both certified modes stopped on the separate JSON controls. Parsing and pretty-printing reach partial definitions that the kernel cannot unfold. <a href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/audit/decide/native/results.md#every-goal">Look up a goal in the full benchmark</a>.</p>
 </section>
 
 <h2>Where does this lead?</h2>
@@ -434,8 +436,8 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6"><code>1f82ed5cede5</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/1f82ed5cede5aeb0874a9f6e875c2f947b0bc1c6/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/24d4fae592370cbab8edef19abc5414185df9f68"><code>24d4fae59237</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/24d4fae592370cbab8edef19abc5414185df9f68/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>
